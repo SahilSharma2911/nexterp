@@ -10,18 +10,17 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 const BUCKET = process.env.AWS_S3_BUCKET;
 const REGION = process.env.AWS_REGION;
-const s3Configured = !!(
-  BUCKET &&
-  REGION &&
-  process.env.AWS_ACCESS_KEY_ID &&
-  process.env.AWS_SECRET_ACCESS_KEY
-);
+// S3 turns on as soon as a bucket + region are set. Credentials are resolved by
+// the AWS SDK's default provider chain — either AWS_ACCESS_KEY_ID/SECRET from the
+// env, or (preferred, in production) the IAM role attached to the EC2 instance.
+const s3Configured = !!(BUCKET && REGION);
 
 export const storageDriver = s3Configured ? "s3" : "local";
 
 let _s3: S3Client | null = null;
 function s3() {
-  // The SDK reads AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY from the env.
+  // No explicit credentials: the SDK picks them up from env keys or the EC2
+  // instance role automatically.
   if (!_s3) _s3 = new S3Client({ region: REGION });
   return _s3;
 }
