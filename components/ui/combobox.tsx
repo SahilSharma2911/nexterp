@@ -61,7 +61,9 @@ export function Combobox({
             className,
           )}
         >
-          <span className="truncate">{selectedLabel || placeholder}</span>
+          <span className="min-w-0 flex-1 truncate text-left">
+            {selectedLabel || placeholder}
+          </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </button>
       </PopoverPrimitive.Trigger>
@@ -98,12 +100,14 @@ export function Combobox({
                     setQuery("");
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent focus:bg-accent focus:outline-none",
+                    "flex w-full items-start justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent focus:bg-accent focus:outline-none",
                     o.value === value && "bg-accent/50 font-medium",
                   )}
                 >
-                  <span className="truncate">{o.label}</span>
-                  {o.value === value && <Check className="size-3.5 shrink-0" />}
+                  <span className="min-w-0 flex-1 break-words">{o.label}</span>
+                  {o.value === value && (
+                    <Check className="mt-0.5 size-3.5 shrink-0" />
+                  )}
                 </button>
               ))
             )}
