@@ -9,6 +9,7 @@ import {
 import { toast } from "sonner";
 import * as itemsApi from "./api";
 import type { ItemFormValues } from "./schema";
+import type { ItemImportRow } from "./bulk-schema";
 
 export const itemKeys = {
   all: ["items"] as const,
@@ -90,6 +91,23 @@ export function useDeleteItem() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: itemKeys.all });
       toast.success("Item deleted");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useImportItems() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: ItemImportRow[]) => itemsApi.importItems(rows),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: itemKeys.all });
+      const parts = [];
+      if (res.created) parts.push(`${res.created} created`);
+      if (res.updated) parts.push(`${res.updated} updated`);
+      if (parts.length) toast.success(`Items imported — ${parts.join(", ")}`);
+      if (res.errors.length)
+        toast.warning(`${res.errors.length} row(s) skipped`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

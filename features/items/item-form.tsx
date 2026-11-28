@@ -25,9 +25,10 @@ import { ImageUpload } from "@/components/image-upload";
 import { emptyItem, itemFormSchema, type ItemFormValues } from "./schema";
 import { cn } from "@/lib/utils";
 import { COMMON_UOMS } from "./uom";
-import { ITEM_CATEGORIES, SPARE_PART_GROUP, ACCESSORY_GROUP } from "./item-groups";
+import { ITEM_CLASSIFICATIONS, COMMON_ITEM_GROUPS } from "./item-groups";
 import { HSN_CODES } from "./hsn-codes";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useCreateItem, useItem, useUpdateItem } from "./queries";
 
 type FlagName =
@@ -121,6 +122,7 @@ export function ItemForm({
   const isEdit = !!itemId;
   const { data: existing, isLoading } = useItem(itemId);
   const { data: bins = [] } = useStorageBinOptions();
+  const { data: warehouses = [] } = useWarehouseOptions();
   const create = useCreateItem();
   const update = useUpdateItem();
 
@@ -145,6 +147,7 @@ export function ItemForm({
         barcode: existing.barcode ?? "",
         taxCode: existing.taxCode ?? "",
         storageBinId: existing.storageBinId ?? "",
+        defaultWarehouseId: existing.defaultWarehouseId ?? "",
         stockUom: existing.stockUom,
         isStockItem: existing.isStockItem,
         hasSerialNo: existing.hasSerialNo,
@@ -274,22 +277,20 @@ export function ItemForm({
               control={form.control}
               name="itemGroup"
               render={({ field }) => {
-                // Mutually-exclusive: normalise anything that isn't a spare part
-                // or accessory to the "Standard Item" bucket (empty value).
-                const selected =
-                  field.value === SPARE_PART_GROUP ||
-                  field.value === ACCESSORY_GROUP
-                    ? field.value
-                    : "";
+                // Mutually-exclusive classification; clicking the selected tile
+                // clears it (unclassified). Unknown legacy values show as none.
+                const selected = COMMON_ITEM_GROUPS.includes(field.value ?? "")
+                  ? (field.value ?? "")
+                  : "";
                 return (
                   <FormItem className="sm:col-span-2 lg:col-span-3">
-                    <FormLabel>Category</FormLabel>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {ITEM_CATEGORIES.map((c) => {
+                    <FormLabel>Classification</FormLabel>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {ITEM_CLASSIFICATIONS.map((c) => {
                         const checked = selected === c.value;
                         return (
                           <label
-                            key={c.value || "standard"}
+                            key={c.value}
                             className={cn(
                               "flex cursor-pointer flex-row items-start gap-3 rounded-lg border p-3 transition-colors",
                               checked
@@ -300,7 +301,9 @@ export function ItemForm({
                             <Checkbox
                               className="mt-0.5"
                               checked={checked}
-                              onCheckedChange={() => field.onChange(c.value)}
+                              onCheckedChange={() =>
+                                field.onChange(checked ? "" : c.value)
+                              }
                             />
                             <div className="space-y-0.5">
                               <p className="text-sm leading-none font-medium">
@@ -393,6 +396,34 @@ export function ItemForm({
                   </FormControl>
                   <FormDescription>
                     Physical location (warehouse · rack · bin).
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="defaultWarehouseId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Default Warehouse</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={[
+                        { value: "", label: "— None —" },
+                        ...warehouses.map((w) => ({
+                          value: w.id,
+                          label: w.warehouseName,
+                        })),
+                      ]}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      placeholder="Select a warehouse…"
+                      searchPlaceholder="Search warehouses…"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Default for receipts / issues of this item.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

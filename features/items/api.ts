@@ -8,6 +8,7 @@ import type {
   ItemListItem,
   ItemOption,
 } from "./schema";
+import type { ItemImportRow, ItemImportResult } from "./bulk-schema";
 
 export type ItemsQuery = {
   page: number;
@@ -67,6 +68,11 @@ export async function updateItem(id: string, values: ItemFormValues) {
 
 export async function deleteItem(id: string) {
   await api.delete(`/items/${id}`);
+}
+
+export async function importItems(rows: ItemImportRow[]) {
+  const { data } = await api.post<ItemImportResult>("/items/bulk", { rows });
+  return data;
 }
 
 export async function generateVariants(id: string) {

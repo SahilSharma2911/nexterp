@@ -8,6 +8,11 @@ import type {
   ItemGroupStats,
   ItemListItem,
 } from "@/features/items/schema";
+import type {
+  ItemImportRow,
+  ItemImportResult,
+} from "@/features/items/bulk-schema";
+import { COMMON_ITEM_GROUPS } from "@/features/items/item-groups";
 
 // Management insights for the Items list header.
 // Stats for one item group — powers the Spare Parts / Accessories modules.
@@ -106,6 +111,7 @@ const itemInclude = {
       warehouse: { select: { warehouseName: true } },
     },
   },
+  defaultWarehouse: { select: { warehouseName: true } },
 } satisfies Prisma.ItemInclude;
 
 type ItemRow = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
@@ -147,6 +153,8 @@ function toItem(r: ItemRow): Item {
           .filter(Boolean)
           .join(" · ")
       : null,
+    defaultWarehouseId: r.defaultWarehouseId,
+    defaultWarehouseName: r.defaultWarehouse?.warehouseName ?? null,
     stockUom: r.stockUom,
     isStockItem: r.isStockItem,
     hasSerialNo: r.hasSerialNo,
@@ -187,6 +195,7 @@ function toScalarData(v: ItemFormValues) {
     barcode: v.barcode?.trim() || null,
     taxCode: v.taxCode?.trim() || null,
     storageBinId: v.storageBinId?.trim() || null,
+    defaultWarehouseId: v.defaultWarehouseId?.trim() || null,
     stockUom: v.stockUom.trim() || "Nos",
     isStockItem: v.isStockItem,
     hasSerialNo: v.hasSerialNo,
@@ -386,6 +395,82 @@ export async function deleteItem(id: string): Promise<void> {
       "Can't delete — this item is used in transactions. Disable it instead.",
     );
   }
+}
+
+// Bulk import — upsert by itemCode (duplicate detection). Unknown classifications
+// are rejected per-row; failures are collected, not fatal to the batch.
+export async function bulkImportItems(
+  rows: ItemImportRow[],
+): Promise<ItemImportResult> {
+  let created = 0;
+  let updated = 0;
+  const errors: string[] = [];
+
+  for (const r of rows) {
+    const code = r.itemCode.trim();
+    try {
+      const cls = r.classification?.trim() || "";
+      if (cls && !COMMON_ITEM_GROUPS.includes(cls))
+        throw new Error(`unknown classification "${cls}"`);
+      const data = {
+        itemName: r.itemName.trim(),
+        itemGroup: cls || null,
+        brand: r.brand?.trim() || null,
+        stockUom: r.uom?.trim() || "Nos",
+        taxCode: r.hsnCode?.trim() || null,
+        valuationRate: r.valuationRate ?? 0,
+        salesRate: r.salesRate ?? 0,
+        reorderLevel: r.reorderLevel ?? 0,
+        isStockItem: r.isStockItem ?? true,
+        hasBatchNo: r.hasBatchNo ?? false,
+        hasSerialNo: r.hasSerialNo ?? false,
+      };
+      const existing = await prisma.item.findUnique({
+        where: { itemCode: code },
+        select: { id: true },
+      });
+      if (existing) {
+        await prisma.item.update({ where: { itemCode: code }, data });
+        updated++;
+      } else {
+        await prisma.item.create({ data: { itemCode: code, ...data } });
+        created++;
+      }
+    } catch (e) {
+      errors.push(`${code}: ${e instanceof Error ? e.message : "failed"}`);
+    }
+  }
+  return { created, updated, errors };
+}
+
+// Export every item as a CSV string (columns match the import template).
+export async function exportItemsCsv(): Promise<string> {
+  const rows = await prisma.item.findMany({ orderBy: { itemCode: "asc" } });
+  const header =
+    "item_code,item_name,classification,brand,uom,hsn_code,valuation_rate,sales_rate,reorder_level,is_stock_item,has_batch,has_serial";
+  const esc = (v: unknown) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = rows.map((r) =>
+    [
+      r.itemCode,
+      r.itemName,
+      r.itemGroup ?? "",
+      r.brand ?? "",
+      r.stockUom,
+      r.taxCode ?? "",
+      Number(r.valuationRate),
+      Number(r.salesRate),
+      r.reorderLevel,
+      r.isStockItem ? "yes" : "no",
+      r.hasBatchNo ? "yes" : "no",
+      r.hasSerialNo ? "yes" : "no",
+    ]
+      .map(esc)
+      .join(","),
+  );
+  return [header, ...lines].join("\n");
 }
 
 const slug = (s: string) =>

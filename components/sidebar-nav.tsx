@@ -61,7 +61,11 @@ import {
 
 const HEADING_AREA: Record<string, Area | null> = {
   Overview: null,
-  Stock: "stock",
+  "Stock · Master Data": "stock",
+  "Stock · Traceability": "stock",
+  "Stock · Locations": "stock",
+  "Stock · Operations": "stock",
+  "Stock · Control": "stock",
   Manufacturing: "manufacturing",
   // Stock Trade spans buying + selling — gated per item, so leave it open.
   "Stock Trade": null,
@@ -76,7 +80,11 @@ const HEADING_AREA: Record<string, Area | null> = {
 // Which vertical module each nav group belongs to (null = always-on core).
 const HEADING_MODULE: Record<string, ModuleId | null> = {
   Overview: null,
-  Stock: "erp",
+  "Stock · Master Data": "erp",
+  "Stock · Traceability": "erp",
+  "Stock · Locations": "erp",
+  "Stock · Operations": "erp",
+  "Stock · Control": "erp",
   Manufacturing: "erp",
   "Stock Trade": "erp",
   Accounts: "erp",
@@ -102,15 +110,33 @@ const NAV: NavGroup[] = [
     items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }],
   },
   {
-    heading: "Stock",
+    heading: "Stock · Master Data",
+    items: [{ href: "/stock/items", label: "Items", icon: Package }],
+  },
+  {
+    heading: "Stock · Traceability",
     items: [
-      { href: "/stock/items", label: "Items", icon: Package },
       { href: "/stock/batches", label: "Batches", icon: Boxes },
       { href: "/stock/serials", label: "Serial Numbers", icon: Hash },
+    ],
+  },
+  {
+    heading: "Stock · Locations",
+    items: [
       { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
       { href: "/stock/racks", label: "Racks", icon: Rows3 },
       { href: "/stock/bins", label: "Bins", icon: Container },
+    ],
+  },
+  {
+    heading: "Stock · Operations",
+    items: [
       { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
+    ],
+  },
+  {
+    heading: "Stock · Control",
+    items: [
       { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
       { href: "/stock/ledger", label: "Stock Ledger", icon: ScrollText },
       { href: "/stock/balance", label: "Stock Balance", icon: Scale },

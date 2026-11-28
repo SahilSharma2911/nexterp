@@ -3,30 +3,33 @@
 export const SPARE_PART_GROUP = "Spare Part";
 export const ACCESSORY_GROUP = "Accessory";
 
-// Minimal set — tyres, batteries, motors etc. are all Spare Parts; fluids are
-// Consumables. Keep it to a handful so items land in an obvious bucket.
-export const COMMON_ITEM_GROUPS = [
-  SPARE_PART_GROUP, // incl. battery, tyre, motor & other replaceable parts
-  ACCESSORY_GROUP, // add-ons: helmet, mats, charger, covers…
-  "Consumable", // used up in service: fluids, lubricants, cleaners
-  "Other",
-] as const;
-
-// Shown as "Standard Item" in the UI; stored as no group (null itemGroup).
-export const STANDARD_ITEM_LABEL = "Standard Item";
-
-// Mutually-exclusive item category, rendered as checkboxes on the item form.
-// A blank value means a plain stock item; the other two drive the Dealership
-// Spare Parts / Accessories modules.
-export const ITEM_CATEGORIES: {
+// The full item CLASSIFICATION (manager's spec) — a single mutually-exclusive
+// value stored in Item.itemGroup. Covers the whole EV manufacturing + dealership
+// flow, from raw materials through finished vehicles to spare parts.
+export const ITEM_CLASSIFICATIONS: {
   value: string;
   label: string;
   description: string;
 }[] = [
   {
-    value: "",
-    label: STANDARD_ITEM_LABEL,
-    description: "A regular stock item.",
+    value: "Raw Material",
+    label: "Raw Material",
+    description: "Inputs consumed in production — cells, metal, wiring.",
+  },
+  {
+    value: "Component",
+    label: "Component",
+    description: "A part used to build a subassembly or vehicle.",
+  },
+  {
+    value: "Subassembly",
+    label: "Subassembly",
+    description: "A built-up module — battery pack, motor assembly.",
+  },
+  {
+    value: "Finished Vehicle",
+    label: "Finished Vehicle",
+    description: "A complete EV, ready for sale.",
   },
   {
     value: SPARE_PART_GROUP,
@@ -38,4 +41,15 @@ export const ITEM_CATEGORIES: {
     label: "Accessory",
     description: "Add-on — helmet, mats, charger…",
   },
+  {
+    value: "Consumable",
+    label: "Consumable",
+    description: "Used up in service — fluids, lubricants, cleaners.",
+  },
 ];
+
+// Values only — used by the list filter and bulk-import validation.
+export const COMMON_ITEM_GROUPS = ITEM_CLASSIFICATIONS.map((c) => c.value);
+
+// Shown for an item with no classification set.
+export const UNCLASSIFIED_LABEL = "Unclassified";

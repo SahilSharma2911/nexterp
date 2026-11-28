@@ -26,7 +26,7 @@ import { fmtMoney } from "@/lib/format";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
 import { ItemArt } from "@/components/item-art";
-import { STANDARD_ITEM_LABEL } from "./item-groups";
+import { UNCLASSIFIED_LABEL } from "./item-groups";
 import { hsnLabel } from "./hsn-codes";
 import { useDeleteItem, useGenerateVariants, useItem } from "./queries";
 
@@ -144,10 +144,11 @@ export function ItemDetail({ itemId }: { itemId: string }) {
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Meta label="Unit of Measure" value={it.stockUom} />
-          <Meta label="Category" value={it.itemGroup ?? STANDARD_ITEM_LABEL} />
+          <Meta label="Classification" value={it.itemGroup ?? UNCLASSIFIED_LABEL} />
           <Meta label="Brand" value={it.brand ?? "—"} />
           <Meta label="HSN / Tax Code" value={hsnLabel(it.taxCode) || "—"} />
           <Meta label="Storage Bin" value={it.storageLocation ?? "—"} />
+          <Meta label="Default Warehouse" value={it.defaultWarehouseName ?? "—"} />
           <Meta label="Valuation Rate (cost)" value={fmtMoney(it.valuationRate)} />
           <Meta label="Standard Selling Rate" value={fmtMoney(it.salesRate)} />
           <Meta label="Reorder Level" value={it.reorderLevel || "—"} />
