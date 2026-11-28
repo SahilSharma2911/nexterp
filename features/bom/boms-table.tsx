@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Upload } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useListParams } from "@/hooks/use-list-params";
 import { useCanWrite } from "@/components/session-context";
@@ -98,12 +98,20 @@ export function BomsTable() {
           </Select>
         </div>
         {canWrite && (
-          <Button asChild>
-            <Link href="/manufacturing/bom/new">
-              <Plus className="size-4" />
-              New BOM
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/manufacturing/bom/bulk">
+                <Upload className="size-4" />
+                Bulk upload
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/manufacturing/bom/new">
+                <Plus className="size-4" />
+                New BOM
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
 

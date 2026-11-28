@@ -9,6 +9,7 @@ import {
 import { toast } from "sonner";
 import * as bomApi from "./api";
 import type { BomFormValues } from "./schema";
+import type { BulkBomRow } from "./bulk-schema";
 
 export const bomKeys = {
   all: ["boms"] as const,
@@ -88,6 +89,20 @@ export function useSubmitBom() {
       qc.invalidateQueries({ queryKey: bomKeys.all });
       qc.invalidateQueries({ queryKey: bomKeys.detail(id) });
       toast.success("BOM submitted — exploded to raw materials");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useBulkCreateBoms() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: BulkBomRow[]) => bomApi.bulkCreateBoms(rows),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: bomKeys.all });
+      if (res.created > 0) toast.success(`${res.created} BOM(s) created`);
+      if (res.errors.length)
+        toast.warning(`${res.errors.length} row group(s) skipped`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

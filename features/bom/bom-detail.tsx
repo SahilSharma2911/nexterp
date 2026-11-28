@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Factory, Pencil, Trash2 } from "lucide-react";
+import { Factory, Pencil, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,6 +69,12 @@ export function BomDetail({ bomId }: { bomId: string }) {
           <div className="flex items-center gap-2">
             {b.isDefault && <Badge variant="outline">Default</Badge>}
             <DocStatusBadge status={b.status} />
+            <Button asChild variant="outline">
+              <Link href={`/manufacturing/bom/${b.id}/print`}>
+                <Printer className="size-4" />
+                Download PDF
+              </Link>
+            </Button>
             {canWrite && isDraft && (
               <>
                 <Button asChild variant="outline">

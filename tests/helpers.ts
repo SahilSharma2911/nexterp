@@ -27,6 +27,8 @@ export async function resetDb() {
   await prisma.serialNo.deleteMany();
   await prisma.bin.deleteMany();
   await prisma.account.deleteMany();
+  await prisma.workOrder.deleteMany(); // cascades work-order items (FK to item/bom)
+  await prisma.bom.deleteMany(); // cascades bom items + explosion (FK to item)
   await prisma.item.deleteMany();
   await prisma.storageBin.deleteMany(); // physical bins (FK to rack + warehouse)
   await prisma.rack.deleteMany(); // physical racks (FK to warehouse)

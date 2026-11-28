@@ -6,6 +6,7 @@ import type {
   BomListItem,
   BomOption,
 } from "./schema";
+import type { BulkBomRow, BulkBomResult } from "./bulk-schema";
 
 export type BomsQuery = ListQuery & { status: string };
 
@@ -47,4 +48,9 @@ export async function submitBom(id: string) {
 
 export async function cancelBom(id: string) {
   await api.post(`/boms/${id}/cancel`);
+}
+
+export async function bulkCreateBoms(rows: BulkBomRow[]) {
+  const { data } = await api.post<BulkBomResult>("/boms/bulk", { rows });
+  return data;
 }

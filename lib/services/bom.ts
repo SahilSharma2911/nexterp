@@ -7,6 +7,7 @@ import type {
   BomListItem,
   BomOption,
 } from "@/features/bom/schema";
+import type { BulkBomRow, BulkBomResult } from "@/features/bom/bulk-schema";
 
 const SORTABLE = ["name", "quantity", "totalCost", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -282,6 +283,78 @@ export async function submitBom(id: string) {
       },
     });
   });
+}
+
+// Bulk-create BOMs from flat CSV rows. Rows are grouped by finished item code;
+// each group becomes one BOM. Unknown item codes and per-BOM failures are
+// collected and reported rather than aborting the whole batch.
+export async function bulkCreateBoms(
+  rows: BulkBomRow[],
+): Promise<BulkBomResult> {
+  // Resolve item codes (case-insensitive) to ids + valuation rates.
+  const allItems = await prisma.item.findMany({
+    select: { id: true, itemCode: true, valuationRate: true },
+  });
+  const byCode = new Map(
+    allItems.map((i) => [i.itemCode.trim().toLowerCase(), i]),
+  );
+  const lookup = (code: string) => byCode.get(code.trim().toLowerCase());
+
+  // Group rows by finished item code (preserve first-seen order).
+  const groups = new Map<string, BulkBomRow[]>();
+  for (const r of rows) {
+    const key = r.finishedCode.trim().toLowerCase();
+    const list = groups.get(key);
+    if (list) list.push(r);
+    else groups.set(key, [r]);
+  }
+
+  const names: string[] = [];
+  const errors: string[] = [];
+
+  for (const [, groupRows] of groups) {
+    const finishedCode = groupRows[0].finishedCode.trim();
+    const finished = lookup(finishedCode);
+    if (!finished) {
+      errors.push(`${finishedCode}: finished item code not found`);
+      continue;
+    }
+
+    const items: BomFormValues["items"] = [];
+    let bad = false;
+    for (const r of groupRows) {
+      const comp = lookup(r.componentCode);
+      if (!comp) {
+        errors.push(
+          `${finishedCode}: component code "${r.componentCode.trim()}" not found`,
+        );
+        bad = true;
+        break;
+      }
+      items.push({
+        itemId: comp.id,
+        qty: Number(r.qty),
+        rate: r.rate != null ? Number(r.rate) : Number(comp.valuationRate),
+      });
+    }
+    if (bad) continue;
+
+    try {
+      const { name } = await createBom({
+        itemId: finished.id,
+        quantity: Number(groupRows[0].finishedQty),
+        remarks: "",
+        items,
+      });
+      names.push(name);
+    } catch (e) {
+      errors.push(
+        `${finishedCode}: ${e instanceof Error ? e.message : "could not create BOM"}`,
+      );
+    }
+  }
+
+  return { created: names.length, names, errors };
 }
 
 export async function cancelBom(id: string) {
