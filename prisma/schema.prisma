@@ -50,7 +50,9 @@ model Item {
   brand         String?
   barcode       String?
   taxCode       String? // HSN / tax classification code
-  rack          String? // storage location — rack / shelf / bin
+  // Default physical storage location: the bin this item lives in (a bin sits in
+  // a rack, a rack sits in a warehouse). Replaces the old free-text `rack`.
+  storageBinId  String? @db.Uuid
   isStockItem   Boolean @default(true)
   hasSerialNo   Boolean @default(false)
   hasBatchNo    Boolean @default(false)
@@ -72,6 +74,8 @@ model Item {
 
   specifications    ItemSpecification[]
   variantAttributes ItemVariantAttribute[]
+
+  storageBin StorageBin? @relation(fields: [storageBinId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -97,6 +101,7 @@ model Item {
   @@index([itemGroup])
   @@index([disabled])
   @@index([variantOfId])
+  @@index([storageBinId])
 }
 
 // Stock · batch/lot tracking. A Batch is a GROUP of identical units of an item
@@ -136,18 +141,18 @@ enum SerialStatus {
 // serialised item (Item.hasSerialNo) — each with its own identity + barcode,
 // tracked through a simple in-stock → delivered / scrapped lifecycle.
 model SerialNo {
-  id          String       @id @default(uuid()) @db.Uuid
-  serialNo    String
-  itemId      String       @db.Uuid
-  warehouseId String?      @db.Uuid
-  barcode     String?
-  status      SerialStatus @default(IN_STOCK)
-  notes       String?
+  id             String       @id @default(uuid()) @db.Uuid
+  serialNo       String
+  itemId         String       @db.Uuid
+  warehouseId    String?      @db.Uuid
+  barcode        String?
+  status         SerialStatus @default(IN_STOCK)
+  notes          String?
   // Set when the unit is issued/delivered, so a cancel can restore it.
   outVoucherType String?
   outVoucherNo   String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   item      Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
   warehouse Warehouse? @relation(fields: [warehouseId], references: [id])
@@ -206,6 +211,8 @@ model Warehouse {
   batches          Batch[]
   serials          SerialNo[]
   bins             Bin[]
+  racks            Rack[]
+  storageBins      StorageBin[]
   stockEntriesFrom StockEntry[]              @relation("SEFrom")
   stockEntriesTo   StockEntry[]              @relation("SETo")
   sedFrom          StockEntryDetail[]        @relation("SEDFrom")
@@ -290,6 +297,46 @@ model Bin {
 
   @@unique([itemId, warehouseId])
   @@index([itemId])
+  @@index([warehouseId])
+}
+
+// Physical storage: a Rack is a shelving unit / aisle within a warehouse.
+// (Warehouse → Rack → StorageBin → Item placement.) This is location master
+// data; it does NOT track quantity — on-hand balances live in Bin / the ledger.
+model Rack {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String // e.g. "A", "R-01"
+  name        String? // friendly label, e.g. "Front aisle"
+  aisle       String? // optional aisle / zone grouping
+  warehouseId String   @db.Uuid
+  disabled    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  warehouse   Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  storageBins StorageBin[]
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId])
+}
+
+// Physical storage: a StorageBin is a single slot/location on a Rack. Items are
+// placed into a bin (Item.storageBinId). Named StorageBin to avoid clashing with
+// the ERPNext balance `Bin` above.
+model StorageBin {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String // e.g. "A-1-03"
+  name        String? // optional friendly label
+  rackId      String   @db.Uuid
+  warehouseId String   @db.Uuid // denormalised from the rack for easy filtering
+  disabled    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  rack      Rack      @relation(fields: [rackId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  items     Item[]
+
+  @@unique([rackId, code])
+  @@index([rackId])
   @@index([warehouseId])
 }
 
@@ -468,17 +515,17 @@ model StockReconciliationItem {
 
 // ERPNext: Stock Entry Detail
 model StockEntryDetail {
-  id             String  @id @default(uuid()) @db.Uuid
-  stockEntryId   String  @db.Uuid
-  itemId         String  @db.Uuid
-  sWarehouseId   String? @db.Uuid
-  tWarehouseId   String? @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
+  stockEntryId   String    @db.Uuid
+  itemId         String    @db.Uuid
+  sWarehouseId   String?   @db.Uuid
+  tWarehouseId   String?   @db.Uuid
   qty            Float
-  uom            String  @default("Nos")
-  basicRate      Decimal @default(0) @db.Decimal(18, 6)
-  valuationRate  Decimal @default(0) @db.Decimal(18, 6)
-  amount         Decimal @default(0) @db.Decimal(18, 2)
-  isFinishedItem Boolean @default(false)
+  uom            String    @default("Nos")
+  basicRate      Decimal   @default(0) @db.Decimal(18, 6)
+  valuationRate  Decimal   @default(0) @db.Decimal(18, 6)
+  amount         Decimal   @default(0) @db.Decimal(18, 2)
+  isFinishedItem Boolean   @default(false)
   note           String?
   batchNo        String? // lot received into (batch-tracked items)
   batchExpiry    DateTime?
@@ -1215,18 +1262,18 @@ enum AppointmentStatus {
 // warranties carry an optional State-of-Health threshold used by claim
 // eligibility checks.
 model Warranty {
-  id           String            @id @default(uuid()) @db.Uuid
-  vehicleId    String            @db.Uuid
-  component    WarrantyComponent
-  startDate    DateTime
-  months       Int // coverage period
-  kmLimit      Int? // optional usage cap
-  soHThreshold Float? // battery: covered if SoH drops below this %
-  status       WarrantyStatus    @default(ACTIVE)
-  autoRegistered Boolean         @default(false) // activated automatically at sale/delivery
-  notes        String?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  id             String            @id @default(uuid()) @db.Uuid
+  vehicleId      String            @db.Uuid
+  component      WarrantyComponent
+  startDate      DateTime
+  months         Int // coverage period
+  kmLimit        Int? // optional usage cap
+  soHThreshold   Float? // battery: covered if SoH drops below this %
+  status         WarrantyStatus    @default(ACTIVE)
+  autoRegistered Boolean           @default(false) // activated automatically at sale/delivery
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   vehicle Vehicle         @relation(fields: [vehicleId], references: [id])
   claims  WarrantyClaim[]
@@ -1238,32 +1285,32 @@ model Warranty {
 // DMS vertical — a claim raised against a warranty, tracked through the OEM
 // reimbursement workflow. May be raised from a Job Card (loose ref).
 model WarrantyClaim {
-  id              String      @id @default(uuid()) @db.Uuid
-  name            String      @unique // WCLM-2026-00001
-  warrantyId      String      @db.Uuid
-  jobCardId       String?     @db.Uuid // loose ref to the job that found it
-  claimDate       DateTime    @default(now())
-  description     String?
-  faultCode       String? // diagnostic trouble code reported for the fault
-  laborCode       String? // OEM labor operation code
-  diagnosis       String? // technician's diagnosis
-  partsNeeded     String? // parts required for the repair (free-text list)
-  evidence        String[]  @default([]) // photo / video evidence URLs
-  documents       String[]  @default([]) // documents submitted to the OEM
-  status          ClaimStatus @default(DRAFT)
-  claimAmount     Decimal     @default(0) @db.Decimal(18, 2)
-  approvedAmount  Decimal     @default(0) @db.Decimal(18, 2)
-  reimbursedAmount Decimal    @default(0) @db.Decimal(18, 2) // paid by OEM
-  oemRef          String?
+  id                  String      @id @default(uuid()) @db.Uuid
+  name                String      @unique // WCLM-2026-00001
+  warrantyId          String      @db.Uuid
+  jobCardId           String?     @db.Uuid // loose ref to the job that found it
+  claimDate           DateTime    @default(now())
+  description         String?
+  faultCode           String? // diagnostic trouble code reported for the fault
+  laborCode           String? // OEM labor operation code
+  diagnosis           String? // technician's diagnosis
+  partsNeeded         String? // parts required for the repair (free-text list)
+  evidence            String[]    @default([]) // photo / video evidence URLs
+  documents           String[]    @default([]) // documents submitted to the OEM
+  status              ClaimStatus @default(DRAFT)
+  claimAmount         Decimal     @default(0) @db.Decimal(18, 2)
+  approvedAmount      Decimal     @default(0) @db.Decimal(18, 2)
+  reimbursedAmount    Decimal     @default(0) @db.Decimal(18, 2) // paid by OEM
+  oemRef              String?
   expectedReimburseAt DateTime? // expected OEM payment date
-  eligible        Boolean? // verdict computed at submit
-  eligibilityNote String?
-  eligibilityChecks Json? // structured per-check breakdown from the last run
-  remarks         String?
-  submittedAt     DateTime?
-  settledAt       DateTime?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  eligible            Boolean? // verdict computed at submit
+  eligibilityNote     String?
+  eligibilityChecks   Json? // structured per-check breakdown from the last run
+  remarks             String?
+  submittedAt         DateTime?
+  settledAt           DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   warranty    Warranty     @relation(fields: [warrantyId], references: [id])
   events      ClaimEvent[]
@@ -1286,8 +1333,8 @@ enum WarrantyComponent {
 // DMS vertical — an OEM safety/quality recall. Affected vehicles are matched by
 // model + manufacturing date range, then each is tracked through remediation.
 model RecallCampaign {
-  id          String       @id @default(uuid()) @db.Uuid
-  code        String       @unique // RC-2026-0001 or the OEM's own code
+  id          String         @id @default(uuid()) @db.Uuid
+  code        String         @unique // RC-2026-0001 or the OEM's own code
   title       String
   component   String? // affected part, e.g. "Battery pack", "Brake controller"
   severity    RecallSeverity @default(MEDIUM)
@@ -1295,11 +1342,11 @@ model RecallCampaign {
   models      String[] // affected models
   mfgFrom     DateTime? // affected manufacturing window (start)
   mfgTo       DateTime? // affected manufacturing window (end)
-  status      RecallStatus @default(OPEN)
-  launchedAt  DateTime     @default(now())
+  status      RecallStatus   @default(OPEN)
+  launchedAt  DateTime       @default(now())
   closedAt    DateTime?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   items RecallItem[]
 

@@ -28,6 +28,8 @@ export async function resetDb() {
   await prisma.bin.deleteMany();
   await prisma.account.deleteMany();
   await prisma.item.deleteMany();
+  await prisma.storageBin.deleteMany(); // physical bins (FK to rack + warehouse)
+  await prisma.rack.deleteMany(); // physical racks (FK to warehouse)
   await prisma.warehouse.deleteMany();
 }
 

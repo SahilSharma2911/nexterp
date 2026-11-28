@@ -25,6 +25,7 @@ import { ImageUpload } from "@/components/image-upload";
 import { emptyItem, itemFormSchema, type ItemFormValues } from "./schema";
 import { COMMON_UOMS } from "./uom";
 import { COMMON_ITEM_GROUPS } from "./item-groups";
+import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useCreateItem, useItem, useUpdateItem } from "./queries";
 
 type FlagName =
@@ -117,6 +118,7 @@ export function ItemForm({
   const router = useRouter();
   const isEdit = !!itemId;
   const { data: existing, isLoading } = useItem(itemId);
+  const { data: bins = [] } = useStorageBinOptions();
   const create = useCreateItem();
   const update = useUpdateItem();
 
@@ -140,7 +142,7 @@ export function ItemForm({
         brand: existing.brand ?? "",
         barcode: existing.barcode ?? "",
         taxCode: existing.taxCode ?? "",
-        rack: existing.rack ?? "",
+        storageBinId: existing.storageBinId ?? "",
         stockUom: existing.stockUom,
         isStockItem: existing.isStockItem,
         hasSerialNo: existing.hasSerialNo,
@@ -322,13 +324,26 @@ export function ItemForm({
             />
             <FormField
               control={form.control}
-              name="rack"
+              name="storageBinId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Rack / Location</FormLabel>
+                  <FormLabel>Storage Bin</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g. A-3, Shelf 2" {...field} />
+                    <Combobox
+                      options={[
+                        { value: "", label: "— Unassigned —" },
+                        ...bins.map((b) => ({ value: b.id, label: b.label })),
+                      ]}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      placeholder="Select a bin…"
+                      searchPlaceholder="Search warehouse · rack · bin…"
+                      emptyText="No bins — add them under Stock › Bins"
+                    />
                   </FormControl>
+                  <FormDescription>
+                    Physical location (warehouse · rack · bin).
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
