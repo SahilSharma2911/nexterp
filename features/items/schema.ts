@@ -20,7 +20,7 @@ export const itemFormSchema = z.object({
   brand: z.string().trim().optional(),
   barcode: z.string().trim().optional(),
   taxCode: z.string().trim().optional(),
-  rack: z.string().trim().optional(),
+  storageBinId: z.string().trim().optional(), // physical bin this item lives in
   stockUom: z.string().trim().min(1, "UOM is required"),
   isStockItem: z.boolean(),
   hasSerialNo: z.boolean(),
@@ -55,7 +55,7 @@ export const emptyItem: ItemFormValues = {
   brand: "",
   barcode: "",
   taxCode: "",
-  rack: "",
+  storageBinId: "",
   stockUom: "Nos",
   isStockItem: true,
   hasSerialNo: false,
@@ -83,7 +83,8 @@ export type Item = {
   brand: string | null;
   barcode: string | null;
   taxCode: string | null;
-  rack: string | null;
+  storageBinId: string | null;
+  storageLocation: string | null; // "Warehouse · Rack · Bin" for display
   stockUom: string;
   isStockItem: boolean;
   hasSerialNo: boolean;

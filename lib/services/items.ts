@@ -98,6 +98,14 @@ const itemInclude = {
     orderBy: { itemCode: "asc" },
     select: { id: true, itemCode: true, itemName: true },
   },
+  storageBin: {
+    select: {
+      id: true,
+      code: true,
+      rack: { select: { code: true, name: true } },
+      warehouse: { select: { warehouseName: true } },
+    },
+  },
 } satisfies Prisma.ItemInclude;
 
 type ItemRow = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
@@ -129,7 +137,16 @@ function toItem(r: ItemRow): Item {
     brand: r.brand,
     barcode: r.barcode,
     taxCode: r.taxCode,
-    rack: r.rack,
+    storageBinId: r.storageBinId,
+    storageLocation: r.storageBin
+      ? [
+          r.storageBin.warehouse?.warehouseName,
+          r.storageBin.rack?.code,
+          r.storageBin.code,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : null,
     stockUom: r.stockUom,
     isStockItem: r.isStockItem,
     hasSerialNo: r.hasSerialNo,
@@ -169,7 +186,7 @@ function toScalarData(v: ItemFormValues) {
     brand: v.brand?.trim() || null,
     barcode: v.barcode?.trim() || null,
     taxCode: v.taxCode?.trim() || null,
-    rack: v.rack?.trim() || null,
+    storageBinId: v.storageBinId?.trim() || null,
     stockUom: v.stockUom.trim() || "Nos",
     isStockItem: v.isStockItem,
     hasSerialNo: v.hasSerialNo,
@@ -217,7 +234,7 @@ export async function listItems(
         { itemGroup: { contains: p.search, mode: "insensitive" } },
         { brand: { contains: p.search, mode: "insensitive" } },
         { barcode: { contains: p.search, mode: "insensitive" } },
-        { rack: { contains: p.search, mode: "insensitive" } },
+        { storageBin: { code: { contains: p.search, mode: "insensitive" } } },
       ],
     });
   if (filters.group)
