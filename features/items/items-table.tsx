@@ -81,10 +81,10 @@ export function ItemsTable({ group }: { group?: string } = {}) {
             }}
           >
             <SelectTrigger className="w-[160px]">
-              <SelectValue placeholder="All groups" />
+              <SelectValue placeholder="All categories" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All groups</SelectItem>
+              <SelectItem value="all">All categories</SelectItem>
               {COMMON_ITEM_GROUPS.map((g) => (
                 <SelectItem key={g} value={g}>
                   {g}

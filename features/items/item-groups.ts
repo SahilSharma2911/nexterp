@@ -11,3 +11,31 @@ export const COMMON_ITEM_GROUPS = [
   "Consumable", // used up in service: fluids, lubricants, cleaners
   "Other",
 ] as const;
+
+// Shown as "Standard Item" in the UI; stored as no group (null itemGroup).
+export const STANDARD_ITEM_LABEL = "Standard Item";
+
+// Mutually-exclusive item category, rendered as checkboxes on the item form.
+// A blank value means a plain stock item; the other two drive the Dealership
+// Spare Parts / Accessories modules.
+export const ITEM_CATEGORIES: {
+  value: string;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "",
+    label: STANDARD_ITEM_LABEL,
+    description: "A regular stock item.",
+  },
+  {
+    value: SPARE_PART_GROUP,
+    label: "Spare Part",
+    description: "Replaceable part — battery, tyre, motor…",
+  },
+  {
+    value: ACCESSORY_GROUP,
+    label: "Accessory",
+    description: "Add-on — helmet, mats, charger…",
+  },
+];

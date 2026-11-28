@@ -23,8 +23,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
 import { emptyItem, itemFormSchema, type ItemFormValues } from "./schema";
+import { cn } from "@/lib/utils";
 import { COMMON_UOMS } from "./uom";
-import { COMMON_ITEM_GROUPS } from "./item-groups";
+import { ITEM_CATEGORIES, SPARE_PART_GROUP, ACCESSORY_GROUP } from "./item-groups";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useCreateItem, useItem, useUpdateItem } from "./queries";
 
@@ -271,30 +272,55 @@ export function ItemForm({
             <FormField
               control={form.control}
               name="itemGroup"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Item Group</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={[
-                        { value: "", label: "— None —" },
-                        ...(field.value &&
-                        !COMMON_ITEM_GROUPS.includes(
-                          field.value as (typeof COMMON_ITEM_GROUPS)[number],
-                        )
-                          ? [field.value]
-                          : []),
-                        ...COMMON_ITEM_GROUPS,
-                      ]}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      placeholder="Select a group…"
-                      searchPlaceholder="Search groups…"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                // Mutually-exclusive: normalise anything that isn't a spare part
+                // or accessory to the "Standard Item" bucket (empty value).
+                const selected =
+                  field.value === SPARE_PART_GROUP ||
+                  field.value === ACCESSORY_GROUP
+                    ? field.value
+                    : "";
+                return (
+                  <FormItem className="sm:col-span-2 lg:col-span-3">
+                    <FormLabel>Category</FormLabel>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {ITEM_CATEGORIES.map((c) => {
+                        const checked = selected === c.value;
+                        return (
+                          <label
+                            key={c.value || "standard"}
+                            className={cn(
+                              "flex cursor-pointer flex-row items-start gap-3 rounded-lg border p-3 transition-colors",
+                              checked
+                                ? "border-primary bg-primary/5"
+                                : "hover:bg-muted/40",
+                            )}
+                          >
+                            <Checkbox
+                              className="mt-0.5"
+                              checked={checked}
+                              onCheckedChange={() => field.onChange(c.value)}
+                            />
+                            <div className="space-y-0.5">
+                              <p className="text-sm leading-none font-medium">
+                                {c.label}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {c.description}
+                              </p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <FormDescription>
+                      Spare Part &amp; Accessory also appear in the Dealership ›
+                      Parts module.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
             />
             <FormField
               control={form.control}
