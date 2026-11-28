@@ -196,7 +196,14 @@ model ItemVariantAttribute {
 model Warehouse {
   id            String   @id @default(uuid()) @db.Uuid
   warehouseName String   @unique
+  // Location/stock type: Raw Material, WIP, Finished Goods, Spare Parts,
+  // Quarantine, Rejected, In-Transit, Stores.
   warehouseType String?
+  // Physical kind in the network hierarchy: Factory, Central, Regional, Dealer,
+  // Transit.
+  warehouseKind String?
+  // Set when this is a dealer warehouse (warehouseKind = Dealer).
+  dealerId      String?  @db.Uuid
   addressLine1  String?
   addressLine2  String?
   city          String?
@@ -213,6 +220,7 @@ model Warehouse {
   ledgerEntries    StockLedgerEntry[]
   batches          Batch[]
   serials          SerialNo[]
+  dealer           Dealer?                   @relation(fields: [dealerId], references: [id], onDelete: SetNull)
   bins             Bin[]
   racks            Rack[]
   storageBins      StorageBin[]
@@ -1076,6 +1084,7 @@ model Dealer {
 
   vehicles           Vehicle[]
   allocationRequests AllocationRequest[]
+  warehouses         Warehouse[]
 }
 
 // DMS · Allocation — a dealer's demand for vehicles, fulfilled by the FIFO

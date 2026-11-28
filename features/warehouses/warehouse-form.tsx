@@ -17,10 +17,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Combobox } from "@/components/ui/combobox";
+import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import {
   emptyWarehouse,
   warehouseFormSchema,
   WAREHOUSE_TYPES,
+  WAREHOUSE_KINDS,
   type WarehouseFormValues,
 } from "./schema";
 import {
@@ -75,6 +78,7 @@ export function WarehouseForm({ warehouseId }: { warehouseId?: string }) {
   const router = useRouter();
   const isEdit = !!warehouseId;
   const { data: existing, isLoading } = useWarehouse(warehouseId);
+  const { data: dealers = [] } = useDealerOptions();
   const create = useCreateWarehouse();
   const update = useUpdateWarehouse();
 
@@ -82,12 +86,15 @@ export function WarehouseForm({ warehouseId }: { warehouseId?: string }) {
     resolver: zodResolver(warehouseFormSchema),
     defaultValues: emptyWarehouse,
   });
+  const kind = form.watch("warehouseKind");
 
   useEffect(() => {
     if (isEdit && existing) {
       form.reset({
         warehouseName: existing.warehouseName,
         warehouseType: existing.warehouseType ?? "",
+        warehouseKind: existing.warehouseKind ?? "",
+        dealerId: existing.dealerId ?? "",
         addressLine1: existing.addressLine1 ?? "",
         addressLine2: existing.addressLine2 ?? "",
         city: existing.city ?? "",
@@ -142,6 +149,45 @@ export function WarehouseForm({ warehouseId }: { warehouseId?: string }) {
                 <option key={t} value={t} />
               ))}
             </datalist>
+            <TextField
+              form={form}
+              name="warehouseKind"
+              label="Kind"
+              placeholder="Central"
+              list="warehouse-kinds"
+            />
+            <datalist id="warehouse-kinds">
+              {WAREHOUSE_KINDS.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+            {kind === "Dealer" && (
+              <FormField
+                control={form.control}
+                name="dealerId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Dealer</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={[
+                          { value: "", label: "— None —" },
+                          ...dealers.map((d) => ({
+                            value: d.id,
+                            label: `${d.code} — ${d.name}`,
+                          })),
+                        ]}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="Select a dealer…"
+                        searchPlaceholder="Search dealers…"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="disabled"

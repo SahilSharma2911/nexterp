@@ -86,6 +86,17 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
 
       <Card>
         <CardHeader>
+          <CardTitle className="text-sm">Classification</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Meta label="Location Type" value={w.warehouseType ?? "—"} />
+          <Meta label="Kind" value={w.warehouseKind ?? "—"} />
+          <Meta label="Dealer" value={w.dealerName ?? "—"} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle className="text-sm">Address</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

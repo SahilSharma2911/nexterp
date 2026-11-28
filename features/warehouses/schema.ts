@@ -1,19 +1,31 @@
 import { z } from "zod";
 
+// Location / stock type (what's stored here).
 export const WAREHOUSE_TYPES = [
-  "Stores",
   "Raw Material",
   "Work In Progress",
   "Finished Goods",
-  "Transit",
-  "Returns",
+  "Spare Parts",
+  "Quarantine",
   "Rejected",
-  "Scrap",
+  "In-Transit",
+  "Stores",
+];
+
+// Physical kind in the network hierarchy.
+export const WAREHOUSE_KINDS = [
+  "Factory",
+  "Central",
+  "Regional",
+  "Dealer",
+  "Transit",
 ];
 
 export const warehouseFormSchema = z.object({
   warehouseName: z.string().trim().min(1, "Warehouse Name is required"),
   warehouseType: z.string().trim().optional(),
+  warehouseKind: z.string().trim().optional(),
+  dealerId: z.string().trim().optional(),
   addressLine1: z.string().trim().optional(),
   addressLine2: z.string().trim().optional(),
   city: z.string().trim().optional(),
@@ -31,6 +43,8 @@ export type WarehouseFormValues = z.infer<typeof warehouseFormSchema>;
 export const emptyWarehouse: WarehouseFormValues = {
   warehouseName: "",
   warehouseType: "",
+  warehouseKind: "",
+  dealerId: "",
   addressLine1: "",
   addressLine2: "",
   city: "",
@@ -47,6 +61,9 @@ export type Warehouse = {
   id: string;
   warehouseName: string;
   warehouseType: string | null;
+  warehouseKind: string | null;
+  dealerId: string | null;
+  dealerName: string | null;
   addressLine1: string | null;
   addressLine2: string | null;
   city: string | null;

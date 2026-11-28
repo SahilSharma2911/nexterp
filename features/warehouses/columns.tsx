@@ -29,6 +29,18 @@ export const columns: ColumnDef<Warehouse>[] = [
       ),
   },
   {
+    id: "kind",
+    header: "Kind",
+    cell: ({ row }) => {
+      const w = row.original;
+      if (!w.warehouseKind)
+        return <span className="text-muted-foreground">—</span>;
+      return w.warehouseKind === "Dealer" && w.dealerName
+        ? `Dealer · ${w.dealerName}`
+        : w.warehouseKind;
+    },
+  },
+  {
     id: "location",
     header: "Location",
     cell: ({ row }) => {

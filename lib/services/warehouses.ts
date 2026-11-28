@@ -36,13 +36,20 @@ export async function warehouseAnalytics(): Promise<WarehouseAnalytics> {
   };
 }
 
-type Row = Prisma.WarehouseGetPayload<object>;
+const warehouseInclude = {
+  dealer: { select: { name: true } },
+} satisfies Prisma.WarehouseInclude;
+
+type Row = Prisma.WarehouseGetPayload<{ include: typeof warehouseInclude }>;
 
 function toItem(r: Row): Warehouse {
   return {
     id: r.id,
     warehouseName: r.warehouseName,
     warehouseType: r.warehouseType,
+    warehouseKind: r.warehouseKind,
+    dealerId: r.dealerId,
+    dealerName: r.dealer?.name ?? null,
     addressLine1: r.addressLine1,
     addressLine2: r.addressLine2,
     city: r.city,
@@ -57,9 +64,13 @@ function toItem(r: Row): Warehouse {
 }
 
 function toData(v: WarehouseFormValues) {
+  const kind = v.warehouseKind?.trim() || null;
   return {
     warehouseName: v.warehouseName.trim(),
     warehouseType: v.warehouseType?.trim() || null,
+    warehouseKind: kind,
+    // Only a Dealer-kind warehouse keeps a dealer link.
+    dealerId: kind === "Dealer" ? v.dealerId?.trim() || null : null,
     addressLine1: v.addressLine1?.trim() || null,
     addressLine2: v.addressLine2?.trim() || null,
     city: v.city?.trim() || null,
@@ -92,6 +103,7 @@ export async function listWarehouses(
       orderBy,
       skip: (p.page - 1) * p.limit,
       take: p.limit,
+      include: warehouseInclude,
     }),
     prisma.warehouse.count({ where }),
   ]);
@@ -109,7 +121,10 @@ export async function warehouseOptions() {
 }
 
 export async function getWarehouseById(id: string): Promise<Warehouse | null> {
-  const r = await prisma.warehouse.findUnique({ where: { id } });
+  const r = await prisma.warehouse.findUnique({
+    where: { id },
+    include: warehouseInclude,
+  });
   return r ? toItem(r) : null;
 }
 
@@ -121,7 +136,10 @@ export async function createWarehouse(
     where: { warehouseName: name },
   });
   if (dupe) throw new Error(`Warehouse "${name}" already exists`);
-  const r = await prisma.warehouse.create({ data: toData(values) });
+  const r = await prisma.warehouse.create({
+    data: toData(values),
+    include: warehouseInclude,
+  });
   return toItem(r);
 }
 
@@ -141,6 +159,7 @@ export async function updateWarehouse(
   const r = await prisma.warehouse.update({
     where: { id },
     data: toData(values),
+    include: warehouseInclude,
   });
   return toItem(r);
 }
