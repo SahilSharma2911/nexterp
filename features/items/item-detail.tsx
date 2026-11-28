@@ -25,6 +25,7 @@ import { fmtMoney } from "@/lib/format";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
 import { STANDARD_ITEM_LABEL } from "./item-groups";
+import { hsnLabel } from "./hsn-codes";
 import { useDeleteItem, useGenerateVariants, useItem } from "./queries";
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
@@ -106,7 +107,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
           <Meta label="Unit of Measure" value={it.stockUom} />
           <Meta label="Category" value={it.itemGroup ?? STANDARD_ITEM_LABEL} />
           <Meta label="Brand" value={it.brand ?? "—"} />
-          <Meta label="Tax / HSN Code" value={it.taxCode ?? "—"} />
+          <Meta label="HSN / Tax Code" value={hsnLabel(it.taxCode) || "—"} />
           <Meta label="Storage Bin" value={it.storageLocation ?? "—"} />
           <Meta label="Valuation Rate (cost)" value={fmtMoney(it.valuationRate)} />
           <Meta label="Standard Selling Rate" value={fmtMoney(it.salesRate)} />

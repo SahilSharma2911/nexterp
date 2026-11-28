@@ -26,6 +26,7 @@ import { emptyItem, itemFormSchema, type ItemFormValues } from "./schema";
 import { cn } from "@/lib/utils";
 import { COMMON_UOMS } from "./uom";
 import { ITEM_CATEGORIES, SPARE_PART_GROUP, ACCESSORY_GROUP } from "./item-groups";
+import { HSN_CODES } from "./hsn-codes";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useCreateItem, useItem, useUpdateItem } from "./queries";
 
@@ -338,15 +339,38 @@ export function ItemForm({
             <FormField
               control={form.control}
               name="taxCode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Tax / HSN Code</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Optional" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                const current = field.value ?? "";
+                const inList = HSN_CODES.some((h) => h.code === current);
+                return (
+                  <FormItem>
+                    <FormLabel>HSN / Tax Code</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={[
+                          { value: "", label: "— None —" },
+                          // keep any existing custom code selectable
+                          ...(current && !inList
+                            ? [{ value: current, label: current }]
+                            : []),
+                          ...HSN_CODES.map((h) => ({
+                            value: h.code,
+                            label: `${h.code} — ${h.description}`,
+                          })),
+                        ]}
+                        value={current}
+                        onChange={field.onChange}
+                        placeholder="Select an HSN code…"
+                        searchPlaceholder="Search code or description…"
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      EV codes are listed first.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
             />
             <FormField
               control={form.control}
