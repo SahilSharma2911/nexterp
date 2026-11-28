@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Boxes, Pencil, Printer, ScanLine, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { useCanWrite } from "@/components/session-context";
 import { fmtMoney } from "@/lib/format";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
+import { ItemArt } from "@/components/item-art";
 import { STANDARD_ITEM_LABEL } from "./item-groups";
 import { hsnLabel } from "./hsn-codes";
 import { useDeleteItem, useGenerateVariants, useItem } from "./queries";
@@ -101,6 +103,43 @@ export function ItemDetail({ itemId }: { itemId: string }) {
           </div>
         }
       />
+
+      <Card>
+        <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+          <div className="relative flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted sm:size-44">
+            {it.imageUrl ? (
+              <Image
+                src={it.imageUrl}
+                alt={it.itemName}
+                fill
+                sizes="176px"
+                className="object-cover"
+                unoptimized
+              />
+            ) : (
+              <ItemArt
+                name={it.itemName}
+                group={it.itemGroup}
+                className="p-8"
+              />
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="font-mono text-xs text-muted-foreground">
+              {it.itemCode}
+            </p>
+            <p className="text-lg font-semibold">{it.itemName}</p>
+            {it.brand && (
+              <p className="text-sm text-muted-foreground">{it.brand}</p>
+            )}
+            {it.description && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {it.description}
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
