@@ -3,9 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Factory, Pencil, Printer, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  CopyPlus,
+  Factory,
+  Pencil,
+  Printer,
+  Send,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -27,7 +37,18 @@ import {
   useCancelBom,
   useDeleteBom,
   useSubmitBom,
+  useApproveBom,
+  useRejectBom,
+  useReviseBom,
 } from "./queries";
+import { BOM_APPROVAL_LABELS, type BomApprovalStatus } from "./schema";
+
+const APPROVAL_STYLE: Record<BomApprovalStatus, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  APPROVED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+};
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -43,9 +64,15 @@ export function BomDetail({ bomId }: { bomId: string }) {
   const router = useRouter();
   const { data: b, isLoading } = useBom(bomId);
   const submit = useSubmitBom();
+  const approve = useApproveBom();
+  const reject = useRejectBom();
+  const revise = useReviseBom();
   const cancel = useCancelBom();
   const del = useDeleteBom();
-  const [confirm, setConfirm] = useState<null | "cancel" | "delete">(null);
+  const [confirm, setConfirm] = useState<null | "cancel" | "delete" | "reject">(
+    null,
+  );
+  const [reason, setReason] = useState("");
 
   if (isLoading || !b) {
     return (
@@ -57,25 +84,37 @@ export function BomDetail({ bomId }: { bomId: string }) {
     );
   }
 
-  const isDraft = b.status === "DRAFT";
-  const isSubmitted = b.status === "SUBMITTED";
+  const ap = b.approvalStatus;
+  const isDraftLike = ap === "DRAFT" || ap === "REJECTED";
+  const isPending = ap === "PENDING";
+  const isApproved = ap === "APPROVED";
+  const isCancelled = b.status === "CANCELLED";
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={b.name}
+        title={`${b.name}  ·  v${b.version}`}
         subtitle={`${b.itemCode} — ${b.itemName}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {b.isDefault && <Badge variant="outline">Default</Badge>}
-            <DocStatusBadge status={b.status} />
+            {isCancelled ? (
+              <DocStatusBadge status={b.status} />
+            ) : (
+              <span
+                className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${APPROVAL_STYLE[ap]}`}
+              >
+                {BOM_APPROVAL_LABELS[ap]}
+              </span>
+            )}
             <Button asChild variant="outline">
               <Link href={`/manufacturing/bom/${b.id}/print`}>
                 <Printer className="size-4" />
                 Download PDF
               </Link>
             </Button>
-            {canWrite && isDraft && (
+
+            {canWrite && !isCancelled && isDraftLike && (
               <>
                 <Button asChild variant="outline">
                   <Link href={`/manufacturing/bom/${b.id}/edit`}>
@@ -91,30 +130,74 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <Trash2 className="size-4" />
                   Delete
                 </Button>
-                <Button
-                  disabled={submit.isPending}
-                  onClick={() => submit.mutate(b.id)}
-                >
-                  {submit.isPending ? "Submitting…" : "Submit"}
+                <Button disabled={submit.isPending} onClick={() => submit.mutate(b.id)}>
+                  <Send className="size-4" />
+                  {submit.isPending ? "Submitting…" : "Submit for approval"}
                 </Button>
               </>
             )}
-            {isSubmitted && b.isActive && canWrite && (
-              <Button asChild>
-                <Link href={`/manufacturing/work-order/new?bom=${b.id}`}>
-                  <Factory className="size-4" />
-                  Create Work Order
-                </Link>
-              </Button>
+
+            {canWrite && isPending && (
+              <>
+                <Button
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    setReason("");
+                    setConfirm("reject");
+                  }}
+                >
+                  <XCircle className="size-4" />
+                  Reject
+                </Button>
+                <Button disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>
+                  <CheckCircle2 className="size-4" />
+                  {approve.isPending ? "Approving…" : "Approve & release"}
+                </Button>
+              </>
             )}
-            {canWrite && isSubmitted && (
-              <Button variant="destructive" onClick={() => setConfirm("cancel")}>
-                Cancel BOM
-              </Button>
+
+            {isApproved && (
+              <>
+                {b.isActive && canWrite && (
+                  <Button asChild>
+                    <Link href={`/manufacturing/work-order/new?bom=${b.id}`}>
+                      <Factory className="size-4" />
+                      Create Work Order
+                    </Link>
+                  </Button>
+                )}
+                {canWrite && (
+                  <Button
+                    variant="outline"
+                    disabled={revise.isPending}
+                    onClick={() =>
+                      revise.mutate(b.id, {
+                        onSuccess: (r) =>
+                          router.push(`/manufacturing/bom/${r.id}`),
+                      })
+                    }
+                  >
+                    <CopyPlus className="size-4" />
+                    Revise
+                  </Button>
+                )}
+                {canWrite && (
+                  <Button variant="destructive" onClick={() => setConfirm("cancel")}>
+                    Cancel BOM
+                  </Button>
+                )}
+              </>
             )}
           </div>
         }
       />
+
+      {ap === "REJECTED" && b.rejectedReason && (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <span className="font-medium">Rejected:</span> {b.rejectedReason}
+        </div>
+      )}
 
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -127,8 +210,19 @@ export function BomDetail({ bomId }: { bomId: string }) {
             }
           />
           <Meta label="Quantity" value={`${fmtQty(b.quantity)} ${b.uom}`} />
+          <Meta label="Version" value={`v${b.version}`} />
           <Meta label="Total Cost" value={fmtMoney(b.totalCost)} />
           <Meta label="Active" value={b.isActive ? "Yes" : "No"} />
+          {b.approvedBy && (
+            <Meta
+              label="Approved by"
+              value={`${b.approvedBy}${
+                b.approvedAt
+                  ? ` · ${new Date(b.approvedAt).toLocaleDateString()}`
+                  : ""
+              }`}
+            />
+          )}
           {b.remarks && (
             <div className="sm:col-span-2 lg:col-span-4">
               <Meta label="Remarks" value={b.remarks} />
@@ -233,18 +327,32 @@ export function BomDetail({ bomId }: { bomId: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm === "delete" ? `Delete ${b.name}?` : `Cancel ${b.name}?`}
+              {confirm === "delete"
+                ? `Delete ${b.name}?`
+                : confirm === "reject"
+                  ? `Reject ${b.name}?`
+                  : `Cancel ${b.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "delete"
                 ? "This permanently deletes the draft BOM."
-                : "This deactivates the BOM. Open work orders must be closed first."}
+                : confirm === "reject"
+                  ? "Sends the BOM back to draft for the engineer to fix."
+                  : "This deactivates the BOM. Open work orders must be closed first."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {confirm === "reject" && (
+            <Textarea
+              rows={3}
+              placeholder="Reason for rejection (optional)…"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
             <AlertDialogAction
-              disabled={del.isPending || cancel.isPending}
+              disabled={del.isPending || cancel.isPending || reject.isPending}
               onClick={(ev) => {
                 ev.preventDefault();
                 if (confirm === "delete") {
@@ -254,12 +362,21 @@ export function BomDetail({ bomId }: { bomId: string }) {
                       router.push("/manufacturing/bom");
                     },
                   });
+                } else if (confirm === "reject") {
+                  reject.mutate(
+                    { id: b.id, reason },
+                    { onSuccess: () => setConfirm(null) },
+                  );
                 } else {
                   cancel.mutate(b.id, { onSuccess: () => setConfirm(null) });
                 }
               }}
             >
-              {confirm === "delete" ? "Delete" : "Cancel BOM"}
+              {confirm === "delete"
+                ? "Delete"
+                : confirm === "reject"
+                  ? "Reject"
+                  : "Cancel BOM"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

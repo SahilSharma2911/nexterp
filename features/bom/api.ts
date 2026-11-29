@@ -46,6 +46,21 @@ export async function submitBom(id: string) {
   await api.post(`/boms/${id}/submit`);
 }
 
+export async function approveBom(id: string) {
+  await api.post(`/boms/${id}/approve`);
+}
+
+export async function rejectBom(id: string, reason: string) {
+  await api.post(`/boms/${id}/reject`, { reason });
+}
+
+export async function reviseBom(id: string) {
+  const { data } = await api.post<{ id: string; name: string }>(
+    `/boms/${id}/revise`,
+  );
+  return data;
+}
+
 export async function cancelBom(id: string) {
   await api.post(`/boms/${id}/cancel`);
 }

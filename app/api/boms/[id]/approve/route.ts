@@ -1,0 +1,20 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { errorResponse } from "@/lib/api-server";
+import { getSession } from "@/lib/auth";
+import { approveBom } from "@/lib/services/bom";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    const session = await getSession();
+    await approveBom(id, session?.email ?? undefined);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

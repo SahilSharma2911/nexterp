@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
-import { submitBom } from "@/lib/services/bom";
+import { submitBomForApproval } from "@/lib/services/bom";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    await submitBom(id);
+    await submitBomForApproval(id);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

@@ -38,13 +38,29 @@ export const emptyBom: BomFormValues = {
 
 // ---- read models ----
 
+export const BOM_APPROVAL_STATUSES = [
+  "DRAFT",
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+] as const;
+export type BomApprovalStatus = (typeof BOM_APPROVAL_STATUSES)[number];
+export const BOM_APPROVAL_LABELS: Record<BomApprovalStatus, string> = {
+  DRAFT: "Draft",
+  PENDING: "Pending approval",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
 export type BomListItem = {
   id: string;
   name: string;
   itemCode: string;
   itemName: string;
   quantity: number;
+  version: number;
   status: string;
+  approvalStatus: BomApprovalStatus;
   isDefault: boolean;
   isActive: boolean;
   componentCount: number;
@@ -80,7 +96,12 @@ export type BomDetail = {
   itemName: string;
   quantity: number;
   uom: string;
+  version: number;
   status: string;
+  approvalStatus: BomApprovalStatus;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectedReason: string | null;
   isDefault: boolean;
   isActive: boolean;
   totalCost: number;

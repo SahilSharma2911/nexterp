@@ -432,20 +432,34 @@ enum WorkOrderStatus {
 }
 
 // ERPNext: Bom — a submittable recipe for a finished item.
+// BOM review workflow (separate from `status`, which tracks released/cancelled):
+// DRAFT → PENDING (submitted for review) → APPROVED (released) / REJECTED.
+enum BomApprovalStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model Bom {
-  id          String    @id @default(uuid()) @db.Uuid
-  name        String    @unique
-  itemId      String    @db.Uuid
-  quantity    Float     @default(1)
-  uom         String    @default("Nos")
-  isActive    Boolean   @default(true)
-  isDefault   Boolean   @default(false)
-  status      DocStatus @default(DRAFT)
-  totalCost   Decimal   @default(0) @db.Decimal(18, 2)
-  remarks     String?
-  submittedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id             String            @id @default(uuid()) @db.Uuid
+  name           String            @unique
+  itemId         String            @db.Uuid
+  quantity       Float             @default(1)
+  uom            String            @default("Nos")
+  version        Int               @default(1) // revision number per finished item
+  isActive       Boolean           @default(true)
+  isDefault      Boolean           @default(false)
+  status         DocStatus         @default(DRAFT) // DRAFT=editable, SUBMITTED=released, CANCELLED
+  approvalStatus BomApprovalStatus @default(DRAFT)
+  approvedBy     String? // email of the approver
+  approvedAt     DateTime?
+  rejectedReason String?
+  totalCost      Decimal           @default(0) @db.Decimal(18, 2)
+  remarks        String?
+  submittedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   item           Item               @relation("BomFinished", fields: [itemId], references: [id])
   items          BomItem[]
@@ -454,6 +468,7 @@ model Bom {
 
   @@index([itemId])
   @@index([status])
+  @@index([approvalStatus])
 }
 
 model BomItem {

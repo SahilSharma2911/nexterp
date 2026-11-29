@@ -5,20 +5,37 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
+import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
-import type { BomListItem } from "./schema";
+import {
+  BOM_APPROVAL_LABELS,
+  type BomApprovalStatus,
+  type BomListItem,
+} from "./schema";
+
+const APPROVAL_STYLE: Record<BomApprovalStatus, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  APPROVED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+};
 
 export const columns: ColumnDef<BomListItem>[] = [
   {
     accessorKey: "name",
     header: sortableHeader<BomListItem>("name", "BOM"),
     cell: ({ row }) => (
-      <Link
-        href={`/manufacturing/bom/${row.original.id}`}
-        className="font-mono text-xs font-medium text-primary hover:underline"
-      >
-        {row.original.name}
-      </Link>
+      <span>
+        <Link
+          href={`/manufacturing/bom/${row.original.id}`}
+          className="font-mono text-xs font-medium text-primary hover:underline"
+        >
+          {row.original.name}
+        </Link>
+        <span className="ml-2 text-xs text-muted-foreground">
+          v{row.original.version}
+        </span>
+      </span>
     ),
   },
   {
@@ -65,6 +82,18 @@ export const columns: ColumnDef<BomListItem>[] = [
   {
     accessorKey: "status",
     header: "Status",
-    cell: ({ row }) => <DocStatusBadge status={row.original.status} />,
+    cell: ({ row }) =>
+      row.original.status === "CANCELLED" ? (
+        <DocStatusBadge status={row.original.status} />
+      ) : (
+        <span
+          className={cn(
+            "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+            APPROVAL_STYLE[row.original.approvalStatus],
+          )}
+        >
+          {BOM_APPROVAL_LABELS[row.original.approvalStatus]}
+        </span>
+      ),
   },
 ];

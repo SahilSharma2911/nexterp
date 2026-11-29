@@ -88,7 +88,46 @@ export function useSubmitBom() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: bomKeys.all });
       qc.invalidateQueries({ queryKey: bomKeys.detail(id) });
-      toast.success("BOM submitted — exploded to raw materials");
+      toast.success("Submitted for approval");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useApproveBom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => bomApi.approveBom(id),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: bomKeys.all });
+      qc.invalidateQueries({ queryKey: bomKeys.detail(id) });
+      toast.success("BOM approved & released");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRejectBom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      bomApi.rejectBom(id, reason),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: bomKeys.all });
+      qc.invalidateQueries({ queryKey: bomKeys.detail(id) });
+      toast.success("BOM rejected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useReviseBom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => bomApi.reviseBom(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: bomKeys.all });
+      toast.success("New draft version created");
     },
     onError: (e: Error) => toast.error(e.message),
   });

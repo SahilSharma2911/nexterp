@@ -116,7 +116,9 @@ export async function listBoms(
       itemCode: b.item.itemCode,
       itemName: b.item.itemName,
       quantity: b.quantity,
+      version: b.version,
       status: b.status,
+      approvalStatus: b.approvalStatus,
       isDefault: b.isDefault,
       isActive: b.isActive,
       componentCount: b._count.items,
@@ -148,7 +150,12 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     itemName: b.item.itemName,
     quantity: b.quantity,
     uom: b.uom,
+    version: b.version,
     status: b.status,
+    approvalStatus: b.approvalStatus,
+    approvedBy: b.approvedBy,
+    approvedAt: b.approvedAt ? b.approvedAt.toISOString() : null,
+    rejectedReason: b.rejectedReason,
     isDefault: b.isDefault,
     isActive: b.isActive,
     totalCost: Number(b.totalCost),
@@ -204,6 +211,7 @@ export async function createBom(input: BomFormValues) {
       itemId: input.itemId,
       quantity: Number(input.quantity),
       uom: item.stockUom,
+      version: count + 1,
       remarks: input.remarks?.trim() || null,
       status: "DRAFT",
       items: { create: rows },
@@ -241,13 +249,31 @@ export async function deleteBom(id: string) {
   await prisma.bom.delete({ where: { id } });
 }
 
-export async function submitBom(id: string) {
+// Draft/Rejected → submit for review (Pending). Stays editable-as-draft until a
+// reviewer acts; a BOM Engineer does this.
+export async function submitBomForApproval(id: string) {
+  const bom = await prisma.bom.findUnique({ where: { id }, include: { items: true } });
+  if (!bom) throw new Error("BOM not found");
+  if (bom.approvalStatus === "PENDING")
+    throw new Error("Already pending approval");
+  if (bom.approvalStatus === "APPROVED")
+    throw new Error("This BOM is already approved — revise it to change it");
+  if (bom.items.length === 0)
+    throw new Error("Add at least one component before submitting");
+  await prisma.bom.update({
+    where: { id },
+    data: { approvalStatus: "PENDING", rejectedReason: null },
+  });
+}
+
+// Reviewer approves & releases: explode, cost, activate as the default version,
+// and supersede older active versions of the same finished item.
+export async function approveBom(id: string, approver?: string) {
   await prisma.$transaction(async (tx) => {
     const bom = await tx.bom.findUnique({ where: { id }, include: { items: true } });
     if (!bom) throw new Error("BOM not found");
-    if (bom.status !== "DRAFT") throw new Error("Only draft BOMs can be submitted");
-    if (bom.items.length === 0)
-      throw new Error("Add at least one component before submitting");
+    if (bom.approvalStatus !== "PENDING")
+      throw new Error("Only BOMs pending approval can be approved");
 
     const acc = new Map<string, { qty: number; rate: number }>();
     await explode(
@@ -258,7 +284,6 @@ export async function submitBom(id: string) {
       new Set([bom.id]),
       0,
     );
-
     let total = 0;
     const explosionRows = Array.from(acc.entries()).map(([itemId, v]) => {
       const amount = round2(v.qty * v.rate);
@@ -266,23 +291,78 @@ export async function submitBom(id: string) {
       return { bomId: bom.id, itemId, qty: v.qty, rate: v.rate, amount };
     });
 
-    const activeExists = await tx.bom.findFirst({
-      where: { itemId: bom.itemId, status: "SUBMITTED", isActive: true },
+    // This becomes the active default; older active versions step down.
+    await tx.bom.updateMany({
+      where: { itemId: bom.itemId, id: { not: bom.id }, isActive: true },
+      data: { isDefault: false, isActive: false },
     });
-
     await tx.bomExplosionItem.deleteMany({ where: { bomId: bom.id } });
     if (explosionRows.length)
       await tx.bomExplosionItem.createMany({ data: explosionRows });
     await tx.bom.update({
       where: { id: bom.id },
       data: {
+        approvalStatus: "APPROVED",
         status: "SUBMITTED",
+        approvedBy: approver ?? null,
+        approvedAt: new Date(),
         submittedAt: new Date(),
         totalCost: round2(total),
-        isDefault: !activeExists,
+        isActive: true,
+        isDefault: true,
+        rejectedReason: null,
       },
     });
   });
+}
+
+export async function rejectBom(id: string, reason?: string) {
+  const bom = await prisma.bom.findUnique({ where: { id } });
+  if (!bom) throw new Error("BOM not found");
+  if (bom.approvalStatus !== "PENDING")
+    throw new Error("Only BOMs pending approval can be rejected");
+  await prisma.bom.update({
+    where: { id },
+    data: {
+      approvalStatus: "REJECTED",
+      status: "DRAFT",
+      rejectedReason: reason?.trim() || null,
+    },
+  });
+}
+
+// Clone a BOM as a new DRAFT version (version+1) of the same finished item.
+export async function reviseBom(id: string): Promise<{ id: string; name: string }> {
+  const src = await prisma.bom.findUnique({
+    where: { id },
+    include: { items: true, item: { select: { itemCode: true } } },
+  });
+  if (!src) throw new Error("BOM not found");
+  const count = await prisma.bom.count({ where: { itemId: src.itemId } });
+  const version = count + 1;
+  const name = `BOM-${src.item.itemCode}-${String(version).padStart(3, "0")}`;
+  const bom = await prisma.bom.create({
+    data: {
+      name,
+      itemId: src.itemId,
+      quantity: src.quantity,
+      uom: src.uom,
+      version,
+      status: "DRAFT",
+      approvalStatus: "DRAFT",
+      remarks: src.remarks,
+      items: {
+        create: src.items.map((i) => ({
+          itemId: i.itemId,
+          qty: i.qty,
+          uom: i.uom,
+          rate: i.rate,
+          amount: i.amount,
+        })),
+      },
+    },
+  });
+  return { id: bom.id, name };
 }
 
 // Bulk-create BOMs from flat CSV rows. Rows are grouped by finished item code;
