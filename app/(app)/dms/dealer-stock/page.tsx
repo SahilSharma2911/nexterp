@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { ArrowLeftRight } from "lucide-react";
 import {
   getDealerStock,
   getDealerStockSummary,
 } from "@/lib/services/dealer-stock";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { DealerStockLinesTable } from "./columns";
@@ -25,12 +27,20 @@ export default async function DealerStockPage() {
         title="Dealer Stock"
         subtitle="Inventory held across dealer warehouses"
         actions={
-          <span className="text-sm text-muted-foreground">
-            Total:{" "}
-            <span className="font-semibold text-foreground">
-              {fmtMoney(totalValue)}
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">
+              Total:{" "}
+              <span className="font-semibold text-foreground">
+                {fmtMoney(totalValue)}
+              </span>
             </span>
-          </span>
+            <Button asChild>
+              <Link href="/dms/dealer-stock/allocate">
+                <ArrowLeftRight className="size-4" />
+                Allocate / Return
+              </Link>
+            </Button>
+          </div>
         }
       />
       <div className="space-y-6">

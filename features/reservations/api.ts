@@ -16,6 +16,15 @@ export async function createReservation(values: ReservationFormValues) {
   return data;
 }
 
+export async function fetchAvailability(itemId: string, warehouseId: string) {
+  const { data } = await api.get<{
+    onHand: number;
+    reserved: number;
+    available: number;
+  }>("/reservations/available", { params: { itemId, warehouseId } });
+  return data;
+}
+
 export async function releaseReservation(id: string) {
   const { data } = await api.post<Reservation>(`/reservations/${id}/release`);
   return data;

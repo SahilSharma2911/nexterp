@@ -1,0 +1,315 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useFieldArray, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Combobox } from "@/components/ui/combobox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useItemOptions } from "@/features/items/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
+import {
+  createStockEntry,
+  submitStockEntry,
+} from "@/features/stock-entry/api";
+
+const schema = z
+  .object({
+    direction: z.enum(["allocate", "return"]),
+    dealerWarehouseId: z.string().min(1, "Select the dealer warehouse"),
+    counterpartyWarehouseId: z
+      .string()
+      .min(1, "Select the source / destination warehouse"),
+    remarks: z.string().optional(),
+    items: z
+      .array(
+        z.object({
+          itemId: z.string().min(1, "Select an item"),
+          qty: z.number().positive("Qty must be > 0"),
+        }),
+      )
+      .min(1, "Add at least one item"),
+  })
+  .refine((v) => v.dealerWarehouseId !== v.counterpartyWarehouseId, {
+    message: "Pick two different warehouses",
+    path: ["counterpartyWarehouseId"],
+  });
+
+type Values = z.infer<typeof schema>;
+
+export function DealerAllocationForm() {
+  const router = useRouter();
+  const { data: items = [] } = useItemOptions();
+  const { data: warehouses = [] } = useWarehouseOptions();
+  const [done, setDone] = useState<string | null>(null);
+
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      direction: "allocate",
+      dealerWarehouseId: "",
+      counterpartyWarehouseId: "",
+      remarks: "",
+      items: [{ itemId: "", qty: 1 }],
+    },
+  });
+  const lines = useFieldArray({ control: form.control, name: "items" });
+  const direction = form.watch("direction");
+
+  const run = useMutation({
+    mutationFn: async (v: Values) => {
+      // Allocate: source -> dealer. Return: dealer -> destination.
+      const from =
+        v.direction === "allocate"
+          ? v.counterpartyWarehouseId
+          : v.dealerWarehouseId;
+      const to =
+        v.direction === "allocate"
+          ? v.dealerWarehouseId
+          : v.counterpartyWarehouseId;
+      const entry = await createStockEntry({
+        purpose: "MATERIAL_TRANSFER",
+        fromWarehouseId: from,
+        toWarehouseId: to,
+        remarks:
+          v.remarks?.trim() ||
+          (v.direction === "allocate"
+            ? "Dealer allocation"
+            : "Dealer return"),
+        items: v.items.map((i) => ({
+          itemId: i.itemId,
+          qty: i.qty,
+          basicRate: 0,
+          isFinishedItem: false,
+          note: "",
+        })),
+      });
+      await submitStockEntry(entry.id);
+      return entry;
+    },
+    onSuccess: (entry) => {
+      toast.success(
+        direction === "allocate" ? "Allocated to dealer" : "Returned from dealer",
+      );
+      setDone(entry.name);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  function onSubmit(v: Values) {
+    run.mutate(v);
+  }
+
+  const whOpts = warehouses.map((w) => ({ value: w.id, label: w.warehouseName }));
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Movement</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <FormField
+              control={form.control}
+              name="direction"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Direction</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="allocate">Allocate to dealer</SelectItem>
+                      <SelectItem value="return">Return from dealer</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="counterpartyWarehouseId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    {direction === "allocate" ? "From (source)" : "To (destination)"}
+                  </FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={whOpts}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Central / regional warehouse…"
+                      searchPlaceholder="Search warehouses…"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="dealerWarehouseId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Dealer warehouse</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={whOpts}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Dealer warehouse…"
+                      searchPlaceholder="Search warehouses…"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    A warehouse of kind “Dealer”.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-sm">Items</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => lines.append({ itemId: "", qty: 1 })}
+            >
+              <Plus className="size-4" />
+              Add item
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {lines.fields.map((row, i) => (
+              <div key={row.id} className="flex items-start gap-2">
+                <FormField
+                  control={form.control}
+                  name={`items.${i}.itemId`}
+                  render={({ field }) => (
+                    <FormItem className="flex-1">
+                      <FormControl>
+                        <Combobox
+                          options={items.map((it) => ({
+                            value: it.id,
+                            label: `${it.itemCode} — ${it.itemName}`,
+                          }))}
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="Select an item…"
+                          searchPlaceholder="Search items…"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name={`items.${i}.qty`}
+                  render={({ field }) => (
+                    <FormItem className="w-28">
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="any"
+                          min="0"
+                          value={field.value}
+                          onChange={(e) =>
+                            field.onChange(
+                              e.target.value === "" ? 0 : Number(e.target.value),
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-9"
+                  onClick={() => lines.remove(i)}
+                  disabled={lines.fields.length === 1}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <FormField
+              control={form.control}
+              name="remarks"
+              render={({ field }) => (
+                <FormItem className="pt-2">
+                  <FormLabel>Remarks</FormLabel>
+                  <FormControl>
+                    <Textarea rows={2} placeholder="Optional…" {...field} />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        {done && (
+          <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-500/10 dark:text-green-300">
+            Stock Entry <span className="font-medium">{done}</span> posted. Stock
+            has moved — see it on the Dealer Stock page.
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push("/dms/dealer-stock")}
+          >
+            Done
+          </Button>
+          <Button type="submit" disabled={run.isPending}>
+            {run.isPending
+              ? "Posting…"
+              : direction === "allocate"
+                ? "Allocate"
+                : "Return"}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

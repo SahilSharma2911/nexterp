@@ -23,6 +23,15 @@ export const reservationKeys = {
     [...reservationKeys.all, "list", params] as const,
 };
 
+export function useReservationAvailability(itemId: string, warehouseId: string) {
+  return useQuery({
+    queryKey: [...reservationKeys.all, "available", itemId, warehouseId] as const,
+    queryFn: () => reservationsApi.fetchAvailability(itemId, warehouseId),
+    enabled: !!itemId && !!warehouseId,
+    staleTime: 10_000,
+  });
+}
+
 export function useReservations(params: ReservationsQuery) {
   return useQuery({
     queryKey: reservationKeys.list(params),

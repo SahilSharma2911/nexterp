@@ -32,7 +32,7 @@ import {
   RESERVATION_REFERENCE_TYPES,
   type ReservationFormValues,
 } from "./schema";
-import { useCreateReservation } from "./queries";
+import { useCreateReservation, useReservationAvailability } from "./queries";
 
 export function ReservationForm() {
   const router = useRouter();
@@ -44,6 +44,10 @@ export function ReservationForm() {
     resolver: zodResolver(reservationFormSchema),
     defaultValues: emptyReservation,
   });
+
+  const selItem = form.watch("itemId");
+  const selWh = form.watch("warehouseId");
+  const { data: avail } = useReservationAvailability(selItem, selWh);
 
   function onSubmit(values: ReservationFormValues) {
     create.mutate(values, {
@@ -126,7 +130,9 @@ export function ReservationForm() {
                     />
                   </FormControl>
                   <FormDescription>
-                    Can&apos;t exceed available (on-hand − reserved).
+                    {avail
+                      ? `Available ${avail.available} (on-hand ${avail.onHand}, reserved ${avail.reserved}).`
+                      : "Can't exceed available (on-hand − reserved)."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
