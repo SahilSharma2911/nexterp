@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   BookOpenCheck,
+  BookmarkCheck,
   Boxes,
   Calculator,
   ChevronDown,
@@ -132,6 +133,7 @@ const NAV: NavGroup[] = [
     heading: "Stock · Operations",
     items: [
       { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
+      { href: "/stock/reservations", label: "Reservations", icon: BookmarkCheck },
     ],
   },
   {

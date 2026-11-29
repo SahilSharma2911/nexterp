@@ -1,0 +1,168 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import type {
+  Reservation,
+  ReservationFormValues,
+} from "@/features/reservations/schema";
+
+// Stock reservation engine. A reservation is a soft hold on AVAILABLE stock
+// (on-hand − already-reserved) for an item in a warehouse. It increments
+// Bin.reservedQty so Available = actualQty − reservedQty, without moving any
+// physical stock. Releasing / fulfilling frees the hold.
+
+const SORTABLE = ["qty", "status", "createdAt"] as const;
+
+const include = {
+  item: { select: { itemCode: true, itemName: true } },
+  warehouse: { select: { warehouseName: true } },
+} satisfies Prisma.StockReservationInclude;
+
+type Row = Prisma.StockReservationGetPayload<{ include: typeof include }>;
+
+function toItem(r: Row): Reservation {
+  return {
+    id: r.id,
+    itemId: r.itemId,
+    itemCode: r.item.itemCode,
+    itemName: r.item.itemName,
+    warehouseId: r.warehouseId,
+    warehouseName: r.warehouse.warehouseName,
+    qty: r.qty,
+    status: r.status,
+    referenceType: r.referenceType,
+    referenceNo: r.referenceNo,
+    remarks: r.remarks,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+export async function availableQty(itemId: string, warehouseId: string) {
+  const bin = await prisma.bin.findUnique({
+    where: { itemId_warehouseId: { itemId, warehouseId } },
+  });
+  const onHand = bin?.actualQty ?? 0;
+  const reserved = bin?.reservedQty ?? 0;
+  return { onHand, reserved, available: onHand - reserved };
+}
+
+export async function listReservations(
+  p: ListParams,
+  filters: { status?: string; itemId?: string; warehouseId?: string } = {},
+): Promise<ListResponse<Reservation>> {
+  const and: Prisma.StockReservationWhereInput[] = [];
+  if (p.search)
+    and.push({
+      OR: [
+        { item: { itemCode: { contains: p.search, mode: "insensitive" } } },
+        { item: { itemName: { contains: p.search, mode: "insensitive" } } },
+        { referenceNo: { contains: p.search, mode: "insensitive" } },
+      ],
+    });
+  if (filters.status) and.push({ status: filters.status as never });
+  if (filters.itemId) and.push({ itemId: filters.itemId });
+  if (filters.warehouseId) and.push({ warehouseId: filters.warehouseId });
+  const where: Prisma.StockReservationWhereInput = and.length ? { AND: and } : {};
+  const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
+
+  const [rows, total] = await Promise.all([
+    prisma.stockReservation.findMany({
+      where,
+      include,
+      orderBy,
+      skip: (p.page - 1) * p.limit,
+      take: p.limit,
+    }),
+    prisma.stockReservation.count({ where }),
+  ]);
+  return { rows: rows.map(toItem), total, page: p.page, limit: p.limit };
+}
+
+export async function getReservationById(
+  id: string,
+): Promise<Reservation | null> {
+  const r = await prisma.stockReservation.findUnique({ where: { id }, include });
+  return r ? toItem(r) : null;
+}
+
+export async function createReservation(
+  values: ReservationFormValues,
+): Promise<Reservation> {
+  const qty = Number(values.qty);
+  if (!(qty > 0)) throw new Error("Quantity must be positive");
+
+  const r = await prisma.$transaction(async (tx) => {
+    const bin = await tx.bin.findUnique({
+      where: {
+        itemId_warehouseId: {
+          itemId: values.itemId,
+          warehouseId: values.warehouseId,
+        },
+      },
+    });
+    const onHand = bin?.actualQty ?? 0;
+    const reserved = bin?.reservedQty ?? 0;
+    const available = onHand - reserved;
+    if (qty > available)
+      throw new Error(
+        `Only ${available} available to reserve (on-hand ${onHand}, already reserved ${reserved}).`,
+      );
+
+    await tx.bin.update({
+      where: {
+        itemId_warehouseId: {
+          itemId: values.itemId,
+          warehouseId: values.warehouseId,
+        },
+      },
+      data: { reservedQty: { increment: qty } },
+    });
+
+    return tx.stockReservation.create({
+      data: {
+        itemId: values.itemId,
+        warehouseId: values.warehouseId,
+        qty,
+        referenceType: values.referenceType?.trim() || null,
+        referenceNo: values.referenceNo?.trim() || null,
+        remarks: values.remarks?.trim() || null,
+      },
+      include,
+    });
+  });
+  return toItem(r);
+}
+
+async function close(id: string, status: "RELEASED" | "FULFILLED") {
+  const r = await prisma.$transaction(async (tx) => {
+    const res = await tx.stockReservation.findUnique({ where: { id } });
+    if (!res) throw new Error("Reservation not found");
+    if (res.status !== "ACTIVE")
+      throw new Error("This reservation is already closed");
+    const bin = await tx.bin.findUnique({
+      where: {
+        itemId_warehouseId: {
+          itemId: res.itemId,
+          warehouseId: res.warehouseId,
+        },
+      },
+    });
+    if (bin) {
+      await tx.bin.update({
+        where: { id: bin.id },
+        // never let the cached reserved figure go negative
+        data: { reservedQty: Math.max(0, bin.reservedQty - res.qty) },
+      });
+    }
+    return tx.stockReservation.update({ where: { id }, data: { status }, include });
+  });
+  return toItem(r);
+}
+
+export async function releaseReservation(id: string) {
+  return close(id, "RELEASED");
+}
+
+export async function fulfillReservation(id: string) {
+  return close(id, "FULFILLED");
+}

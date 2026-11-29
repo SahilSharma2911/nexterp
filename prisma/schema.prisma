@@ -87,6 +87,7 @@ model Item {
   serials         SerialNo[]
   ledgerEntries   StockLedgerEntry[]
   bins            Bin[]
+  reservations    StockReservation[]
   stockEntryItems StockEntryDetail[]
   boms            Bom[]                     @relation("BomFinished")
   bomComponents   BomItem[]                 @relation("BomComponent")
@@ -231,6 +232,7 @@ model Warehouse {
   serials          SerialNo[]
   dealer           Dealer?                   @relation(fields: [dealerId], references: [id], onDelete: SetNull)
   bins             Bin[]
+  reservations     StockReservation[]
   racks            Rack[]
   storageBins      StorageBin[]
   defaultForItems  Item[]                    @relation("ItemDefaultWarehouse")
@@ -319,6 +321,34 @@ model Bin {
   @@unique([itemId, warehouseId])
   @@index([itemId])
   @@index([warehouseId])
+}
+
+enum ReservationStatus {
+  ACTIVE // holding stock
+  RELEASED // hold cancelled
+  FULFILLED // reserved stock has been issued/consumed
+}
+
+// A soft hold on AVAILABLE stock (item × warehouse) for a Work Order / Sales
+// Order — reserves without reducing physical on-hand. Keeps Bin.reservedQty in
+// step so Available = actualQty − reservedQty.
+model StockReservation {
+  id            String            @id @default(uuid()) @db.Uuid
+  itemId        String            @db.Uuid
+  warehouseId   String            @db.Uuid
+  qty           Float
+  status        ReservationStatus @default(ACTIVE)
+  referenceType String? // "Work Order" | "Sales Order" | "Manual"
+  referenceNo   String?
+  remarks       String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  item      Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@index([itemId, warehouseId])
+  @@index([status])
 }
 
 // Physical storage: a Rack is a shelving unit / aisle within a warehouse.

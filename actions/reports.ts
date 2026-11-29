@@ -81,6 +81,7 @@ export async function getStockBalance() {
     warehouse: r.warehouse.warehouseName,
     actualQty: r.actualQty,
     reservedQty: r.reservedQty,
+    availableQty: r.actualQty - r.reservedQty,
     orderedQty: r.orderedQty,
     projectedQty: r.projectedQty,
     valuationRate: Number(r.valuationRate),

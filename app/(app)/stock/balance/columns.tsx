@@ -16,6 +16,7 @@ export type StockBalanceRow = {
   warehouse: string;
   actualQty: number;
   reservedQty: number;
+  availableQty: number;
   orderedQty: number;
   projectedQty: number;
   valuationRate: number;
@@ -65,6 +66,21 @@ export const columns: ColumnDef<StockBalanceRow>[] = [
     cell: ({ row }) => (
       <span className="tabular-nums text-muted-foreground">
         {row.original.reservedQty ? fmtQty(row.original.reservedQty) : "—"}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "availableQty",
+    header: ({ column }) => <SortHeader column={column} label="Available" />,
+    cell: ({ row }) => (
+      <span
+        className={
+          row.original.availableQty <= 0
+            ? "tabular-nums text-muted-foreground"
+            : "font-medium tabular-nums"
+        }
+      >
+        {fmtQty(row.original.availableQty)} {row.original.uom}
       </span>
     ),
   },
