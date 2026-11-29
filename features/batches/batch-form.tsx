@@ -27,7 +27,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useItemOptions } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { batchFormSchema, emptyBatch, type BatchFormValues } from "./schema";
+import {
+  batchFormSchema,
+  emptyBatch,
+  BATCH_QUALITIES,
+  BATCH_QUALITY_LABELS,
+  type BatchFormValues,
+} from "./schema";
 import { useBatch, useCreateBatch, useUpdateBatch } from "./queries";
 
 const UNASSIGNED = "__none__";
@@ -64,6 +70,7 @@ export function BatchForm({
         mfgDate: existing.mfgDate ? existing.mfgDate.slice(0, 10) : "",
         expiryDate: existing.expiryDate ? existing.expiryDate.slice(0, 10) : "",
         qty: existing.qty,
+        quality: existing.quality,
         supplier: existing.supplier ?? "",
         notes: existing.notes ?? "",
       });
@@ -175,6 +182,34 @@ export function BatchForm({
                       }
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="quality"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Quality status</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {BATCH_QUALITIES.map((q) => (
+                        <SelectItem key={q} value={q}>
+                          {BATCH_QUALITY_LABELS[q]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Quarantine / Rejected / Blocked lots are held out of normal
+                    use.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

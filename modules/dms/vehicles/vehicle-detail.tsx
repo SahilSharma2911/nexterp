@@ -230,6 +230,11 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
                 value={v.batterySerial ?? dash}
               />
               <Field
+                icon={Cpu}
+                label="Controller serial"
+                value={v.controllerSerial ?? dash}
+              />
+              <Field
                 icon={Gauge}
                 label="Battery SoH"
                 value={

@@ -111,19 +111,28 @@ model Item {
 // that were produced/received together — sharing one lot number, one expiry
 // and one scannable barcode. Enabled per item via Item.hasBatchNo. (Serialised
 // items — Item.hasSerialNo — instead get one identity per individual unit.)
+// Quality / disposition of a received or manufactured lot.
+enum BatchQuality {
+  ACCEPTED // usable
+  QUARANTINE // awaiting inspection
+  REJECTED // failed QA
+  BLOCKED // held — not available for use
+}
+
 model Batch {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String       @id @default(uuid()) @db.Uuid
   batchNo     String // lot number, e.g. B-2026-07
-  itemId      String    @db.Uuid
-  warehouseId String?   @db.Uuid // warehouse the lot was received into
+  itemId      String       @db.Uuid
+  warehouseId String?      @db.Uuid // warehouse the lot was received into
   barcode     String? // scannable code for the whole lot
   mfgDate     DateTime?
   expiryDate  DateTime? // shelf-life cutoff (the point of batch tracking)
-  qty         Float     @default(0) // opening quantity received into this batch
+  qty         Float        @default(0) // opening quantity received into this batch
+  quality     BatchQuality @default(ACCEPTED)
   supplier    String?
   notes       String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   item          Item               @relation(fields: [itemId], references: [id], onDelete: Cascade)
   warehouse     Warehouse?         @relation(fields: [warehouseId], references: [id])
@@ -935,27 +944,28 @@ model PaymentEntry {
 // module — the boundary that lets verticals be added/removed independently.
 // ─────────────────────────────────────────────────────────────────────────────
 model Vehicle {
-  id            String        @id @default(uuid()) @db.Uuid
-  vin           String        @unique // chassis / VIN
-  model         String
-  variant       String?
-  color         String?
-  motorSerial   String?
-  batterySerial String?
-  batterySoH    Float? // battery State of Health, %
-  status        VehicleStatus @default(IN_STOCK)
-  mfgDate       DateTime?
-  purchaseRate  Decimal       @default(0) @db.Decimal(18, 2)
-  sellingRate   Decimal       @default(0) @db.Decimal(18, 2)
-  warehouseId   String?       @db.Uuid // loose ref to core Warehouse
-  dealerId      String?       @db.Uuid // intra-module link to Dealer
-  imageUrl      String? // vehicle photo
-  customerId    String?       @db.Uuid // core Customer (loose ref), set at delivery
-  customerName  String? // buyer name captured at delivery
-  deliveredAt   DateTime?
-  remarks       String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id               String        @id @default(uuid()) @db.Uuid
+  vin              String        @unique // chassis / VIN
+  model            String
+  variant          String?
+  color            String?
+  motorSerial      String?
+  batterySerial    String?
+  controllerSerial String?
+  batterySoH       Float? // battery State of Health, %
+  status           VehicleStatus @default(IN_STOCK)
+  mfgDate          DateTime?
+  purchaseRate     Decimal       @default(0) @db.Decimal(18, 2)
+  sellingRate      Decimal       @default(0) @db.Decimal(18, 2)
+  warehouseId      String?       @db.Uuid // loose ref to core Warehouse
+  dealerId         String?       @db.Uuid // intra-module link to Dealer
+  imageUrl         String? // vehicle photo
+  customerId       String?       @db.Uuid // core Customer (loose ref), set at delivery
+  customerName     String? // buyer name captured at delivery
+  deliveredAt      DateTime?
+  remarks          String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   dealer         Dealer?                @relation(fields: [dealerId], references: [id])
   jobCards       JobCard[]

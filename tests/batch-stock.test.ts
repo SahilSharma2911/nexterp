@@ -44,6 +44,7 @@ const batchForm = (over: Record<string, unknown>) => ({
   mfgDate: "",
   expiryDate: "",
   qty: 0,
+  quality: "ACCEPTED" as const,
   supplier: "",
   notes: "",
   ...over,

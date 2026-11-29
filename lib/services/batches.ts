@@ -54,6 +54,7 @@ function toListItem(r: Row, onHand: number): BatchListItem {
     expiryDate: r.expiryDate ? r.expiryDate.toISOString() : null,
     qty: r.qty,
     onHand,
+    quality: r.quality,
     supplier: r.supplier,
     expiry: status,
     daysToExpiry: days,
@@ -73,6 +74,7 @@ function toData(v: BatchFormValues) {
     mfgDate: v.mfgDate ? new Date(v.mfgDate) : null,
     expiryDate: v.expiryDate ? new Date(v.expiryDate) : null,
     qty: v.qty,
+    quality: v.quality,
     supplier: v.supplier?.trim() || null,
     notes: v.notes?.trim() || null,
   };

@@ -1,5 +1,20 @@
 import { z } from "zod";
 
+// Quality / disposition of a lot (mirrors the Prisma BatchQuality enum).
+export const BATCH_QUALITIES = [
+  "ACCEPTED",
+  "QUARANTINE",
+  "REJECTED",
+  "BLOCKED",
+] as const;
+export type BatchQuality = (typeof BATCH_QUALITIES)[number];
+export const BATCH_QUALITY_LABELS: Record<BatchQuality, string> = {
+  ACCEPTED: "Accepted",
+  QUARANTINE: "Quarantine",
+  REJECTED: "Rejected",
+  BLOCKED: "Blocked",
+};
+
 export const batchFormSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   warehouseId: z.string().optional().nullable(),
@@ -8,6 +23,7 @@ export const batchFormSchema = z.object({
   mfgDate: z.string().optional().nullable(),
   expiryDate: z.string().optional().nullable(),
   qty: z.number().min(0, "Qty must be ≥ 0"),
+  quality: z.enum(BATCH_QUALITIES),
   supplier: z.string().trim().optional(),
   notes: z.string().trim().optional(),
 });
@@ -22,6 +38,7 @@ export const emptyBatch: BatchFormValues = {
   mfgDate: "",
   expiryDate: "",
   qty: 0,
+  quality: "ACCEPTED",
   supplier: "",
   notes: "",
 };
@@ -49,6 +66,7 @@ export type BatchListItem = {
   expiryDate: string | null;
   qty: number; // opening / received quantity
   onHand: number; // live balance from the stock ledger
+  quality: BatchQuality;
   supplier: string | null;
   expiry: ExpiryStatus;
   daysToExpiry: number | null;

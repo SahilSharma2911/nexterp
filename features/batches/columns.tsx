@@ -6,7 +6,12 @@ import { sortableHeader } from "@/components/data-table/sortable-header";
 import { cn } from "@/lib/utils";
 import { fmtQty } from "@/lib/format";
 import { CellAction } from "./cell-action";
-import type { BatchListItem, ExpiryStatus } from "./schema";
+import {
+  BATCH_QUALITY_LABELS,
+  type BatchListItem,
+  type BatchQuality,
+  type ExpiryStatus,
+} from "./schema";
 
 export function fmtDate(v: string | null | undefined) {
   if (!v) return "—";
@@ -49,6 +54,26 @@ export function ExpiryBadge({
       )}
     >
       {text}
+    </span>
+  );
+}
+
+const QUALITY_STYLE: Record<BatchQuality, string> = {
+  ACCEPTED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  QUARANTINE: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+  BLOCKED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
+};
+
+export function QualityBadge({ quality }: { quality: BatchQuality }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+        QUALITY_STYLE[quality],
+      )}
+    >
+      {BATCH_QUALITY_LABELS[quality]}
     </span>
   );
 }
@@ -112,6 +137,11 @@ export const columns: ColumnDef<BatchListItem>[] = [
         days={row.original.daysToExpiry}
       />
     ),
+  },
+  {
+    id: "quality",
+    header: "Quality",
+    cell: ({ row }) => <QualityBadge quality={row.original.quality} />,
   },
   {
     id: "actions",

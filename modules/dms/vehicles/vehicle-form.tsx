@@ -62,6 +62,7 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
         color: existing.color ?? "",
         motorSerial: existing.motorSerial ?? "",
         batterySerial: existing.batterySerial ?? "",
+        controllerSerial: existing.controllerSerial ?? "",
         batterySoH: existing.batterySoH,
         status: existing.status,
         mfgDate: existing.mfgDate ? existing.mfgDate.slice(0, 10) : "",
@@ -177,6 +178,19 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Motor Serial</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="controllerSerial"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Controller Serial</FormLabel>
                   <FormControl>
                     <Input {...field} value={field.value ?? ""} />
                   </FormControl>

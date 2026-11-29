@@ -45,6 +45,7 @@ export const vehicleFormSchema = z.object({
   color: z.string().trim().optional(),
   motorSerial: z.string().trim().optional(),
   batterySerial: z.string().trim().optional(),
+  controllerSerial: z.string().trim().optional(),
   batterySoH: z
     .number()
     .min(0, "0–100")
@@ -72,6 +73,7 @@ export const emptyVehicle: VehicleFormValues = {
   color: "",
   motorSerial: "",
   batterySerial: "",
+  controllerSerial: "",
   batterySoH: null,
   status: "IN_STOCK",
   mfgDate: "",
@@ -92,6 +94,7 @@ export type Vehicle = {
   color: string | null;
   motorSerial: string | null;
   batterySerial: string | null;
+  controllerSerial: string | null;
   batterySoH: number | null;
   status: VehicleStatus;
   mfgDate: string | null;

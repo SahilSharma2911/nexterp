@@ -31,7 +31,7 @@ import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { Barcode } from "@/components/barcode";
 import { useCanWrite } from "@/components/session-context";
 import { fmtQty } from "@/lib/format";
-import { ExpiryBadge, fmtDate } from "./columns";
+import { ExpiryBadge, QualityBadge, fmtDate } from "./columns";
 import { useBatch, useDeleteBatch } from "./queries";
 
 const dash = <span className="text-muted-foreground">—</span>;
@@ -61,7 +61,12 @@ export function BatchDetail({ batchId }: { batchId: string }) {
         title={b.batchNo}
         titleMono
         subtitle={`${b.itemCode} · ${b.itemName}`}
-        badge={<ExpiryBadge status={b.expiry} days={b.daysToExpiry} />}
+        badge={
+          <div className="flex items-center gap-2">
+            <ExpiryBadge status={b.expiry} days={b.daysToExpiry} />
+            <QualityBadge quality={b.quality} />
+          </div>
+        }
         stats={[{ label: "On hand", value: fmtQty(b.onHand) }]}
         actions={
           canWrite && (
