@@ -13,7 +13,9 @@ import {
   Calculator,
   ChevronDown,
   Container,
+  Hourglass,
   Rows3,
+  TriangleAlert,
   ClipboardCheck,
   Factory,
   FileText,
@@ -142,6 +144,8 @@ const NAV: NavGroup[] = [
       { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
       { href: "/stock/ledger", label: "Stock Ledger", icon: ScrollText },
       { href: "/stock/balance", label: "Stock Balance", icon: Scale },
+      { href: "/stock/ageing", label: "Stock Ageing", icon: Hourglass },
+      { href: "/stock/low-stock", label: "Low Stock Alerts", icon: TriangleAlert },
     ],
   },
   {
