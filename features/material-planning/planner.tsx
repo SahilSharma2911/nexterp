@@ -1,0 +1,199 @@
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Combobox } from "@/components/ui/combobox";
+import { cn } from "@/lib/utils";
+import { fmtMoney, fmtQty } from "@/lib/format";
+import { useBomOptions } from "@/features/bom/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { useBomRequirement } from "./queries";
+
+export function MaterialPlanner() {
+  const { data: boms = [] } = useBomOptions();
+  const { data: warehouses = [] } = useWarehouseOptions();
+  const [bomId, setBomId] = useState("");
+  const [qty, setQty] = useState(1);
+  const [warehouseId, setWarehouseId] = useState("");
+  const [onlyShort, setOnlyShort] = useState(false);
+
+  const { data, isFetching } = useBomRequirement(bomId, qty, warehouseId);
+
+  const lines = data
+    ? onlyShort
+      ? data.lines.filter((l) => l.shortage > 0)
+      : data.lines
+    : [];
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Plan</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="lg:col-span-2">
+            <Label className="text-xs">BOM (approved)</Label>
+            <Combobox
+              className="mt-1"
+              options={boms.map((b) => ({
+                value: b.id,
+                label: `${b.name} · ${b.itemCode} — ${b.itemName}`,
+              }))}
+              value={bomId}
+              onChange={setBomId}
+              placeholder="Select an approved BOM…"
+              searchPlaceholder="Search BOMs…"
+            />
+          </div>
+          <div>
+            <Label htmlFor="qty" className="text-xs">
+              Quantity to build
+            </Label>
+            <Input
+              id="qty"
+              type="number"
+              min="1"
+              step="1"
+              className="mt-1"
+              value={qty}
+              onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </div>
+          <div>
+            <Label className="text-xs">Warehouse</Label>
+            <Combobox
+              className="mt-1"
+              options={[
+                { value: "", label: "All warehouses" },
+                ...warehouses.map((w) => ({ value: w.id, label: w.warehouseName })),
+              ]}
+              value={warehouseId}
+              onChange={setWarehouseId}
+              placeholder="All warehouses"
+              searchPlaceholder="Search…"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {!bomId ? (
+        <p className="text-sm text-muted-foreground">
+          Pick an approved BOM to see material requirements.
+        </p>
+      ) : isFetching && !data ? (
+        <p className="text-sm text-muted-foreground">Calculating…</p>
+      ) : data ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Buildable now</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {fmtQty(data.buildable)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {data.finishedItemCode} with current stock
+              </p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">
+                Status for {fmtQty(data.targetQty)} unit(s)
+              </p>
+              <p
+                className={cn(
+                  "mt-1 inline-flex items-center gap-1.5 text-lg font-semibold",
+                  data.anyShortage ? "text-red-600" : "text-emerald-600",
+                )}
+              >
+                {data.anyShortage ? (
+                  <>
+                    <AlertTriangle className="size-5" /> Short
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="size-5" /> Can build
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <p className="text-xs text-muted-foreground">Shortage value</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {fmtMoney(data.totalShortageValue)}
+              </p>
+              <p className="text-xs text-muted-foreground">to procure</p>
+            </div>
+          </div>
+
+          <Card>
+            <CardHeader className="flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-sm">Material requirements</CardTitle>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={onlyShort}
+                  onChange={(e) => setOnlyShort(e.target.checked)}
+                />
+                Only shortages
+              </label>
+            </CardHeader>
+            <CardContent className="overflow-x-auto p-0">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-y text-left text-xs text-muted-foreground">
+                    <th className="p-3 font-medium">Material</th>
+                    <th className="p-3 text-right font-medium">Per unit</th>
+                    <th className="p-3 text-right font-medium">Required</th>
+                    <th className="p-3 text-right font-medium">Available</th>
+                    <th className="p-3 text-right font-medium">Shortage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l) => (
+                    <tr key={l.itemId} className="border-b last:border-0">
+                      <td className="p-3">
+                        <span className="font-mono text-xs">{l.itemCode}</span>
+                        <span className="ml-2 text-muted-foreground">
+                          {l.itemName}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right tabular-nums text-muted-foreground">
+                        {fmtQty(l.perUnit)}
+                      </td>
+                      <td className="p-3 text-right tabular-nums">
+                        {fmtQty(l.required)} {l.uom}
+                      </td>
+                      <td className="p-3 text-right tabular-nums">
+                        {fmtQty(l.available)}
+                      </td>
+                      <td
+                        className={cn(
+                          "p-3 text-right font-medium tabular-nums",
+                          l.shortage > 0
+                            ? "text-red-600 dark:text-red-400"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {l.shortage > 0 ? fmtQty(l.shortage) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                  {lines.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                        {onlyShort ? "No shortages 🎉" : "No components."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}

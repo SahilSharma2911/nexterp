@@ -12,6 +12,7 @@ import {
   Boxes,
   Calculator,
   ChevronDown,
+  ClipboardList,
   Container,
   Hourglass,
   Rows3,
@@ -128,6 +129,7 @@ const NAV: NavGroup[] = [
     heading: "Manufacturing",
     items: [
       { href: "/manufacturing/bom", label: "BOM", icon: Layers },
+      { href: "/manufacturing/material-planning", label: "Material Planning", icon: ClipboardList },
       { href: "/manufacturing/work-order", label: "Work Order", icon: Factory },
     ],
   },
