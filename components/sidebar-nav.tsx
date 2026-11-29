@@ -43,6 +43,7 @@ import {
   BadgePercent,
   Building2,
   CalendarClock,
+  CalendarRange,
   Car,
   HardHat,
   LayoutGrid,
@@ -130,6 +131,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/manufacturing/bom", label: "BOM", icon: Layers },
       { href: "/manufacturing/material-planning", label: "Material Planning", icon: ClipboardList },
+      { href: "/manufacturing/production-plans", label: "Production Plans", icon: CalendarRange },
       { href: "/manufacturing/work-order", label: "Work Order", icon: Factory },
     ],
   },

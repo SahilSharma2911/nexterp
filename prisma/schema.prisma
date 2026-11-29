@@ -95,6 +95,7 @@ model Item {
   bomExplosions   BomExplosionItem[]        @relation("BomExploded")
   workOrders      WorkOrder[]               @relation("WoProduction")
   workOrderItems  WorkOrderItem[]           @relation("WoItem")
+  planItems       ProductionPlanItem[]      @relation("PlanItem")
   reconItems      StockReconciliationItem[] @relation("SRItem")
   prItems         PurchaseReceiptItem[]     @relation("PRItem")
   dnItems         DeliveryNoteItem[]        @relation("DNItem")
@@ -462,10 +463,11 @@ model Bom {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  item           Item               @relation("BomFinished", fields: [itemId], references: [id])
+  item           Item                 @relation("BomFinished", fields: [itemId], references: [id])
   items          BomItem[]
   explosionItems BomExplosionItem[]
   workOrders     WorkOrder[]
+  planItems      ProductionPlanItem[] @relation("PlanBom")
 
   @@index([itemId])
   @@index([status])
@@ -533,15 +535,47 @@ model WorkOrder {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 
-  productionItem  Item            @relation("WoProduction", fields: [productionItemId], references: [id])
-  bom             Bom             @relation(fields: [bomId], references: [id])
-  sourceWarehouse Warehouse?      @relation("WoSource", fields: [sourceWarehouseId], references: [id])
-  fgWarehouse     Warehouse?      @relation("WoFg", fields: [fgWarehouseId], references: [id])
+  productionItem  Item                 @relation("WoProduction", fields: [productionItemId], references: [id])
+  bom             Bom                  @relation(fields: [bomId], references: [id])
+  sourceWarehouse Warehouse?           @relation("WoSource", fields: [sourceWarehouseId], references: [id])
+  fgWarehouse     Warehouse?           @relation("WoFg", fields: [fgWarehouseId], references: [id])
   items           WorkOrderItem[]
   stockEntries    StockEntry[]
+  planItems       ProductionPlanItem[] @relation("PlanWo")
 
   @@index([status])
   @@index([bomId])
+}
+
+// A production plan: finished items × quantity over a horizon. Aggregates
+// material requirements and generates Work Orders per line.
+model ProductionPlan {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @unique
+  status    DocStatus @default(DRAFT)
+  fromDate  DateTime?
+  toDate    DateTime?
+  remarks   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  items ProductionPlanItem[]
+}
+
+model ProductionPlanItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  planId      String  @db.Uuid
+  itemId      String  @db.Uuid // finished item to produce
+  bomId       String? @db.Uuid // approved BOM to build it with
+  qty         Float
+  workOrderId String? @db.Uuid // set once a Work Order is generated
+
+  plan      ProductionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  item      Item           @relation("PlanItem", fields: [itemId], references: [id])
+  bom       Bom?           @relation("PlanBom", fields: [bomId], references: [id])
+  workOrder WorkOrder?     @relation("PlanWo", fields: [workOrderId], references: [id])
+
+  @@index([planId])
 }
 
 model WorkOrderItem {
