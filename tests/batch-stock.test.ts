@@ -250,3 +250,28 @@ describe("batch stock + FEFO", () => {
     await expect(deleteBatch(b.id)).rejects.toThrow(/stock movements/);
   });
 });
+
+describe("batch quality gating", () => {
+  beforeEach(resetDb);
+
+  it("FEFO skips held (blocked/quarantine) batches", async () => {
+    const wh = await makeWarehouse("D");
+    const item = await batchItem("CELL-Q");
+    const good = await createBatch(
+      batchForm({ itemId: item.id, warehouseId: wh.id, batchNo: "GOOD", qty: 10 }),
+    );
+    const bad = await createBatch(
+      batchForm({ itemId: item.id, warehouseId: wh.id, batchNo: "BLK", qty: 10 }),
+    );
+    await prisma.batch.update({ where: { id: bad.id }, data: { quality: "BLOCKED" } });
+
+    const res = await prisma.$transaction((tx) =>
+      allocateFefo(tx, item.id, wh.id, 15),
+    );
+    // only the ACCEPTED lot is allocatable; the blocked 10 are held out
+    expect(res.alloc.map((a) => a.batchNo)).toEqual(["GOOD"]);
+    expect(res.alloc[0].qty).toBe(10);
+    expect(res.shortfall).toBe(5);
+    expect(good.quality).toBe("ACCEPTED");
+  });
+});

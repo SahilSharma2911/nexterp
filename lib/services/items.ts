@@ -409,12 +409,19 @@ export async function bulkImportItems(
   for (const r of rows) {
     const code = r.itemCode.trim();
     try {
-      const cls = r.classification?.trim() || "";
-      if (cls && !COMMON_ITEM_GROUPS.includes(cls))
-        throw new Error(`unknown classification "${cls}"`);
+      // Match classification case-insensitively, store the canonical value.
+      const clsInput = r.classification?.trim() || "";
+      let cls: string | null = null;
+      if (clsInput) {
+        const match = COMMON_ITEM_GROUPS.find(
+          (g) => g.toLowerCase() === clsInput.toLowerCase(),
+        );
+        if (!match) throw new Error(`unknown classification "${clsInput}"`);
+        cls = match;
+      }
       const data = {
         itemName: r.itemName.trim(),
-        itemGroup: cls || null,
+        itemGroup: cls,
         brand: r.brand?.trim() || null,
         stockUom: r.uom?.trim() || "Nos",
         taxCode: r.hsnCode?.trim() || null,

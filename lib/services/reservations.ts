@@ -85,6 +85,29 @@ export async function getReservationById(
   return r ? toItem(r) : null;
 }
 
+// Throw unless at least `qty` is available (on-hand − reserved) for issue.
+// Used by issue/transfer flows so reserved stock can't be consumed out from
+// under a hold.
+export async function assertAvailable(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+  warehouseId: string,
+  qty: number,
+  label = "issue",
+) {
+  const bin = await tx.bin.findUnique({
+    where: { itemId_warehouseId: { itemId, warehouseId } },
+  });
+  const onHand = bin?.actualQty ?? 0;
+  const reserved = bin?.reservedQty ?? 0;
+  const available = onHand - reserved;
+  if (qty > available + 1e-9) {
+    throw new Error(
+      `Can't ${label} ${qty}: only ${available} available (on-hand ${onHand}, reserved ${reserved}). Release the reservation first.`,
+    );
+  }
+}
+
 export async function createReservation(
   values: ReservationFormValues,
 ): Promise<Reservation> {
@@ -92,32 +115,23 @@ export async function createReservation(
   if (!(qty > 0)) throw new Error("Quantity must be positive");
 
   const r = await prisma.$transaction(async (tx) => {
-    const bin = await tx.bin.findUnique({
-      where: {
-        itemId_warehouseId: {
-          itemId: values.itemId,
-          warehouseId: values.warehouseId,
-        },
-      },
-    });
-    const onHand = bin?.actualQty ?? 0;
-    const reserved = bin?.reservedQty ?? 0;
-    const available = onHand - reserved;
-    if (qty > available)
+    // Atomic reserve: the UPDATE only succeeds if enough is still available,
+    // so two concurrent reservations can't over-reserve the same stock.
+    const affected = await tx.$executeRaw`
+      UPDATE "Bin"
+         SET "reservedQty" = "reservedQty" + ${qty},
+             "projectedQty" = "actualQty" + "orderedQty" + "plannedQty" - ("reservedQty" + ${qty}),
+             "updatedAt" = now()
+       WHERE "itemId" = ${values.itemId}::uuid
+         AND "warehouseId" = ${values.warehouseId}::uuid
+         AND ("actualQty" - "reservedQty") >= ${qty}
+    `;
+    if (affected === 0) {
+      const a = await availableQty(values.itemId, values.warehouseId);
       throw new Error(
-        `Only ${available} available to reserve (on-hand ${onHand}, already reserved ${reserved}).`,
+        `Only ${a.available} available to reserve (on-hand ${a.onHand}, already reserved ${a.reserved}).`,
       );
-
-    await tx.bin.update({
-      where: {
-        itemId_warehouseId: {
-          itemId: values.itemId,
-          warehouseId: values.warehouseId,
-        },
-      },
-      data: { reservedQty: { increment: qty } },
-    });
-
+    }
     return tx.stockReservation.create({
       data: {
         itemId: values.itemId,

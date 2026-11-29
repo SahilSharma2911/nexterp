@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { allocateFefo, postIssueFefo, ensureBatch } from "@/lib/batch-stock";
+import { assertAvailable } from "@/lib/services/reservations";
 import {
   parseSerials,
   receiveSerials,
@@ -313,6 +314,7 @@ export async function submitStockEntry(id: string) {
       }
     } else if (purpose === "MATERIAL_ISSUE") {
       for (const r of entry.items) {
+        await assertAvailable(tx, r.itemId, from!, r.qty, "issue");
         await issue(r.itemId, from!, r.qty, r.id);
         if (serialTracked.has(r.itemId)) {
           await consumeSerials(tx, {
@@ -326,6 +328,7 @@ export async function submitStockEntry(id: string) {
       }
     } else if (purpose === "MATERIAL_TRANSFER") {
       for (const r of entry.items) {
+        await assertAvailable(tx, r.itemId, from!, r.qty, "transfer");
         const srcBin = await tx.bin.findUnique({
           where: {
             itemId_warehouseId: { itemId: r.itemId, warehouseId: from! },

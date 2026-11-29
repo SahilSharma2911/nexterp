@@ -6,6 +6,10 @@ import {
   availableQty,
   listReservations,
 } from "@/lib/services/reservations";
+import {
+  createStockEntry,
+  submitStockEntry,
+} from "@/lib/services/stock-entry";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeWarehouse, makeItem, stockIn } from "./helpers";
 
@@ -65,6 +69,39 @@ describe("stock reservations", () => {
     });
     await fulfillReservation(r.id);
     await expect(releaseReservation(r.id)).rejects.toThrow(/already closed/i);
+  });
+
+  it("blocks a manual Stock Entry issue that would eat into reserved stock", async () => {
+    const { wh, item } = await setup(10);
+    await createReservation({ itemId: item.id, warehouseId: wh.id, qty: 8 });
+
+    // Available is 2; issuing 5 must be blocked.
+    const se = await createStockEntry({
+      purpose: "MATERIAL_ISSUE",
+      fromWarehouseId: wh.id,
+      toWarehouseId: null,
+      remarks: "",
+      items: [
+        { itemId: item.id, qty: 5, basicRate: 50, isFinishedItem: false, note: "" },
+      ],
+    });
+    await expect(submitStockEntry(se.id)).rejects.toThrow(/available/i);
+
+    // Issuing within available (2) is fine.
+    const ok = await createStockEntry({
+      purpose: "MATERIAL_ISSUE",
+      fromWarehouseId: wh.id,
+      toWarehouseId: null,
+      remarks: "",
+      items: [
+        { itemId: item.id, qty: 2, basicRate: 50, isFinishedItem: false, note: "" },
+      ],
+    });
+    await submitStockEntry(ok.id); // within available — must not throw
+    const a = await availableQty(item.id, wh.id);
+    expect(a.onHand).toBe(8); // 10 − 2 issued
+    expect(a.reserved).toBe(8);
+    expect(a.available).toBe(0);
   });
 
   it("lists reservations with item + warehouse names and status filter", async () => {

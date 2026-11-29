@@ -49,9 +49,10 @@ export async function allocateFefo(
   if (ids.length === 0) return { alloc: [], shortfall: round6(qty) };
 
   // Nearest expiry first; Postgres orders NULLs last for ASC, so undated lots
-  // are consumed only after dated ones.
+  // are consumed only after dated ones. Only ACCEPTED lots are issuable —
+  // Quarantine / Rejected / Blocked batches are held out of normal use.
   const batches = await tx.batch.findMany({
-    where: { id: { in: ids } },
+    where: { id: { in: ids }, quality: "ACCEPTED" },
     orderBy: [{ expiryDate: "asc" }, { createdAt: "asc" }],
     select: { id: true, batchNo: true },
   });
@@ -151,6 +152,29 @@ export async function postIssueFefo(
       valuationRate = res.valuationRate;
     }
     remaining = r.shortfall;
+    // The fallback below issues unbatched stock. Make sure it can't dip into
+    // HELD batch stock (quarantine/rejected/blocked) that FEFO just skipped:
+    // only genuinely-unbatched on-hand may cover the remainder.
+    if (remaining > EPS) {
+      const allBatch = await batchOnHand(p.itemId, p.warehouseId, tx);
+      let totalBatch = 0;
+      for (const v of allBatch.values()) totalBatch += v;
+      const bin = await tx.bin.findUnique({
+        where: {
+          itemId_warehouseId: {
+            itemId: p.itemId,
+            warehouseId: p.warehouseId,
+          },
+        },
+      });
+      const unbatched = round6((bin?.actualQty ?? 0) - totalBatch);
+      if (remaining > unbatched + EPS) {
+        const held = round6(remaining - Math.max(0, unbatched));
+        throw new Error(
+          `Can't issue — ${held} unit(s) are in held (quarantine / rejected / blocked) batches and not available.`,
+        );
+      }
+    }
   }
 
   if (remaining > EPS) {
