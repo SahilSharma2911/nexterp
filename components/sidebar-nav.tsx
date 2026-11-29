@@ -184,6 +184,7 @@ const NAV: NavGroup[] = [
       { href: "/dms/dealers", label: "Dealers", icon: Building2 },
       { href: "/dms/allocation", label: "Allocation", icon: Workflow },
       { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle },
+      { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes },
     ],
   },
   {
