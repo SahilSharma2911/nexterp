@@ -258,6 +258,20 @@ export function BomDetail({ bomId }: { bomId: string }) {
                     <span className="ml-2 text-muted-foreground">
                       {it.itemName}
                     </span>
+                    {it.subBomId && (
+                      <Link
+                        href={`/manufacturing/bom/${it.subBomId}`}
+                        className="ml-2 inline-flex rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                      >
+                        Subassembly ↗
+                      </Link>
+                    )}
+                    {it.alternatives.length > 0 && (
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        Alt:{" "}
+                        {it.alternatives.map((a) => a.itemCode).join(", ")}
+                      </div>
+                    )}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtQty(it.qty)} {it.uom}

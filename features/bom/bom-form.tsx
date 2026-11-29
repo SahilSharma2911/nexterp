@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
+import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
   FormControl,
@@ -31,6 +32,73 @@ import {
   type BomFormValues,
 } from "./schema";
 import { useBom, useCreateBom, useUpdateBom } from "./queries";
+
+type ItemOpt = { id: string; itemCode: string; itemName: string };
+
+// Per-component alternatives editor (chips + add picker), rendered as a sub-row.
+function AltRow({
+  form,
+  index,
+  itemOptions,
+}: {
+  form: ReturnType<typeof useForm<BomFormValues>>;
+  index: number;
+  itemOptions: ItemOpt[];
+}) {
+  const key = `items.${index}.alternativeItemIds` as const;
+  const ids: string[] = form.watch(key) ?? [];
+  const compId = form.watch(`items.${index}.itemId`);
+  const labelOf = (id: string) =>
+    itemOptions.find((o) => o.id === id)?.itemCode ?? id;
+  const add = (id: string) => {
+    if (!id || ids.includes(id)) return;
+    form.setValue(key, [...ids, id], { shouldDirty: true });
+  };
+  const opts = itemOptions
+    .filter((o) => o.id !== compId && !ids.includes(o.id))
+    .map((o) => ({ value: o.id, label: `${o.itemCode} — ${o.itemName}` }));
+  return (
+    <tr className="border-b bg-muted/20 last:border-0">
+      <td colSpan={4} className="px-3 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Alternatives:</span>
+          {ids.length === 0 && (
+            <span className="text-xs text-muted-foreground">none</span>
+          )}
+          {ids.map((id) => (
+            <span
+              key={id}
+              className="inline-flex items-center gap-1 rounded border bg-card px-2 py-0.5 text-xs"
+            >
+              {labelOf(id)}
+              <button
+                type="button"
+                onClick={() =>
+                  form.setValue(
+                    key,
+                    ids.filter((x) => x !== id),
+                    { shouldDirty: true },
+                  )
+                }
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+          <Combobox
+            className="h-7 w-52"
+            options={opts}
+            value=""
+            onChange={add}
+            placeholder="+ add alternative"
+            searchPlaceholder="Search items…"
+          />
+        </div>
+      </td>
+    </tr>
+  );
+}
 
 export function BomForm({ bomId }: { bomId?: string }) {
   const router = useRouter();
@@ -59,6 +127,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
           itemId: it.itemId,
           qty: it.qty,
           rate: it.rate,
+          alternativeItemIds: it.alternatives.map((a) => a.itemId),
         })),
       });
     }
@@ -175,7 +244,8 @@ export function BomForm({ bomId }: { bomId?: string }) {
                 </thead>
                 <tbody>
                   {fields.map((row, i) => (
-                    <tr key={row.id} className="border-b last:border-0">
+                    <Fragment key={row.id}>
+                    <tr className="border-b">
                       <td className="p-2 align-top">
                         <FormField
                           control={form.control}
@@ -279,6 +349,8 @@ export function BomForm({ bomId }: { bomId?: string }) {
                         </Button>
                       </td>
                     </tr>
+                    <AltRow form={form} index={i} itemOptions={itemOptions} />
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

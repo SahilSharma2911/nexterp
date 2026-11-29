@@ -91,6 +91,7 @@ model Item {
   stockEntryItems StockEntryDetail[]
   boms            Bom[]                     @relation("BomFinished")
   bomComponents   BomItem[]                 @relation("BomComponent")
+  bomAlternatives BomAlternative[]          @relation("BomAltItem")
   bomExplosions   BomExplosionItem[]        @relation("BomExploded")
   workOrders      WorkOrder[]               @relation("WoProduction")
   workOrderItems  WorkOrderItem[]           @relation("WoItem")
@@ -480,11 +481,25 @@ model BomItem {
   rate   Decimal @default(0) @db.Decimal(18, 6)
   amount Decimal @default(0) @db.Decimal(18, 2)
 
-  bom  Bom  @relation(fields: [bomId], references: [id], onDelete: Cascade)
-  item Item @relation("BomComponent", fields: [itemId], references: [id])
+  bom          Bom              @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  item         Item             @relation("BomComponent", fields: [itemId], references: [id])
+  alternatives BomAlternative[]
 
   @@index([bomId])
   @@index([itemId])
+}
+
+// Approved substitute for a BOM component (used when the primary is short).
+model BomAlternative {
+  id        String @id @default(uuid()) @db.Uuid
+  bomItemId String @db.Uuid
+  itemId    String @db.Uuid
+
+  bomItem BomItem @relation(fields: [bomItemId], references: [id], onDelete: Cascade)
+  item    Item    @relation("BomAltItem", fields: [itemId], references: [id])
+
+  @@unique([bomItemId, itemId])
+  @@index([bomItemId])
 }
 
 // Fully-exploded raw materials (multi-level), computed on Bom submit.

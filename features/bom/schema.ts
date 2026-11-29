@@ -4,6 +4,8 @@ export const bomComponentSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   qty: z.number().positive("Qty must be > 0"),
   rate: z.number().min(0, "Rate must be ≥ 0"),
+  // Approved substitute item ids for this component.
+  alternativeItemIds: z.array(z.string()).optional(),
 });
 
 export const bomFormSchema = z
@@ -27,7 +29,12 @@ export const bomFormSchema = z
 
 export type BomFormValues = z.infer<typeof bomFormSchema>;
 
-export const emptyBomComponent = { itemId: "", qty: 1, rate: 0 };
+export const emptyBomComponent = {
+  itemId: "",
+  qty: 1,
+  rate: 0,
+  alternativeItemIds: [] as string[],
+};
 
 export const emptyBom: BomFormValues = {
   itemId: "",
@@ -67,6 +74,12 @@ export type BomListItem = {
   totalCost: number;
 };
 
+export type BomComponentAlt = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+};
+
 export type BomComponent = {
   id: string;
   itemId: string;
@@ -76,6 +89,9 @@ export type BomComponent = {
   uom: string;
   rate: number;
   amount: number;
+  alternatives: BomComponentAlt[];
+  // If this component is itself a manufactured item with an approved BOM.
+  subBomId: string | null;
 };
 
 export type BomExplosion = {

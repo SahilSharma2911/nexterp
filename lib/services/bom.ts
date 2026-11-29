@@ -46,6 +46,30 @@ async function buildRows(items: BomFormValues["items"]) {
   });
 }
 
+// Build the nested BomItem create payload, attaching approved alternatives per
+// component (deduped, excluding the component itself).
+function buildItemsCreate(
+  rows: Awaited<ReturnType<typeof buildRows>>,
+  items: BomFormValues["items"],
+) {
+  return rows.map((r, i) => ({
+    itemId: r.itemId,
+    qty: r.qty,
+    uom: r.uom,
+    rate: r.rate,
+    amount: r.amount,
+    alternatives: {
+      create: Array.from(
+        new Set(
+          (items[i]?.alternativeItemIds ?? []).filter(
+            (id) => id && id !== r.itemId,
+          ),
+        ),
+      ).map((itemId) => ({ itemId })),
+    },
+  }));
+}
+
 // Recursively explode into leaf raw materials (ERPNext BOM Explosion Item).
 async function explode(
   tx: Prisma.TransactionClient,
@@ -135,13 +159,36 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     where: { id },
     include: {
       item: { select: { itemCode: true, itemName: true, stockUom: true } },
-      items: { include: { item: { select: { itemCode: true, itemName: true } } } },
+      items: {
+        include: {
+          item: { select: { itemCode: true, itemName: true } },
+          alternatives: {
+            include: { item: { select: { itemCode: true, itemName: true } } },
+          },
+        },
+      },
       explosionItems: {
         include: { item: { select: { itemCode: true, itemName: true } } },
       },
     },
   });
   if (!b) return null;
+
+  // Which component items are themselves manufactured (have an approved BOM)?
+  const compIds = b.items.map((i) => i.itemId);
+  const subBoms = compIds.length
+    ? await prisma.bom.findMany({
+        where: {
+          itemId: { in: compIds },
+          status: "SUBMITTED",
+          isActive: true,
+          approvalStatus: "APPROVED",
+        },
+        select: { id: true, itemId: true },
+      })
+    : [];
+  const subBomOf = new Map(subBoms.map((s) => [s.itemId, s.id]));
+
   return {
     id: b.id,
     name: b.name,
@@ -169,6 +216,12 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       uom: i.uom,
       rate: Number(i.rate),
       amount: Number(i.amount),
+      alternatives: i.alternatives.map((a) => ({
+        itemId: a.itemId,
+        itemCode: a.item.itemCode,
+        itemName: a.item.itemName,
+      })),
+      subBomId: subBomOf.get(i.itemId) ?? null,
     })),
     explosionItems: b.explosionItems.map((i) => ({
       id: i.id,
@@ -214,7 +267,7 @@ export async function createBom(input: BomFormValues) {
       version: count + 1,
       remarks: input.remarks?.trim() || null,
       status: "DRAFT",
-      items: { create: rows },
+      items: { create: buildItemsCreate(rows, input.items) },
     },
   });
   return { id: bom.id, name };
@@ -224,8 +277,10 @@ export async function updateBom(id: string, input: BomFormValues) {
   validate(input);
   const bom = await prisma.bom.findUnique({ where: { id } });
   if (!bom) throw new Error("BOM not found");
+  if (bom.approvalStatus === "PENDING")
+    throw new Error("Can't edit while pending approval — reject it first");
   if (bom.status !== "DRAFT")
-    throw new Error("Only draft BOMs can be edited — revise to a new BOM instead");
+    throw new Error("Only draft BOMs can be edited — revise to a new version instead");
   const rows = await buildRows(input.items);
   await prisma.$transaction([
     prisma.bomItem.deleteMany({ where: { bomId: id } }),
@@ -235,7 +290,7 @@ export async function updateBom(id: string, input: BomFormValues) {
         itemId: input.itemId,
         quantity: Number(input.quantity),
         remarks: input.remarks?.trim() || null,
-        items: { create: rows },
+        items: { create: buildItemsCreate(rows, input.items) },
       },
     }),
   ]);
@@ -335,7 +390,10 @@ export async function rejectBom(id: string, reason?: string) {
 export async function reviseBom(id: string): Promise<{ id: string; name: string }> {
   const src = await prisma.bom.findUnique({
     where: { id },
-    include: { items: true, item: { select: { itemCode: true } } },
+    include: {
+      items: { include: { alternatives: true } },
+      item: { select: { itemCode: true } },
+    },
   });
   if (!src) throw new Error("BOM not found");
   const count = await prisma.bom.count({ where: { itemId: src.itemId } });
@@ -358,6 +416,9 @@ export async function reviseBom(id: string): Promise<{ id: string; name: string 
           uom: i.uom,
           rate: i.rate,
           amount: i.amount,
+          alternatives: {
+            create: i.alternatives.map((a) => ({ itemId: a.itemId })),
+          },
         })),
       },
     },
