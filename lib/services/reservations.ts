@@ -173,6 +173,65 @@ async function close(id: string, status: "RELEASED" | "FULFILLED") {
   return toItem(r);
 }
 
+const EPS = 1e-9;
+const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
+
+// Called after stock is issued: if on-hand has dropped below reservedQty, the
+// reserved stock has physically left, so settle (fulfill/trim) the oldest ACTIVE
+// StockReservation holds to the extent of the shortfall and lower Bin.reservedQty
+// by exactly what was released. Only touches StockReservation-based holds — any
+// remaining excess belongs to the sales-order reservation path, left untouched.
+export async function settleStockReservations(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+  warehouseId: string,
+) {
+  const bin = await tx.bin.findUnique({
+    where: { itemId_warehouseId: { itemId, warehouseId } },
+  });
+  if (!bin) return;
+  const actual = bin.actualQty;
+  const reserved = bin.reservedQty;
+  if (reserved <= actual + EPS) return; // Available still ≥ 0
+
+  let excess = round6(reserved - Math.max(0, actual));
+  const active = await tx.stockReservation.findMany({
+    where: { itemId, warehouseId, status: "ACTIVE" },
+    orderBy: { createdAt: "asc" },
+  });
+  let released = 0;
+  for (const r of active) {
+    if (excess <= EPS) break;
+    if (r.qty <= excess + EPS) {
+      await tx.stockReservation.update({
+        where: { id: r.id },
+        data: { status: "FULFILLED" },
+      });
+      released = round6(released + r.qty);
+      excess = round6(excess - r.qty);
+    } else {
+      await tx.stockReservation.update({
+        where: { id: r.id },
+        data: { qty: round6(r.qty - excess) },
+      });
+      released = round6(released + excess);
+      excess = 0;
+    }
+  }
+  if (released > EPS) {
+    const newReserved = round6(reserved - released);
+    await tx.bin.update({
+      where: { id: bin.id },
+      data: {
+        reservedQty: newReserved,
+        projectedQty: round6(
+          actual + bin.orderedQty + bin.plannedQty - newReserved,
+        ),
+      },
+    });
+  }
+}
+
 export async function releaseReservation(id: string) {
   return close(id, "RELEASED");
 }

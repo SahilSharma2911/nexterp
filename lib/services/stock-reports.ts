@@ -79,9 +79,11 @@ export function bucketForAge(days: number): AgeBucket {
 }
 
 const DAY = 86_400_000;
+const EPS = 1e-9;
 
-// On-hand stock bucketed by age — days since the most recent inbound movement
-// (receipt / production) for that item + warehouse. Slow-movers float to the top.
+// On-hand stock bucketed by age using FIFO: the age of the OLDEST receipt layer
+// still (partially) in stock — the oldest receipts are deemed consumed first, so
+// a slow-mover with a small recent top-up still reports its genuinely old layer.
 export async function getStockAgeing(now = new Date()): Promise<AgeingRow[]> {
   const bins = await prisma.bin.findMany({
     where: { actualQty: { gt: 0 } },
@@ -92,21 +94,52 @@ export async function getStockAgeing(now = new Date()): Promise<AgeingRow[]> {
   });
   if (bins.length === 0) return [];
 
-  // Most-recent inbound posting per (item, warehouse) in one query.
-  const lastInbound = await prisma.stockLedgerEntry.groupBy({
-    by: ["itemId", "warehouseId"],
-    where: { isCancelled: false, actualQty: { gt: 0 } },
-    _max: { postingAt: true },
+  // All non-cancelled movements for the relevant items/warehouses, oldest-first.
+  const itemIds = [...new Set(bins.map((b) => b.itemId))];
+  const whIds = [...new Set(bins.map((b) => b.warehouseId))];
+  const sles = await prisma.stockLedgerEntry.findMany({
+    where: {
+      isCancelled: false,
+      itemId: { in: itemIds },
+      warehouseId: { in: whIds },
+    },
+    select: { itemId: true, warehouseId: true, actualQty: true, postingAt: true },
+    orderBy: { postingAt: "asc" },
   });
-  const lastOf = new Map(
-    lastInbound.map((r) => [`${r.itemId}:${r.warehouseId}`, r._max.postingAt]),
-  );
+
+  type Pair = { receipts: { qty: number; at: Date }[]; issued: number };
+  const byPair = new Map<string, Pair>();
+  for (const s of sles) {
+    const k = `${s.itemId}:${s.warehouseId}`;
+    const g = byPair.get(k) ?? { receipts: [], issued: 0 };
+    if (s.actualQty > 0) g.receipts.push({ qty: s.actualQty, at: s.postingAt });
+    else g.issued += -s.actualQty;
+    byPair.set(k, g);
+  }
 
   return bins
     .map((b) => {
-      const last =
-        lastOf.get(`${b.itemId}:${b.warehouseId}`) ?? b.updatedAt;
-      const ageDays = Math.max(0, Math.floor((now.getTime() - last.getTime()) / DAY));
+      const g = byPair.get(`${b.itemId}:${b.warehouseId}`);
+      let anchor = b.updatedAt;
+      if (g && g.receipts.length) {
+        // FIFO: skip receipt layers already consumed by total issues; the first
+        // layer that survives is the oldest stock still on hand.
+        let cum = 0;
+        let found = false;
+        for (const r of g.receipts) {
+          cum += r.qty;
+          if (cum > g.issued + EPS) {
+            anchor = r.at;
+            found = true;
+            break;
+          }
+        }
+        if (!found) anchor = g.receipts[g.receipts.length - 1].at;
+      }
+      const ageDays = Math.max(
+        0,
+        Math.floor((now.getTime() - anchor.getTime()) / DAY),
+      );
       return {
         id: b.id,
         itemId: b.itemId,
@@ -117,7 +150,7 @@ export async function getStockAgeing(now = new Date()): Promise<AgeingRow[]> {
         warehouse: b.warehouse.warehouseName,
         qty: b.actualQty,
         stockValue: Number(b.stockValue),
-        lastReceiptAt: last ? last.toISOString() : null,
+        lastReceiptAt: anchor.toISOString(),
         ageDays,
         bucket: bucketForAge(ageDays),
       };

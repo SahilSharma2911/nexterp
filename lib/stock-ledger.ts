@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { settleStockReservations } from "@/lib/services/reservations";
 
 // Port of ERPNext's SLE posting + bin update. Every stock-moving voucher calls
 // postStockLedger() inside its own transaction. Valuation = moving average.
@@ -109,6 +110,12 @@ export async function postStockLedger(
       projectedQty: qtyAfter,
     },
   });
+
+  // Issue that dipped on-hand below the reserved figure → settle the reserved
+  // holds whose stock has physically left (keeps Available = actual − reserved ≥ 0).
+  if (p.actualQty < 0 && reserved > 0 && qtyAfter < reserved - 1e-9) {
+    await settleStockReservations(tx, p.itemId, p.warehouseId);
+  }
 
   return { qtyAfterTransaction: qtyAfter, valuationRate: newRate, stockValue: newValue, stockValueDifference: valueDiff };
 }

@@ -4,6 +4,7 @@ import {
   getStockAgeing,
   bucketForAge,
 } from "@/lib/services/stock-reports";
+import { postStockLedger } from "@/lib/stock-ledger";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeWarehouse, stockIn } from "./helpers";
 
@@ -57,6 +58,25 @@ describe("stock reports", () => {
     expect(rows[0].qty).toBe(50);
     expect(rows[0].ageDays).toBeGreaterThanOrEqual(180);
     expect(rows[0].bucket).toBe("180+");
+  });
+
+  it("ageing anchors on the oldest UNCONSUMED layer (FIFO), not last receipt", async () => {
+    const wh = await makeWarehouse("Depot");
+    const item = await itemWithReorder("FIFO-1", 0);
+    const old = new Date("2024-01-01");
+    const recent = new Date("2026-11-01");
+    await prisma.$transaction(async (tx) => {
+      await postStockLedger(tx, { itemId: item.id, warehouseId: wh.id, actualQty: 10, incomingRate: 10, voucherType: "Opening", voucherNo: "R1", postingAt: old });
+      await postStockLedger(tx, { itemId: item.id, warehouseId: wh.id, actualQty: 10, incomingRate: 10, voucherType: "Opening", voucherNo: "R2", postingAt: recent });
+      await postStockLedger(tx, { itemId: item.id, warehouseId: wh.id, actualQty: -10, voucherType: "Issue", voucherNo: "I1", postingAt: recent });
+    });
+    const now = new Date("2026-11-30");
+    const rows = await getStockAgeing(now);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].qty).toBe(10);
+    // oldest layer consumed FIFO -> age reflects the RECENT receipt, not 2024
+    expect(rows[0].ageDays).toBeLessThan(60);
+    expect(rows[0].bucket).toBe("0–30");
   });
 
   it("ageing ignores zero-balance bins", async () => {

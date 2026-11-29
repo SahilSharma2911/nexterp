@@ -140,10 +140,13 @@ export async function batchAnalytics(): Promise<BatchAnalytics> {
   const now = new Date();
   const soon = new Date(now.getTime() + EXPIRING_DAYS * DAY);
 
-  const [total, expired, expiring, soonRows] = await Promise.all([
+  const [total, expired, expiring, fresh, soonRows] = await Promise.all([
     prisma.batch.count(),
     prisma.batch.count({ where: { expiryDate: { lt: now } } }),
     prisma.batch.count({ where: { expiryDate: { gte: now, lte: soon } } }),
+    // Strictly fresh = dated and beyond the "expiring" window. Undated lots are
+    // "no expiry", not fresh, so they're intentionally excluded.
+    prisma.batch.count({ where: { expiryDate: { gt: soon } } }),
     prisma.batch.findMany({
       where: { expiryDate: { gte: now, lte: soon } },
       orderBy: { expiryDate: "asc" },
@@ -163,7 +166,7 @@ export async function batchAnalytics(): Promise<BatchAnalytics> {
     total,
     expired,
     expiring,
-    fresh: total - expired - expiring,
+    fresh,
     totalQty: Math.max(0, onHandAgg._sum.actualQty ?? 0),
     expiringSoon: soonRows.map((r) => toListItem(r, oh.get(r.id) ?? 0)),
   };

@@ -104,6 +104,18 @@ describe("stock reservations", () => {
     expect(a.available).toBe(0);
   });
 
+  it("auto-releases reserved holds when stock is issued (keeps Available ≥ 0)", async () => {
+    const { wh, item } = await setup(10);
+    await createReservation({ itemId: item.id, warehouseId: wh.id, qty: 8 });
+    // Simulate an automated issue (bypasses the manual block) of 5 units.
+    await stockIn(item.id, wh.id, -5, 50);
+    const a = await availableQty(item.id, wh.id);
+    expect(a.onHand).toBe(5);
+    // the 8-unit hold is trimmed to what's still backed by stock (5)
+    expect(a.reserved).toBe(5);
+    expect(a.available).toBe(0); // never negative
+  });
+
   it("lists reservations with item + warehouse names and status filter", async () => {
     const { wh, item } = await setup(100);
     await createReservation({ itemId: item.id, warehouseId: wh.id, qty: 5 });

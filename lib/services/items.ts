@@ -328,7 +328,18 @@ export async function getItemById(id: string): Promise<Item | null> {
 
 // Next free auto SKU like ITEM-00042 (used when no code is given).
 async function nextItemCode(): Promise<string> {
-  let n = (await prisma.item.count()) + 1;
+  // Seed from the highest existing ITEM-##### suffix (count() would collide
+  // after deletions). Still loops to the next free code to be safe.
+  const rows = await prisma.item.findMany({
+    where: { itemCode: { startsWith: "ITEM-" } },
+    select: { itemCode: true },
+  });
+  let max = 0;
+  for (const r of rows) {
+    const m = /^ITEM-(\d+)$/.exec(r.itemCode);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  let n = max + 1;
   for (let i = 0; i < 100000; i++) {
     const code = `ITEM-${String(n).padStart(5, "0")}`;
     const exists = await prisma.item.findUnique({ where: { itemCode: code } });
