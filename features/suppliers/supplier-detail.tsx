@@ -1,0 +1,445 @@
+"use client";
+
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  BadgeCheck,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  Pencil,
+  Trash2,
+  Upload,
+  X,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useCanWrite } from "@/components/session-context";
+import { PageHeader } from "@/components/page-header";
+import { cn } from "@/lib/utils";
+import { fmtMoney } from "@/lib/format";
+import {
+  useSupplier,
+  useApproveSupplier,
+  useRejectSupplier,
+  useSuspendSupplier,
+  useReactivateSupplier,
+  useSetSupplierBank,
+  useDeleteSupplier,
+  useAddSupplierDocument,
+  useRemoveSupplierDocument,
+} from "./queries";
+import {
+  PARTY_APPROVAL_LABELS,
+  SUPPLIER_DOC_TYPES,
+  type PartyApprovalStatus,
+} from "./schema";
+
+const APPROVAL_STYLE: Record<PartyApprovalStatus, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  APPROVED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+  SUSPENDED: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+};
+
+function Meta({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-0.5 text-sm font-medium">{value || "—"}</p>
+    </div>
+  );
+}
+
+function DocumentsCard({ supplierId }: { supplierId: string }) {
+  const { data: s } = useSupplier(supplierId);
+  const canWrite = useCanWrite("buying");
+  const add = useAddSupplierDocument();
+  const remove = useRemoveSupplierDocument();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [docType, setDocType] = useState<string>(SUPPLIER_DOC_TYPES[0]);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleFile(file: File) {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/uploads/file", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Upload failed");
+      add.mutate({
+        id: supplierId,
+        doc: { docType, fileName: data.fileName, fileUrl: data.url },
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  const docs = s?.documents ?? [];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm">Documents</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {canWrite && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={docType} onValueChange={setDocType}>
+              <SelectTrigger className="w-52">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SUPPLIER_DOC_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile(f);
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={uploading || add.isPending}
+              onClick={() => inputRef.current?.click()}
+            >
+              {uploading || add.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              Upload
+            </Button>
+          </div>
+        )}
+
+        {docs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No documents yet.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {docs.map((d) => (
+              <li
+                key={d.id}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <a
+                  href={d.fileUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-w-0 items-center gap-2 text-primary hover:underline"
+                >
+                  <FileText className="size-4 shrink-0" />
+                  <span className="truncate">{d.fileName}</span>
+                </a>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="text-xs text-muted-foreground">
+                    {d.docType}
+                  </span>
+                  {canWrite && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7"
+                      disabled={remove.isPending}
+                      onClick={() =>
+                        remove.mutate({ id: supplierId, docId: d.id })
+                      }
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function SupplierDetail({ supplierId }: { supplierId: string }) {
+  const canWrite = useCanWrite("buying");
+  const router = useRouter();
+  const { data: s, isLoading } = useSupplier(supplierId);
+  const approve = useApproveSupplier();
+  const reject = useRejectSupplier();
+  const suspend = useSuspendSupplier();
+  const reactivate = useReactivateSupplier();
+  const setBank = useSetSupplierBank();
+  const del = useDeleteSupplier();
+  const [confirm, setConfirm] = useState<null | "delete" | "reject">(null);
+  const [reason, setReason] = useState("");
+
+  if (isLoading || !s) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  }
+
+  const ap = s.approvalStatus;
+  const addr = [
+    s.addressLine1,
+    s.addressLine2,
+    s.city,
+    s.state,
+    s.country,
+    s.postalCode,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`${s.code ? s.code + "  ·  " : ""}${s.supplierName}`}
+        subtitle={s.category ?? "Supplier"}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+                APPROVAL_STYLE[ap],
+              )}
+            >
+              {PARTY_APPROVAL_LABELS[ap]}
+            </span>
+
+            {canWrite && (ap === "DRAFT" || ap === "REJECTED") && (
+              <>
+                <Button
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    setReason("");
+                    setConfirm("reject");
+                  }}
+                >
+                  <XCircle className="size-4" />
+                  Reject
+                </Button>
+                <Button
+                  disabled={approve.isPending}
+                  onClick={() => approve.mutate(s.id)}
+                >
+                  <CheckCircle2 className="size-4" />
+                  Approve
+                </Button>
+              </>
+            )}
+            {canWrite && ap === "APPROVED" && (
+              <Button
+                variant="outline"
+                disabled={suspend.isPending}
+                onClick={() => suspend.mutate(s.id)}
+              >
+                Suspend
+              </Button>
+            )}
+            {canWrite && ap === "SUSPENDED" && (
+              <Button
+                disabled={reactivate.isPending}
+                onClick={() => reactivate.mutate(s.id)}
+              >
+                Reactivate
+              </Button>
+            )}
+
+            {canWrite && (
+              <Button asChild variant="outline">
+                <Link href={`/buying/suppliers/${s.id}/edit`}>
+                  <Pencil className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+            )}
+            {canWrite && (
+              <Button
+                variant="outline"
+                className="text-destructive"
+                onClick={() => setConfirm("delete")}
+              >
+                <Trash2 className="size-4" />
+                Delete
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      {ap === "REJECTED" && s.rejectedReason && (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <span className="font-medium">Rejected:</span> {s.rejectedReason}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Identity</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Meta label="Category" value={s.category} />
+          <Meta label="Group" value={s.supplierGroup} />
+          <Meta label="GSTIN" value={s.gstin} />
+          <Meta label="PAN" value={s.pan} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Contact &amp; Address</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Meta label="Contact person" value={s.contactPerson} />
+          <Meta label="Phone" value={s.phone} />
+          <Meta label="Email" value={s.email} />
+          <div className="sm:col-span-2 lg:col-span-4">
+            <Meta label="Address" value={addr} />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Commercial Terms</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Meta label="Payment terms" value={s.paymentTerms} />
+          <Meta
+            label="Credit period"
+            value={s.creditDays != null ? `${s.creditDays} days` : null}
+          />
+          <Meta
+            label="Credit limit"
+            value={s.creditLimit != null ? fmtMoney(s.creditLimit) : null}
+          />
+          <Meta label="Min order qty" value={s.minOrderQty ?? null} />
+          <Meta label="Delivery terms" value={s.deliveryTerms} />
+          <div className="sm:col-span-2 lg:col-span-2">
+            <p className="text-xs text-muted-foreground">
+              Bank verification (Finance)
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 text-sm font-medium",
+                  s.bankVerified ? "text-emerald-600" : "text-muted-foreground",
+                )}
+              >
+                <BadgeCheck className="size-4" />
+                {s.bankVerified ? "Verified" : "Not verified"}
+              </span>
+              {canWrite && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={setBank.isPending}
+                  onClick={() =>
+                    setBank.mutate({ id: s.id, verified: !s.bankVerified })
+                  }
+                >
+                  {s.bankVerified ? "Mark unverified" : "Mark verified"}
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <DocumentsCard supplierId={s.id} />
+
+      <AlertDialog
+        open={confirm !== null}
+        onOpenChange={(o) => !o && setConfirm(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirm === "delete"
+                ? `Delete ${s.supplierName}?`
+                : `Reject ${s.supplierName}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm === "delete"
+                ? "This permanently removes the supplier. Disable it instead if it has history."
+                : "Marks the supplier rejected with a reason."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {confirm === "reject" && (
+            <Textarea
+              rows={3}
+              placeholder="Reason for rejection (optional)…"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Back</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={del.isPending || reject.isPending}
+              onClick={(ev) => {
+                ev.preventDefault();
+                if (confirm === "delete") {
+                  del.mutate(s.id, {
+                    onSuccess: () => {
+                      setConfirm(null);
+                      router.push("/buying/suppliers");
+                    },
+                  });
+                } else {
+                  reject.mutate(
+                    { id: s.id, reason },
+                    { onSuccess: () => setConfirm(null) },
+                  );
+                }
+              }}
+            >
+              {confirm === "delete" ? "Delete" : "Reject"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

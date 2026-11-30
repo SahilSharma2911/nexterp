@@ -1,8 +1,62 @@
 import { z } from "zod";
 
+export const SUPPLIER_CATEGORIES = [
+  "Battery",
+  "Motor",
+  "Controller",
+  "Chassis",
+  "Tyres",
+  "Electronics",
+  "Packaging",
+  "Services",
+] as const;
+
+export const SUPPLIER_DOC_TYPES = [
+  "GST Certificate",
+  "Agreement",
+  "Compliance",
+  "Bank Verification",
+  "Other",
+] as const;
+
+export const PARTY_APPROVAL_STATUSES = [
+  "DRAFT",
+  "APPROVED",
+  "REJECTED",
+  "SUSPENDED",
+] as const;
+
+export type PartyApprovalStatus = (typeof PARTY_APPROVAL_STATUSES)[number];
+
+export const PARTY_APPROVAL_LABELS: Record<PartyApprovalStatus, string> = {
+  DRAFT: "Draft",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  SUSPENDED: "Suspended",
+};
+
+const optStr = z.string().trim().optional();
+
 export const supplierFormSchema = z.object({
   supplierName: z.string().trim().min(1, "Supplier Name is required"),
-  supplierGroup: z.string().trim().optional(),
+  supplierGroup: optStr,
+  category: optStr,
+  gstin: optStr,
+  pan: optStr,
+  contactPerson: optStr,
+  phone: optStr,
+  email: z.string().trim().email("Invalid email").optional().or(z.literal("")),
+  addressLine1: optStr,
+  addressLine2: optStr,
+  city: optStr,
+  state: optStr,
+  country: optStr,
+  postalCode: optStr,
+  paymentTerms: optStr,
+  creditDays: z.number().int().nonnegative().optional().nullable(),
+  creditLimit: z.number().nonnegative().optional().nullable(),
+  minOrderQty: z.number().nonnegative().optional().nullable(),
+  deliveryTerms: optStr,
   disabled: z.boolean(),
 });
 
@@ -11,14 +65,69 @@ export type SupplierFormValues = z.infer<typeof supplierFormSchema>;
 export const emptySupplier: SupplierFormValues = {
   supplierName: "",
   supplierGroup: "",
+  category: "",
+  gstin: "",
+  pan: "",
+  contactPerson: "",
+  phone: "",
+  email: "",
+  addressLine1: "",
+  addressLine2: "",
+  city: "",
+  state: "",
+  country: "",
+  postalCode: "",
+  paymentTerms: "",
+  creditDays: null,
+  creditLimit: null,
+  minOrderQty: null,
+  deliveryTerms: "",
   disabled: false,
 };
 
+export type SupplierDocument = {
+  id: string;
+  docType: string;
+  fileName: string;
+  fileUrl: string;
+  uploadedBy: string | null;
+  uploadedAt: string;
+};
+
+// List-row shape.
 export type Supplier = {
   id: string;
+  code: string | null;
   supplierName: string;
   supplierGroup: string | null;
+  category: string | null;
+  approvalStatus: PartyApprovalStatus;
+  bankVerified: boolean;
   disabled: boolean;
+};
+
+// Full detail shape.
+export type SupplierDetail = Supplier & {
+  gstin: string | null;
+  pan: string | null;
+  contactPerson: string | null;
+  phone: string | null;
+  email: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  postalCode: string | null;
+  paymentTerms: string | null;
+  creditDays: number | null;
+  creditLimit: number | null;
+  minOrderQty: number | null;
+  deliveryTerms: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectedReason: string | null;
+  documents: SupplierDocument[];
 };
 
 export type SupplierOption = {

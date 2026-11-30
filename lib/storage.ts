@@ -64,3 +64,28 @@ export async function putImage(
   await writeFile(abs, buf);
   return `/${key}`;
 }
+
+// Store an arbitrary document (PDF, image, etc.). Keeps the original filename's
+// extension so the stored link downloads with the right type.
+export async function putFile(buf: Buffer, fileName: string): Promise<string> {
+  const safeExt = (fileName.split(".").pop() || "bin")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 8);
+  const key = `documents/${new Date().getFullYear()}/${randomUUID()}.${safeExt}`;
+
+  if (s3Configured) {
+    await s3().send(
+      new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf }),
+    );
+    const base =
+      process.env.AWS_S3_PUBLIC_URL?.replace(/\/$/, "") ??
+      `https://${BUCKET}.s3.${REGION}.amazonaws.com`;
+    return `${base}/${key}`;
+  }
+
+  const abs = path.join(process.cwd(), "public", key);
+  await mkdir(path.dirname(abs), { recursive: true });
+  await writeFile(abs, buf);
+  return `/${key}`;
+}

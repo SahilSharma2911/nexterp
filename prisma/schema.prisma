@@ -679,19 +679,69 @@ model Customer {
   @@index([disabled])
 }
 
-model Supplier {
-  id            String   @id @default(uuid()) @db.Uuid
-  supplierName  String   @unique
-  supplierGroup String?
-  disabled      Boolean  @default(false)
-  createdAt     DateTime @default(now())
+// Approval lifecycle shared by party masters (Supplier, Customer).
+enum PartyApprovalStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
 
+model Supplier {
+  id            String  @id @default(uuid()) @db.Uuid
+  code          String? // SUP-##### (uniqueness enforced in the service)
+  supplierName  String  @unique
+  supplierGroup String? // legacy free-text group (kept)
+  category      String? // battery, motor, controller, chassis, tyres, electronics, packaging, services
+  gstin         String?
+  pan           String?
+  contactPerson String?
+  phone         String?
+  email         String?
+  addressLine1  String?
+  addressLine2  String?
+  city          String?
+  state         String?
+  country       String?
+  postalCode    String?
+  // commercial terms
+  paymentTerms  String? // e.g. "Net 30"
+  creditDays    Int?
+  creditLimit   Decimal? @db.Decimal(18, 2)
+  minOrderQty   Float?
+  deliveryTerms String?
+  // approval (Procurement creates → Manager approves; Finance verifies bank)
+  approvalStatus PartyApprovalStatus @default(DRAFT)
+  approvedBy     String?
+  approvedAt     DateTime?
+  rejectedReason String?
+  bankVerified   Boolean             @default(false)
+  disabled       Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt @default(now())
+
+  documents        SupplierDocument[]
   purchaseReceipts PurchaseReceipt[]
   purchaseOrders   PurchaseOrder[]
   purchaseInvoices PurchaseInvoice[]
   paymentEntries   PaymentEntry[]
 
   @@index([disabled])
+  @@index([approvalStatus])
+}
+
+model SupplierDocument {
+  id         String   @id @default(uuid()) @db.Uuid
+  supplierId String   @db.Uuid
+  docType    String // GST Certificate, Agreement, Compliance, Bank Verification, Other
+  fileName   String
+  fileUrl    String
+  uploadedBy String?
+  uploadedAt DateTime @default(now())
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId])
 }
 
 /**

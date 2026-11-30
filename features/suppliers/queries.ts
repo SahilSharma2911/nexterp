@@ -7,18 +7,18 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { ListQuery } from "@/lib/api-list";
 import * as suppliersApi from "./api";
+import type { SuppliersQuery } from "./api";
 import type { SupplierFormValues } from "./schema";
 
 export const supplierKeys = {
   all: ["suppliers"] as const,
   lists: () => [...supplierKeys.all, "list"] as const,
-  list: (params: ListQuery) => [...supplierKeys.lists(), params] as const,
+  list: (params: SuppliersQuery) => [...supplierKeys.lists(), params] as const,
   detail: (id: string) => [...supplierKeys.all, "detail", id] as const,
 };
 
-export function useSuppliers(params: ListQuery) {
+export function useSuppliers(params: SuppliersQuery) {
   return useQuery({
     queryKey: supplierKeys.list(params),
     queryFn: () => suppliersApi.fetchSuppliers(params),
@@ -76,6 +76,88 @@ export function useDeleteSupplier() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: supplierKeys.all });
       toast.success("Supplier deleted");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+function useSupplierAction(
+  fn: (id: string) => Promise<void>,
+  okMessage: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.all });
+      qc.invalidateQueries({ queryKey: supplierKeys.detail(id) });
+      toast.success(okMessage);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export const useApproveSupplier = () =>
+  useSupplierAction(suppliersApi.approveSupplier, "Supplier approved");
+export const useSuspendSupplier = () =>
+  useSupplierAction(suppliersApi.suspendSupplier, "Supplier suspended");
+export const useReactivateSupplier = () =>
+  useSupplierAction(suppliersApi.reactivateSupplier, "Supplier reactivated");
+
+export function useRejectSupplier() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      suppliersApi.rejectSupplier(id, reason),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.all });
+      qc.invalidateQueries({ queryKey: supplierKeys.detail(id) });
+      toast.success("Supplier rejected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useSetSupplierBank() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, verified }: { id: string; verified: boolean }) =>
+      suppliersApi.setSupplierBankVerified(id, verified),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.detail(id) });
+      qc.invalidateQueries({ queryKey: supplierKeys.lists() });
+      toast.success("Bank verification updated");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useAddSupplierDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      doc,
+    }: {
+      id: string;
+      doc: { docType: string; fileName: string; fileUrl: string };
+    }) => suppliersApi.addSupplierDocument(id, doc),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.detail(id) });
+      toast.success("Document added");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRemoveSupplierDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, docId }: { id: string; docId: string }) =>
+      suppliersApi.removeSupplierDocument(id, docId),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.detail(id) });
+      toast.success("Document removed");
     },
     onError: (e: Error) => toast.error(e.message),
   });

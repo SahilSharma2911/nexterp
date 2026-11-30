@@ -7,7 +7,11 @@ import { createSupplier, listSuppliers } from "@/lib/services/suppliers";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const data = await listSuppliers(parseListParams(req.nextUrl.searchParams));
+  const sp = req.nextUrl.searchParams;
+  const data = await listSuppliers(parseListParams(sp), {
+    approvalStatus: sp.get("approvalStatus") ?? undefined,
+    category: sp.get("category") ?? undefined,
+  });
   return NextResponse.json(data);
 }
 

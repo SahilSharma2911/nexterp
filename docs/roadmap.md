@@ -56,6 +56,34 @@ that set.
 - **Service & Workshop** — Appointments, Job Cards, Technicians, Service Bays.
 - **Subsidies** — Subsidy Schemes, Subsidy Claims.
 
+## Buying & Selling upgrade (in progress)
+
+Enriching the six procurement/sales modules to the manager's full spec. Phased,
+same rhythm as the BOM module (schema → service → API → UI → tests → deploy).
+
+- **P1 — Supplier & Customer masters + approval** — full master data (GSTIN/PAN,
+  contacts, addresses), commercial terms (payment/credit/credit-limit/MOQ/delivery
+  terms), documents (S3), approval workflow (Draft → Approved/Rejected/Suspended).
+  Customer gains classification (dealer/distributor/fleet/institutional) + an
+  **optional link to the existing DMS Dealer** master (no duplication).
+- **P2 — Supplier item-mapping & performance** — supplier↔item (SKU, lead time,
+  price); performance (delays, rejection rate).
+- **P3 — Purchase Order** — tax, value-threshold approval + rejection comments,
+  revisions/version history, requirement source, outstanding/delayed reports.
+- **P4 — Purchase Receipt** — ordered/received/damaged/excess, QC
+  accept/reject/**quarantine** (held in a Quarantine warehouse, unavailable), bin
+  allocation, purchase returns.
+- **P5 — Sales Order** — discounts, **credit validation** (limit + outstanding),
+  approval, backorder management. (Stock reservation already exists.)
+- **P6 — Delivery Note** — per-EV VIN/motor/battery serials, transport +
+  in-transit tracking, dispatch approval, dealer receipt confirmation, exceptions.
+- **P7 — Approval roles** — folds into the paused **B6 RBAC** (Procurement /
+  Finance / QC / Dispatch roles — needs Seeka sign-off).
+
+Decisions: "budget check" on PO = a configurable value threshold (true budgeting
+deferred); approval **workflows** built now on coarse roles (BUYING / ACCOUNTS /
+STOCK / ADMIN), fine-grained roles wired in P7.
+
 ## Recently shipped (post-B5)
 
 - **Item classifications simplified** to Spare Part / Accessory / General
