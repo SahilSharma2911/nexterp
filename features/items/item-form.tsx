@@ -285,7 +285,7 @@ export function ItemForm({
                 return (
                   <FormItem className="sm:col-span-2 lg:col-span-3">
                     <FormLabel>Classification</FormLabel>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-3 sm:grid-cols-3">
                       {ITEM_CLASSIFICATIONS.map((c) => {
                         const checked = selected === c.value;
                         return (

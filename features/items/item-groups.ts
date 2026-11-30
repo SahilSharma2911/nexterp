@@ -1,36 +1,19 @@
-// Standard item groups for an EV dealership's stock. Two of these — Spare Part
-// and Accessory — also surface as their own modules under Dealership.
+// Standard item groups for an EV dealership's stock. Spare Part and Accessory
+// also surface as their own modules under Dealership.
 export const SPARE_PART_GROUP = "Spare Part";
 export const ACCESSORY_GROUP = "Accessory";
+export const GENERAL_GROUP = "General";
 
-// The full item CLASSIFICATION (manager's spec) — a single mutually-exclusive
-// value stored in Item.itemGroup. Covers the whole EV manufacturing + dealership
-// flow, from raw materials through finished vehicles to spare parts.
+// Item CLASSIFICATION — a single mutually-exclusive value stored in
+// Item.itemGroup. Kept deliberately short: most dealership stock is a spare part
+// or an accessory, and everything else (incl. manufacturing inputs / finished
+// vehicles) falls under General. Existing items keep whatever value they already
+// have; this list only controls what's offered when adding/filtering stock.
 export const ITEM_CLASSIFICATIONS: {
   value: string;
   label: string;
   description: string;
 }[] = [
-  {
-    value: "Raw Material",
-    label: "Raw Material",
-    description: "Inputs consumed in production — cells, metal, wiring.",
-  },
-  {
-    value: "Component",
-    label: "Component",
-    description: "A part used to build a subassembly or vehicle.",
-  },
-  {
-    value: "Subassembly",
-    label: "Subassembly",
-    description: "A built-up module — battery pack, motor assembly.",
-  },
-  {
-    value: "Finished Vehicle",
-    label: "Finished Vehicle",
-    description: "A complete EV, ready for sale.",
-  },
   {
     value: SPARE_PART_GROUP,
     label: "Spare Part",
@@ -42,9 +25,9 @@ export const ITEM_CLASSIFICATIONS: {
     description: "Add-on — helmet, mats, charger…",
   },
   {
-    value: "Consumable",
-    label: "Consumable",
-    description: "Used up in service — fluids, lubricants, cleaners.",
+    value: GENERAL_GROUP,
+    label: "General",
+    description: "Any other stock item — raw materials, parts, finished goods.",
   },
 ];
 

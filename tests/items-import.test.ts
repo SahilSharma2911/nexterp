@@ -37,7 +37,7 @@ describe("item import / export + classification + default warehouse", () => {
 
   it("rejects an unknown classification but keeps the batch going", async () => {
     const res = await bulkImportItems([
-      { itemCode: "OK-1", itemName: "Good", classification: "Component" },
+      { itemCode: "OK-1", itemName: "Good", classification: "General" },
       { itemCode: "BAD-1", itemName: "Bad", classification: "Nonsense" },
     ]);
     expect(res.created).toBe(1);
