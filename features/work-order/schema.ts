@@ -26,6 +26,28 @@ export const finishWorkOrderSchema = z.object({
 
 export type FinishWorkOrderValues = z.infer<typeof finishWorkOrderSchema>;
 
+// B5 — Material Issue: optional per-line quantities; omit to issue everything
+// outstanding.
+export const issueMaterialsSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        qty: z.number().positive(),
+      }),
+    )
+    .optional(),
+});
+
+export type IssueMaterialsValues = z.infer<typeof issueMaterialsSchema>;
+
+// B5 — FG Receipt.
+export const receiveFgSchema = z.object({
+  qty: z.number().positive().optional(),
+});
+
+export type ReceiveFgValues = z.infer<typeof receiveFgSchema>;
+
 // ---- read models ----
 
 export const WORK_ORDER_STATUSES = [
@@ -62,6 +84,7 @@ export type WorkOrderItemRow = {
   itemName: string;
   requiredQty: number;
   consumedQty: number;
+  reservedQty: number;
   rate: number;
 };
 
@@ -78,6 +101,9 @@ export type WorkOrderDetail = {
   producedQty: number;
   status: WorkOrderStatus;
   useMultiLevelBom: boolean;
+  materialsReserved: boolean;
+  consumedValue: number;
+  receivedValue: number;
   sourceWarehouseId: string | null;
   sourceWarehouse: string | null;
   fgWarehouseId: string | null;

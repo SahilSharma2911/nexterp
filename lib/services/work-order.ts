@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postStockLedger } from "@/lib/stock-ledger";
+import { createReservation, assertAvailable, availableQty } from "@/lib/services/reservations";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   WorkOrderDetail,
@@ -82,6 +83,9 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
     producedQty: w.producedQty,
     status: w.status as WorkOrderStatus,
     useMultiLevelBom: w.useMultiLevelBom,
+    materialsReserved: w.materialsReserved,
+    consumedValue: round2(w.consumedValue),
+    receivedValue: round2(w.receivedValue),
     sourceWarehouseId: w.sourceWarehouseId,
     sourceWarehouse: w.sourceWarehouse?.warehouseName ?? null,
     fgWarehouseId: w.fgWarehouseId,
@@ -94,6 +98,7 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
       itemName: i.item.itemName,
       requiredQty: i.requiredQty,
       consumedQty: i.consumedQty,
+      reservedQty: i.reservedQty,
       rate: Number(i.rate),
     })),
     stockEntries: w.stockEntries,
@@ -144,6 +149,362 @@ export async function createWorkOrder(input: WorkOrderFormValues) {
   return { id: wo.id, name };
 }
 
+const EPS = 1e-6;
+
+async function nextStockEntryName(tx: Prisma.TransactionClient, at: Date) {
+  const count = await tx.stockEntry.count();
+  return `SE-${at.getFullYear()}-${String(count + 1).padStart(5, "0")}`;
+}
+
+// Free up to `qty` of this WO's ACTIVE component reservations (oldest first) at
+// the source warehouse, lowering Bin.reservedQty and WorkOrderItem.reservedQty
+// by exactly what was released. Runs inside the caller's transaction so issue +
+// release are atomic. Returns the amount actually released.
+async function releaseWoReservation(
+  tx: Prisma.TransactionClient,
+  woName: string,
+  woItemId: string,
+  itemId: string,
+  warehouseId: string,
+  qty: number,
+): Promise<number> {
+  if (qty <= EPS) return 0;
+  const holds = await tx.stockReservation.findMany({
+    where: {
+      itemId,
+      warehouseId,
+      status: "ACTIVE",
+      referenceType: "Work Order",
+      referenceNo: woName,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  let need = qty;
+  let released = 0;
+  for (const h of holds) {
+    if (need <= EPS) break;
+    const take = Math.min(h.qty, need);
+    if (take >= h.qty - EPS) {
+      await tx.stockReservation.update({
+        where: { id: h.id },
+        data: { status: "FULFILLED" },
+      });
+    } else {
+      await tx.stockReservation.update({
+        where: { id: h.id },
+        data: { qty: round6(h.qty - take) },
+      });
+    }
+    released = round6(released + take);
+    need = round6(need - take);
+  }
+  if (released > EPS) {
+    const bin = await tx.bin.findUnique({
+      where: { itemId_warehouseId: { itemId, warehouseId } },
+    });
+    if (bin) {
+      const newReserved = Math.max(0, round6(bin.reservedQty - released));
+      await tx.bin.update({
+        where: { id: bin.id },
+        data: {
+          reservedQty: newReserved,
+          projectedQty: round6(
+            bin.actualQty + bin.orderedQty + bin.plannedQty - newReserved,
+          ),
+        },
+      });
+    }
+    await tx.workOrderItem.update({
+      where: { id: woItemId },
+      data: { reservedQty: { decrement: released } },
+    });
+  }
+  return released;
+}
+
+// Phase B5 — RELEASE: soft-hold every component's outstanding requirement at the
+// source warehouse so it can't be allocated elsewhere. Best-effort per line:
+// reserves what's available and reports any shortfall rather than blocking.
+export async function releaseWorkOrder(
+  id: string,
+): Promise<{
+  reserved: number;
+  shortages: { itemCode: string; needed: number; reserved: number }[];
+}> {
+  const wo = await prisma.workOrder.findUnique({
+    where: { id },
+    include: { items: { include: { item: { select: { itemCode: true } } } } },
+  });
+  if (!wo) throw new Error("Work Order not found");
+  if (wo.status === "COMPLETED") throw new Error("Work Order is already completed");
+  if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
+  if (!wo.sourceWarehouseId)
+    throw new Error("Set the source warehouse on the Work Order first");
+
+  const source = wo.sourceWarehouseId;
+  let reservedCount = 0;
+  const shortages: { itemCode: string; needed: number; reserved: number }[] = [];
+
+  for (const it of wo.items) {
+    const outstanding = round6(it.requiredQty - it.consumedQty - it.reservedQty);
+    if (outstanding <= EPS) continue;
+    const { available } = await availableQty(it.itemId, source);
+    const toReserve = round6(Math.min(outstanding, Math.max(0, available)));
+    if (toReserve > EPS) {
+      await createReservation({
+        itemId: it.itemId,
+        warehouseId: source,
+        qty: toReserve,
+        referenceType: "Work Order",
+        referenceNo: wo.name,
+        remarks: `Components for ${wo.name}`,
+      });
+      await prisma.workOrderItem.update({
+        where: { id: it.id },
+        data: { reservedQty: { increment: toReserve } },
+      });
+      reservedCount++;
+    }
+    if (toReserve < outstanding - EPS) {
+      shortages.push({
+        itemCode: it.item.itemCode,
+        needed: outstanding,
+        reserved: toReserve,
+      });
+    }
+  }
+
+  await prisma.workOrder.update({
+    where: { id },
+    data: {
+      materialsReserved: true,
+      status: wo.status === "NOT_STARTED" ? "IN_PROCESS" : wo.status,
+    },
+  });
+  return { reserved: reservedCount, shortages };
+}
+
+// Phase B5 — ISSUE (Material Consumption): post a formal Material Issue voucher
+// that frees the matching reservation, consumes component stock at moving-avg
+// valuation, and accrues the consumed value as WIP on the Work Order. Without
+// `lines`, issues every component's full outstanding requirement.
+export async function issueWorkOrderMaterials(
+  id: string,
+  lines?: { itemId: string; qty: number }[],
+) {
+  const wo = await prisma.workOrder.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!wo) throw new Error("Work Order not found");
+  if (wo.status === "COMPLETED") throw new Error("Work Order is already completed");
+  if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
+  if (!wo.sourceWarehouseId)
+    throw new Error("Set the source warehouse on the Work Order first");
+
+  const byItem = new Map(wo.items.map((i) => [i.itemId, i]));
+  const plan: { woItem: (typeof wo.items)[number]; qty: number }[] = [];
+  if (lines && lines.length) {
+    for (const l of lines) {
+      const woItem = byItem.get(l.itemId);
+      if (!woItem) throw new Error("Item is not a component of this Work Order");
+      const qty = round6(Number(l.qty));
+      if (qty <= 0) continue;
+      const outstanding = round6(woItem.requiredQty - woItem.consumedQty);
+      if (qty > outstanding + EPS)
+        throw new Error(
+          `Can't issue ${qty} of ${l.itemId}: only ${outstanding} outstanding`,
+        );
+      plan.push({ woItem, qty });
+    }
+  } else {
+    for (const woItem of wo.items) {
+      const qty = round6(woItem.requiredQty - woItem.consumedQty);
+      if (qty > EPS) plan.push({ woItem, qty });
+    }
+  }
+  if (!plan.length) throw new Error("Nothing left to issue");
+
+  const postingAt = new Date();
+  const source = wo.sourceWarehouseId;
+
+  await prisma.$transaction(async (tx) => {
+    const seName = await nextStockEntryName(tx, postingAt);
+    const se = await tx.stockEntry.create({
+      data: {
+        name: seName,
+        purpose: "MATERIAL_ISSUE",
+        status: "SUBMITTED",
+        submittedAt: postingAt,
+        workOrderId: wo.id,
+        fromWarehouseId: source,
+      },
+    });
+
+    let issuedValue = 0;
+    for (const { woItem, qty } of plan) {
+      // Free our own hold first so the stock is available to issue.
+      await releaseWoReservation(tx, wo.name, woItem.id, woItem.itemId, source, qty);
+      await assertAvailable(tx, woItem.itemId, source, qty, "issue");
+      const res = await postStockLedger(tx, {
+        itemId: woItem.itemId,
+        warehouseId: source,
+        actualQty: -qty,
+        voucherType: "Stock Entry",
+        voucherNo: seName,
+        postingAt,
+      });
+      const amt = Math.abs(res.stockValueDifference);
+      issuedValue += amt;
+      await tx.stockEntryDetail.create({
+        data: {
+          stockEntryId: se.id,
+          itemId: woItem.itemId,
+          sWarehouseId: source,
+          qty,
+          valuationRate: res.valuationRate,
+          amount: round2(amt),
+        },
+      });
+      await tx.workOrderItem.update({
+        where: { id: woItem.id },
+        data: { consumedQty: { increment: qty } },
+      });
+    }
+
+    await tx.stockEntry.update({
+      where: { id: se.id },
+      data: {
+        totalOutgoingValue: round2(issuedValue),
+        totalIncomingValue: 0,
+        valueDifference: round2(-issuedValue),
+      },
+    });
+    await tx.workOrder.update({
+      where: { id: wo.id },
+      data: {
+        consumedValue: { increment: round2(issuedValue) },
+        status: wo.status === "NOT_STARTED" ? "IN_PROCESS" : wo.status,
+      },
+    });
+  });
+}
+
+// Phase B5 — RECEIVE (FG Receipt): post a formal manufacture voucher that
+// receives finished goods, valuing them from accrued WIP (consumedValue −
+// receivedValue). The final receipt absorbs any residual WIP and releases any
+// leftover component holds.
+export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
+  const wo = await prisma.workOrder.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!wo) throw new Error("Work Order not found");
+  if (wo.status === "COMPLETED") throw new Error("Work Order is already completed");
+  if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
+  if (!wo.fgWarehouseId)
+    throw new Error("Set the finished-goods warehouse on the Work Order first");
+
+  const remaining = round6(wo.qty - wo.producedQty);
+  const qty = receiveQty != null ? round6(Number(receiveQty)) : remaining;
+  if (!(qty > 0)) throw new Error("Nothing left to receive");
+  if (qty > remaining + EPS) throw new Error(`Only ${remaining} left to receive`);
+
+  const isFinal = qty >= remaining - EPS;
+  const wipValue = round2(wo.consumedValue - wo.receivedValue);
+  // Standard material cost per FG unit — fallback when nothing is issued yet.
+  const expectedUnit =
+    wo.qty > 0
+      ? round6(
+          wo.items.reduce((s, i) => s + i.requiredQty * Number(i.rate), 0) /
+            wo.qty,
+        )
+      : 0;
+
+  let fgValue: number;
+  if (isFinal) {
+    // Absorb all remaining WIP; fall back to standard cost if nothing issued.
+    fgValue = wipValue > EPS ? wipValue : round2(expectedUnit * qty);
+  } else {
+    // Standard costing: value at the BOM unit cost, capped by WIP on hand so we
+    // never move out more value than has been issued. The final receipt trues up
+    // any residual variance.
+    fgValue = round2(Math.min(expectedUnit * qty, Math.max(0, wipValue)));
+  }
+  const fgRate = qty > 0 ? round6(fgValue / qty) : 0;
+  const postingAt = new Date();
+
+  await prisma.$transaction(async (tx) => {
+    const seName = await nextStockEntryName(tx, postingAt);
+    const se = await tx.stockEntry.create({
+      data: {
+        name: seName,
+        purpose: "MANUFACTURE",
+        status: "SUBMITTED",
+        submittedAt: postingAt,
+        workOrderId: wo.id,
+        toWarehouseId: wo.fgWarehouseId,
+      },
+    });
+    await postStockLedger(tx, {
+      itemId: wo.productionItemId,
+      warehouseId: wo.fgWarehouseId!,
+      actualQty: qty,
+      incomingRate: fgRate,
+      voucherType: "Stock Entry",
+      voucherNo: seName,
+      postingAt,
+    });
+    await tx.stockEntryDetail.create({
+      data: {
+        stockEntryId: se.id,
+        itemId: wo.productionItemId,
+        tWarehouseId: wo.fgWarehouseId,
+        qty,
+        basicRate: fgRate,
+        valuationRate: fgRate,
+        amount: round2(fgValue),
+        isFinishedItem: true,
+      },
+    });
+    await tx.stockEntry.update({
+      where: { id: se.id },
+      data: {
+        totalOutgoingValue: 0,
+        totalIncomingValue: round2(fgValue),
+        valueDifference: round2(fgValue),
+      },
+    });
+
+    const newProduced = round6(wo.producedQty + qty);
+    await tx.workOrder.update({
+      where: { id: wo.id },
+      data: {
+        producedQty: newProduced,
+        receivedValue: { increment: round2(fgValue) },
+        status: isFinal ? "COMPLETED" : "IN_PROCESS",
+        ...(isFinal ? { materialsReserved: false } : {}),
+      },
+    });
+
+    // Final receipt → drop any leftover component holds.
+    if (isFinal) {
+      for (const it of wo.items) {
+        if (it.reservedQty > EPS && wo.sourceWarehouseId) {
+          await releaseWoReservation(
+            tx,
+            wo.name,
+            it.id,
+            it.itemId,
+            wo.sourceWarehouseId,
+            it.reservedQty,
+          );
+        }
+      }
+    }
+  });
+}
+
 export async function finishWorkOrder(id: string, finishQty?: number) {
   const wo = await prisma.workOrder.findUnique({
     where: { id },
@@ -181,8 +542,21 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
 
     let consumedValue = 0;
     for (const it of wo.items) {
-      const consume = round6(it.requiredQty * ratio);
+      // Cap at what's still outstanding so this can't double-consume what a
+      // prior Material Issue already booked.
+      const consume = round6(
+        Math.min(it.requiredQty * ratio, it.requiredQty - it.consumedQty),
+      );
       if (consume <= 0) continue;
+      // Free our own hold first so the stock is available to consume.
+      await releaseWoReservation(
+        tx,
+        wo.name,
+        it.id,
+        it.itemId,
+        wo.sourceWarehouseId!,
+        consume,
+      );
       const res = await postStockLedger(tx, {
         itemId: it.itemId,
         warehouseId: wo.sourceWarehouseId!,
@@ -208,7 +582,20 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
       });
     }
 
-    const fgRate = round6(consumedValue / produceQty);
+    const newProduced = round6(wo.producedQty + produceQty);
+    const isFinal = newProduced >= wo.qty - 1e-6;
+    // FG absorbs the WIP available (this batch + any previously-issued, unabsorbed
+    // value). Pure backflush → wipAvail == consumedValue (unchanged behaviour).
+    const wipAvail = round2(
+      wo.consumedValue + consumedValue - wo.receivedValue,
+    );
+    const fgValue =
+      isFinal && wipAvail > EPS
+        ? wipAvail
+        : consumedValue > EPS
+          ? round2(consumedValue)
+          : wipAvail;
+    const fgRate = produceQty > 0 ? round6(fgValue / produceQty) : 0;
     await postStockLedger(tx, {
       itemId: wo.productionItemId,
       warehouseId: wo.fgWarehouseId!,
@@ -226,7 +613,7 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
         qty: produceQty,
         basicRate: fgRate,
         valuationRate: fgRate,
-        amount: round2(consumedValue),
+        amount: round2(fgValue),
         isFinishedItem: true,
       },
     });
@@ -234,32 +621,69 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
       where: { id: se.id },
       data: {
         totalOutgoingValue: round2(consumedValue),
-        totalIncomingValue: round2(consumedValue),
-        valueDifference: 0,
+        totalIncomingValue: round2(fgValue),
+        valueDifference: round2(fgValue - consumedValue),
       },
     });
 
-    const newProduced = round6(wo.producedQty + produceQty);
     await tx.workOrder.update({
       where: { id: wo.id },
       data: {
         producedQty: newProduced,
-        status: newProduced >= wo.qty - 1e-6 ? "COMPLETED" : "IN_PROCESS",
+        consumedValue: { increment: round2(consumedValue) },
+        receivedValue: { increment: round2(fgValue) },
+        status: isFinal ? "COMPLETED" : "IN_PROCESS",
+        ...(isFinal ? { materialsReserved: false } : {}),
       },
     });
+
+    if (isFinal) {
+      for (const it of wo.items) {
+        if (it.reservedQty > EPS) {
+          await releaseWoReservation(
+            tx,
+            wo.name,
+            it.id,
+            it.itemId,
+            wo.sourceWarehouseId!,
+            it.reservedQty,
+          );
+        }
+      }
+    }
   });
 }
 
 export async function cancelWorkOrder(id: string) {
-  const wo = await prisma.workOrder.findUnique({ where: { id } });
+  const wo = await prisma.workOrder.findUnique({
+    where: { id },
+    include: { items: true },
+  });
   if (!wo) throw new Error("Work Order not found");
   if (wo.producedQty > 0)
     throw new Error(
       "Can't cancel — units already produced. Reverse the stock entries first.",
     );
   if (wo.status === "CANCELLED") throw new Error("Already cancelled");
-  await prisma.workOrder.update({
-    where: { id },
-    data: { status: "CANCELLED" },
+  await prisma.$transaction(async (tx) => {
+    // Free any component holds before cancelling.
+    if (wo.sourceWarehouseId) {
+      for (const it of wo.items) {
+        if (it.reservedQty > EPS) {
+          await releaseWoReservation(
+            tx,
+            wo.name,
+            it.id,
+            it.itemId,
+            wo.sourceWarehouseId,
+            it.reservedQty,
+          );
+        }
+      }
+    }
+    await tx.workOrder.update({
+      where: { id },
+      data: { status: "CANCELLED", materialsReserved: false },
+    });
   });
 }

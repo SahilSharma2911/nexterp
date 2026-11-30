@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { Lock, PackageCheck, PackageMinus, Factory } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,13 +28,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
-import { fmtQty, fmtRate } from "@/lib/format";
+import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import { WorkOrderStatusBadge } from "./status-badge";
 import {
   useCancelWorkOrder,
   useFinishWorkOrder,
+  useIssueWorkOrderMaterials,
+  useReceiveWorkOrderFG,
+  useReleaseWorkOrder,
   useWorkOrder,
 } from "./queries";
+
+const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -47,17 +53,42 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const canWrite = useCanWrite("manufacturing");
   const { data: w, isLoading } = useWorkOrder(workOrderId);
+  const release = useReleaseWorkOrder();
+  const issue = useIssueWorkOrderMaterials();
+  const receive = useReceiveWorkOrderFG();
   const finish = useFinishWorkOrder();
   const cancel = useCancelWorkOrder();
+
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [qty, setQty] = useState(0);
+  const [issueQtys, setIssueQtys] = useState<Record<string, number>>({});
+  const [receiveQty, setReceiveQty] = useState(0);
+  const [finishQty, setFinishQty] = useState(0);
 
-  const remaining = w ? Math.round((w.qty - w.producedQty) * 1e6) / 1e6 : 0;
+  const remaining = w ? round6(w.qty - w.producedQty) : 0;
 
-  useEffect(() => {
-    if (finishOpen) setQty(remaining);
-  }, [finishOpen, remaining]);
+  function openIssue() {
+    if (!w) return;
+    const seed: Record<string, number> = {};
+    for (const it of w.items) {
+      const out = round6(it.requiredQty - it.consumedQty);
+      if (out > 1e-6) seed[it.itemId] = out;
+    }
+    setIssueQtys(seed);
+    setIssueOpen(true);
+  }
+
+  function openReceive() {
+    setReceiveQty(remaining);
+    setReceiveOpen(true);
+  }
+
+  function openFinish() {
+    setFinishQty(remaining);
+    setFinishOpen(true);
+  }
 
   if (isLoading || !w) {
     return (
@@ -71,7 +102,13 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
   const canProduce = w.status !== "COMPLETED" && w.status !== "CANCELLED";
   const canCancel = w.producedQty === 0 && w.status !== "CANCELLED";
+  const hasSource = !!w.sourceWarehouseId;
+  const hasFg = !!w.fgWarehouseId;
+  const outstandingToIssue = w.items.some(
+    (it) => round6(it.requiredQty - it.consumedQty) > 1e-6,
+  );
   const pct = w.qty > 0 ? Math.min(100, (w.producedQty / w.qty) * 100) : 0;
+  const wip = round6(w.consumedValue - w.receivedValue);
 
   return (
     <div className="space-y-6">
@@ -79,21 +116,56 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         title={w.name}
         subtitle={`${w.itemCode} — ${w.itemName}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <WorkOrderStatusBadge status={w.status} />
+            {w.materialsReserved && (
+              <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <Lock className="size-3" /> Reserved
+              </span>
+            )}
+            {canWrite && canProduce && hasSource && !w.materialsReserved && (
+              <Button
+                variant="outline"
+                disabled={release.isPending}
+                onClick={() => release.mutate(w.id)}
+              >
+                <Lock className="size-4" />
+                {release.isPending ? "Reserving…" : "Release & reserve"}
+              </Button>
+            )}
+            {canWrite && canProduce && hasSource && outstandingToIssue && (
+              <Button variant="outline" onClick={openIssue}>
+                <PackageMinus className="size-4" />
+                Issue materials
+              </Button>
+            )}
+            {canWrite && canProduce && hasFg && remaining > 1e-6 && (
+              <Button onClick={openReceive}>
+                <PackageCheck className="size-4" />
+                Receive FG
+              </Button>
+            )}
+            {canWrite && canProduce && hasSource && hasFg && remaining > 1e-6 && (
+              <Button variant="outline" onClick={openFinish}>
+                <Factory className="size-4" />
+                Backflush finish
+              </Button>
+            )}
             {canWrite && canCancel && (
               <Button variant="destructive" onClick={() => setCancelOpen(true)}>
                 Cancel
               </Button>
             )}
-            {canWrite && canProduce && (
-              <Button onClick={() => setFinishOpen(true)}>
-                Finish production
-              </Button>
-            )}
           </div>
         }
       />
+
+      {!hasSource && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          Set a <span className="font-medium">source warehouse</span> to reserve
+          and issue components.
+        </div>
+      )}
 
       <Card>
         <CardContent className="space-y-4">
@@ -119,6 +191,14 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               value={`${fmtQty(w.producedQty)} / ${fmtQty(w.qty)} ${w.uom}`}
             />
             <Meta
+              label="WIP value"
+              value={
+                <span title="Material value issued but not yet absorbed by finished goods">
+                  {fmtMoney(wip)}
+                </span>
+              }
+            />
+            <Meta
               label="Source"
               value={
                 w.sourceWarehouseId ? (
@@ -142,6 +222,8 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 )
               }
             />
+            <Meta label="Issued value" value={fmtMoney(w.consumedValue)} />
+            <Meta label="Received value" value={fmtMoney(w.receivedValue)} />
             {w.remarks && (
               <div className="sm:col-span-2 lg:col-span-4">
                 <Meta label="Remarks" value={w.remarks} />
@@ -167,35 +249,45 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 text-right font-medium">Required</th>
+                <th className="p-3 text-right font-medium">Reserved</th>
                 <th className="p-3 text-right font-medium">Consumed</th>
                 <th className="p-3 text-right font-medium">Rate</th>
               </tr>
             </thead>
             <tbody>
-              {w.items.map((it) => (
-                <tr key={it.id} className="border-b last:border-0">
-                  <td className="p-3">
-                    <Link
-                      href={`/stock/items/${it.itemId}`}
-                      className="font-mono text-xs font-medium text-primary hover:underline"
+              {w.items.map((it) => {
+                const fullyConsumed =
+                  round6(it.requiredQty - it.consumedQty) <= 1e-6;
+                return (
+                  <tr key={it.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/stock/items/${it.itemId}`}
+                        className="font-mono text-xs font-medium text-primary hover:underline"
+                      >
+                        {it.itemCode}
+                      </Link>
+                      <span className="ml-2 text-muted-foreground">
+                        {it.itemName}
+                      </span>
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      {fmtQty(it.requiredQty)}
+                    </td>
+                    <td className="p-3 text-right tabular-nums text-amber-600 dark:text-amber-400">
+                      {it.reservedQty > 1e-6 ? fmtQty(it.reservedQty) : "—"}
+                    </td>
+                    <td
+                      className={`p-3 text-right tabular-nums ${fullyConsumed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}
                     >
-                      {it.itemCode}
-                    </Link>
-                    <span className="ml-2 text-muted-foreground">
-                      {it.itemName}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right tabular-nums">
-                    {fmtQty(it.requiredQty)}
-                  </td>
-                  <td className="p-3 text-right tabular-nums text-muted-foreground">
-                    {fmtQty(it.consumedQty)}
-                  </td>
-                  <td className="p-3 text-right tabular-nums">
-                    {fmtRate(it.rate)}
-                  </td>
-                </tr>
-              ))}
+                      {fmtQty(it.consumedQty)}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      {fmtRate(it.rate)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </CardContent>
@@ -227,13 +319,129 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         </Card>
       )}
 
+      {/* Issue materials dialog */}
+      <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Issue materials to production</DialogTitle>
+            <DialogDescription>
+              Posts a Material Issue from {w.sourceWarehouse}. Edit quantities to
+              issue less than the full outstanding requirement.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {w.items
+              .filter((it) => round6(it.requiredQty - it.consumedQty) > 1e-6)
+              .map((it) => {
+                const out = round6(it.requiredQty - it.consumedQty);
+                return (
+                  <div
+                    key={it.id}
+                    className="flex items-center gap-3 rounded border p-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-xs">{it.itemCode}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {it.itemName} · {fmtQty(out)} outstanding
+                      </p>
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      max={out}
+                      className="w-28"
+                      value={issueQtys[it.itemId] ?? 0}
+                      onChange={(e) =>
+                        setIssueQtys((p) => ({
+                          ...p,
+                          [it.itemId]:
+                            e.target.value === "" ? 0 : Number(e.target.value),
+                        }))
+                      }
+                    />
+                  </div>
+                );
+              })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIssueOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={issue.isPending}
+              onClick={() => {
+                const lines = Object.entries(issueQtys)
+                  .map(([itemId, qty]) => ({ itemId, qty: Number(qty) }))
+                  .filter((l) => l.qty > 0);
+                if (!lines.length) return;
+                issue.mutate(
+                  { id: w.id, lines },
+                  { onSuccess: () => setIssueOpen(false) },
+                );
+              }}
+            >
+              {issue.isPending ? "Issuing…" : "Issue"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receive FG dialog */}
+      <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Receive finished goods</DialogTitle>
+            <DialogDescription>
+              Receives FG into {w.fgWarehouse}, valued from work-in-progress.{" "}
+              {fmtQty(remaining)} {w.uom} remaining.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="receive-qty">Quantity to receive now</Label>
+            <Input
+              id="receive-qty"
+              type="number"
+              step="0.001"
+              min="0"
+              max={remaining}
+              value={receiveQty}
+              onChange={(e) =>
+                setReceiveQty(e.target.value === "" ? 0 : Number(e.target.value))
+              }
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReceiveOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                receive.isPending ||
+                !(receiveQty > 0) ||
+                receiveQty > remaining + 1e-6
+              }
+              onClick={() =>
+                receive.mutate(
+                  { id: w.id, qty: receiveQty },
+                  { onSuccess: () => setReceiveOpen(false) },
+                )
+              }
+            >
+              {receive.isPending ? "Posting…" : "Receive"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Backflush finish dialog */}
       <Dialog open={finishOpen} onOpenChange={setFinishOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Finish production</DialogTitle>
+            <DialogTitle>Backflush finish</DialogTitle>
             <DialogDescription>
-              Posts a manufacturing stock entry: consumes materials and receives
-              finished goods. {fmtQty(remaining)} {w.uom} remaining.
+              One-shot: consumes outstanding materials and receives finished
+              goods together. {fmtQty(remaining)} {w.uom} remaining.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -244,9 +452,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               step="0.001"
               min="0"
               max={remaining}
-              value={qty}
+              value={finishQty}
               onChange={(e) =>
-                setQty(e.target.value === "" ? 0 : Number(e.target.value))
+                setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
               }
             />
           </div>
@@ -255,10 +463,14 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               Cancel
             </Button>
             <Button
-              disabled={finish.isPending || !(qty > 0) || qty > remaining + 1e-6}
+              disabled={
+                finish.isPending ||
+                !(finishQty > 0) ||
+                finishQty > remaining + 1e-6
+              }
               onClick={() =>
                 finish.mutate(
-                  { id: w.id, qty },
+                  { id: w.id, qty: finishQty },
                   { onSuccess: () => setFinishOpen(false) },
                 )
               }
@@ -274,8 +486,8 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel {w.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This marks the work order cancelled. Only allowed before any units
-              are produced.
+              This marks the work order cancelled and releases any reserved
+              components. Only allowed before any units are produced.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

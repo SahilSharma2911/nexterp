@@ -531,6 +531,9 @@ model WorkOrder {
   status            WorkOrderStatus @default(NOT_STARTED)
   sourceWarehouseId String?         @db.Uuid
   fgWarehouseId     String?         @db.Uuid
+  materialsReserved Boolean         @default(false) // components soft-held at source
+  consumedValue     Float           @default(0) // cumulative material value issued (WIP in)
+  receivedValue     Float           @default(0) // cumulative value absorbed by FG (WIP out)
   remarks           String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
@@ -584,6 +587,7 @@ model WorkOrderItem {
   itemId      String  @db.Uuid
   requiredQty Float
   consumedQty Float   @default(0)
+  reservedQty Float   @default(0) // currently soft-held at the source warehouse
   rate        Decimal @default(0) @db.Decimal(18, 6)
 
   workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)

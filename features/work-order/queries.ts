@@ -60,6 +60,58 @@ export function useFinishWorkOrder() {
   });
 }
 
+export function useReleaseWorkOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => woApi.releaseWorkOrder(id),
+    onSuccess: (res, id) => {
+      qc.invalidateQueries({ queryKey: workOrderKeys.all });
+      qc.invalidateQueries({ queryKey: workOrderKeys.detail(id) });
+      if (res.shortages.length) {
+        toast.warning(
+          `Released with ${res.shortages.length} shortage(s) — not all components could be reserved`,
+        );
+      } else {
+        toast.success("Components reserved");
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useIssueWorkOrderMaterials() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      lines,
+    }: {
+      id: string;
+      lines?: { itemId: string; qty: number }[];
+    }) => woApi.issueWorkOrderMaterials(id, lines),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: workOrderKeys.all });
+      qc.invalidateQueries({ queryKey: workOrderKeys.detail(id) });
+      toast.success("Materials issued to production");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useReceiveWorkOrderFG() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, qty }: { id: string; qty?: number }) =>
+      woApi.receiveWorkOrderFG(id, qty),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: workOrderKeys.all });
+      qc.invalidateQueries({ queryKey: workOrderKeys.detail(id) });
+      toast.success("Finished goods received");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useCancelWorkOrder() {
   const qc = useQueryClient();
   return useMutation({

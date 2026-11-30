@@ -33,6 +33,25 @@ export async function finishWorkOrder(id: string, qty?: number) {
   await api.post(`/work-orders/${id}/finish`, qty != null ? { qty } : {});
 }
 
+export async function releaseWorkOrder(id: string) {
+  const { data } = await api.post<{
+    reserved: number;
+    shortages: { itemCode: string; needed: number; reserved: number }[];
+  }>(`/work-orders/${id}/release`);
+  return data;
+}
+
+export async function issueWorkOrderMaterials(
+  id: string,
+  lines?: { itemId: string; qty: number }[],
+) {
+  await api.post(`/work-orders/${id}/issue`, lines ? { lines } : {});
+}
+
+export async function receiveWorkOrderFG(id: string, qty?: number) {
+  await api.post(`/work-orders/${id}/receive`, qty != null ? { qty } : {});
+}
+
 export async function cancelWorkOrder(id: string) {
   await api.post(`/work-orders/${id}/cancel`);
 }
