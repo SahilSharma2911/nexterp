@@ -4,7 +4,10 @@ import type {
   Supplier,
   SupplierDetail,
   SupplierFormValues,
+  SupplierItemFormValues,
+  SupplierItemRow,
   SupplierOption,
+  SupplierPerformance,
 } from "./schema";
 
 export type SuppliersQuery = ListQuery & {
@@ -72,4 +75,32 @@ export async function addSupplierDocument(
 
 export async function removeSupplierDocument(id: string, docId: string) {
   await api.delete(`/suppliers/${id}/documents/${docId}`);
+}
+
+export async function fetchSupplierItems(id: string) {
+  const { data } = await api.get<SupplierItemRow[]>(`/suppliers/${id}/items`);
+  return data;
+}
+
+export async function addSupplierItem(id: string, values: SupplierItemFormValues) {
+  await api.post(`/suppliers/${id}/items`, values);
+}
+
+export async function updateSupplierItem(
+  id: string,
+  mapId: string,
+  values: SupplierItemFormValues,
+) {
+  await api.patch(`/suppliers/${id}/items/${mapId}`, values);
+}
+
+export async function removeSupplierItem(id: string, mapId: string) {
+  await api.delete(`/suppliers/${id}/items/${mapId}`);
+}
+
+export async function fetchSupplierPerformance(id: string) {
+  const { data } = await api.get<SupplierPerformance>(
+    `/suppliers/${id}/performance`,
+  );
+  return data;
 }

@@ -56,6 +56,10 @@ import {
   SUPPLIER_DOC_TYPES,
   type PartyApprovalStatus,
 } from "./schema";
+import {
+  SuppliedItemsCard,
+  SupplierPerformanceCard,
+} from "./supplier-p2-cards";
 
 const APPROVAL_STYLE: Record<PartyApprovalStatus, string> = {
   DRAFT: "bg-muted text-muted-foreground",
@@ -386,6 +390,10 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <SuppliedItemsCard supplierId={s.id} />
+
+      <SupplierPerformanceCard supplierId={s.id} />
 
       <DocumentsCard supplierId={s.id} />
 

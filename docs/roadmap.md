@@ -67,8 +67,10 @@ same rhythm as the BOM module (schema → service → API → UI → tests → d
   workflow (Draft → Approved/Rejected/Suspended). Customer has classification
   (dealer/distributor/fleet/institutional) + an optional link to the DMS Dealer.
   Approved-only parties are offered in PO/SO pickers.
-- **P2 — Supplier item-mapping & performance** — supplier↔item (SKU, lead time,
-  price); performance (delays, rejection rate).
+- **P2 — Supplier item-mapping & performance** ✅ shipped — supplier↔item (SKU,
+  lead time, price, preferred) on the supplier detail; performance card (orders,
+  purchase value, on-time %, avg delay, last order). Rejection rate lands with
+  P4 QC.
 - **P3 — Purchase Order** — tax, value-threshold approval + rejection comments,
   revisions/version history, requirement source, outstanding/delayed reports.
 - **P4 — Purchase Receipt** — ordered/received/damaged/excess, QC

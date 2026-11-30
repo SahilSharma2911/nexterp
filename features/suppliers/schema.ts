@@ -130,6 +130,45 @@ export type SupplierDetail = Supplier & {
   documents: SupplierDocument[];
 };
 
+// ---- P2: supplier item mapping ----
+
+export const supplierItemSchema = z.object({
+  itemId: z.string().min(1, "Select an item"),
+  supplierSku: z.string().trim().optional(),
+  leadTimeDays: z.number().int().nonnegative().optional().nullable(),
+  purchasePrice: z.number().nonnegative().optional().nullable(),
+  preferred: z.boolean().optional(),
+});
+
+export type SupplierItemFormValues = z.infer<typeof supplierItemSchema>;
+
+export type SupplierItemRow = {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  supplierSku: string | null;
+  leadTimeDays: number | null;
+  purchasePrice: number | null;
+  preferred: boolean;
+};
+
+// ---- P2: supplier performance ----
+
+export type SupplierPerformance = {
+  totalOrders: number;
+  openOrders: number;
+  purchaseValue: number;
+  receiptCount: number;
+  onTime: number;
+  delayed: number;
+  onTimePct: number | null; // null when no dated receipts yet
+  avgDelayDays: number;
+  lastOrderAt: string | null;
+  // Rejection rate needs QC data (phase P4); surfaced as pending until then.
+  rejectionRate: number | null;
+};
+
 export type SupplierOption = {
   id: string;
   supplierName: string;

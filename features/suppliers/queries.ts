@@ -9,13 +9,16 @@ import {
 import { toast } from "sonner";
 import * as suppliersApi from "./api";
 import type { SuppliersQuery } from "./api";
-import type { SupplierFormValues } from "./schema";
+import type { SupplierFormValues, SupplierItemFormValues } from "./schema";
 
 export const supplierKeys = {
   all: ["suppliers"] as const,
   lists: () => [...supplierKeys.all, "list"] as const,
   list: (params: SuppliersQuery) => [...supplierKeys.lists(), params] as const,
   detail: (id: string) => [...supplierKeys.all, "detail", id] as const,
+  items: (id: string) => [...supplierKeys.all, "items", id] as const,
+  performance: (id: string) =>
+    [...supplierKeys.all, "performance", id] as const,
 };
 
 export function useSuppliers(params: SuppliersQuery) {
@@ -158,6 +161,70 @@ export function useRemoveSupplierDocument() {
     onSuccess: (_d, { id }) => {
       qc.invalidateQueries({ queryKey: supplierKeys.detail(id) });
       toast.success("Document removed");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+// ---- P2: item mapping + performance ----
+
+export function useSupplierItems(id?: string) {
+  return useQuery({
+    queryKey: supplierKeys.items(id ?? ""),
+    queryFn: () => suppliersApi.fetchSupplierItems(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useSupplierPerformance(id?: string) {
+  return useQuery({
+    queryKey: supplierKeys.performance(id ?? ""),
+    queryFn: () => suppliersApi.fetchSupplierPerformance(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useAddSupplierItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, values }: { id: string; values: SupplierItemFormValues }) =>
+      suppliersApi.addSupplierItem(id, values),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.items(id) });
+      toast.success("Item mapped");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useUpdateSupplierItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      mapId,
+      values,
+    }: {
+      id: string;
+      mapId: string;
+      values: SupplierItemFormValues;
+    }) => suppliersApi.updateSupplierItem(id, mapId, values),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.items(id) });
+      toast.success("Mapping updated");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRemoveSupplierItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, mapId }: { id: string; mapId: string }) =>
+      suppliersApi.removeSupplierItem(id, mapId),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: supplierKeys.items(id) });
+      toast.success("Mapping removed");
     },
     onError: (e: Error) => toast.error(e.message),
   });
