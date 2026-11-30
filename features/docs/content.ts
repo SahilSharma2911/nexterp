@@ -90,6 +90,37 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    slug: "racks-bins",
+    title: "Racks & Bins",
+    area: "Stock",
+    open: "/stock/racks",
+    summary: "Physical shelf locations inside a warehouse.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "Racks and Bins describe where stock physically sits: a Warehouse holds Racks (e.g. “A”), and a Rack holds Bins (e.g. “A-1-03”).",
+          "A Bin here is a location label — not a quantity. (On-hand quantity is tracked per warehouse on the Stock Balance; that “Bin” is a different, automatic record.)",
+        ],
+      },
+      {
+        heading: "How it works",
+        list: [
+          "Create Racks under a warehouse (unique code per warehouse).",
+          "Create Bins under a rack (unique code per rack); the warehouse is taken from the rack.",
+          "On an Item, set its Physical location (shown as warehouse · rack · bin) so staff know where to find / put it.",
+          "You can't delete a rack/bin that still has items — move them first, or disable it.",
+        ],
+      },
+      {
+        heading: "How you use it",
+        body: [
+          "Putaway and picking guidance: “where do I store / find this part.” It does not split on-hand quantity per bin.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "stock-entry",
     title: "Stock Entry",
     area: "Stock",
@@ -193,28 +224,32 @@ export const DOCS: Doc[] = [
     title: "Stock Balance",
     area: "Stock",
     open: "/stock/balance",
-    summary: "Current on-hand quantity and value.",
+    summary: "On-hand quantity, value and ageing in one place.",
     sections: [
       {
         heading: "What it is",
         body: [
           "The live number per item per warehouse — the “account balance” built from the Stock Ledger. Read-only.",
+          "Stock Ageing is folded in here too, so one screen answers: what do I have, what's it worth, and how old is it.",
         ],
       },
       {
         heading: "The columns",
         list: [
           "Actual — what's physically on hand now.",
-          "Reserved — already promised to open Sales Orders.",
+          "Reserved — already held for open Sales Orders / released Work Orders.",
+          "Available — Actual − Reserved (what you can actually use).",
           "Ordered — on the way in from open Purchase Orders.",
           "Projected — Actual + Ordered − Reserved (what you'll really have soon).",
+          "Age & Age band — days since the oldest unconsumed receipt (FIFO), bucketed 0–30 / 31–90 / 91–180 / 180+.",
           "Val. Rate & Stock Value — average cost and money on the shelf.",
         ],
       },
       {
         heading: "How you use it",
         body: [
-          "It's your go-to for “how much do I have, and is it enough?” — and the sheet you print before a physical count / reconciliation.",
+          "Your go-to for “how much do I have, and is it enough?” — and the sheet you print before a physical count / reconciliation.",
+          "Tap an age-band chip (e.g. 180+) to instantly see slow-moving / dead stock and its value. The old Stock Ageing menu now opens this filtered view.",
         ],
       },
     ],
@@ -238,14 +273,15 @@ export const DOCS: Doc[] = [
         heading: "How it works",
         list: [
           "Pick the finished item and the quantity it produces.",
-          "Add component items with quantities and rates.",
-          "Submit to activate it — now it can be used by Work Orders.",
+          "Add component items with quantities and rates; each component can list alternate items.",
+          "Submit for approval → approve to activate it (approving supersedes older versions). Revise an approved BOM to start a new version.",
+          "Download the BOM as a PDF from its detail page.",
         ],
       },
       {
         heading: "How it connects",
         body: [
-          "A Work Order is created from a BOM. Open an active BOM and use “Create Work Order” to start production with it pre-filled.",
+          "An approved BOM feeds Material Planning, Production Plans and Work Orders. Open an active BOM and use “Create Work Order” to start production with it pre-filled.",
         ],
       },
     ],
@@ -260,21 +296,81 @@ export const DOCS: Doc[] = [
       {
         heading: "What it is",
         body: [
-          "A Work Order is an instruction to make a quantity of a product using a BOM. It knows the materials required and tracks how much has been produced.",
+          "A Work Order is an instruction to make a quantity of a product using a BOM. It knows the materials required and tracks reserved, consumed and produced quantities plus work-in-progress (WIP) value.",
         ],
       },
       {
-        heading: "How it works",
+        heading: "The shop-floor flow",
         list: [
-          "Pick a BOM and the quantity to manufacture; choose the source (raw) and finished-goods warehouses.",
-          "Click “Finish production” (you can finish partially) — this consumes the raw materials and receives the finished goods.",
-          "Finishing posts a Manufacture-type Stock Entry behind the scenes.",
+          "Create from a BOM and quantity; set the source (raw) and finished-goods warehouses.",
+          "Release & reserve — soft-holds the components at the source so they can't be used elsewhere.",
+          "Issue materials — consumes components (full or per-line) at moving-average cost and builds up WIP value.",
+          "Receive FG — receives finished goods, valued from WIP; the final receipt trues up any leftover value and frees unused holds.",
+          "Backflush finish — a one-shot shortcut that consumes materials and receives goods together, when you don't need the separate steps.",
         ],
       },
       {
         heading: "How it connects",
         body: [
-          "Pulls its recipe from a BOM, consumes/produces Items, moves stock between Warehouses, and creates Stock Entries you can open from the Work Order.",
+          "Pulls its recipe from a BOM, uses the Reservations engine for component holds, and posts Material Issue / Manufacture Stock Entries you can open from the Work Order. Production Plans can generate Work Orders in bulk.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "material-planning",
+    title: "Material Planning",
+    area: "Manufacturing",
+    open: "/manufacturing/material-planning",
+    summary: "Quick check: can I build X of this, and what's short?",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "A live calculator (nothing is saved). Pick one approved BOM and a target quantity to see exactly what materials you'd need and whether you have them.",
+        ],
+      },
+      {
+        heading: "What it shows",
+        list: [
+          "Per-material required vs available (on-hand − reserved) and the shortage + its value.",
+          "Buildable now — the most finished units you can make from current stock (limited by the scarcest material).",
+          "Optionally scope the check to a single warehouse.",
+        ],
+      },
+      {
+        heading: "How you use it",
+        body: [
+          "Answer “a customer wants 10 units — do I have the parts?” in seconds, then order the shortfall or raise a Work Order.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "production-plans",
+    title: "Production Plans",
+    area: "Manufacturing",
+    open: "/manufacturing/production-plans",
+    summary: "Schedule many finished goods and raise their Work Orders at once.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "A saved plan (Draft → Submitted) listing several finished items × quantities over a date window. Unlike Material Planning, it covers many items and creates documents.",
+        ],
+      },
+      {
+        heading: "How it works",
+        list: [
+          "Add lines (finished item + quantity); the active approved BOM for each is resolved automatically.",
+          "It aggregates material requirements across every line — shared materials are summed and netted against stock once — so you see the true combined shortage.",
+          "Generate work orders — raises one Work Order per line in a single click (re-running won't duplicate; lines with no approved BOM are flagged).",
+        ],
+      },
+      {
+        heading: "How it connects",
+        body: [
+          "Sits between demand and the shop floor: BOM → Production Plan → Work Orders → reserve/issue/receive.",
         ],
       },
     ],

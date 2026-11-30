@@ -110,6 +110,10 @@ flowchart LR
 
 ## 3. Service & workshop — after the sale
 
+> **Parked module:** Service & Workshop is fully built but currently hidden from
+> the sidebar (next-phase add-on — see [roadmap](./roadmap.md)). The flow below
+> still works; it's just not surfaced in nav today.
+
 The same car comes back many times for service. This is where **Items (spare
 parts)** meet the vehicle.
 
@@ -171,6 +175,10 @@ flowchart LR
 ---
 
 ## 5. Aftersales — warranties, claims, reimbursement, recalls & subsidies
+
+> **Subsidies parked:** the EV subsidy flow (schemes + claims) is built but
+> hidden from the sidebar for now (next-phase add-on — see
+> [roadmap](./roadmap.md)). Warranties, claims and recalls remain active.
 
 ```mermaid
 flowchart LR

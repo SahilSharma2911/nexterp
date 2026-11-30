@@ -45,3 +45,22 @@ were derived from our own knowledge + AI and were explicitly flagged as
    permissions (they currently check `canWrite("manufacturing")`).
 
 Until then, manufacturing stays on the existing `STOCK`/`ADMIN` write access.
+
+## Parked modules — built, hidden from nav (next phase)
+
+Fully implemented but **removed from the sidebar** via `HIDDEN_HEADINGS` in
+`components/sidebar-nav.tsx`, to be sold as later-phase add-ons. Pages, routes,
+data and GL postings all remain live — re-enable by dropping the heading from
+that set.
+
+- **Service & Workshop** — Appointments, Job Cards, Technicians, Service Bays.
+- **Subsidies** — Subsidy Schemes, Subsidy Claims.
+
+## Recently shipped (post-B5)
+
+- **Item classifications simplified** to Spare Part / Accessory / General
+  (`features/items/item-groups.ts`) — labels only; existing items keep their
+  stored value.
+- **Stock Ageing merged into Stock Balance** — on-hand qty, value and FIFO age
+  (with age-band filter chips) on one screen; `/stock/ageing` now redirects to
+  `/stock/balance?bucket=180+`.

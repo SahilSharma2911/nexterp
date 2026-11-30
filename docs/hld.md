@@ -14,8 +14,10 @@ _EV Dealer Management System — architecture overview for engineers._
 Seeka Motor is a **single-tenant, full-stack web application** that runs an EV
 dealership end to end. It has two layers of functionality:
 
-1. **ERP core** — items/stock, warehouses, buying, selling, accounting (stock
-   ledger + general ledger), light manufacturing (BOM / work orders).
+1. **ERP core** — items/stock, warehouses (with racks/bins), buying, selling,
+   accounting (stock ledger + general ledger), and manufacturing (BOM with
+   approval/versions, material planning, production plans, and work-order
+   execution — reserve · issue · receive).
 2. **DMS verticals** (the dealership) — vehicles & their lifecycle, dealers,
    FIFO allocation, service (appointments, job cards, technicians, bays),
    aftersales (warranties, claims, reimbursement, recalls), and EV subsidies.
@@ -119,7 +121,7 @@ flowchart TB
   subgraph erp[ERP core]
     buy[Buying: PO → Receipt → Purchase Invoice]
     sell[Selling: SO → Delivery Note → Sales Invoice]
-    mfg[Manufacturing: BOM → Work Order]
+    mfg[Manufacturing: BOM · Material Planning · Production Plan → Work Order]
     pay[Payments]
   end
   subgraph dms[DMS verticals]
@@ -165,20 +167,25 @@ invariants. Full behaviour in the LLD (§4) and `stock-ledger.md`.
 | **FIFO allocation** | `lib/services/allocation.ts` | Match oldest in-stock vehicles to dealer demand (priority, then first-come); preview then commit. |
 | **Batch (FEFO)** | `lib/batch-stock.ts` | Lot tracking with expiry; first-expiry-first-out consumption. |
 | **Serial stock** | `lib/serial-stock.ts` | Per-unit tracking; receive / consume-oldest / restore. |
+| **Reservations** | `lib/services/reservations.ts` | Soft-holds on available stock (`Bin.reservedQty`); atomic reserve, auto-settle on issue. Enforced by stock issues, material planning (availability = on-hand − reserved) and work-order release. |
 | **Warranty eligibility** | `lib/services/warranty-eligibility.ts` | Pure EV-specific checks: period, mileage, battery SoH threshold, fault code, maintenance. |
 
 ---
 
 ## 7. Data model (overview)
 
-**58 Prisma models / 23 enums**, grouped:
+**64 Prisma models / 26 enums**, grouped:
 
-- **Stock**: Item, Batch, SerialNo, Warehouse, Bin, StockLedgerEntry, StockEntry(+Detail), StockReconciliation(+Item).
-- **Manufacturing**: Bom(+Item, +ExplosionItem), WorkOrder(+Item).
+- **Stock**: Item, Batch, SerialNo, Warehouse, Rack, StorageBin, Bin, StockReservation, StockLedgerEntry, StockEntry(+Detail), StockReconciliation(+Item). Warehouses hold physical **Racks → StorageBins** (location labels for items); the stock **Bin** is the per-(item,warehouse) quantity balance — two distinct things.
+- **Manufacturing**: Bom(+Item, +Alternative, +ExplosionItem), WorkOrder(+Item), ProductionPlan(+Item). BOMs carry approval status + versions; WorkOrder tracks reserved/consumed/received value for the reserve → issue → receive flow.
 - **Buying/Selling**: Supplier, Customer, PurchaseOrder/Receipt/Invoice, SalesOrder/DeliveryNote/Invoice (+ their items).
 - **Accounting**: Account, GLEntry, PaymentEntry.
 - **DMS**: Vehicle(+Accessory, +Specification, +Event, +Inspection, +InspItem), Dealer, AllocationRequest/Rule, JobCard(+Part, +Labor), Technician, ServiceBay, ServiceAppointment, Warranty, WarrantyClaim, ClaimEvent, CreditNote, RecallCampaign/Item, SubsidyScheme/Claim.
 - **Platform**: User.
+
+> **Parked modules:** Service & Workshop and Subsidies are fully built but
+> currently **hidden from the sidebar** (to be sold as later-phase add-ons). See
+> [roadmap](./roadmap.md). The pages, data and GL postings remain intact.
 
 **Clean-boundary rule:** DMS entities reference core entities **by id** (loose
 refs), not hard FKs across every boundary — keeps verticals decoupled. Money is
