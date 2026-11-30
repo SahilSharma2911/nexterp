@@ -38,10 +38,14 @@ export default function DocsHome() {
             (stock goes up).
           </li>
           <li>
-            <span className="font-medium text-foreground">3. Make</span> (optional) — a{" "}
-            <Link href="/docs/bom" className="text-primary hover:underline">BOM</Link>{" "}
-            then a{" "}
-            <Link href="/docs/work-order" className="text-primary hover:underline">Work Order</Link>.
+            <span className="font-medium text-foreground">3. Make</span> (optional) — define a{" "}
+            <Link href="/docs/bom" className="text-primary hover:underline">BOM</Link>, check parts with{" "}
+            <Link href="/docs/material-planning" className="text-primary hover:underline">Material Planning</Link>{" "}
+            or a{" "}
+            <Link href="/docs/production-plans" className="text-primary hover:underline">Production Plan</Link>,
+            then run a{" "}
+            <Link href="/docs/work-order" className="text-primary hover:underline">Work Order</Link>{" "}
+            (reserve → issue → receive).
           </li>
           <li>
             <span className="font-medium text-foreground">4. Sell</span> — a{" "}
@@ -70,30 +74,25 @@ export default function DocsHome() {
             Vehicle
           </Link>{" "}
           is sold once through its lifecycle (and delivery posts to the ledger),
-          then serviced many times — booked as{" "}
-          <Link
-            href="/docs/service-appointments"
-            className="text-primary hover:underline"
-          >
-            Service Appointments
-          </Link>{" "}
-          (assigning a bay + technician) that become{" "}
-          <Link href="/docs/job-cards" className="text-primary hover:underline">
-            Job Cards
+          with{" "}
+          <Link href="/docs/dealers" className="text-primary hover:underline">
+            Dealers
           </Link>
-          , with{" "}
+          ,{" "}
           <Link href="/docs/warranties" className="text-primary hover:underline">
             Warranties
           </Link>{" "}
-          and{" "}
-          <Link href="/docs/subsidy" className="text-primary hover:underline">
-            EV subsidies
-          </Link>{" "}
-          tracked alongside. New to it? Start with{" "}
+          and recalls tracked alongside. New to it? Start with{" "}
           <Link href="/docs/dealership" className="text-primary hover:underline">
             Dealership — start here
           </Link>
           .
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <span className="font-medium text-foreground">Coming in a later phase:</span>{" "}
+          Service &amp; Workshop (appointments, job cards, technicians, bays) and
+          EV Subsidies are built but currently hidden from the menu — they&apos;ll
+          be switched on as add-on modules.
         </p>
       </section>
 
