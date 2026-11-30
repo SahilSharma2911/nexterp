@@ -247,6 +247,7 @@ model Warehouse {
   woFg             WorkOrder[]               @relation("WoFg")
   reconItems       StockReconciliationItem[] @relation("SRWh")
   purchaseReceipts PurchaseReceipt[]         @relation("PRWh")
+  quarantineReceipts PurchaseReceipt[]       @relation("PRQuarantineWh")
   deliveryNotes    DeliveryNote[]            @relation("DNWh")
   purchaseOrders   PurchaseOrder[]           @relation("POWh")
   salesOrders      SalesOrder[]              @relation("SOWh")
@@ -385,9 +386,10 @@ model StorageBin {
   disabled    Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  rack      Rack      @relation(fields: [rackId], references: [id], onDelete: Cascade)
-  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
-  items     Item[]
+  rack         Rack                  @relation(fields: [rackId], references: [id], onDelete: Cascade)
+  warehouse    Warehouse             @relation(fields: [warehouseId], references: [id])
+  items        Item[]
+  receiptItems PurchaseReceiptItem[]
 
   @@unique([rackId, code])
   @@index([rackId])
@@ -815,26 +817,28 @@ model SupplierItem {
 
 // ERPNext: Purchase Receipt — receives goods into a warehouse (stock in).
 model PurchaseReceipt {
-  id              String    @id @default(uuid()) @db.Uuid
-  name            String    @unique
-  supplierId      String    @db.Uuid
-  warehouseId     String    @db.Uuid
-  status          DocStatus @default(DRAFT)
-  postingAt       DateTime  @default(now())
-  totalQty        Float     @default(0)
-  totalAmount     Decimal   @default(0) @db.Decimal(18, 2)
-  remarks         String?
-  purchaseOrderId String?   @db.Uuid
-  submittedAt     DateTime?
-  cancelledAt     DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  createdBy       String?
+  id                    String    @id @default(uuid()) @db.Uuid
+  name                  String    @unique
+  supplierId            String    @db.Uuid
+  warehouseId           String    @db.Uuid
+  quarantineWarehouseId String?   @db.Uuid // where QC-held stock is posted (unavailable)
+  status                DocStatus @default(DRAFT)
+  postingAt             DateTime  @default(now())
+  totalQty              Float     @default(0)
+  totalAmount           Decimal   @default(0) @db.Decimal(18, 2)
+  remarks               String?
+  purchaseOrderId       String?   @db.Uuid
+  submittedAt           DateTime?
+  cancelledAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  createdBy             String?
 
-  supplier      Supplier              @relation(fields: [supplierId], references: [id])
-  warehouse     Warehouse             @relation("PRWh", fields: [warehouseId], references: [id])
-  purchaseOrder PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id])
-  items         PurchaseReceiptItem[]
+  supplier            Supplier              @relation(fields: [supplierId], references: [id])
+  warehouse           Warehouse             @relation("PRWh", fields: [warehouseId], references: [id])
+  quarantineWarehouse Warehouse?            @relation("PRQuarantineWh", fields: [quarantineWarehouseId], references: [id])
+  purchaseOrder       PurchaseOrder?        @relation(fields: [purchaseOrderId], references: [id])
+  items               PurchaseReceiptItem[]
 
   @@index([status])
 }
@@ -843,7 +847,13 @@ model PurchaseReceiptItem {
   id                String    @id @default(uuid()) @db.Uuid
   purchaseReceiptId String    @db.Uuid
   itemId            String    @db.Uuid
-  qty               Float
+  qty               Float // accepted/usable qty — posts to the main warehouse
+  orderedQty        Float? // snapshot from the PO line (verification)
+  rejectedQty       Float     @default(0) // failed QC — not stocked (return to supplier)
+  quarantineQty     Float     @default(0) // held in the quarantine warehouse (unavailable)
+  damagedQty        Float     @default(0) // informational
+  returnedQty       Float     @default(0) // accepted qty later returned to supplier
+  storageBinId      String?   @db.Uuid // bin allocation for accepted stock
   uom               String    @default("Nos")
   rate              Decimal   @default(0) @db.Decimal(18, 6)
   amount            Decimal   @default(0) @db.Decimal(18, 2)
@@ -853,6 +863,7 @@ model PurchaseReceiptItem {
 
   purchaseReceipt PurchaseReceipt @relation(fields: [purchaseReceiptId], references: [id], onDelete: Cascade)
   item            Item            @relation("PRItem", fields: [itemId], references: [id])
+  storageBin      StorageBin?     @relation(fields: [storageBinId], references: [id])
 
   @@index([purchaseReceiptId])
 }

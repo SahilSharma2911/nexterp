@@ -103,3 +103,22 @@ export function useCancelPurchaseReceipt() {
     onError: (e: Error) => toast.error(e.message),
   });
 }
+
+export function useReturnPurchaseReceipt() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      lines,
+    }: {
+      id: string;
+      lines: { itemId: string; qty: number }[];
+    }) => prApi.returnPurchaseReceipt(id, lines),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: purchaseReceiptKeys.all });
+      qc.invalidateQueries({ queryKey: purchaseReceiptKeys.detail(id) });
+      toast.success("Returned to supplier");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}

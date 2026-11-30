@@ -86,9 +86,20 @@ export async function getSupplierPerformance(
       select: {
         postingAt: true,
         purchaseOrder: { select: { requiredBy: true } },
+        items: { select: { qty: true, rejectedQty: true } },
       },
     }),
   ]);
+
+  // Rejection rate = rejected / (accepted + rejected) across all receipt lines.
+  let accepted = 0;
+  let rejected = 0;
+  for (const r of receipts)
+    for (const it of r.items) {
+      accepted += it.qty;
+      rejected += it.rejectedQty;
+    }
+  const inspected = accepted + rejected;
 
   const purchaseValue = round2(
     orders.reduce((s, o) => s + Number(o.totalAmount), 0),
@@ -127,6 +138,6 @@ export async function getSupplierPerformance(
     onTimePct: dated > 0 ? Math.round((onTime / dated) * 100) : null,
     avgDelayDays: delayed > 0 ? round2(delaySum / delayed) : 0,
     lastOrderAt: lastOrderAt ? new Date(lastOrderAt).toISOString() : null,
-    rejectionRate: null,
+    rejectionRate: inspected > 0 ? Math.round((rejected / inspected) * 100) : null,
   };
 }

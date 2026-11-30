@@ -8,6 +8,7 @@ import {
   removeReceivedSerials,
 } from "@/lib/serial-stock";
 import { adjustBinReservation } from "@/lib/bin";
+import { assertAvailable } from "@/lib/services/reservations";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseReceiptDetail,
@@ -43,6 +44,11 @@ function buildRows(input: PurchaseReceiptFormValues) {
     return {
       itemId: it.itemId,
       qty,
+      orderedQty: it.orderedQty ?? null,
+      rejectedQty: Number(it.rejectedQty) || 0,
+      quarantineQty: Number(it.quarantineQty) || 0,
+      damagedQty: Number(it.damagedQty) || 0,
+      storageBinId: it.storageBinId?.trim() || null,
       rate,
       amount,
       batchNo: it.batchNo?.trim() || null,
@@ -104,9 +110,11 @@ export async function getPurchaseReceipt(
     include: {
       supplier: { select: { supplierName: true } },
       warehouse: { select: { warehouseName: true } },
+      quarantineWarehouse: { select: { warehouseName: true } },
       items: {
         include: {
           item: { select: { itemCode: true, itemName: true, stockUom: true } },
+          storageBin: { select: { code: true } },
         },
       },
     },
@@ -119,12 +127,16 @@ export async function getPurchaseReceipt(
     warehouseId: r.warehouseId,
     supplier: r.supplier.supplierName,
     warehouse: r.warehouse.warehouseName,
+    quarantineWarehouseId: r.quarantineWarehouseId,
+    quarantineWarehouse: r.quarantineWarehouse?.warehouseName ?? null,
     purchaseOrderId: r.purchaseOrderId,
     status: r.status,
     postingAt: r.postingAt.toISOString(),
     remarks: r.remarks,
     totalQty: r.totalQty,
     totalAmount: Number(r.totalAmount),
+    totalRejected: round2(r.items.reduce((s, it) => s + it.rejectedQty, 0)),
+    totalQuarantine: round2(r.items.reduce((s, it) => s + it.quarantineQty, 0)),
     items: r.items.map((it) => ({
       id: it.id,
       itemId: it.itemId,
@@ -132,6 +144,13 @@ export async function getPurchaseReceipt(
       itemName: it.item.itemName,
       uom: it.uom,
       qty: it.qty,
+      orderedQty: it.orderedQty,
+      rejectedQty: it.rejectedQty,
+      quarantineQty: it.quarantineQty,
+      damagedQty: it.damagedQty,
+      returnedQty: it.returnedQty,
+      storageBinId: it.storageBinId,
+      storageBin: it.storageBin?.code ?? null,
       rate: Number(it.rate),
       amount: Number(it.amount),
       batchNo: it.batchNo,
@@ -152,6 +171,7 @@ export async function createPurchaseReceipt(input: PurchaseReceiptFormValues) {
       name,
       supplierId: input.supplierId,
       warehouseId: input.warehouseId,
+      quarantineWarehouseId: input.quarantineWarehouseId || null,
       purchaseOrderId: input.purchaseOrderId || null,
       remarks: input.remarks?.trim() || null,
       totalQty,
@@ -178,6 +198,7 @@ export async function updatePurchaseReceipt(
       data: {
         supplierId: input.supplierId,
         warehouseId: input.warehouseId,
+        quarantineWarehouseId: input.quarantineWarehouseId || null,
         purchaseOrderId: input.purchaseOrderId || null,
         remarks: input.remarks?.trim() || null,
         totalQty,
@@ -203,6 +224,11 @@ export async function submitPurchaseReceipt(id: string) {
   });
   if (!pr) throw new Error("Purchase Receipt not found");
   if (pr.status !== "DRAFT") throw new Error("Only draft receipts can be submitted");
+  const needsQuarantine = pr.items.some((i) => i.quarantineQty > 1e-9);
+  if (needsQuarantine && !pr.quarantineWarehouseId)
+    throw new Error(
+      "Set a quarantine warehouse — this receipt holds QC-quarantined stock",
+    );
   const flags = await prisma.item.findMany({
     where: { id: { in: pr.items.map((i) => i.itemId) } },
     select: { id: true, hasBatchNo: true, hasSerialNo: true },
@@ -243,6 +269,20 @@ export async function submitPurchaseReceipt(id: string) {
         postingAt: pr.postingAt,
         batchId,
       });
+      // QC-quarantined qty goes into the quarantine warehouse — stocked (so it's
+      // tracked/valued) but kept out of the usable warehouse until released.
+      if (it.quarantineQty > 1e-9 && pr.quarantineWarehouseId) {
+        await postStockLedger(tx, {
+          itemId: it.itemId,
+          warehouseId: pr.quarantineWarehouseId,
+          actualQty: it.quarantineQty,
+          incomingRate: Number(it.rate),
+          voucherType: VT,
+          voucherNo: pr.name,
+          voucherDetailId: it.id,
+          postingAt: pr.postingAt,
+        });
+      }
     }
     if (pr.purchaseOrderId) {
       const po = await tx.purchaseOrder.findUnique({
@@ -352,5 +392,86 @@ export async function cancelPurchaseReceipt(id: string) {
       where: { id: pr.id },
       data: { status: "CANCELLED", cancelledAt: new Date() },
     });
+  });
+}
+
+const RVT = "Purchase Return";
+
+// Return accepted goods to the supplier against a submitted receipt: issues the
+// qty out of the receiving warehouse and (if linked) re-opens the PO line.
+export async function returnPurchaseReceiptItems(
+  id: string,
+  lines: { itemId: string; qty: number }[],
+) {
+  const pr = await prisma.purchaseReceipt.findUnique({
+    where: { id },
+    include: { items: { include: { item: { select: { hasSerialNo: true } } } } },
+  });
+  if (!pr) throw new Error("Purchase Receipt not found");
+  if (pr.status !== "SUBMITTED")
+    throw new Error("Only a submitted receipt can be returned");
+
+  // Resolve + validate each return line against the accepted (not-yet-returned) qty.
+  const plan = lines
+    .map((l) => {
+      const row = pr.items.find((i) => i.itemId === l.itemId);
+      if (!row) throw new Error("Item is not on this receipt");
+      if (row.item.hasSerialNo)
+        throw new Error(
+          "Serial-tracked items must be returned via a stock entry, not here",
+        );
+      const qty = round2(Number(l.qty));
+      const returnable = round2(row.qty - row.returnedQty);
+      if (qty <= 0) return null;
+      if (qty > returnable + 1e-9)
+        throw new Error(`Only ${returnable} returnable for an item on this receipt`);
+      return { row, qty };
+    })
+    .filter(Boolean) as { row: (typeof pr.items)[number]; qty: number }[];
+  if (!plan.length) throw new Error("Nothing to return");
+
+  const postingAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    for (const { row, qty } of plan) {
+      await assertAvailable(tx, row.itemId, pr.warehouseId, qty, "return");
+      await postStockLedger(tx, {
+        itemId: row.itemId,
+        warehouseId: pr.warehouseId,
+        actualQty: -qty,
+        voucherType: RVT,
+        voucherNo: `${pr.name}-RET`,
+        postingAt,
+      });
+      await tx.purchaseReceiptItem.update({
+        where: { id: row.id },
+        data: { returnedQty: { increment: qty } },
+      });
+    }
+    // Re-open the linked PO lines for the returned quantity.
+    if (pr.purchaseOrderId) {
+      const po = await tx.purchaseOrder.findUnique({
+        where: { id: pr.purchaseOrderId },
+        include: { items: true },
+      });
+      if (po && po.status !== "CANCELLED") {
+        for (const { row, qty } of plan) {
+          const poItem = po.items.find((p) => p.itemId === row.itemId);
+          if (!poItem) continue;
+          await tx.purchaseOrderItem.update({
+            where: { id: poItem.id },
+            data: { receivedQty: { decrement: qty } },
+          });
+          await adjustBinReservation(tx, {
+            itemId: row.itemId,
+            warehouseId: po.warehouseId,
+            orderedDelta: qty,
+          });
+        }
+        await tx.purchaseOrder.update({
+          where: { id: po.id },
+          data: { status: "TO_FULFILL" },
+        });
+      }
+    }
   });
 }

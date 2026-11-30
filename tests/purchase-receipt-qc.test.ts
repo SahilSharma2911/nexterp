@@ -1,0 +1,102 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import {
+  createPurchaseReceipt,
+  submitPurchaseReceipt,
+  getPurchaseReceipt,
+  returnPurchaseReceiptItems,
+} from "@/lib/services/purchase-receipt";
+import { getSupplierPerformance } from "@/lib/services/supplier-items";
+import { prisma } from "@/lib/prisma";
+import { resetDb, makeItem, makeWarehouse, binQty } from "./helpers";
+
+async function setup(suffix: string) {
+  const main = await makeWarehouse(`MAIN-${suffix}`);
+  const quar = await makeWarehouse(`QUAR-${suffix}`);
+  const supplier = await prisma.supplier.create({
+    data: { supplierName: `Sup-${suffix}`, approvalStatus: "APPROVED" },
+  });
+  const item = await makeItem(`RCV-${suffix}`, 100);
+  return { main, quar, supplier, item };
+}
+
+describe("purchase receipt QC (P4)", () => {
+  beforeEach(resetDb);
+
+  it("posts accepted to main wh and quarantine to quarantine wh; rejected unstocked", async () => {
+    const { main, quar, supplier, item } = await setup("QC");
+    const { id } = await createPurchaseReceipt({
+      supplierId: supplier.id,
+      warehouseId: main.id,
+      quarantineWarehouseId: quar.id,
+      purchaseOrderId: null,
+      items: [
+        {
+          itemId: item.id,
+          qty: 8, // accepted
+          rejectedQty: 1,
+          quarantineQty: 2,
+          damagedQty: 1,
+          rate: 100,
+        },
+      ],
+    });
+    await submitPurchaseReceipt(id);
+
+    expect(await binQty(item.id, main.id)).toBe(8); // accepted → usable
+    expect(await binQty(item.id, quar.id)).toBe(2); // quarantine → held
+    // rejected (1) never entered stock → total stocked = 10, not 11
+
+    const pr = await getPurchaseReceipt(id);
+    expect(pr!.totalRejected).toBe(1);
+    expect(pr!.totalQuarantine).toBe(2);
+  });
+
+  it("requires a quarantine warehouse when quarantine qty is present", async () => {
+    const { main, supplier, item } = await setup("NOQ");
+    const { id } = await createPurchaseReceipt({
+      supplierId: supplier.id,
+      warehouseId: main.id,
+      quarantineWarehouseId: null,
+      purchaseOrderId: null,
+      items: [{ itemId: item.id, qty: 5, quarantineQty: 2, rate: 100 }],
+    });
+    await expect(submitPurchaseReceipt(id)).rejects.toThrow(/quarantine warehouse/i);
+  });
+
+  it("feeds the supplier rejection rate", async () => {
+    const { main, supplier, item } = await setup("REJ");
+    const { id } = await createPurchaseReceipt({
+      supplierId: supplier.id,
+      warehouseId: main.id,
+      quarantineWarehouseId: null,
+      purchaseOrderId: null,
+      items: [{ itemId: item.id, qty: 9, rejectedQty: 1, rate: 100 }],
+    });
+    await submitPurchaseReceipt(id);
+    const perf = await getSupplierPerformance(supplier.id);
+    expect(perf.rejectionRate).toBe(10); // 1 / (9 + 1)
+  });
+
+  it("returns accepted stock to supplier and tracks returnedQty", async () => {
+    const { main, supplier, item } = await setup("RET");
+    const { id } = await createPurchaseReceipt({
+      supplierId: supplier.id,
+      warehouseId: main.id,
+      quarantineWarehouseId: null,
+      purchaseOrderId: null,
+      items: [{ itemId: item.id, qty: 10, rate: 100 }],
+    });
+    await submitPurchaseReceipt(id);
+    expect(await binQty(item.id, main.id)).toBe(10);
+
+    await returnPurchaseReceiptItems(id, [{ itemId: item.id, qty: 3 }]);
+    expect(await binQty(item.id, main.id)).toBe(7);
+    const pr = await getPurchaseReceipt(id);
+    expect(pr!.items[0].returnedQty).toBe(3);
+
+    // can't return more than remains
+    await expect(
+      returnPurchaseReceiptItems(id, [{ itemId: item.id, qty: 100 }]),
+    ).rejects.toThrow(/returnable/i);
+  });
+});

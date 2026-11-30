@@ -72,11 +72,17 @@ export function PurchaseReceiptForm({
       form.reset({
         supplierId: existing.supplierId,
         warehouseId: existing.warehouseId,
+        quarantineWarehouseId: existing.quarantineWarehouseId,
         purchaseOrderId: existing.purchaseOrderId,
         remarks: existing.remarks ?? "",
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
+          orderedQty: it.orderedQty ?? null,
+          rejectedQty: it.rejectedQty || null,
+          quarantineQty: it.quarantineQty || null,
+          damagedQty: it.damagedQty || null,
+          storageBinId: it.storageBinId ?? null,
           rate: it.rate,
           batchNo: it.batchNo ?? "",
           batchExpiry: it.batchExpiry ? it.batchExpiry.slice(0, 10) : "",
@@ -92,11 +98,17 @@ export function PurchaseReceiptForm({
       form.reset({
         supplierId: prefill.supplierId,
         warehouseId: prefill.warehouseId,
+        quarantineWarehouseId: null,
         purchaseOrderId: prefill.id,
         remarks: "",
         items: prefill.items.map((it) => ({
           itemId: it.itemId,
           qty: it.remaining,
+          orderedQty: it.remaining,
+          rejectedQty: null,
+          quarantineQty: null,
+          damagedQty: null,
+          storageBinId: null,
           rate: it.rate,
           batchNo: "",
           batchExpiry: "",
@@ -198,6 +210,33 @@ export function PurchaseReceiptForm({
             />
             <FormField
               control={form.control}
+              name="quarantineWarehouseId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Quarantine Warehouse</FormLabel>
+                  <Select
+                    value={field.value || undefined}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="For QC-held stock…" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {warehouseOptions.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.warehouseName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="remarks"
               render={({ field }) => (
                 <FormItem>
@@ -232,9 +271,12 @@ export function PurchaseReceiptForm({
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="p-3 font-medium">Item</th>
-                    <th className="w-28 p-3 font-medium">Qty</th>
-                    <th className="w-32 p-3 font-medium">Rate</th>
-                    <th className="w-32 p-3 text-right font-medium">Amount</th>
+                    <th className="w-24 p-3 font-medium">Accepted</th>
+                    <th className="w-20 p-3 font-medium">Rejected</th>
+                    <th className="w-20 p-3 font-medium">Quarantine</th>
+                    <th className="w-20 p-3 font-medium">Damaged</th>
+                    <th className="w-28 p-3 font-medium">Rate</th>
+                    <th className="w-28 p-3 text-right font-medium">Amount</th>
                     <th className="w-10 p-3" />
                   </tr>
                 </thead>
@@ -360,6 +402,37 @@ export function PurchaseReceiptForm({
                             )}
                           />
                         </td>
+                        {(["rejectedQty", "quarantineQty", "damagedQty"] as const).map(
+                          (f) => (
+                            <td key={f} className="p-2 align-top">
+                              <FormField
+                                control={form.control}
+                                name={`items.${i}.${f}`}
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormControl>
+                                      <Input
+                                        type="number"
+                                        step="0.001"
+                                        min="0"
+                                        placeholder="0"
+                                        value={field.value ?? ""}
+                                        onChange={(e) =>
+                                          field.onChange(
+                                            e.target.value === ""
+                                              ? null
+                                              : Number(e.target.value),
+                                          )
+                                        }
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                            </td>
+                          ),
+                        )}
                         <td className="p-2 align-top">
                           <FormField
                             control={form.control}
@@ -407,8 +480,8 @@ export function PurchaseReceiptForm({
                 </tbody>
                 <tfoot>
                   <tr className="border-t">
-                    <td colSpan={3} className="p-3 text-right text-sm font-medium">
-                      Total
+                    <td colSpan={6} className="p-3 text-right text-sm font-medium">
+                      Total (accepted)
                     </td>
                     <td className="p-3 text-right font-semibold tabular-nums">
                       {fmtMoney(total)}

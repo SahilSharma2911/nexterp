@@ -2,7 +2,12 @@ import { z } from "zod";
 
 export const prItemSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
-  qty: z.number().positive("Qty must be > 0"),
+  qty: z.number().positive("Accepted qty must be > 0"),
+  orderedQty: z.number().optional().nullable(),
+  rejectedQty: z.number().min(0).optional().nullable(),
+  quarantineQty: z.number().min(0).optional().nullable(),
+  damagedQty: z.number().min(0).optional().nullable(),
+  storageBinId: z.string().optional().nullable(),
   rate: z.number().min(0, "Rate must be ≥ 0"),
   batchNo: z.string().trim().optional(),
   batchExpiry: z.string().optional().nullable(),
@@ -12,10 +17,19 @@ export const prItemSchema = z.object({
 export const purchaseReceiptFormSchema = z.object({
   supplierId: z.string().min(1, "Select a supplier"),
   warehouseId: z.string().min(1, "Select a warehouse"),
+  quarantineWarehouseId: z.string().optional().nullable(),
   purchaseOrderId: z.string().optional().nullable(),
   remarks: z.string().trim().optional(),
   items: z.array(prItemSchema).min(1, "Add at least one item"),
 });
+
+export const prReturnSchema = z.object({
+  lines: z
+    .array(z.object({ itemId: z.string().min(1), qty: z.number().positive() }))
+    .min(1, "Add at least one line to return"),
+});
+
+export type PrReturnValues = z.infer<typeof prReturnSchema>;
 
 export type PurchaseReceiptFormValues = z.infer<
   typeof purchaseReceiptFormSchema
@@ -24,6 +38,11 @@ export type PurchaseReceiptFormValues = z.infer<
 export const emptyPrItem = {
   itemId: "",
   qty: 1,
+  orderedQty: null,
+  rejectedQty: null,
+  quarantineQty: null,
+  damagedQty: null,
+  storageBinId: null,
   rate: 0,
   batchNo: "",
   batchExpiry: "",
@@ -33,6 +52,7 @@ export const emptyPrItem = {
 export const emptyPurchaseReceipt: PurchaseReceiptFormValues = {
   supplierId: "",
   warehouseId: "",
+  quarantineWarehouseId: null,
   purchaseOrderId: null,
   remarks: "",
   items: [{ ...emptyPrItem }],
@@ -57,6 +77,13 @@ export type PurchaseReceiptItemRow = {
   itemName: string;
   uom: string;
   qty: number;
+  orderedQty: number | null;
+  rejectedQty: number;
+  quarantineQty: number;
+  damagedQty: number;
+  returnedQty: number;
+  storageBinId: string | null;
+  storageBin: string | null;
   rate: number;
   amount: number;
   batchNo: string | null;
@@ -71,12 +98,16 @@ export type PurchaseReceiptDetail = {
   warehouseId: string;
   supplier: string;
   warehouse: string;
+  quarantineWarehouseId: string | null;
+  quarantineWarehouse: string | null;
   purchaseOrderId: string | null;
   status: string;
   postingAt: string;
   remarks: string | null;
   totalQty: number;
   totalAmount: number;
+  totalRejected: number;
+  totalQuarantine: number;
   items: PurchaseReceiptItemRow[];
 };
 

@@ -75,9 +75,12 @@ same rhythm as the BOM module (schema → service → API → UI → tests → d
   workflow (Draft → submit → Pending → Approve-&-open / Reject, with a Finance
   threshold advisory), revise with version-history snapshots, Close, requirement
   source, and Outstanding/Delayed report filters + receipt-status tracking.
-- **P4 — Purchase Receipt** — ordered/received/damaged/excess, QC
-  accept/reject/**quarantine** (held in a Quarantine warehouse, unavailable), bin
-  allocation, purchase returns.
+- **P4 — Purchase Receipt** ✅ shipped — per-line QC (accepted / rejected /
+  quarantine / damaged, ordered snapshot + excess flag); accepted posts to the
+  usable warehouse, **quarantine posts to a separate Quarantine warehouse**
+  (held unavailable), rejected is not stocked; bin allocation (storageBin per
+  line); **returns to supplier** re-open the PO. Unlocks the supplier
+  **rejection rate** (P2).
 - **P5 — Sales Order** — discounts, **credit validation** (limit + outstanding),
   approval, backorder management. (Stock reservation already exists.)
 - **P6 — Delivery Note** — per-EV VIN/motor/battery serials, transport +

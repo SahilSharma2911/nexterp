@@ -247,8 +247,15 @@ export function SupplierPerformanceCard({ supplierId }: { supplierId: string }) 
         />
         <Stat
           label="Rejection rate"
-          value="—"
-          hint="available after QC (phase P4)"
+          value={p.rejectionRate != null ? `${p.rejectionRate}%` : "—"}
+          hint={p.rejectionRate != null ? "QC rejects / inspected" : "no receipts yet"}
+          tone={
+            p.rejectionRate == null
+              ? undefined
+              : p.rejectionRate > 5
+                ? "warn"
+                : "ok"
+          }
         />
         <Stat
           label="Last order"

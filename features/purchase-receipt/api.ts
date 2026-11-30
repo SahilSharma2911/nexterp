@@ -53,3 +53,10 @@ export async function submitPurchaseReceipt(id: string) {
 export async function cancelPurchaseReceipt(id: string) {
   await api.post(`/purchase-receipts/${id}/cancel`);
 }
+
+export async function returnPurchaseReceipt(
+  id: string,
+  lines: { itemId: string; qty: number }[],
+) {
+  await api.post(`/purchase-receipts/${id}/return`, { lines });
+}
