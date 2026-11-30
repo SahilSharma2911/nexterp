@@ -4,6 +4,7 @@ import {
   getStockAgeing,
   bucketForAge,
 } from "@/lib/services/stock-reports";
+import { getStockBalance } from "@/actions/reports";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeWarehouse, stockIn } from "./helpers";
@@ -86,5 +87,25 @@ describe("stock reports", () => {
     await stockIn(it.id, wh.id, -10, 10); // net zero
     const rows = await getStockAgeing();
     expect(rows).toHaveLength(0);
+  });
+
+  it("stock balance folds in FIFO ageing (bucket + ageDays)", async () => {
+    const wh = await makeWarehouse("Depot");
+    const fresh = await itemWithReorder("BAL-1", 0);
+    const empty = await itemWithReorder("BAL-2", 0);
+    await stockIn(fresh.id, wh.id, 20, 10); // on hand, posted "now"
+    await stockIn(empty.id, wh.id, 5, 10);
+    await stockIn(empty.id, wh.id, -5, 10); // nets to zero -> no age
+
+    const rows = await getStockBalance();
+    const b1 = rows.find((r) => r.itemCode === "BAL-1")!;
+    expect(b1.actualQty).toBe(20);
+    expect(b1.ageDays).not.toBeNull();
+    expect(b1.bucket).toBe("0–30");
+
+    const b2 = rows.find((r) => r.itemCode === "BAL-2")!;
+    expect(b2.actualQty).toBe(0);
+    expect(b2.bucket).toBeNull(); // nothing on hand to age
+    expect(b2.ageDays).toBeNull();
   });
 });

@@ -1,19 +1,30 @@
 import { getStockBalance } from "@/actions/reports";
 import { PageHeader } from "@/components/page-header";
 import { fmtMoney } from "@/lib/format";
+import type { AgeBucket } from "@/lib/services/stock-reports";
 import { StockBalanceTable } from "./columns";
 
 export const dynamic = "force-dynamic";
 
-export default async function StockBalancePage() {
+const BUCKETS: AgeBucket[] = ["0–30", "31–90", "91–180", "180+"];
+
+export default async function StockBalancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bucket?: string }>;
+}) {
+  const { bucket } = await searchParams;
   const rows = await getStockBalance();
   const totalValue = rows.reduce((s, r) => s + r.stockValue, 0);
+  const initialBucket = BUCKETS.includes(bucket as AgeBucket)
+    ? (bucket as AgeBucket)
+    : null;
 
   return (
     <>
       <PageHeader
         title="Stock Balance"
-        subtitle="On-hand quantity & value per warehouse (from Bin)"
+        subtitle="On-hand quantity, value & ageing per warehouse"
         actions={
           <span className="text-sm text-muted-foreground">
             Total value:{" "}
@@ -23,7 +34,7 @@ export default async function StockBalancePage() {
           </span>
         }
       />
-      <StockBalanceTable data={rows} />
+      <StockBalanceTable data={rows} initialBucket={initialBucket} />
     </>
   );
 }

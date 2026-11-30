@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { getStockAgeing } from "@/lib/services/stock-reports";
 
 export async function getStockLedger(filter?: { itemId?: string; warehouseId?: string }) {
   const rows = await prisma.stockLedgerEntry.findMany({
@@ -64,27 +65,47 @@ export async function getStockLedger(filter?: { itemId?: string; warehouseId?: s
 }
 
 export async function getStockBalance() {
-  const rows = await prisma.bin.findMany({
-    include: {
-      item: { select: { itemCode: true, itemName: true, stockUom: true } },
-      warehouse: { select: { warehouseName: true } },
-    },
-    orderBy: [{ item: { itemCode: "asc" } }, { warehouse: { warehouseName: "asc" } }],
+  // Balance = on-hand qty/value per Bin, plus FIFO ageing folded in (so this is
+  // the single "what do I have / what's it worth / how old is it" report).
+  const [rows, ageing] = await Promise.all([
+    prisma.bin.findMany({
+      include: {
+        item: { select: { itemCode: true, itemName: true, stockUom: true } },
+        warehouse: { select: { warehouseName: true } },
+      },
+      orderBy: [
+        { item: { itemCode: "asc" } },
+        { warehouse: { warehouseName: "asc" } },
+      ],
+    }),
+    getStockAgeing(),
+  ]);
+
+  const ageByPair = new Map(
+    ageing.map((a) => [`${a.itemId}:${a.warehouseId}`, a]),
+  );
+
+  return rows.map((r) => {
+    const age = ageByPair.get(`${r.itemId}:${r.warehouseId}`);
+    return {
+      id: r.id,
+      itemId: r.itemId,
+      itemCode: r.item.itemCode,
+      itemName: r.item.itemName,
+      uom: r.item.stockUom,
+      warehouseId: r.warehouseId,
+      warehouse: r.warehouse.warehouseName,
+      actualQty: r.actualQty,
+      reservedQty: r.reservedQty,
+      availableQty: r.actualQty - r.reservedQty,
+      orderedQty: r.orderedQty,
+      projectedQty: r.projectedQty,
+      valuationRate: Number(r.valuationRate),
+      stockValue: Number(r.stockValue),
+      // null for bins with no on-hand stock (nothing to age).
+      ageDays: age?.ageDays ?? null,
+      bucket: age?.bucket ?? null,
+      lastReceiptAt: age?.lastReceiptAt ?? null,
+    };
   });
-  return rows.map((r) => ({
-    id: r.id,
-    itemId: r.itemId,
-    itemCode: r.item.itemCode,
-    itemName: r.item.itemName,
-    uom: r.item.stockUom,
-    warehouseId: r.warehouseId,
-    warehouse: r.warehouse.warehouseName,
-    actualQty: r.actualQty,
-    reservedQty: r.reservedQty,
-    availableQty: r.actualQty - r.reservedQty,
-    orderedQty: r.orderedQty,
-    projectedQty: r.projectedQty,
-    valuationRate: Number(r.valuationRate),
-    stockValue: Number(r.stockValue),
-  }));
 }
