@@ -1,4 +1,9 @@
 // Simple role-per-user access model. Pure (edge-safe) — no imports.
+//
+// NOTE: a finer-grained RBAC expansion (the ~11-role manufacturing matrix) is
+// planned but PAUSED pending Seeka team sign-off on the final role list. See
+// docs/roadmap.md § "B6 — RBAC expansion". Until then manufacturing writes are
+// gated by the STOCK/ADMIN roles via canWrite("manufacturing").
 
 export type Role = "ADMIN" | "STOCK" | "BUYING" | "SELLING" | "ACCOUNTS" | "VIEWER";
 export type Area =

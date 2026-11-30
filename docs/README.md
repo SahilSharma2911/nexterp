@@ -11,6 +11,10 @@ EV Dealer Management System. Start here.
 3. **[Architecture & flow](./architecture-flow.md)** — the end-to-end business
    flow (sale → service → aftersales) with diagrams.
 
+## Roadmap
+- **[Roadmap / pending work](./roadmap.md)** — phase status + planned-but-not-built
+  items (e.g. **B6 RBAC expansion**, paused pending Seeka sign-off).
+
 ## Deep dives
 - **[Stock ledger](./stock-ledger.md)** — moving-average valuation engine.
 - **[Barcode, lifecycle, batch & serial](./barcode-batch-tracking.md)** —
