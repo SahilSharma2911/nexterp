@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,6 +28,7 @@ import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useSupplierOptions } from "@/features/suppliers/queries";
 import { fmtMoney } from "@/lib/format";
 import {
+  PO_REQUIREMENT_SOURCES,
   emptyPoItem,
   emptyPurchaseOrder,
   purchaseOrderFormSchema,
@@ -37,17 +38,27 @@ import {
   usePurchaseOrder,
   useCreatePurchaseOrder,
   useUpdatePurchaseOrder,
+  useRevisePurchaseOrder,
 } from "./queries";
 
-export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
+export function PurchaseOrderForm({
+  orderId,
+  mode = "edit",
+}: {
+  orderId?: string;
+  mode?: "edit" | "revise";
+}) {
   const router = useRouter();
   const isEdit = !!orderId;
+  const isRevise = mode === "revise";
   const { data: existing } = usePurchaseOrder(orderId);
   const { data: itemOptions = [] } = useItemOptions();
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: supplierOptions = [] } = useSupplierOptions();
   const create = useCreatePurchaseOrder();
   const update = useUpdatePurchaseOrder();
+  const revise = useRevisePurchaseOrder();
+  const [note, setNote] = useState("");
 
   const form = useForm<PurchaseOrderFormValues>({
     resolver: zodResolver(purchaseOrderFormSchema),
@@ -63,7 +74,9 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
       form.reset({
         supplierId: existing.supplierId,
         warehouseId: existing.warehouseId,
-        requiredBy: null,
+        requiredBy: existing.requiredBy ? existing.requiredBy.slice(0, 10) : null,
+        requirementSource: existing.requirementSource ?? "Manual",
+        taxPercent: existing.taxPercent ?? null,
         remarks: existing.remarks ?? "",
         items: existing.items.map((it) => ({
           itemId: it.itemId,
@@ -76,22 +89,27 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
   }, [isEdit, existing]);
 
   const watched = form.watch("items");
-  const total = (watched ?? []).reduce(
+  const taxPercent = form.watch("taxPercent");
+  const net = (watched ?? []).reduce(
     (s, r) => s + (Number(r.qty) || 0) * (Number(r.rate) || 0),
     0,
   );
-  const pending = create.isPending || update.isPending;
+  const taxAmount = (net * (Number(taxPercent) || 0)) / 100;
+  const grand = net + taxAmount;
+  const pending = create.isPending || update.isPending || revise.isPending;
 
   function onSubmit(values: PurchaseOrderFormValues) {
-    if (isEdit && orderId) {
-      update.mutate(
-        { id: orderId, values },
-        { onSuccess: (r) => router.push(`/buying/purchase-order/${r.id}`) },
+    const go = (r: { id: string }) =>
+      router.push(`/buying/purchase-order/${r.id}`);
+    if (isRevise && orderId) {
+      revise.mutate(
+        { id: orderId, values, note },
+        { onSuccess: () => router.push(`/buying/purchase-order/${orderId}`) },
       );
+    } else if (isEdit && orderId) {
+      update.mutate({ id: orderId, values }, { onSuccess: go });
     } else {
-      create.mutate(values, {
-        onSuccess: (r) => router.push(`/buying/purchase-order/${r.id}`),
-      });
+      create.mutate(values, { onSuccess: go });
     }
   }
 
@@ -106,7 +124,11 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Supplier</FormLabel>
-                  <Select value={field.value || undefined} onValueChange={field.onChange}>
+                  <Select
+                    value={field.value || undefined}
+                    onValueChange={field.onChange}
+                    disabled={isRevise}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select…" />
@@ -130,7 +152,11 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Target Warehouse</FormLabel>
-                  <Select value={field.value || undefined} onValueChange={field.onChange}>
+                  <Select
+                    value={field.value || undefined}
+                    onValueChange={field.onChange}
+                    disabled={isRevise}
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select…" />
@@ -159,6 +185,58 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
                       type="date"
                       value={field.value ?? ""}
                       onChange={(e) => field.onChange(e.target.value || null)}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="requirementSource"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Requirement source</FormLabel>
+                  <Select
+                    value={field.value || undefined}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Manual" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {PO_REQUIREMENT_SOURCES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="taxPercent"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tax %</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      placeholder="0"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
                     />
                   </FormControl>
                   <FormMessage />
@@ -324,11 +402,29 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
                 </tbody>
                 <tfoot>
                   <tr className="border-t">
+                    <td colSpan={3} className="p-2 text-right text-sm text-muted-foreground">
+                      Net
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {fmtMoney(net)}
+                    </td>
+                    <td />
+                  </tr>
+                  <tr>
+                    <td colSpan={3} className="p-2 text-right text-sm text-muted-foreground">
+                      Tax ({Number(taxPercent) || 0}%)
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {fmtMoney(taxAmount)}
+                    </td>
+                    <td />
+                  </tr>
+                  <tr className="border-t">
                     <td colSpan={3} className="p-3 text-right text-sm font-medium">
-                      Total
+                      Grand Total
                     </td>
                     <td className="p-3 text-right font-semibold tabular-nums">
-                      {fmtMoney(total)}
+                      {fmtMoney(grand)}
                     </td>
                     <td />
                   </tr>
@@ -343,12 +439,36 @@ export function PurchaseOrderForm({ orderId }: { orderId?: string }) {
           )}
         </div>
 
+        {isRevise && (
+          <Card>
+            <CardContent>
+              <FormLabel>Revision note</FormLabel>
+              <Input
+                className="mt-1"
+                placeholder="What changed and why…"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Revising snapshots the current version and re-reserves ordered
+                stock. Allowed only before any goods are received.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : isEdit ? "Save changes" : "Create draft"}
+            {pending
+              ? "Saving…"
+              : isRevise
+                ? "Save revision"
+                : isEdit
+                  ? "Save changes"
+                  : "Create draft"}
           </Button>
         </div>
       </form>

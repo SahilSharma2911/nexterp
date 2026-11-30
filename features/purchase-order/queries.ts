@@ -88,7 +88,68 @@ export function useSubmitPurchaseOrder() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: purchaseOrderKeys.all });
       qc.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
-      toast.success("Purchase Order submitted");
+      toast.success("Sent for approval");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useApprovePurchaseOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => poApi.approvePurchaseOrder(id),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      toast.success("Purchase Order approved");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRejectPurchaseOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      poApi.rejectPurchaseOrder(id, reason),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      toast.success("Purchase Order rejected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRevisePurchaseOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      values,
+      note,
+    }: {
+      id: string;
+      values: PurchaseOrderFormValues;
+      note?: string;
+    }) => poApi.revisePurchaseOrder(id, values, note),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      toast.success("Purchase Order revised");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useClosePurchaseOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => poApi.closePurchaseOrder(id),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+      qc.invalidateQueries({ queryKey: purchaseOrderKeys.detail(id) });
+      toast.success("Purchase Order closed");
     },
     onError: (e: Error) => toast.error(e.message),
   });

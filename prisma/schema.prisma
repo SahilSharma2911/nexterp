@@ -916,28 +916,63 @@ enum OrderStatus {
 }
 
 // ERPNext: Purchase Order — order goods from a supplier (increments Bin.orderedQty).
-model PurchaseOrder {
-  id          String      @id @default(uuid()) @db.Uuid
-  name        String      @unique
-  supplierId  String      @db.Uuid
-  warehouseId String      @db.Uuid
-  status      OrderStatus @default(DRAFT)
-  postingAt   DateTime    @default(now())
-  requiredBy  DateTime?
-  totalQty    Float       @default(0)
-  totalAmount Decimal     @default(0) @db.Decimal(18, 2)
-  remarks     String?
-  submittedAt DateTime?
-  cancelledAt DateTime?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+// Approval lifecycle for orders (PO), orthogonal to the fulfilment `status`.
+enum OrderApprovalStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
 
-  supplier  Supplier            @relation(fields: [supplierId], references: [id])
-  warehouse Warehouse           @relation("POWh", fields: [warehouseId], references: [id])
+model PurchaseOrder {
+  id                String              @id @default(uuid()) @db.Uuid
+  name              String              @unique
+  supplierId        String              @db.Uuid
+  warehouseId       String              @db.Uuid
+  status            OrderStatus         @default(DRAFT) // fulfilment: DRAFT→TO_FULFILL→COMPLETED
+  approvalStatus    OrderApprovalStatus @default(DRAFT)
+  requirementSource String? // Manual, Low Stock, BOM, Work Order
+  postingAt         DateTime            @default(now())
+  requiredBy        DateTime?
+  totalQty          Float               @default(0)
+  totalAmount       Decimal             @default(0) @db.Decimal(18, 2) // net (pre-tax)
+  taxPercent        Float? // single header tax rate
+  taxAmount         Decimal             @default(0) @db.Decimal(18, 2)
+  grandTotal        Decimal             @default(0) @db.Decimal(18, 2) // net + tax
+  version           Int                 @default(1)
+  remarks           String?
+  approvedBy        String?
+  approvedAt        DateTime?
+  rejectedReason    String?
+  submittedAt       DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  supplier  Supplier                @relation(fields: [supplierId], references: [id])
+  warehouse Warehouse               @relation("POWh", fields: [warehouseId], references: [id])
   items     PurchaseOrderItem[]
   receipts  PurchaseReceipt[]
+  revisions PurchaseOrderRevision[]
 
   @@index([status])
+  @@index([approvalStatus])
+}
+
+// Version-history snapshot captured each time an open PO is revised.
+model PurchaseOrderRevision {
+  id              String   @id @default(uuid()) @db.Uuid
+  purchaseOrderId String   @db.Uuid
+  version         Int
+  totalQty        Float
+  grandTotal      Decimal  @db.Decimal(18, 2)
+  note            String?
+  createdBy       String?
+  createdAt       DateTime @default(now())
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId])
 }
 
 model PurchaseOrderItem {

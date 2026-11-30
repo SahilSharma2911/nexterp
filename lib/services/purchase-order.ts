@@ -11,7 +11,15 @@ import type {
 const SORTABLE = ["name", "totalQty", "totalAmount", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-type Filters = { status?: string };
+// POs at or above this grand total need Finance sign-off (surfaced as advisory;
+// enforced by role in phase P7).
+export const PO_FINANCE_THRESHOLD = 500_000;
+
+type Filters = {
+  status?: string;
+  approvalStatus?: string;
+  report?: string; // "outstanding" | "delayed"
+};
 
 function validate(input: PurchaseOrderFormValues) {
   if (!input.supplierId) throw new Error("Select a supplier");
@@ -25,26 +33,47 @@ function validate(input: PurchaseOrderFormValues) {
 
 function buildRows(input: PurchaseOrderFormValues) {
   let totalQty = 0;
-  let totalAmount = 0;
+  let net = 0;
   const rows = input.items.map((it) => {
     const qty = Number(it.qty);
     const rate = Number(it.rate) || 0;
     const amount = round2(qty * rate);
     totalQty += qty;
-    totalAmount += amount;
+    net += amount;
     return { itemId: it.itemId, qty, rate, amount };
   });
-  return { rows, totalQty, totalAmount: round2(totalAmount) };
+  const totalAmount = round2(net);
+  const taxPercent = input.taxPercent ?? null;
+  const taxAmount = round2((totalAmount * (taxPercent ?? 0)) / 100);
+  const grandTotal = round2(totalAmount + taxAmount);
+  return { rows, totalQty, totalAmount, taxPercent, taxAmount, grandTotal };
+}
+
+function receiptStatusOf(
+  status: string,
+  items: { qty: number; receivedQty: number }[],
+) {
+  if (status === "CANCELLED") return "Cancelled";
+  if (status === "COMPLETED") return "Fully Received";
+  if (status === "TO_FULFILL")
+    return items.some((i) => i.receivedQty > 1e-6) ? "Partially Received" : "Open";
+  return "Draft";
 }
 
 export async function listPurchaseOrders(
   p: ListParams,
   filters: Filters = {},
 ): Promise<ListResponse<PurchaseOrderListItem>> {
-  const where: Prisma.PurchaseOrderWhereInput = {
-    ...(p.search ? { name: { contains: p.search, mode: "insensitive" } } : {}),
-    ...(filters.status ? { status: filters.status as never } : {}),
-  };
+  const now = new Date();
+  const and: Prisma.PurchaseOrderWhereInput[] = [];
+  if (p.search) and.push({ name: { contains: p.search, mode: "insensitive" } });
+  if (filters.status) and.push({ status: filters.status as never });
+  if (filters.approvalStatus)
+    and.push({ approvalStatus: filters.approvalStatus as never });
+  if (filters.report === "outstanding") and.push({ status: "TO_FULFILL" });
+  if (filters.report === "delayed")
+    and.push({ status: "TO_FULFILL", requiredBy: { lt: now } });
+  const where: Prisma.PurchaseOrderWhereInput = and.length ? { AND: and } : {};
   const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
 
   const [rows, total] = await Promise.all([
@@ -55,7 +84,7 @@ export async function listPurchaseOrders(
       take: p.limit,
       include: {
         supplier: { select: { supplierName: true } },
-        _count: { select: { items: true } },
+        items: { select: { qty: true, receivedQty: true } },
       },
     }),
     prisma.purchaseOrder.count({ where }),
@@ -67,9 +96,15 @@ export async function listPurchaseOrders(
       name: r.name,
       supplier: r.supplier.supplierName,
       status: r.status,
+      approvalStatus: r.approvalStatus,
+      receiptStatus: receiptStatusOf(r.status, r.items),
+      grandTotal: Number(r.grandTotal),
       totalQty: r.totalQty,
       totalAmount: Number(r.totalAmount),
-      itemCount: r._count.items,
+      itemCount: r.items.length,
+      requiredBy: r.requiredBy ? r.requiredBy.toISOString() : null,
+      delayed:
+        r.status === "TO_FULFILL" && !!r.requiredBy && r.requiredBy < now,
     })),
     total,
     page: p.page,
@@ -86,9 +121,12 @@ export async function getPurchaseOrder(
       supplier: { select: { supplierName: true } },
       warehouse: { select: { warehouseName: true } },
       items: { include: { item: { select: { itemCode: true, itemName: true } } } },
+      revisions: { orderBy: { version: "desc" } },
     },
   });
   if (!r) return null;
+  const now = new Date();
+  const grandTotal = Number(r.grandTotal);
   return {
     id: r.id,
     name: r.name,
@@ -97,9 +135,23 @@ export async function getPurchaseOrder(
     supplier: r.supplier.supplierName,
     warehouse: r.warehouse.warehouseName,
     status: r.status,
+    approvalStatus: r.approvalStatus,
+    receiptStatus: receiptStatusOf(r.status, r.items),
+    requirementSource: r.requirementSource,
+    requiredBy: r.requiredBy ? r.requiredBy.toISOString() : null,
     remarks: r.remarks,
     totalQty: r.totalQty,
     totalAmount: Number(r.totalAmount),
+    taxPercent: r.taxPercent,
+    taxAmount: Number(r.taxAmount),
+    grandTotal,
+    version: r.version,
+    approvedBy: r.approvedBy,
+    approvedAt: r.approvedAt ? r.approvedAt.toISOString() : null,
+    rejectedReason: r.rejectedReason,
+    requiresFinanceApproval: grandTotal >= PO_FINANCE_THRESHOLD,
+    financeThreshold: PO_FINANCE_THRESHOLD,
+    delayed: r.status === "TO_FULFILL" && !!r.requiredBy && r.requiredBy < now,
     items: r.items.map((it) => ({
       id: it.id,
       itemId: it.itemId,
@@ -109,6 +161,14 @@ export async function getPurchaseOrder(
       rate: Number(it.rate),
       amount: Number(it.amount),
       receivedQty: it.receivedQty,
+    })),
+    revisions: r.revisions.map((v) => ({
+      version: v.version,
+      totalQty: v.totalQty,
+      grandTotal: Number(v.grandTotal),
+      note: v.note,
+      createdBy: v.createdBy,
+      createdAt: v.createdAt.toISOString(),
     })),
   };
 }
@@ -146,17 +206,21 @@ export async function createPurchaseOrder(input: PurchaseOrderFormValues) {
   const year = new Date().getFullYear();
   const count = await prisma.purchaseOrder.count();
   const name = `PO-${year}-${String(count + 1).padStart(5, "0")}`;
-  const { rows, totalQty, totalAmount } = buildRows(input);
+  const built = buildRows(input);
   const row = await prisma.purchaseOrder.create({
     data: {
       name,
       supplierId: input.supplierId,
       warehouseId: input.warehouseId,
       requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
+      requirementSource: input.requirementSource?.trim() || "Manual",
       remarks: input.remarks?.trim() || null,
-      totalQty,
-      totalAmount,
-      items: { create: rows },
+      totalQty: built.totalQty,
+      totalAmount: built.totalAmount,
+      taxPercent: built.taxPercent,
+      taxAmount: built.taxAmount,
+      grandTotal: built.grandTotal,
+      items: { create: built.rows },
     },
   });
   return { id: row.id, name };
@@ -169,9 +233,9 @@ export async function updatePurchaseOrder(
   validate(input);
   const po = await prisma.purchaseOrder.findUnique({ where: { id } });
   if (!po) throw new Error("Purchase Order not found");
-  if (po.status !== "DRAFT")
-    throw new Error("Only draft orders can be edited");
-  const { rows, totalQty, totalAmount } = buildRows(input);
+  if (po.status !== "DRAFT" || po.approvalStatus === "PENDING")
+    throw new Error("Only a draft (not pending) order can be edited");
+  const built = buildRows(input);
   await prisma.$transaction([
     prisma.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: id } }),
     prisma.purchaseOrder.update({
@@ -180,10 +244,14 @@ export async function updatePurchaseOrder(
         supplierId: input.supplierId,
         warehouseId: input.warehouseId,
         requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
+        requirementSource: input.requirementSource?.trim() || "Manual",
         remarks: input.remarks?.trim() || null,
-        totalQty,
-        totalAmount,
-        items: { create: rows },
+        totalQty: built.totalQty,
+        totalAmount: built.totalAmount,
+        taxPercent: built.taxPercent,
+        taxAmount: built.taxAmount,
+        grandTotal: built.grandTotal,
+        items: { create: built.rows },
       },
     }),
   ]);
@@ -197,14 +265,28 @@ export async function deletePurchaseOrder(id: string) {
   await prisma.purchaseOrder.delete({ where: { id } });
 }
 
+// DRAFT / REJECTED → PENDING (send for approval).
 export async function submitPurchaseOrder(id: string) {
+  const po = await prisma.purchaseOrder.findUnique({ where: { id } });
+  if (!po) throw new Error("Purchase Order not found");
+  if (po.status !== "DRAFT" || po.approvalStatus === "APPROVED")
+    throw new Error("This order can't be submitted for approval");
+  await prisma.purchaseOrder.update({
+    where: { id },
+    data: { approvalStatus: "PENDING", rejectedReason: null },
+  });
+}
+
+// PENDING → APPROVED, and open the order (reserve ordered qty, status TO_FULFILL).
+export async function approvePurchaseOrder(id: string, approver?: string) {
   await prisma.$transaction(async (tx) => {
     const po = await tx.purchaseOrder.findUnique({
       where: { id },
       include: { items: true },
     });
     if (!po) throw new Error("Purchase Order not found");
-    if (po.status !== "DRAFT") throw new Error("Only draft orders can be submitted");
+    if (po.approvalStatus !== "PENDING")
+      throw new Error("Only a pending order can be approved");
     for (const it of po.items)
       await adjustBinReservation(tx, {
         itemId: it.itemId,
@@ -212,8 +294,122 @@ export async function submitPurchaseOrder(id: string) {
         orderedDelta: it.qty,
       });
     await tx.purchaseOrder.update({
-      where: { id: po.id },
-      data: { status: "TO_FULFILL", submittedAt: new Date() },
+      where: { id },
+      data: {
+        approvalStatus: "APPROVED",
+        approvedBy: approver ?? null,
+        approvedAt: new Date(),
+        status: "TO_FULFILL",
+        submittedAt: new Date(),
+      },
+    });
+  });
+}
+
+export async function rejectPurchaseOrder(id: string, reason?: string) {
+  const po = await prisma.purchaseOrder.findUnique({ where: { id } });
+  if (!po) throw new Error("Purchase Order not found");
+  if (po.approvalStatus !== "PENDING")
+    throw new Error("Only a pending order can be rejected");
+  await prisma.purchaseOrder.update({
+    where: { id },
+    data: { approvalStatus: "REJECTED", rejectedReason: reason?.trim() || null },
+  });
+}
+
+// Amend an open PO (qty/price/date). Snapshots the current version, re-reserves
+// ordered qty, and bumps the version. Blocked once any goods are received.
+export async function revisePurchaseOrder(
+  id: string,
+  input: PurchaseOrderFormValues,
+  note?: string,
+  by?: string,
+) {
+  validate(input);
+  await prisma.$transaction(async (tx) => {
+    const po = await tx.purchaseOrder.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+    if (!po) throw new Error("Purchase Order not found");
+    if (po.status !== "TO_FULFILL")
+      throw new Error("Only an open (approved) order can be revised");
+    if (po.items.some((i) => i.receivedQty > 1e-6))
+      throw new Error(
+        "Goods already received — raise a new PO instead of revising",
+      );
+
+    await tx.purchaseOrderRevision.create({
+      data: {
+        purchaseOrderId: po.id,
+        version: po.version,
+        totalQty: po.totalQty,
+        grandTotal: po.grandTotal,
+        note: note?.trim() || null,
+        createdBy: by ?? null,
+      },
+    });
+
+    // reverse the old ordered reservation (nothing received yet)
+    for (const it of po.items)
+      await adjustBinReservation(tx, {
+        itemId: it.itemId,
+        warehouseId: po.warehouseId,
+        orderedDelta: -it.qty,
+      });
+
+    const built = buildRows(input);
+    await tx.purchaseOrderItem.deleteMany({ where: { purchaseOrderId: id } });
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: {
+        requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
+        remarks: input.remarks?.trim() || null,
+        totalQty: built.totalQty,
+        totalAmount: built.totalAmount,
+        taxPercent: built.taxPercent,
+        taxAmount: built.taxAmount,
+        grandTotal: built.grandTotal,
+        version: po.version + 1,
+        items: { create: built.rows },
+      },
+    });
+
+    // re-reserve on the (unchanged) warehouse
+    const fresh = await tx.purchaseOrderItem.findMany({
+      where: { purchaseOrderId: id },
+    });
+    for (const it of fresh)
+      await adjustBinReservation(tx, {
+        itemId: it.itemId,
+        warehouseId: po.warehouseId,
+        orderedDelta: it.qty,
+      });
+  });
+}
+
+// Close an open order early (stop expecting the remaining qty).
+export async function closePurchaseOrder(id: string) {
+  await prisma.$transaction(async (tx) => {
+    const po = await tx.purchaseOrder.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+    if (!po) throw new Error("Purchase Order not found");
+    if (po.status !== "TO_FULFILL")
+      throw new Error("Only an open order can be closed");
+    for (const it of po.items) {
+      const remaining = round2(it.qty - it.receivedQty);
+      if (remaining > 0)
+        await adjustBinReservation(tx, {
+          itemId: it.itemId,
+          warehouseId: po.warehouseId,
+          orderedDelta: -remaining,
+        });
+    }
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: { status: "COMPLETED" },
     });
   });
 }

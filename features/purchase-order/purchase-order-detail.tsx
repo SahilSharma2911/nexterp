@@ -3,10 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Truck } from "lucide-react";
+import {
+  CheckCircle2,
+  CopyPlus,
+  Pencil,
+  Send,
+  Trash2,
+  Truck,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,31 +29,53 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { useCanWrite } from "@/components/session-context";
+import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import {
   usePurchaseOrder,
   useCancelPurchaseOrder,
   useDeletePurchaseOrder,
   useSubmitPurchaseOrder,
+  useApprovePurchaseOrder,
+  useRejectPurchaseOrder,
+  useClosePurchaseOrder,
 } from "./queries";
+import { PO_APPROVAL_LABELS, type OrderApprovalStatus } from "./schema";
+
+const APPROVAL_STYLE: Record<OrderApprovalStatus, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  APPROVED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+};
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-sm font-medium">{value}</p>
+      <p className="mt-0.5 text-sm font-medium">{value ?? "—"}</p>
     </div>
   );
+}
+
+function fmtDate(iso: string | null) {
+  return iso ? new Date(iso).toLocaleDateString() : "—";
 }
 
 export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const router = useRouter();
   const { data: po, isLoading } = usePurchaseOrder(orderId);
   const submit = useSubmitPurchaseOrder();
+  const approve = useApprovePurchaseOrder();
+  const reject = useRejectPurchaseOrder();
+  const close = useClosePurchaseOrder();
   const cancel = useCancelPurchaseOrder();
   const del = useDeletePurchaseOrder();
   const canWrite = useCanWrite("buying");
-  const [confirm, setConfirm] = useState<null | "cancel" | "delete">(null);
+  const [confirm, setConfirm] = useState<
+    null | "cancel" | "delete" | "reject" | "close"
+  >(null);
+  const [reason, setReason] = useState("");
 
   if (isLoading || !po) {
     return (
@@ -56,18 +87,30 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
     );
   }
 
-  const isDraft = po.status === "DRAFT";
+  const ap = po.approvalStatus;
+  const isDraftLike = po.status === "DRAFT" && ap !== "PENDING";
+  const isPending = ap === "PENDING";
   const isOpen = po.status === "TO_FULFILL";
+  const nothingReceived = po.items.every((i) => i.receivedQty <= 1e-6);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={po.name}
+        title={`${po.name}${po.version > 1 ? `  ·  v${po.version}` : ""}`}
         subtitle={po.supplier}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+                APPROVAL_STYLE[ap],
+              )}
+            >
+              {PO_APPROVAL_LABELS[ap]}
+            </span>
             <OrderStatusBadge status={po.status} />
-            {canWrite && isDraft && (
+
+            {canWrite && isDraftLike && (
               <>
                 <Button asChild variant="outline">
                   <Link href={`/buying/purchase-order/${po.id}/edit`}>
@@ -83,14 +126,33 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   <Trash2 className="size-4" />
                   Delete
                 </Button>
-                <Button
-                  disabled={submit.isPending}
-                  onClick={() => submit.mutate(po.id)}
-                >
-                  {submit.isPending ? "Submitting…" : "Submit"}
+                <Button disabled={submit.isPending} onClick={() => submit.mutate(po.id)}>
+                  <Send className="size-4" />
+                  {submit.isPending ? "Sending…" : "Submit for approval"}
                 </Button>
               </>
             )}
+
+            {canWrite && isPending && (
+              <>
+                <Button
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    setReason("");
+                    setConfirm("reject");
+                  }}
+                >
+                  <XCircle className="size-4" />
+                  Reject
+                </Button>
+                <Button disabled={approve.isPending} onClick={() => approve.mutate(po.id)}>
+                  <CheckCircle2 className="size-4" />
+                  {approve.isPending ? "Approving…" : "Approve & open"}
+                </Button>
+              </>
+            )}
+
             {canWrite && isOpen && (
               <>
                 <Button asChild>
@@ -98,6 +160,17 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                     <Truck className="size-4" />
                     Create Receipt
                   </Link>
+                </Button>
+                {nothingReceived && (
+                  <Button asChild variant="outline">
+                    <Link href={`/buying/purchase-order/${po.id}/revise`}>
+                      <CopyPlus className="size-4" />
+                      Revise
+                    </Link>
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => setConfirm("close")}>
+                  Close
                 </Button>
                 <Button variant="destructive" onClick={() => setConfirm("cancel")}>
                   Cancel
@@ -108,12 +181,54 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         }
       />
 
+      {isPending && po.requiresFinanceApproval && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          Grand total {fmtMoney(po.grandTotal)} is at or above the{" "}
+          {fmtMoney(po.financeThreshold)} threshold — <b>Finance sign-off</b>{" "}
+          required before approval.
+        </div>
+      )}
+
+      {ap === "REJECTED" && po.rejectedReason && (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <span className="font-medium">Rejected:</span> {po.rejectedReason}
+        </div>
+      )}
+
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Meta label="Supplier" value={po.supplier} />
           <Meta label="Warehouse" value={po.warehouse} />
+          <Meta label="Requirement" value={po.requirementSource} />
+          <Meta
+            label="Required by"
+            value={
+              <span className={po.delayed ? "text-red-600" : undefined}>
+                {fmtDate(po.requiredBy)}
+                {po.delayed ? " · delayed" : ""}
+              </span>
+            }
+          />
+          <Meta label="Receipt status" value={po.receiptStatus} />
           <Meta label="Total Qty" value={fmtQty(po.totalQty)} />
-          <Meta label="Total Amount" value={fmtMoney(po.totalAmount)} />
+          <Meta label="Net" value={fmtMoney(po.totalAmount)} />
+          <Meta
+            label={`Tax${po.taxPercent ? ` (${po.taxPercent}%)` : ""}`}
+            value={fmtMoney(po.taxAmount)}
+          />
+          <Meta
+            label="Grand Total"
+            value={<span className="font-semibold">{fmtMoney(po.grandTotal)}</span>}
+          />
+          {po.approvedBy && (
+            <Meta
+              label="Approved by"
+              value={`${po.approvedBy}${
+                po.approvedAt
+                  ? ` · ${new Date(po.approvedAt).toLocaleDateString()}`
+                  : ""
+              }`}
+            />
+          )}
           {po.remarks && (
             <div className="sm:col-span-2 lg:col-span-4">
               <Meta label="Remarks" value={po.remarks} />
@@ -165,6 +280,48 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         </CardContent>
       </Card>
 
+      {po.revisions.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Revision history</CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Version</th>
+                  <th className="p-3 text-right font-medium">Qty</th>
+                  <th className="p-3 text-right font-medium">Grand Total</th>
+                  <th className="p-3 font-medium">Note</th>
+                  <th className="p-3 font-medium">By</th>
+                  <th className="p-3 font-medium">When</th>
+                </tr>
+              </thead>
+              <tbody>
+                {po.revisions.map((v) => (
+                  <tr key={v.version} className="border-b last:border-0">
+                    <td className="p-3 tabular-nums">v{v.version}</td>
+                    <td className="p-3 text-right tabular-nums">
+                      {fmtQty(v.totalQty)}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      {fmtMoney(v.grandTotal)}
+                    </td>
+                    <td className="p-3 text-muted-foreground">{v.note ?? "—"}</td>
+                    <td className="p-3 text-muted-foreground">
+                      {v.createdBy ?? "—"}
+                    </td>
+                    <td className="p-3 text-muted-foreground">
+                      {new Date(v.createdAt).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
       <AlertDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
@@ -172,18 +329,41 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm === "delete" ? `Delete ${po.name}?` : `Cancel ${po.name}?`}
+              {confirm === "delete"
+                ? `Delete ${po.name}?`
+                : confirm === "reject"
+                  ? `Reject ${po.name}?`
+                  : confirm === "close"
+                    ? `Close ${po.name}?`
+                    : `Cancel ${po.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "delete"
                 ? "This permanently deletes the draft order."
-                : "This releases the ordered quantities. Received goods must be reversed first."}
+                : confirm === "reject"
+                  ? "Sends the order back to draft for the buyer to amend."
+                  : confirm === "close"
+                    ? "Marks the order complete and stops expecting the remaining quantity."
+                    : "This releases the ordered quantities. Received goods must be reversed first."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {confirm === "reject" && (
+            <Textarea
+              rows={3}
+              placeholder="Reason for rejection (optional)…"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
             <AlertDialogAction
-              disabled={del.isPending || cancel.isPending}
+              disabled={
+                del.isPending ||
+                cancel.isPending ||
+                reject.isPending ||
+                close.isPending
+              }
               onClick={(ev) => {
                 ev.preventDefault();
                 if (confirm === "delete") {
@@ -193,12 +373,25 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                       router.push("/buying/purchase-order");
                     },
                   });
+                } else if (confirm === "reject") {
+                  reject.mutate(
+                    { id: po.id, reason },
+                    { onSuccess: () => setConfirm(null) },
+                  );
+                } else if (confirm === "close") {
+                  close.mutate(po.id, { onSuccess: () => setConfirm(null) });
                 } else {
                   cancel.mutate(po.id, { onSuccess: () => setConfirm(null) });
                 }
               }}
             >
-              {confirm === "delete" ? "Delete" : "Cancel Order"}
+              {confirm === "delete"
+                ? "Delete"
+                : confirm === "reject"
+                  ? "Reject"
+                  : confirm === "close"
+                    ? "Close Order"
+                    : "Cancel Order"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

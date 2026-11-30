@@ -36,6 +36,10 @@ export function PurchaseOrdersTable() {
     "status",
     parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
   );
+  const [report, setReport] = useQueryState(
+    "report",
+    parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
+  );
   const [search, setSearch] = useState(params.q);
 
   const { data, isFetching } = usePurchaseOrders({
@@ -44,6 +48,7 @@ export function PurchaseOrdersTable() {
     q: params.q,
     sort: params.sort,
     status,
+    report,
   });
 
   useEffect(() => {
@@ -95,6 +100,22 @@ export function PurchaseOrdersTable() {
                   {s.label}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={report || "all"}
+            onValueChange={(v) => {
+              setReport(v === "all" ? null : v);
+              setParams({ page: 1 });
+            }}
+          >
+            <SelectTrigger className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All orders</SelectItem>
+              <SelectItem value="outstanding">Outstanding</SelectItem>
+              <SelectItem value="delayed">Delayed</SelectItem>
             </SelectContent>
           </Select>
         </div>

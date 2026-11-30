@@ -7,7 +7,11 @@ import type {
   PurchaseOrderPrefill,
 } from "./schema";
 
-export type PurchaseOrdersQuery = ListQuery & { status: string };
+export type PurchaseOrdersQuery = ListQuery & {
+  status?: string;
+  approvalStatus?: string;
+  report?: string;
+};
 
 export async function fetchPurchaseOrders(params: PurchaseOrdersQuery) {
   const { data } = await api.get<ListResponse<PurchaseOrderListItem>>(
@@ -54,6 +58,26 @@ export async function deletePurchaseOrder(id: string) {
 
 export async function submitPurchaseOrder(id: string) {
   await api.post(`/purchase-orders/${id}/submit`);
+}
+
+export async function approvePurchaseOrder(id: string) {
+  await api.post(`/purchase-orders/${id}/approve`);
+}
+
+export async function rejectPurchaseOrder(id: string, reason?: string) {
+  await api.post(`/purchase-orders/${id}/reject`, { reason });
+}
+
+export async function revisePurchaseOrder(
+  id: string,
+  values: PurchaseOrderFormValues,
+  note?: string,
+) {
+  await api.post(`/purchase-orders/${id}/revise`, { values, note });
+}
+
+export async function closePurchaseOrder(id: string) {
+  await api.post(`/purchase-orders/${id}/close`);
 }
 
 export async function cancelPurchaseOrder(id: string) {

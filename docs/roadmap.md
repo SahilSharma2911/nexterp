@@ -71,8 +71,10 @@ same rhythm as the BOM module (schema → service → API → UI → tests → d
   lead time, price, preferred) on the supplier detail; performance card (orders,
   purchase value, on-time %, avg delay, last order). Rejection rate lands with
   P4 QC.
-- **P3 — Purchase Order** — tax, value-threshold approval + rejection comments,
-  revisions/version history, requirement source, outstanding/delayed reports.
+- **P3 — Purchase Order** ✅ shipped — header tax (net/tax/grand), approval
+  workflow (Draft → submit → Pending → Approve-&-open / Reject, with a Finance
+  threshold advisory), revise with version-history snapshots, Close, requirement
+  source, and Outstanding/Delayed report filters + receipt-status tracking.
 - **P4 — Purchase Receipt** — ordered/received/damaged/excess, QC
   accept/reject/**quarantine** (held in a Quarantine warehouse, unavailable), bin
   allocation, purchase returns.
