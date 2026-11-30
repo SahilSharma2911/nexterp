@@ -1,48 +1,124 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
-import type { Customer, CustomerFormValues } from "@/features/customers/schema";
+import type {
+  Customer,
+  CustomerDetail,
+  CustomerFormValues,
+} from "@/features/customers/schema";
 
-const SORTABLE = [
-  "customerName",
-  "customerGroup",
-  "territory",
-  "createdAt",
-] as const;
+const SORTABLE = ["customerName", "code", "classification", "createdAt"] as const;
 
 type Row = Prisma.CustomerGetPayload<object>;
 
 function toItem(r: Row): Customer {
   return {
     id: r.id,
+    code: r.code,
     customerName: r.customerName,
     customerGroup: r.customerGroup,
+    classification: r.classification,
     territory: r.territory,
+    approvalStatus: r.approvalStatus,
     disabled: r.disabled,
   };
 }
 
+type DetailRow = Prisma.CustomerGetPayload<{
+  include: { documents: true; dealer: { select: { name: true } } };
+}>;
+
+function toDetail(r: DetailRow): CustomerDetail {
+  return {
+    ...toItem(r),
+    gstin: r.gstin,
+    contactPerson: r.contactPerson,
+    phone: r.phone,
+    email: r.email,
+    addressLine1: r.addressLine1,
+    addressLine2: r.addressLine2,
+    city: r.city,
+    state: r.state,
+    country: r.country,
+    postalCode: r.postalCode,
+    priceList: r.priceList,
+    discountPct: r.discountPct,
+    paymentTerms: r.paymentTerms,
+    creditDays: r.creditDays,
+    creditLimit: r.creditLimit != null ? Number(r.creditLimit) : null,
+    dealerId: r.dealerId,
+    dealerName: r.dealer?.name ?? null,
+    approvedBy: r.approvedBy,
+    approvedAt: r.approvedAt ? r.approvedAt.toISOString() : null,
+    rejectedReason: r.rejectedReason,
+    documents: r.documents
+      .map((d) => ({
+        id: d.id,
+        docType: d.docType,
+        fileName: d.fileName,
+        fileUrl: d.fileUrl,
+        uploadedBy: d.uploadedBy,
+        uploadedAt: d.uploadedAt.toISOString(),
+      }))
+      .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)),
+  };
+}
+
 function toData(v: CustomerFormValues) {
+  const s = (x?: string | null) => (x?.trim() ? x.trim() : null);
   return {
     customerName: v.customerName.trim(),
-    customerGroup: v.customerGroup?.trim() || null,
-    territory: v.territory?.trim() || null,
+    customerGroup: s(v.customerGroup),
+    classification: s(v.classification),
+    territory: s(v.territory),
+    gstin: s(v.gstin),
+    contactPerson: s(v.contactPerson),
+    phone: s(v.phone),
+    email: s(v.email),
+    addressLine1: s(v.addressLine1),
+    addressLine2: s(v.addressLine2),
+    city: s(v.city),
+    state: s(v.state),
+    country: s(v.country),
+    postalCode: s(v.postalCode),
+    priceList: s(v.priceList),
+    discountPct: v.discountPct ?? null,
+    paymentTerms: s(v.paymentTerms),
+    creditDays: v.creditDays ?? null,
+    creditLimit: v.creditLimit ?? null,
+    dealerId: v.dealerId?.trim() || null,
     disabled: v.disabled,
   };
 }
 
+async function nextCode() {
+  const last = await prisma.customer.findFirst({
+    where: { code: { startsWith: "CUST-" } },
+    orderBy: { code: "desc" },
+    select: { code: true },
+  });
+  const n = last?.code ? parseInt(last.code.slice(5), 10) || 0 : 0;
+  return `CUST-${String(n + 1).padStart(5, "0")}`;
+}
+
 export async function listCustomers(
   p: ListParams,
+  filters: { approvalStatus?: string; classification?: string } = {},
 ): Promise<ListResponse<Customer>> {
-  const where: Prisma.CustomerWhereInput = p.search
-    ? {
-        OR: [
-          { customerName: { contains: p.search, mode: "insensitive" } },
-          { customerGroup: { contains: p.search, mode: "insensitive" } },
-          { territory: { contains: p.search, mode: "insensitive" } },
-        ],
-      }
-    : {};
+  const and: Prisma.CustomerWhereInput[] = [];
+  if (p.search)
+    and.push({
+      OR: [
+        { customerName: { contains: p.search, mode: "insensitive" } },
+        { code: { contains: p.search, mode: "insensitive" } },
+        { gstin: { contains: p.search, mode: "insensitive" } },
+        { territory: { contains: p.search, mode: "insensitive" } },
+      ],
+    });
+  if (filters.approvalStatus)
+    and.push({ approvalStatus: filters.approvalStatus as never });
+  if (filters.classification) and.push({ classification: filters.classification });
+  const where: Prisma.CustomerWhereInput = and.length ? { AND: and } : {};
   const orderBy = parseSort(p.sort, SORTABLE, { customerName: "asc" });
 
   const [rows, total] = await Promise.all([
@@ -60,34 +136,42 @@ export async function listCustomers(
 
 export async function customerOptions() {
   const rows = await prisma.customer.findMany({
-    where: { disabled: false },
+    where: { disabled: false, approvalStatus: "APPROVED" },
     orderBy: { customerName: "asc" },
     select: { id: true, customerName: true },
   });
   return rows;
 }
 
-export async function getCustomerById(id: string): Promise<Customer | null> {
-  const r = await prisma.customer.findUnique({ where: { id } });
-  return r ? toItem(r) : null;
+export async function getCustomerById(
+  id: string,
+): Promise<CustomerDetail | null> {
+  const r = await prisma.customer.findUnique({
+    where: { id },
+    include: { documents: true, dealer: { select: { name: true } } },
+  });
+  return r ? toDetail(r) : null;
 }
 
 export async function createCustomer(
   values: CustomerFormValues,
-): Promise<Customer> {
+): Promise<CustomerDetail> {
   const name = values.customerName.trim();
   const dupe = await prisma.customer.findUnique({
     where: { customerName: name },
   });
   if (dupe) throw new Error(`Customer "${name}" already exists`);
-  const r = await prisma.customer.create({ data: toData(values) });
-  return toItem(r);
+  const r = await prisma.customer.create({
+    data: { ...toData(values), code: await nextCode() },
+    include: { documents: true, dealer: { select: { name: true } } },
+  });
+  return toDetail(r);
 }
 
 export async function updateCustomer(
   id: string,
   values: CustomerFormValues,
-): Promise<Customer> {
+): Promise<CustomerDetail> {
   const existing = await prisma.customer.findUnique({ where: { id } });
   if (!existing) throw new Error("Customer not found");
   const name = values.customerName.trim();
@@ -97,8 +181,12 @@ export async function updateCustomer(
     });
     if (dupe) throw new Error(`Customer "${name}" already exists`);
   }
-  const r = await prisma.customer.update({ where: { id }, data: toData(values) });
-  return toItem(r);
+  const r = await prisma.customer.update({
+    where: { id },
+    data: toData(values),
+    include: { documents: true, dealer: { select: { name: true } } },
+  });
+  return toDetail(r);
 }
 
 export async function deleteCustomer(id: string): Promise<void> {
@@ -109,4 +197,84 @@ export async function deleteCustomer(id: string): Promise<void> {
       "Can't delete — this customer has transactions. Disable it instead.",
     );
   }
+}
+
+// ---- approval workflow (Sales creates → Manager approves; Finance = credit) ----
+
+export async function approveCustomer(id: string, approver?: string) {
+  const c = await prisma.customer.findUnique({ where: { id } });
+  if (!c) throw new Error("Customer not found");
+  await prisma.customer.update({
+    where: { id },
+    data: {
+      approvalStatus: "APPROVED",
+      approvedBy: approver ?? null,
+      approvedAt: new Date(),
+      rejectedReason: null,
+    },
+  });
+}
+
+export async function rejectCustomer(id: string, reason?: string) {
+  const c = await prisma.customer.findUnique({ where: { id } });
+  if (!c) throw new Error("Customer not found");
+  await prisma.customer.update({
+    where: { id },
+    data: {
+      approvalStatus: "REJECTED",
+      rejectedReason: reason?.trim() || null,
+      approvedBy: null,
+      approvedAt: null,
+    },
+  });
+}
+
+export async function suspendCustomer(id: string) {
+  const c = await prisma.customer.findUnique({ where: { id } });
+  if (!c) throw new Error("Customer not found");
+  if (c.approvalStatus !== "APPROVED")
+    throw new Error("Only an approved customer can be suspended");
+  await prisma.customer.update({
+    where: { id },
+    data: { approvalStatus: "SUSPENDED" },
+  });
+}
+
+export async function reactivateCustomer(id: string) {
+  const c = await prisma.customer.findUnique({ where: { id } });
+  if (!c) throw new Error("Customer not found");
+  if (c.approvalStatus !== "SUSPENDED")
+    throw new Error("Only a suspended customer can be reactivated");
+  await prisma.customer.update({
+    where: { id },
+    data: { approvalStatus: "APPROVED" },
+  });
+}
+
+// ---- documents ----
+
+export async function addCustomerDocument(
+  customerId: string,
+  doc: {
+    docType: string;
+    fileName: string;
+    fileUrl: string;
+    uploadedBy?: string;
+  },
+) {
+  const c = await prisma.customer.findUnique({ where: { id: customerId } });
+  if (!c) throw new Error("Customer not found");
+  await prisma.customerDocument.create({
+    data: {
+      customerId,
+      docType: doc.docType.trim() || "Other",
+      fileName: doc.fileName.trim(),
+      fileUrl: doc.fileUrl.trim(),
+      uploadedBy: doc.uploadedBy ?? null,
+    },
+  });
+}
+
+export async function removeCustomerDocument(docId: string) {
+  await prisma.customerDocument.delete({ where: { id: docId } });
 }

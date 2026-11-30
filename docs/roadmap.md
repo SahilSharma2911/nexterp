@@ -61,11 +61,12 @@ that set.
 Enriching the six procurement/sales modules to the manager's full spec. Phased,
 same rhythm as the BOM module (schema → service → API → UI → tests → deploy).
 
-- **P1 — Supplier & Customer masters + approval** — full master data (GSTIN/PAN,
-  contacts, addresses), commercial terms (payment/credit/credit-limit/MOQ/delivery
-  terms), documents (S3), approval workflow (Draft → Approved/Rejected/Suspended).
-  Customer gains classification (dealer/distributor/fleet/institutional) + an
-  **optional link to the existing DMS Dealer** master (no duplication).
+- **P1 — Supplier & Customer masters + approval** ✅ shipped — full master data
+  (GSTIN/PAN, contacts, addresses), commercial terms
+  (payment/credit/credit-limit/MOQ/delivery terms), documents (S3), approval
+  workflow (Draft → Approved/Rejected/Suspended). Customer has classification
+  (dealer/distributor/fleet/institutional) + an optional link to the DMS Dealer.
+  Approved-only parties are offered in PO/SO pickers.
 - **P2 — Supplier item-mapping & performance** — supplier↔item (SKU, lead time,
   price); performance (delays, rejection rate).
 - **P3 — Purchase Order** — tax, value-threshold approval + rejection comments,

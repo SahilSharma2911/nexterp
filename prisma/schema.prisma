@@ -664,19 +664,62 @@ model StockEntryDetail {
  */
 
 model Customer {
-  id            String   @id @default(uuid()) @db.Uuid
-  customerName  String   @unique
-  customerGroup String?
-  territory     String?
-  disabled      Boolean  @default(false)
-  createdAt     DateTime @default(now())
+  id             String  @id @default(uuid()) @db.Uuid
+  code           String? // CUST-##### (uniqueness enforced in the service)
+  customerName   String  @unique
+  customerGroup  String? // legacy free-text group (kept)
+  classification String? // Dealer, Distributor, Fleet, Institutional
+  territory      String?
+  gstin          String?
+  contactPerson  String?
+  phone          String?
+  email          String?
+  addressLine1   String?
+  addressLine2   String?
+  city           String?
+  state          String?
+  country        String?
+  postalCode     String?
+  // commercial terms
+  priceList   String?
+  discountPct Float?
+  paymentTerms String?
+  creditDays  Int?
+  creditLimit Decimal? @db.Decimal(18, 2)
+  // optional link to the network Dealer master (no duplication)
+  dealerId String? @db.Uuid
+  // approval (Sales creates → Manager approves; Finance approves credit)
+  approvalStatus PartyApprovalStatus @default(DRAFT)
+  approvedBy     String?
+  approvedAt     DateTime?
+  rejectedReason String?
+  disabled       Boolean             @default(false)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt @default(now())
 
+  dealer         Dealer?            @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  documents      CustomerDocument[]
   deliveryNotes  DeliveryNote[]
   salesOrders    SalesOrder[]
   salesInvoices  SalesInvoice[]
   paymentEntries PaymentEntry[]
 
   @@index([disabled])
+  @@index([approvalStatus])
+}
+
+model CustomerDocument {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  docType    String // Dealership Agreement, GST, Verification, Other
+  fileName   String
+  fileUrl    String
+  uploadedBy String?
+  uploadedAt DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
 }
 
 // Approval lifecycle shared by party masters (Supplier, Customer).
@@ -1243,6 +1286,7 @@ model Dealer {
   vehicles           Vehicle[]
   allocationRequests AllocationRequest[]
   warehouses         Warehouse[]
+  customers          Customer[]
 }
 
 // DMS · Allocation — a dealer's demand for vehicles, fulfilled by the FIFO

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -45,6 +45,12 @@ export function CellAction({ customer }: { customer: Customer }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Actions</DropdownMenuLabel>
+          <DropdownMenuItem
+            onClick={() => router.push(`/selling/customers/${customer.id}`)}
+          >
+            <Eye className="size-4" />
+            View
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => router.push(`/selling/customers/${customer.id}/edit`)}
           >

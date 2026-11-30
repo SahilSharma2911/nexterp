@@ -7,18 +7,18 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { ListQuery } from "@/lib/api-list";
 import * as customersApi from "./api";
+import type { CustomersQuery } from "./api";
 import type { CustomerFormValues } from "./schema";
 
 export const customerKeys = {
   all: ["customers"] as const,
   lists: () => [...customerKeys.all, "list"] as const,
-  list: (params: ListQuery) => [...customerKeys.lists(), params] as const,
+  list: (params: CustomersQuery) => [...customerKeys.lists(), params] as const,
   detail: (id: string) => [...customerKeys.all, "detail", id] as const,
 };
 
-export function useCustomers(params: ListQuery) {
+export function useCustomers(params: CustomersQuery) {
   return useQuery({
     queryKey: customerKeys.list(params),
     queryFn: () => customersApi.fetchCustomers(params),
@@ -76,6 +76,74 @@ export function useDeleteCustomer() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: customerKeys.all });
       toast.success("Customer deleted");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+function useCustomerAction(
+  fn: (id: string) => Promise<void>,
+  okMessage: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: customerKeys.all });
+      qc.invalidateQueries({ queryKey: customerKeys.detail(id) });
+      toast.success(okMessage);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export const useApproveCustomer = () =>
+  useCustomerAction(customersApi.approveCustomer, "Customer approved");
+export const useSuspendCustomer = () =>
+  useCustomerAction(customersApi.suspendCustomer, "Customer suspended");
+export const useReactivateCustomer = () =>
+  useCustomerAction(customersApi.reactivateCustomer, "Customer reactivated");
+
+export function useRejectCustomer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      customersApi.rejectCustomer(id, reason),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: customerKeys.all });
+      qc.invalidateQueries({ queryKey: customerKeys.detail(id) });
+      toast.success("Customer rejected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useAddCustomerDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      doc,
+    }: {
+      id: string;
+      doc: { docType: string; fileName: string; fileUrl: string };
+    }) => customersApi.addCustomerDocument(id, doc),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: customerKeys.detail(id) });
+      toast.success("Document added");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRemoveCustomerDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, docId }: { id: string; docId: string }) =>
+      customersApi.removeCustomerDocument(id, docId),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: customerKeys.detail(id) });
+      toast.success("Document removed");
     },
     onError: (e: Error) => toast.error(e.message),
   });
