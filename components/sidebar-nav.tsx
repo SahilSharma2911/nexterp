@@ -199,7 +199,13 @@ const NAV: NavGroup[] = [
 // yet). The pages/routes still exist and GL postings from deliveries & job
 // cards keep flowing; this only removes the menu group. Remove a heading from
 // this set to show it again.
-const HIDDEN_HEADINGS = new Set<string>(["Accounts"]);
+// "Service & Workshop" and "Subsidies" are parked for a later phase (to be sold
+// as add-on modules) — hidden here, fully built underneath.
+const HIDDEN_HEADINGS = new Set<string>([
+  "Accounts",
+  "Service & Workshop",
+  "Subsidies",
+]);
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
