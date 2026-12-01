@@ -66,6 +66,14 @@ export function useItemStock(id?: string) {
   });
 }
 
+export function useItemReservations(id?: string) {
+  return useQuery({
+    queryKey: [...itemKeys.detail(id ?? ""), "reservations"] as const,
+    queryFn: () => itemsApi.fetchItemReservations(id as string),
+    enabled: !!id,
+  });
+}
+
 export function useCreateItem() {
   const qc = useQueryClient();
   return useMutation({

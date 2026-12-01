@@ -607,3 +607,34 @@ export async function getItemStock(itemId: string): Promise<ItemStockRow[]> {
       stockValue: Number(b.stockValue),
     }));
 }
+
+export type ItemReservationRow = {
+  id: string;
+  warehouseId: string;
+  warehouse: string;
+  qty: number;
+  referenceType: string | null;
+  referenceNo: string | null;
+  createdAt: string;
+};
+
+// Active explicit holds (StockReservation rows) for one item, for the Item
+// detail. Sales-order auto-holds live on the bin, not here.
+export async function getItemReservations(
+  itemId: string,
+): Promise<ItemReservationRow[]> {
+  const rows = await prisma.stockReservation.findMany({
+    where: { itemId, status: "ACTIVE" },
+    include: { warehouse: { select: { warehouseName: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    warehouseId: r.warehouseId,
+    warehouse: r.warehouse.warehouseName,
+    qty: r.qty,
+    referenceType: r.referenceType,
+    referenceNo: r.referenceNo,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}

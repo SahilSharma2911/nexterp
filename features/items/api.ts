@@ -9,7 +9,7 @@ import type {
   ItemOption,
 } from "./schema";
 import type { ItemImportRow, ItemImportResult } from "./bulk-schema";
-import type { ItemStockRow } from "@/lib/services/items";
+import type { ItemReservationRow, ItemStockRow } from "@/lib/services/items";
 
 export type ItemsQuery = {
   page: number;
@@ -33,6 +33,13 @@ export async function fetchItemOptions() {
 
 export async function fetchItemStock(id: string) {
   const { data } = await api.get<ItemStockRow[]>(`/items/${id}/stock`);
+  return data;
+}
+
+export async function fetchItemReservations(id: string) {
+  const { data } = await api.get<ItemReservationRow[]>(
+    `/items/${id}/reservations`,
+  );
   return data;
 }
 

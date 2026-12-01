@@ -27,14 +27,19 @@ import {
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
-import { useCreateReservation } from "@/features/reservations/queries";
-import { useItemStock } from "./queries";
+import {
+  useCreateReservation,
+  useReleaseReservation,
+} from "@/features/reservations/queries";
+import { useItemStock, useItemReservations } from "./queries";
 
 export function ItemStock({ itemId }: { itemId: string }) {
   const canWrite = useCanWrite("stock");
   const qc = useQueryClient();
   const { data, isLoading } = useItemStock(itemId);
+  const { data: holds = [] } = useItemReservations(itemId);
   const reserve = useCreateReservation();
+  const release = useReleaseReservation();
 
   const [open, setOpen] = useState(false);
   const [warehouseId, setWarehouseId] = useState("");
@@ -77,6 +82,15 @@ export function ItemStock({ itemId }: { itemId: string }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Reservation failed");
     }
+  }
+
+  function releaseHold(id: string) {
+    release.mutate(id, {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ["items"] });
+        qc.invalidateQueries({ queryKey: ["reservations"] });
+      },
+    });
   }
 
   const picked = reservable.find((r) => r.warehouseId === warehouseId);
@@ -179,6 +193,40 @@ export function ItemStock({ itemId }: { itemId: string }) {
           </table>
         )}
       </CardContent>
+
+      {holds.length > 0 && (
+        <CardContent className="border-t pt-4">
+          <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            Active holds
+          </p>
+          <ul className="divide-y rounded-lg border">
+            {holds.map((h) => (
+              <li
+                key={h.id}
+                className="flex items-center gap-2 px-3 py-2 text-sm"
+              >
+                <span className="font-medium tabular-nums">{fmtQty(h.qty)}</span>
+                <span className="text-muted-foreground">in {h.warehouse}</span>
+                <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                  {h.referenceType ?? "Manual"}
+                  {h.referenceNo ? ` · ${h.referenceNo}` : ""}
+                </span>
+                {canWrite && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto h-7 text-xs"
+                    disabled={release.isPending}
+                    onClick={() => releaseHold(h.id)}
+                  >
+                    Release
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">
