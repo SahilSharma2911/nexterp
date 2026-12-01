@@ -86,8 +86,10 @@ same rhythm as the BOM module (schema → service → API → UI → tests → d
   **credit validation** (limit vs outstanding invoices + open orders) with a
   Finance override, and **backorder** snapshots (shortage vs on-hand) + a
   Backordered report filter. Approving is what reserves stock.
-- **P6 — Delivery Note** — per-EV VIN/motor/battery serials, transport +
-  in-transit tracking, dispatch approval, dealer receipt confirmation, exceptions.
+- **P6 — Delivery Note** ✅ shipped — per-EV VIN/motor/battery serials, transport
+  details (transporter/vehicle/driver/destination), dispatch → in-transit →
+  delivered lifecycle (separate `deliveryStatus`), dealer receipt confirmation
+  (received-by), and delivery exceptions; delivery-status column + filter.
 - **P7 — Approval roles** — folds into the paused **B6 RBAC** (Procurement /
   Finance / QC / Dispatch roles — needs Seeka sign-off).
 

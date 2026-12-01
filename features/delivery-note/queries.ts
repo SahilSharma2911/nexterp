@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import * as dnApi from "./api";
-import type { DeliveryNoteFormValues } from "./schema";
+import type { DeliveryNoteFormValues, DispatchValues } from "./schema";
 
 export const deliveryNoteKeys = {
   all: ["delivery-notes"] as const,
@@ -99,6 +99,61 @@ export function useCancelDeliveryNote() {
       qc.invalidateQueries({ queryKey: deliveryNoteKeys.all });
       qc.invalidateQueries({ queryKey: deliveryNoteKeys.detail(id) });
       toast.success("Delivery cancelled — stock returned");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useDispatchDeliveryNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, t }: { id: string; t: DispatchValues }) =>
+      dnApi.dispatchDeliveryNote(id, t),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.all });
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.detail(id) });
+      toast.success("Dispatched");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useTransitDeliveryNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => dnApi.transitDeliveryNote(id),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.all });
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.detail(id) });
+      toast.success("Marked in transit");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useConfirmDeliveryNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, receivedBy }: { id: string; receivedBy?: string }) =>
+      dnApi.confirmDeliveryNote(id, receivedBy),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.all });
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.detail(id) });
+      toast.success("Delivery confirmed");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useExceptionDeliveryNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      dnApi.exceptionDeliveryNote(id, note),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.all });
+      qc.invalidateQueries({ queryKey: deliveryNoteKeys.detail(id) });
+      toast.success("Exception flagged");
     },
     onError: (e: Error) => toast.error(e.message),
   });

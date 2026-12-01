@@ -4,9 +4,13 @@ import type {
   DeliveryNoteDetail,
   DeliveryNoteFormValues,
   DeliveryNoteListItem,
+  DispatchValues,
 } from "./schema";
 
-export type DeliveryNotesQuery = ListQuery & { status: string };
+export type DeliveryNotesQuery = ListQuery & {
+  status?: string;
+  deliveryStatus?: string;
+};
 
 export async function fetchDeliveryNotes(params: DeliveryNotesQuery) {
   const { data } = await api.get<ListResponse<DeliveryNoteListItem>>(
@@ -50,4 +54,20 @@ export async function submitDeliveryNote(id: string) {
 
 export async function cancelDeliveryNote(id: string) {
   await api.post(`/delivery-notes/${id}/cancel`);
+}
+
+export async function dispatchDeliveryNote(id: string, t: DispatchValues) {
+  await api.post(`/delivery-notes/${id}/dispatch`, t);
+}
+
+export async function transitDeliveryNote(id: string) {
+  await api.post(`/delivery-notes/${id}/transit`);
+}
+
+export async function confirmDeliveryNote(id: string, receivedBy?: string) {
+  await api.post(`/delivery-notes/${id}/confirm`, { receivedBy });
+}
+
+export async function exceptionDeliveryNote(id: string, note?: string) {
+  await api.post(`/delivery-notes/${id}/exception`, { note });
 }

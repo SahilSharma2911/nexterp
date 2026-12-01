@@ -1,0 +1,110 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import {
+  createDeliveryNote,
+  submitDeliveryNote,
+  getDeliveryNote,
+  dispatchDeliveryNote,
+  setDeliveryInTransit,
+  confirmDeliveryReceipt,
+  flagDeliveryException,
+} from "@/lib/services/delivery-note";
+import { prisma } from "@/lib/prisma";
+import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
+
+async function setup(suffix: string) {
+  const wh = await makeWarehouse(`WH-${suffix}`);
+  const customer = await prisma.customer.create({
+    data: { customerName: `Cust-${suffix}`, approvalStatus: "APPROVED" },
+  });
+  const item = await makeItem(`DN-${suffix}`, 100);
+  await stockIn(item.id, wh.id, 10, 100);
+  return { wh, customer, item };
+}
+
+async function makeNote(suffix: string) {
+  const { wh, customer, item } = await setup(suffix);
+  const { id } = await createDeliveryNote({
+    customerId: customer.id,
+    warehouseId: wh.id,
+    salesOrderId: null,
+    transporter: "BlueDart",
+    vehicleNo: "MH-01-AB-1234",
+    driverName: "Ravi",
+    destination: "Pune",
+    items: [
+      {
+        itemId: item.id,
+        qty: 2,
+        rate: 150,
+        vin: "VIN-123",
+        motorSerial: "MOT-9",
+        batterySerial: "BAT-7",
+      },
+    ],
+  });
+  return { id };
+}
+
+describe("delivery note dispatch lifecycle (P6)", () => {
+  beforeEach(resetDb);
+
+  it("captures transport + per-EV serials", async () => {
+    const { id } = await makeNote("CAP");
+    const dn = await getDeliveryNote(id);
+    expect(dn!.transporter).toBe("BlueDart");
+    expect(dn!.vehicleNo).toBe("MH-01-AB-1234");
+    expect(dn!.items[0].vin).toBe("VIN-123");
+    expect(dn!.items[0].motorSerial).toBe("MOT-9");
+    expect(dn!.deliveryStatus).toBe("NOT_DISPATCHED");
+  });
+
+  it("can't dispatch before submit", async () => {
+    const { id } = await makeNote("PRE");
+    await expect(dispatchDeliveryNote(id, {})).rejects.toThrow(/submit/i);
+  });
+
+  it("dispatch → in transit → confirm receipt", async () => {
+    const { id } = await makeNote("FLOW");
+    await submitDeliveryNote(id);
+    await dispatchDeliveryNote(id, { vehicleNo: "GJ-05-ZZ-1" });
+    let dn = await getDeliveryNote(id);
+    expect(dn!.deliveryStatus).toBe("DISPATCHED");
+    expect(dn!.dispatchedAt).not.toBeNull();
+    expect(dn!.vehicleNo).toBe("GJ-05-ZZ-1");
+
+    await setDeliveryInTransit(id);
+    dn = await getDeliveryNote(id);
+    expect(dn!.deliveryStatus).toBe("IN_TRANSIT");
+
+    await confirmDeliveryReceipt(id, "dealer-store@seeka.test");
+    dn = await getDeliveryNote(id);
+    expect(dn!.deliveryStatus).toBe("DELIVERED");
+    expect(dn!.receivedBy).toBe("dealer-store@seeka.test");
+    expect(dn!.deliveredAt).not.toBeNull();
+  });
+
+  it("exception can be flagged then resolved by confirming", async () => {
+    const { id } = await makeNote("EXC");
+    await submitDeliveryNote(id);
+    await dispatchDeliveryNote(id, {});
+    await flagDeliveryException(id, "Damaged in transit");
+    let dn = await getDeliveryNote(id);
+    expect(dn!.deliveryStatus).toBe("EXCEPTION");
+    expect(dn!.exceptionNote).toBe("Damaged in transit");
+
+    await confirmDeliveryReceipt(id, "store@seeka.test");
+    dn = await getDeliveryNote(id);
+    expect(dn!.deliveryStatus).toBe("DELIVERED");
+    expect(dn!.exceptionNote).toBeNull();
+  });
+
+  it("can't flag exception once delivered", async () => {
+    const { id } = await makeNote("DONE");
+    await submitDeliveryNote(id);
+    await dispatchDeliveryNote(id, {});
+    await confirmDeliveryReceipt(id, "x");
+    await expect(flagDeliveryException(id, "late")).rejects.toThrow(
+      /already confirmed/i,
+    );
+  });
+});

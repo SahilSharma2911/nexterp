@@ -72,11 +72,18 @@ export function DeliveryNoteForm({
         customerId: existing.customerId,
         warehouseId: existing.warehouseId,
         salesOrderId: existing.salesOrderId,
+        transporter: existing.transporter ?? null,
+        vehicleNo: existing.vehicleNo ?? null,
+        driverName: existing.driverName ?? null,
+        destination: existing.destination ?? null,
         remarks: existing.remarks ?? "",
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
           rate: it.rate,
+          vin: it.vin ?? null,
+          motorSerial: it.motorSerial ?? null,
+          batterySerial: it.batterySerial ?? null,
         })),
       });
     }
@@ -89,11 +96,18 @@ export function DeliveryNoteForm({
         customerId: prefill.customerId,
         warehouseId: prefill.warehouseId,
         salesOrderId: prefill.id,
+        transporter: null,
+        vehicleNo: null,
+        driverName: null,
+        destination: null,
         remarks: "",
         items: prefill.items.map((it) => ({
           itemId: it.itemId,
           qty: it.remaining,
           rate: it.rate,
+          vin: null,
+          motorSerial: null,
+          batterySerial: null,
         })),
       });
     }
@@ -189,6 +203,33 @@ export function DeliveryNoteForm({
                 </FormItem>
               )}
             />
+            {(
+              [
+                ["transporter", "Transporter"],
+                ["vehicleNo", "Vehicle No"],
+                ["driverName", "Driver"],
+                ["destination", "Destination"],
+              ] as const
+            ).map(([name, label]) => (
+              <FormField
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{label}</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Optional…"
+                        {...field}
+                        value={field.value ?? ""}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ))}
             <FormField
               control={form.control}
               name="remarks"
@@ -274,6 +315,31 @@ export function DeliveryNoteForm({
                               </FormItem>
                             )}
                           />
+                          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                ["vin", "VIN / chassis"],
+                                ["motorSerial", "Motor #"],
+                                ["batterySerial", "Battery #"],
+                              ] as const
+                            ).map(([f, ph]) => (
+                              <FormField
+                                key={f}
+                                control={form.control}
+                                name={`items.${i}.${f}`}
+                                render={({ field }) => (
+                                  <FormControl>
+                                    <Input
+                                      placeholder={ph}
+                                      className="font-mono text-xs"
+                                      {...field}
+                                      value={field.value ?? ""}
+                                    />
+                                  </FormControl>
+                                )}
+                              />
+                            ))}
+                          </div>
                         </td>
                         <td className="p-2 align-top">
                           <FormField

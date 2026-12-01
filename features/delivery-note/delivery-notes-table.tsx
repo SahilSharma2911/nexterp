@@ -35,6 +35,10 @@ export function DeliveryNotesTable() {
     "status",
     parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
   );
+  const [deliveryStatus, setDeliveryStatus] = useQueryState(
+    "deliveryStatus",
+    parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
+  );
   const [search, setSearch] = useState(params.q);
 
   const { data, isFetching } = useDeliveryNotes({
@@ -43,6 +47,7 @@ export function DeliveryNotesTable() {
     q: params.q,
     sort: params.sort,
     status,
+    deliveryStatus,
   });
 
   useEffect(() => {
@@ -94,6 +99,25 @@ export function DeliveryNotesTable() {
                   {s.label}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={deliveryStatus || "all"}
+            onValueChange={(v) => {
+              setDeliveryStatus(v === "all" ? null : v);
+              setParams({ page: 1 });
+            }}
+          >
+            <SelectTrigger className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All deliveries</SelectItem>
+              <SelectItem value="NOT_DISPATCHED">Not Dispatched</SelectItem>
+              <SelectItem value="DISPATCHED">Dispatched</SelectItem>
+              <SelectItem value="IN_TRANSIT">In Transit</SelectItem>
+              <SelectItem value="DELIVERED">Delivered</SelectItem>
+              <SelectItem value="EXCEPTION">Exception</SelectItem>
             </SelectContent>
           </Select>
         </div>

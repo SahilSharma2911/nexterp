@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const data = await listDeliveryNotes(parseListParams(sp), {
     status: sp.get("status") ?? undefined,
+    deliveryStatus: sp.get("deliveryStatus") ?? undefined,
   });
   return NextResponse.json(data);
 }

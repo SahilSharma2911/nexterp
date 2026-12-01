@@ -15,7 +15,7 @@ const VT = "Delivery Note";
 const SORTABLE = ["name", "postingAt", "totalQty", "totalAmount", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-type Filters = { status?: string };
+type Filters = { status?: string; deliveryStatus?: string };
 
 function validate(input: DeliveryNoteFormValues) {
   if (!input.customerId) throw new Error("Select a customer");
@@ -36,9 +36,26 @@ function buildRows(input: DeliveryNoteFormValues) {
     const amount = round2(qty * rate);
     totalQty += qty;
     totalAmount += amount;
-    return { itemId: it.itemId, qty, rate, amount };
+    return {
+      itemId: it.itemId,
+      qty,
+      rate,
+      amount,
+      vin: it.vin?.trim() || null,
+      motorSerial: it.motorSerial?.trim() || null,
+      batterySerial: it.batterySerial?.trim() || null,
+    };
   });
   return { rows, totalQty, totalAmount: round2(totalAmount) };
+}
+
+function header(input: DeliveryNoteFormValues) {
+  return {
+    transporter: input.transporter?.trim() || null,
+    vehicleNo: input.vehicleNo?.trim() || null,
+    driverName: input.driverName?.trim() || null,
+    destination: input.destination?.trim() || null,
+  };
 }
 
 export async function listDeliveryNotes(
@@ -48,6 +65,9 @@ export async function listDeliveryNotes(
   const where: Prisma.DeliveryNoteWhereInput = {
     ...(p.search ? { name: { contains: p.search, mode: "insensitive" } } : {}),
     ...(filters.status ? { status: filters.status as never } : {}),
+    ...(filters.deliveryStatus
+      ? { deliveryStatus: filters.deliveryStatus as never }
+      : {}),
   };
   const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
 
@@ -73,6 +93,7 @@ export async function listDeliveryNotes(
       customer: r.customer.customerName,
       warehouse: r.warehouse.warehouseName,
       status: r.status,
+      deliveryStatus: r.deliveryStatus,
       totalQty: r.totalQty,
       totalAmount: Number(r.totalAmount),
       itemCount: r._count.items,
@@ -109,7 +130,16 @@ export async function getDeliveryNote(
     warehouse: r.warehouse.warehouseName,
     salesOrderId: r.salesOrderId,
     status: r.status,
+    deliveryStatus: r.deliveryStatus,
     postingAt: r.postingAt.toISOString(),
+    transporter: r.transporter,
+    vehicleNo: r.vehicleNo,
+    driverName: r.driverName,
+    destination: r.destination,
+    dispatchedAt: r.dispatchedAt ? r.dispatchedAt.toISOString() : null,
+    deliveredAt: r.deliveredAt ? r.deliveredAt.toISOString() : null,
+    receivedBy: r.receivedBy,
+    exceptionNote: r.exceptionNote,
     remarks: r.remarks,
     totalQty: r.totalQty,
     totalAmount: Number(r.totalAmount),
@@ -124,6 +154,9 @@ export async function getDeliveryNote(
       rate: Number(it.rate),
       amount: Number(it.amount),
       valuationRate: Number(it.valuationRate),
+      vin: it.vin,
+      motorSerial: it.motorSerial,
+      batterySerial: it.batterySerial,
     })),
   };
 }
@@ -140,6 +173,7 @@ export async function createDeliveryNote(input: DeliveryNoteFormValues) {
       customerId: input.customerId,
       warehouseId: input.warehouseId,
       salesOrderId: input.salesOrderId || null,
+      ...header(input),
       remarks: input.remarks?.trim() || null,
       totalQty,
       totalAmount,
@@ -166,6 +200,7 @@ export async function updateDeliveryNote(
         customerId: input.customerId,
         warehouseId: input.warehouseId,
         salesOrderId: input.salesOrderId || null,
+        ...header(input),
         remarks: input.remarks?.trim() || null,
         totalQty,
         totalAmount,
@@ -333,5 +368,75 @@ export async function cancelDeliveryNote(id: string) {
       where: { id: dn.id },
       data: { status: "CANCELLED", cancelledAt: new Date() },
     });
+  });
+}
+
+// ---- dispatch + in-transit lifecycle (post-submit) ----
+
+async function liveNote(id: string) {
+  const dn = await prisma.deliveryNote.findUnique({ where: { id } });
+  if (!dn) throw new Error("Delivery Note not found");
+  if (dn.status !== "SUBMITTED")
+    throw new Error("Submit (post the stock-out) before updating dispatch");
+  return dn;
+}
+
+export async function dispatchDeliveryNote(
+  id: string,
+  t: {
+    transporter?: string | null;
+    vehicleNo?: string | null;
+    driverName?: string | null;
+    destination?: string | null;
+  },
+) {
+  const dn = await liveNote(id);
+  if (dn.deliveryStatus !== "NOT_DISPATCHED")
+    throw new Error("Already dispatched");
+  await prisma.deliveryNote.update({
+    where: { id },
+    data: {
+      deliveryStatus: "DISPATCHED",
+      dispatchedAt: new Date(),
+      transporter: t.transporter?.trim() || null,
+      vehicleNo: t.vehicleNo?.trim() || null,
+      driverName: t.driverName?.trim() || null,
+      destination: t.destination?.trim() || null,
+    },
+  });
+}
+
+export async function setDeliveryInTransit(id: string) {
+  const dn = await liveNote(id);
+  if (dn.deliveryStatus !== "DISPATCHED")
+    throw new Error("Dispatch the note first");
+  await prisma.deliveryNote.update({
+    where: { id },
+    data: { deliveryStatus: "IN_TRANSIT" },
+  });
+}
+
+export async function confirmDeliveryReceipt(id: string, receivedBy?: string) {
+  const dn = await liveNote(id);
+  if (!["DISPATCHED", "IN_TRANSIT", "EXCEPTION"].includes(dn.deliveryStatus))
+    throw new Error("Dispatch the note before confirming receipt");
+  await prisma.deliveryNote.update({
+    where: { id },
+    data: {
+      deliveryStatus: "DELIVERED",
+      deliveredAt: new Date(),
+      receivedBy: receivedBy?.trim() || null,
+      exceptionNote: null,
+    },
+  });
+}
+
+export async function flagDeliveryException(id: string, note?: string) {
+  const dn = await liveNote(id);
+  if (dn.deliveryStatus === "DELIVERED")
+    throw new Error("This delivery is already confirmed");
+  await prisma.deliveryNote.update({
+    where: { id },
+    data: { deliveryStatus: "EXCEPTION", exceptionNote: note?.trim() || null },
   });
 }
