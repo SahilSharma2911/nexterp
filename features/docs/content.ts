@@ -381,11 +381,29 @@ export const DOCS: Doc[] = [
     title: "Suppliers",
     area: "Buying",
     open: "/buying/suppliers",
-    summary: "The vendors you buy from.",
+    summary: "Vendor master with approval, terms and documents.",
     sections: [
       {
         heading: "What it is",
-        body: ["A Supplier is a party you purchase from — named on Purchase Orders, Receipts and Purchase Invoices."],
+        body: [
+          "A Supplier is a party you purchase from — named on Purchase Orders, Receipts and Purchase Invoices. Each has a generated code (SUP-00001).",
+        ],
+      },
+      {
+        heading: "The master",
+        list: [
+          "Profile — category, GSTIN/PAN, contacts and addresses.",
+          "Commercial terms — payment terms, credit period, credit limit, MOQ, delivery terms.",
+          "Documents — GST certificate, agreement, compliance, bank proof (uploaded).",
+          "Supplied items — which items they provide, with supplier SKU, lead time and price.",
+        ],
+      },
+      {
+        heading: "Approval & performance",
+        body: [
+          "Procurement creates the supplier; a manager approves it (Draft → Approved, or Rejected/Suspended). Finance verifies bank details separately. Only approved suppliers appear on new POs.",
+          "The detail page shows performance — orders, purchase value, on-time delivery %, average delay and rejection rate (from receipt QC).",
+        ],
       },
     ],
   },
@@ -394,23 +412,32 @@ export const DOCS: Doc[] = [
     title: "Purchase Order",
     area: "Buying",
     open: "/buying/purchase-order",
-    summary: "Your order placed with a supplier.",
+    summary: "Approved order to a supplier, with tax and revisions.",
     sections: [
       {
         heading: "What it is",
         body: [
-          "A Purchase Order (PO) is a promise to buy — items, quantities and prices you've agreed with a supplier. It isn't stock yet.",
+          "A Purchase Order (PO) is a promise to buy — items, quantities and agreed prices. It isn't stock yet; an approved PO shows its quantity as “Ordered” (incoming) on Stock Balance.",
         ],
       },
       {
-        heading: "How it works",
+        heading: "Approval & tax",
         body: [
-          "Submit the PO to commit it; the quantity shows as “Ordered” (incoming) on Stock Balance. From an open PO, use “Create Receipt” to receive the goods.",
+          "Create a draft, then Submit for approval → a manager Approves (which opens the order for receiving) or Rejects with a comment. Orders at/above the finance threshold are flagged for Finance sign-off.",
+          "A header tax % produces Net → Tax → Grand Total.",
+        ],
+      },
+      {
+        heading: "Revisions & tracking",
+        list: [
+          "Revise an open PO (before any goods arrive) — each revision is version-stamped in the history.",
+          "Close an order early to stop expecting the balance.",
+          "Track receipt status (Open / Partially / Fully Received) and filter Outstanding or Delayed orders. Tag the requirement source (Manual / Low Stock / BOM / Work Order).",
         ],
       },
       {
         heading: "How it connects",
-        body: ["Links a Supplier + Items; fulfilled by a Purchase Receipt, and later billed by a Purchase Invoice."],
+        body: ["Links an approved Supplier + Items; fulfilled by a Purchase Receipt, billed by a Purchase Invoice."],
       },
     ],
   },
@@ -419,17 +446,27 @@ export const DOCS: Doc[] = [
     title: "Purchase Receipt",
     area: "Buying",
     open: "/buying/purchase-receipt",
-    summary: "Goods arriving into stock from a supplier.",
+    summary: "Goods received, with QC, quarantine and returns.",
     sections: [
       {
         heading: "What it is",
         body: [
-          "A Purchase Receipt records goods actually received. Submitting it raises stock (with the purchase cost as valuation) and fulfils the linked Purchase Order.",
+          "A Purchase Receipt records goods actually received against a PO (or standalone). Submitting it raises stock at the purchase cost and fulfils the PO.",
         ],
       },
       {
-        heading: "How it connects",
-        body: ["Can be created against a PO (quantities pre-filled) or standalone. Writes to the Stock Ledger and Stock Balance."],
+        heading: "Quality control",
+        list: [
+          "Each line splits into Accepted / Rejected / Quarantine / Damaged (against the ordered qty, with an excess flag).",
+          "Accepted stock enters the usable warehouse; quarantine goes to a separate Quarantine warehouse (held, unavailable); rejected isn't stocked.",
+          "Assign accepted stock to a storage bin.",
+        ],
+      },
+      {
+        heading: "Returns",
+        body: [
+          "Return accepted goods to the supplier from a submitted receipt — this issues the stock back out and re-opens the PO line. Rejected quantities feed the supplier's rejection rate.",
+        ],
       },
     ],
   },
@@ -439,11 +476,27 @@ export const DOCS: Doc[] = [
     title: "Customers",
     area: "Selling",
     open: "/selling/customers",
-    summary: "The parties you sell to.",
+    summary: "Customer master with classification, credit and approval.",
     sections: [
       {
         heading: "What it is",
-        body: ["A Customer is named on Sales Orders, Delivery Notes and Sales Invoices."],
+        body: [
+          "A Customer is named on Sales Orders, Delivery Notes and Sales Invoices, with a generated code (CUST-00001).",
+        ],
+      },
+      {
+        heading: "The master",
+        list: [
+          "Classification — Dealer / Distributor / Fleet / Institutional; optional link to a network Dealer.",
+          "Commercial terms — price list, discount %, payment terms, credit limit.",
+          "GSTIN, contacts, addresses and documents (dealership agreement, GST, verification).",
+        ],
+      },
+      {
+        heading: "Approval",
+        body: [
+          "Sales creates the customer; a manager approves (Finance signs off credit terms). Only approved customers appear on new Sales Orders.",
+        ],
       },
     ],
   },
@@ -452,21 +505,25 @@ export const DOCS: Doc[] = [
     title: "Sales Order",
     area: "Selling",
     open: "/selling/sales-order",
-    summary: "A customer's confirmed order.",
+    summary: "Customer order with discount, credit check and backorder.",
     sections: [
       {
         heading: "What it is",
         body: [
-          "A Sales Order (SO) captures what a customer wants, at agreed prices. Submitting it reserves that stock so it isn't sold twice.",
+          "A Sales Order (SO) captures what a customer wants at agreed prices. A header discount % then tax % give Net → Discount → Tax → Grand Total.",
         ],
       },
       {
-        heading: "How it works",
-        body: ["The reserved quantity shows on Stock Balance. From an open SO, use “Create Delivery” to ship the goods."],
+        heading: "Approval, credit & reservation",
+        body: [
+          "Submit for approval → approve to reserve stock (so it isn't sold twice) and open the order for delivery. Approval checks the customer's credit — exposure (unpaid invoices + open orders + this order) vs their limit — and blocks over-limit orders unless a Finance override is applied.",
+        ],
       },
       {
-        heading: "How it connects",
-        body: ["Links a Customer + Items; fulfilled by a Delivery Note, and billed by a Sales Invoice."],
+        heading: "Backorder",
+        body: [
+          "At approval, each line flags any shortage vs on-hand stock. Use the Backordered filter to drive those shortfalls into procurement or production. From an open SO, use “Create Delivery” to ship.",
+        ],
       },
     ],
   },
@@ -475,17 +532,25 @@ export const DOCS: Doc[] = [
     title: "Delivery Note",
     area: "Selling",
     open: "/selling/delivery-note",
-    summary: "Goods shipped out to a customer.",
+    summary: "Dispatch with transport, tracking and dealer receipt.",
     sections: [
       {
         heading: "What it is",
         body: [
-          "A Delivery Note records goods leaving for the customer. Submitting it reduces stock, captures the cost of goods delivered (COGS), and fulfils the linked Sales Order.",
+          "A Delivery Note records goods leaving for the customer. Submitting it reduces stock, captures cost of goods delivered (COGS), and fulfils the Sales Order.",
+        ],
+      },
+      {
+        heading: "Dispatch & tracking",
+        list: [
+          "Capture per-EV VIN / motor / battery serials and transport details (transporter, vehicle, driver, destination).",
+          "Lifecycle after submit: Dispatch → In Transit → Delivered, tracked separately from the stock posting.",
+          "The dealer confirms receipt (who received it); flag a delivery exception for shortage, damage or rejected delivery.",
         ],
       },
       {
         heading: "How it connects",
-        body: ["Created against an SO (quantities pre-filled) or standalone. Writes to the Stock Ledger and Stock Balance."],
+        body: ["Created against an SO (quantities pre-filled) or standalone; billed by a Sales Invoice."],
       },
     ],
   },
