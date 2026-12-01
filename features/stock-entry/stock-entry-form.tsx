@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import * as SelectPrimitive from "@radix-ui/react-select";
+import { Check, Plus, Trash2 } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -121,20 +122,31 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        {/* show only the label in the input; desc shows below */}
-                        {PURPOSE_LABELS[field.value]}
+                        {/* textValue on each item keeps this showing only the label */}
+                        <SelectValue />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {STOCK_ENTRY_PURPOSES.map((p) => (
-                        <SelectItem key={p} value={p}>
-                          <span className="flex flex-col items-start">
-                            <span>{PURPOSE_LABELS[p]}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {PURPOSE_DESCRIPTIONS[p]}
-                            </span>
+                        // Radix primitive so the description sits OUTSIDE
+                        // ItemText — the trigger then shows only the label.
+                        <SelectPrimitive.Item
+                          key={p}
+                          value={p}
+                          className="relative flex cursor-default flex-col items-start gap-0.5 rounded-md py-1.5 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+                        >
+                          <span className="pointer-events-none absolute top-2 right-2 flex size-4 items-center justify-center">
+                            <SelectPrimitive.ItemIndicator>
+                              <Check className="size-4" />
+                            </SelectPrimitive.ItemIndicator>
                           </span>
-                        </SelectItem>
+                          <SelectPrimitive.ItemText>
+                            {PURPOSE_LABELS[p]}
+                          </SelectPrimitive.ItemText>
+                          <span className="text-xs text-muted-foreground">
+                            {PURPOSE_DESCRIPTIONS[p]}
+                          </span>
+                        </SelectPrimitive.Item>
                       ))}
                     </SelectContent>
                   </Select>
