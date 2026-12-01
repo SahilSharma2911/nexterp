@@ -1,21 +1,50 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Warehouse } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { BookmarkCheck, Warehouse } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
+import { useCreateReservation } from "@/features/reservations/queries";
 import { useItemStock } from "./queries";
 
-// Per-warehouse stock positions for an item — on-hand, reserved, available,
-// ordered, projected — shown on the Item detail page.
 export function ItemStock({ itemId }: { itemId: string }) {
+  const canWrite = useCanWrite("stock");
+  const qc = useQueryClient();
   const { data, isLoading } = useItemStock(itemId);
+  const reserve = useCreateReservation();
+
+  const [open, setOpen] = useState(false);
+  const [warehouseId, setWarehouseId] = useState("");
+  const [qty, setQty] = useState(1);
+  const [error, setError] = useState<string | null>(null);
 
   if (isLoading) return <Skeleton className="h-32 w-full" />;
 
   const rows = data ?? [];
+  const reservable = rows.filter((r) => r.available > 0);
   const totals = rows.reduce(
     (t, r) => ({
       onHand: t.onHand + r.onHand,
@@ -26,13 +55,45 @@ export function ItemStock({ itemId }: { itemId: string }) {
     { onHand: 0, reserved: 0, available: 0, stockValue: 0 },
   );
 
+  function openReserve() {
+    setError(null);
+    setWarehouseId(reservable[0]?.warehouseId ?? "");
+    setQty(1);
+    setOpen(true);
+  }
+
+  async function submit() {
+    setError(null);
+    try {
+      await reserve.mutateAsync({
+        itemId,
+        warehouseId,
+        qty: Number(qty),
+        referenceType: "Manual",
+      });
+      qc.invalidateQueries({ queryKey: ["items"] });
+      qc.invalidateQueries({ queryKey: ["reservations"] });
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Reservation failed");
+    }
+  }
+
+  const picked = reservable.find((r) => r.warehouseId === warehouseId);
+
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex items-center justify-between gap-2 space-y-0">
         <CardTitle className="flex items-center gap-2 text-sm">
           <Warehouse className="size-4 text-muted-foreground" />
           Stock positions {rows.length ? `(${rows.length})` : ""}
         </CardTitle>
+        {canWrite && reservable.length > 0 && (
+          <Button size="sm" variant="outline" onClick={openReserve}>
+            <BookmarkCheck className="size-4" />
+            Reserve
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         {rows.length === 0 ? (
@@ -118,6 +179,70 @@ export function ItemStock({ itemId }: { itemId: string }) {
           </table>
         )}
       </CardContent>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Reserve stock</DialogTitle>
+            <DialogDescription>
+              Place a manual hold so this quantity isn&apos;t sold or issued
+              elsewhere.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs">Warehouse</Label>
+              <Select value={warehouseId} onValueChange={setWarehouseId}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Select…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {reservable.map((r) => (
+                    <SelectItem key={r.warehouseId} value={r.warehouseId}>
+                      {r.warehouse} · {fmtQty(r.available)} available
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label className="text-xs">Quantity</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.001"
+                max={picked?.available}
+                className="mt-1"
+                value={qty}
+                onChange={(e) =>
+                  setQty(e.target.value === "" ? 0 : Number(e.target.value))
+                }
+              />
+              {picked && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {fmtQty(picked.available)} available in {picked.warehouse}.
+                </p>
+              )}
+            </div>
+            {error && (
+              <p className="rounded-md border border-red-300 bg-red-50 p-2.5 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!warehouseId || !(qty > 0) || reserve.isPending}
+              onClick={submit}
+            >
+              {reserve.isPending ? "Reserving…" : "Reserve"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
