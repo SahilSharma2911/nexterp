@@ -121,7 +121,8 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue />
+                        {/* show only the label in the input; desc shows below */}
+                        {PURPOSE_LABELS[field.value]}
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
