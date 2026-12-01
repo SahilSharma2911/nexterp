@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
@@ -86,63 +86,70 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Classification</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Meta label="Location Type" value={w.warehouseType ?? "—"} />
-          <Meta label="Kind" value={w.warehouseKind ?? "—"} />
-          <Meta label="Dealer" value={w.dealerName ?? "—"} />
-        </CardContent>
-      </Card>
+        <CardContent className="space-y-5 pt-6">
+          <div>
+            <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Classification
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Meta label="Location Type" value={w.warehouseType ?? "—"} />
+              <Meta label="Kind" value={w.warehouseKind ?? "—"} />
+              <Meta label="Dealer" value={w.dealerName ?? "—"} />
+            </div>
+          </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Address</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Meta
-            label="Street"
-            value={addressLines.length ? addressLines.join(", ") : "—"}
-          />
-          <Meta label="City / State / Postal" value={locality || "—"} />
-          <Meta label="Country" value={w.country ?? "—"} />
-        </CardContent>
-      </Card>
+          <div className="border-t pt-4">
+            <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Address
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Meta
+                label="Street"
+                value={addressLines.length ? addressLines.join(", ") : "—"}
+              />
+              <Meta label="City / State / Postal" value={locality || "—"} />
+              <Meta label="Country" value={w.country ?? "—"} />
+            </div>
+          </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Contact</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Meta label="Contact Person" value={w.contactPerson ?? "—"} />
-          <Meta
-            label="Phone"
-            value={
-              w.phone ? (
-                <a href={`tel:${w.phone}`} className="text-primary hover:underline">
-                  {w.phone}
-                </a>
-              ) : (
-                "—"
-              )
-            }
-          />
-          <Meta
-            label="Email"
-            value={
-              w.email ? (
-                <a
-                  href={`mailto:${w.email}`}
-                  className="text-primary hover:underline"
-                >
-                  {w.email}
-                </a>
-              ) : (
-                "—"
-              )
-            }
-          />
+          <div className="border-t pt-4">
+            <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Contact
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Meta label="Contact Person" value={w.contactPerson ?? "—"} />
+              <Meta
+                label="Phone"
+                value={
+                  w.phone ? (
+                    <a
+                      href={`tel:${w.phone}`}
+                      className="text-primary hover:underline"
+                    >
+                      {w.phone}
+                    </a>
+                  ) : (
+                    "—"
+                  )
+                }
+              />
+              <Meta
+                label="Email"
+                value={
+                  w.email ? (
+                    <a
+                      href={`mailto:${w.email}`}
+                      className="text-primary hover:underline"
+                    >
+                      {w.email}
+                    </a>
+                  ) : (
+                    "—"
+                  )
+                }
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
