@@ -1,0 +1,86 @@
+import { prisma } from "@/lib/prisma";
+
+// A single warehouse → rack → bin hierarchy for the unified Locations view.
+export type LocationBin = {
+  id: string;
+  code: string;
+  name: string | null;
+  disabled: boolean;
+  itemCount: number;
+};
+export type LocationRack = {
+  id: string;
+  code: string;
+  name: string | null;
+  aisle: string | null;
+  disabled: boolean;
+  bins: LocationBin[];
+};
+export type LocationWarehouse = {
+  id: string;
+  name: string;
+  type: string | null;
+  kind: string | null;
+  disabled: boolean;
+  racks: LocationRack[];
+  binCount: number;
+};
+
+export async function getLocationTree(): Promise<LocationWarehouse[]> {
+  const rows = await prisma.warehouse.findMany({
+    orderBy: { warehouseName: "asc" },
+    select: {
+      id: true,
+      warehouseName: true,
+      warehouseType: true,
+      warehouseKind: true,
+      disabled: true,
+      racks: {
+        orderBy: { code: "asc" },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          aisle: true,
+          disabled: true,
+          storageBins: {
+            orderBy: { code: "asc" },
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              disabled: true,
+              _count: { select: { items: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return rows.map((w) => {
+    const racks = w.racks.map((r) => ({
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      aisle: r.aisle,
+      disabled: r.disabled,
+      bins: r.storageBins.map((b) => ({
+        id: b.id,
+        code: b.code,
+        name: b.name,
+        disabled: b.disabled,
+        itemCount: b._count.items,
+      })),
+    }));
+    return {
+      id: w.id,
+      name: w.warehouseName,
+      type: w.warehouseType,
+      kind: w.warehouseKind,
+      disabled: w.disabled,
+      racks,
+      binCount: racks.reduce((s, r) => s + r.bins.length, 0),
+    };
+  });
+}
