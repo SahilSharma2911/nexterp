@@ -66,56 +66,28 @@ export const DOCS: Doc[] = [
     title: "Warehouses",
     area: "Stock",
     open: "/stock/warehouses",
-    summary: "Your stock locations — the “where”.",
+    summary: "Stock locations — and the racks & bins inside each.",
     sections: [
       {
         heading: "What it is",
         body: [
-          "A Warehouse is any place you hold stock: a store, a shelf, a transit area, a finished-goods room. Stock is always counted per item per warehouse.",
+          "A Warehouse is any place you hold stock: a store, a transit area, a finished-goods room, a quarantine area. Stock is always counted per item per warehouse.",
+          "The landing page is a card grid of warehouses with their rack and bin counts; open a card for that warehouse's full detail. (Racks and Bins are no longer separate menus — they live inside the warehouse.)",
         ],
       },
       {
-        heading: "Key fields",
+        heading: "Racks & bins (on the warehouse)",
         list: [
-          "Name & Type (Stores, Transit, Finished Goods…).",
-          "Address and contact details (person, phone, email).",
+          "A warehouse holds Racks (e.g. “A”); a rack holds Bins (e.g. “A-1-03”). Add either from the warehouse detail via a modal — no page hopping.",
+          "A bin is a location label, not a quantity — on-hand is tracked per warehouse on Stock Balance.",
+          "Deleting a rack/bin asks to confirm; if it's in use (rack has bins, or bin holds items) it's refused and the reason shows in the dialog.",
+          "On an Item, set its Physical location (warehouse · rack · bin) so staff know where to find / put it.",
         ],
       },
       {
         heading: "How it connects",
         body: [
-          "Every stock movement names a warehouse. Transfers move stock between two warehouses; receipts/deliveries name the warehouse goods arrive into or ship from.",
-        ],
-      },
-    ],
-  },
-  {
-    slug: "racks-bins",
-    title: "Racks & Bins",
-    area: "Stock",
-    open: "/stock/racks",
-    summary: "Physical shelf locations inside a warehouse.",
-    sections: [
-      {
-        heading: "What it is",
-        body: [
-          "Racks and Bins describe where stock physically sits: a Warehouse holds Racks (e.g. “A”), and a Rack holds Bins (e.g. “A-1-03”).",
-          "A Bin here is a location label — not a quantity. (On-hand quantity is tracked per warehouse on the Stock Balance; that “Bin” is a different, automatic record.)",
-        ],
-      },
-      {
-        heading: "How it works",
-        list: [
-          "Create Racks under a warehouse (unique code per warehouse).",
-          "Create Bins under a rack (unique code per rack); the warehouse is taken from the rack.",
-          "On an Item, set its Physical location (shown as warehouse · rack · bin) so staff know where to find / put it.",
-          "You can't delete a rack/bin that still has items — move them first, or disable it.",
-        ],
-      },
-      {
-        heading: "How you use it",
-        body: [
-          "Putaway and picking guidance: “where do I store / find this part.” It does not split on-hand quantity per bin.",
+          "Every stock movement names a warehouse. Transfers move stock between two warehouses; receipts/deliveries name the warehouse goods arrive into or ship from; QC-quarantined goods post to a separate quarantine warehouse.",
         ],
       },
     ],

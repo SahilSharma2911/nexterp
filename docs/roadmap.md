@@ -105,3 +105,15 @@ STOCK / ADMIN), fine-grained roles wired in P7.
 - **Stock Ageing merged into Stock Balance** — on-hand qty, value and FIFO age
   (with age-band filter chips) on one screen; `/stock/ageing` now redirects to
   `/stock/balance?bucket=180+`.
+- **Warehouses unified** — the separate Warehouses / Racks / Bins menus are now
+  one **Warehouses** module: a card grid of warehouses, and each warehouse's
+  detail manages its racks & bins inline (add via modal). `getLocationTree` /
+  `getWarehouseLocations` in `lib/services/locations.ts`; `/stock/locations`
+  redirects to `/stock/warehouses`.
+- **Consistent delete confirms** — shared `components/confirm-dialog.tsx`: every
+  list/detail delete asks to confirm and, when the service refuses because the
+  record is in use, keeps the dialog open and shows the reason **inline**
+  (instead of only a toast). Migrated across all cell-actions + simple detail
+  dialogs. Combined delete/cancel/reject dialogs (PO/SO/receipt/BOM/invoices/
+  supplier/customer/delivery…) keep their bespoke dialog — they carry a
+  rejection-reason input — but share the same styling.
