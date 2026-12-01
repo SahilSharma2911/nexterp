@@ -18,6 +18,15 @@ export const PURPOSE_LABELS: Record<StockEntryPurpose, string> = {
   REPACK: "Repack",
 };
 
+// Plain-English explanation of what each purpose does, shown on the form.
+export const PURPOSE_DESCRIPTIONS: Record<StockEntryPurpose, string> = {
+  MATERIAL_RECEIPT: "Bring stock in — opening stock or goods with no purchase order.",
+  MATERIAL_ISSUE: "Take stock out — consumption, scrap or write-off.",
+  MATERIAL_TRANSFER: "Move stock from one warehouse to another.",
+  MANUFACTURE: "Consume materials and receive finished goods.",
+  REPACK: "Consume one item and produce another (re-packing).",
+};
+
 // Which warehouse fields a purpose uses — drives the form + validation.
 export function purposeNeeds(purpose: StockEntryPurpose) {
   switch (purpose) {

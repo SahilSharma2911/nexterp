@@ -29,6 +29,7 @@ import { useItemOptions } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import {
   PURPOSE_LABELS,
+  PURPOSE_DESCRIPTIONS,
   STOCK_ENTRY_PURPOSES,
   emptyStockEntry,
   emptyStockEntryItem,
@@ -115,25 +116,30 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
               control={form.control}
               name="purpose"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="sm:col-span-2">
                   <FormLabel>Purpose</FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  >
+                  <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {STOCK_ENTRY_PURPOSES.map((p) => (
                         <SelectItem key={p} value={p}>
-                          {PURPOSE_LABELS[p]}
+                          <span className="flex flex-col items-start">
+                            <span>{PURPOSE_LABELS[p]}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {PURPOSE_DESCRIPTIONS[p]}
+                            </span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <p className="text-xs text-muted-foreground">
+                    {PURPOSE_DESCRIPTIONS[field.value]}
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}
@@ -151,7 +157,7 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
                       onValueChange={field.onChange}
                     >
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder="Select…" />
                         </SelectTrigger>
                       </FormControl>
@@ -183,7 +189,7 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
                       onValueChange={field.onChange}
                     >
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder="Select…" />
                         </SelectTrigger>
                       </FormControl>
