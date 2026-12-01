@@ -570,3 +570,40 @@ export async function generateVariants(
 
   return { created, skipped };
 }
+
+export type ItemStockRow = {
+  warehouseId: string;
+  warehouse: string;
+  onHand: number;
+  reserved: number;
+  available: number;
+  ordered: number;
+  projected: number;
+  valuationRate: number;
+  stockValue: number;
+};
+
+// Per-warehouse stock positions for one item (for the Item detail page).
+export async function getItemStock(itemId: string): Promise<ItemStockRow[]> {
+  const bins = await prisma.bin.findMany({
+    where: { itemId },
+    include: { warehouse: { select: { warehouseName: true } } },
+    orderBy: { warehouse: { warehouseName: "asc" } },
+  });
+  return bins
+    .filter(
+      (b) =>
+        b.actualQty !== 0 || b.reservedQty !== 0 || b.orderedQty !== 0,
+    )
+    .map((b) => ({
+      warehouseId: b.warehouseId,
+      warehouse: b.warehouse.warehouseName,
+      onHand: b.actualQty,
+      reserved: b.reservedQty,
+      available: b.actualQty - b.reservedQty,
+      ordered: b.orderedQty,
+      projected: b.projectedQty,
+      valuationRate: Number(b.valuationRate),
+      stockValue: Number(b.stockValue),
+    }));
+}

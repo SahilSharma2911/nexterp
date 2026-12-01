@@ -16,6 +16,7 @@ import { useCanWrite } from "@/components/session-context";
 import { fmtMoney } from "@/lib/format";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
+import { ItemStock } from "./item-stock";
 import { ItemArt } from "@/components/item-art";
 import { UNCLASSIFIED_LABEL } from "./item-groups";
 import { hsnLabel } from "./hsn-codes";
@@ -254,6 +255,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         </Card>
       )}
 
+      {it.isStockItem && <ItemStock itemId={it.id} />}
       {it.hasBatchNo && <ItemBatches itemId={it.id} />}
       {it.hasSerialNo && <ItemSerials itemId={it.id} />}
 

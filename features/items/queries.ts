@@ -58,6 +58,14 @@ export function useItem(id?: string) {
   });
 }
 
+export function useItemStock(id?: string) {
+  return useQuery({
+    queryKey: [...itemKeys.detail(id ?? ""), "stock"] as const,
+    queryFn: () => itemsApi.fetchItemStock(id as string),
+    enabled: !!id,
+  });
+}
+
 export function useCreateItem() {
   const qc = useQueryClient();
   return useMutation({
