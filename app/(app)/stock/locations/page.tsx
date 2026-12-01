@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { getLocationTree } from "@/lib/services/locations";
-import { LocationTree } from "@/features/locations/location-tree";
+import { LocationGrid } from "@/features/locations/location-grid";
 
 export const metadata = { title: "Locations · Seeka Motor" };
 
@@ -14,7 +14,7 @@ export default async function LocationsPage() {
         title="Locations"
         subtitle="Warehouses, racks & bins in one place"
       />
-      <LocationTree data={data} />
+      <LocationGrid data={data} />
     </>
   );
 }

@@ -26,6 +26,48 @@ export type LocationWarehouse = {
   binCount: number;
 };
 
+// Racks (with their bins) for a single warehouse — powers the consolidated
+// warehouse detail page.
+export async function getWarehouseLocations(
+  warehouseId: string,
+): Promise<LocationRack[]> {
+  const racks = await prisma.rack.findMany({
+    where: { warehouseId },
+    orderBy: { code: "asc" },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      aisle: true,
+      disabled: true,
+      storageBins: {
+        orderBy: { code: "asc" },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          disabled: true,
+          _count: { select: { items: true } },
+        },
+      },
+    },
+  });
+  return racks.map((r) => ({
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    aisle: r.aisle,
+    disabled: r.disabled,
+    bins: r.storageBins.map((b) => ({
+      id: b.id,
+      code: b.code,
+      name: b.name,
+      disabled: b.disabled,
+      itemCount: b._count.items,
+    })),
+  }));
+}
+
 export async function getLocationTree(): Promise<LocationWarehouse[]> {
   const rows = await prisma.warehouse.findMany({
     orderBy: { warehouseName: "asc" },

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
+import { WarehouseRacks } from "@/features/locations/warehouse-racks";
 import { useDeleteWarehouse, useWarehouse } from "./queries";
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
@@ -145,6 +146,8 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
         </CardContent>
       </Card>
 
+      <WarehouseRacks warehouseId={w.id} />
+
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -162,7 +165,7 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
                 del.mutate(w.id, {
                   onSuccess: () => {
                     setConfirmOpen(false);
-                    router.push("/stock/warehouses");
+                    router.push("/stock/locations");
                   },
                 });
               }}
