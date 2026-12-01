@@ -25,16 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { useCanWrite } from "@/components/session-context";
@@ -241,31 +232,17 @@ export function RecallDetail({ recallId }: { recallId: string }) {
         </Card>
       </div>
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {r.code}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This removes the recall and all {r.items.length} affected-vehicle
-              records. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(r.id, {
-                  onSuccess: () => router.push("/dms/recalls"),
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={<>Delete {r.code}?</>}
+        description={<>This removes the recall and all {r.items.length} affected-vehicle
+              records. This cannot be undone.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(r.id);
+          router.push("/dms/recalls");
+        }}
+      />
     </div>
   );
 }

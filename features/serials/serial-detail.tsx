@@ -14,16 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { Barcode } from "@/components/barcode";
 import { useCanWrite } from "@/components/session-context";
@@ -131,33 +122,16 @@ export function SerialDetail({ serialId }: { serialId: string }) {
         </Card>
       </div>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete serial {s.serialNo}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the serial record.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(s.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/stock/serials");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete serial {s.serialNo}?</>}
+        description={<>This permanently removes the serial record.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(s.id);
+          router.push("/stock/serials");
+        }}
+      />
     </div>
   );
 }

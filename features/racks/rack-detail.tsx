@@ -8,16 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
 import { useDeleteRack, useRack } from "./queries";
@@ -111,33 +102,16 @@ export function RackDetail({ rackId }: { rackId: string }) {
         </CardContent>
       </Card>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete rack {r.code}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the rack. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(r.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/stock/racks");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete rack {r.code}?</>}
+        description={<>This permanently removes the rack. This can&apos;t be undone.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(r.id);
+          router.push("/stock/racks");
+        }}
+      />
     </div>
   );
 }

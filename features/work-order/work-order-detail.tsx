@@ -16,16 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
@@ -481,29 +472,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel {w.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This marks the work order cancelled and releases any reserved
-              components. Only allowed before any units are produced.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Back</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={cancel.isPending}
-              onClick={(ev) => {
-                ev.preventDefault();
-                cancel.mutate(w.id, { onSuccess: () => setCancelOpen(false) });
-              }}
-            >
-              Cancel Work Order
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={<>Cancel {w.name}?</>}
+        description={<>This marks the work order cancelled and releases any reserved
+              components. Only allowed before any units are produced.</>}
+        confirmLabel="Cancel Work Order"
+        onConfirm={async () => {
+          await cancel.mutateAsync(w.id);
+        }}
+      />
     </div>
   );
 }

@@ -18,16 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { useCanWrite } from "@/components/session-context";
 import { COMPONENT_LABELS } from "./schema";
@@ -168,34 +159,17 @@ export function WarrantyDetail({ warrantyId }: { warrantyId: string }) {
         </CardContent>
       </Card>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {title}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the warranty. Warranties with claims
-              can&apos;t be deleted — void them instead.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(w.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/dms/warranties");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {title}?</>}
+        description={<>This permanently removes the warranty. Warranties with claims
+              can&apos;t be deleted — void them instead.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(w.id);
+          router.push("/dms/warranties");
+        }}
+      />
     </div>
   );
 }

@@ -8,16 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
 import { useDeleteStorageBin, useStorageBin } from "./queries";
@@ -107,33 +98,16 @@ export function StorageBinDetail({ binId }: { binId: string }) {
         </CardContent>
       </Card>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete bin {b.code}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the bin. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(b.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/stock/bins");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete bin {b.code}?</>}
+        description={<>This permanently removes the bin. This can&apos;t be undone.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(b.id);
+          router.push("/stock/bins");
+        }}
+      />
     </div>
   );
 }

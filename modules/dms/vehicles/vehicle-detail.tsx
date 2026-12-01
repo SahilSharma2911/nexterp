@@ -27,16 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { Barcode } from "@/components/barcode";
 import { cn } from "@/lib/utils";
@@ -362,34 +353,17 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
         </aside>
       </div>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {v.vin}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the vehicle record. This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(v.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/dms/vehicles");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {v.vin}?</>}
+        description={<>This permanently removes the vehicle record. This action cannot be
+              undone.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(v.id);
+          router.push("/dms/vehicles");
+        }}
+      />
     </div>
   );
 }

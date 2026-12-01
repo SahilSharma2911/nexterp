@@ -10,16 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Barcode } from "@/components/barcode";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
 import { fmtMoney } from "@/lib/format";
@@ -266,34 +257,17 @@ export function ItemDetail({ itemId }: { itemId: string }) {
       {it.hasBatchNo && <ItemBatches itemId={it.id} />}
       {it.hasSerialNo && <ItemSerials itemId={it.id} />}
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {it.itemCode}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes “{it.itemName}”. This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(it.id, {
-                  onSuccess: () => {
-                    setConfirmDelete(false);
-                    router.push("/stock/items");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={<>Delete {it.itemCode}?</>}
+        description={<>This permanently removes “{it.itemName}”. This action cannot be
+              undone.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(it.id);
+          router.push("/stock/items");
+        }}
+      />
     </div>
   );
 }

@@ -19,16 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { useCanWrite } from "@/components/session-context";
@@ -180,34 +171,17 @@ export function ServiceBayDetail({ bayId }: { bayId: string }) {
         <RecentBayJobs className="lg:col-span-3" rows={b.recentJobs} />
       </div>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {b.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Bays referenced by job cards or appointments can&apos;t be deleted
-              — mark them inactive instead.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(b.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/dms/service-bays");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {b.name}?</>}
+        description={<>Bays referenced by job cards or appointments can&apos;t be deleted
+              — mark them inactive instead.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(b.id);
+          router.push("/dms/service-bays");
+        }}
+      />
     </div>
   );
 }

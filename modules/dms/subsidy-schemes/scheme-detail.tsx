@@ -16,16 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { useCanWrite } from "@/components/session-context";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
@@ -123,34 +114,17 @@ export function SchemeDetail({ schemeId }: { schemeId: string }) {
         </CardContent>
       </Card>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {s.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the scheme. Schemes with claims can&apos;t
-              be deleted — close them instead.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(s.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/dms/subsidy-schemes");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {s.name}?</>}
+        description={<>This permanently removes the scheme. Schemes with claims can&apos;t
+              be deleted — close them instead.</>}
+        onConfirm={async () => {
+          await del.mutateAsync(s.id);
+          router.push("/dms/subsidy-schemes");
+        }}
+      />
     </div>
   );
 }
