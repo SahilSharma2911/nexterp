@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
 import { WarehouseRacks } from "@/features/locations/warehouse-racks";
+import { WarehouseHolds } from "@/features/locations/warehouse-holds";
 import { useDeleteWarehouse, useWarehouse } from "./queries";
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
@@ -145,6 +146,8 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
       </Card>
 
       <WarehouseRacks warehouseId={w.id} />
+
+      <WarehouseHolds warehouseId={w.id} />
 
       <ConfirmDialog
         open={confirmOpen}

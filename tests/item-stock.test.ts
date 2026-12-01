@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { getItemStock, getItemReservations } from "@/lib/services/items";
+import { getWarehouseReservations } from "@/lib/services/locations";
 import {
   createReservation,
   releaseReservation,
@@ -47,6 +48,22 @@ describe("item stock positions", () => {
     // releasing frees availability again
     const rows = await getItemStock(item.id);
     expect(rows[0].available).toBe(20);
+  });
+
+  it("lists a warehouse's active holds with item info", async () => {
+    const item = await makeItem("WH-HOLD", 10);
+    const a = await makeWarehouse("WHH-A");
+    await stockIn(item.id, a.id, 15, 10);
+    await createReservation({
+      itemId: item.id,
+      warehouseId: a.id,
+      qty: 6,
+      referenceType: "Manual",
+    });
+    const holds = await getWarehouseReservations(a.id);
+    expect(holds).toHaveLength(1);
+    expect(holds[0].itemCode).toBe("WH-HOLD");
+    expect(holds[0].qty).toBe(6);
   });
 
   it("omits warehouses with no position", async () => {

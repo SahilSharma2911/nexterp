@@ -126,3 +126,36 @@ export async function getLocationTree(): Promise<LocationWarehouse[]> {
     };
   });
 }
+
+export type WarehouseHold = {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  qty: number;
+  referenceType: string | null;
+  referenceNo: string | null;
+  createdAt: string;
+};
+
+// Active explicit holds (StockReservation rows) in a warehouse, for the
+// warehouse detail. Sales-order auto-holds live on the bin, not here.
+export async function getWarehouseReservations(
+  warehouseId: string,
+): Promise<WarehouseHold[]> {
+  const rows = await prisma.stockReservation.findMany({
+    where: { warehouseId, status: "ACTIVE" },
+    include: { item: { select: { itemCode: true, itemName: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    itemId: r.itemId,
+    itemCode: r.item.itemCode,
+    itemName: r.item.itemName,
+    qty: r.qty,
+    referenceType: r.referenceType,
+    referenceNo: r.referenceNo,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
