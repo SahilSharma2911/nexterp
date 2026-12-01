@@ -10,6 +10,8 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const data = await listSalesOrders(parseListParams(sp), {
     status: sp.get("status") ?? undefined,
+    approvalStatus: sp.get("approvalStatus") ?? undefined,
+    report: sp.get("report") ?? undefined,
   });
   return NextResponse.json(data);
 }

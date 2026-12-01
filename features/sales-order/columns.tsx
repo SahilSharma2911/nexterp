@@ -4,8 +4,20 @@ import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { OrderStatusBadge } from "@/components/order-status-badge";
+import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
-import type { SalesOrderListItem } from "./schema";
+import {
+  SO_APPROVAL_LABELS,
+  type OrderApprovalStatus,
+  type SalesOrderListItem,
+} from "./schema";
+
+const APPROVAL_STYLE: Record<OrderApprovalStatus, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  APPROVED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+};
 
 export const columns: ColumnDef<SalesOrderListItem>[] = [
   {
@@ -42,12 +54,31 @@ export const columns: ColumnDef<SalesOrderListItem>[] = [
     accessorKey: "totalAmount",
     header: sortableHeader<SalesOrderListItem>("totalAmount", "Amount"),
     cell: ({ row }) => (
-      <span className="tabular-nums">{fmtMoney(row.original.totalAmount)}</span>
+      <span className="tabular-nums">{fmtMoney(row.original.grandTotal)}</span>
+    ),
+  },
+  {
+    id: "approval",
+    header: "Approval",
+    cell: ({ row }) => (
+      <span className="flex items-center gap-1.5">
+        <span
+          className={cn(
+            "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+            APPROVAL_STYLE[row.original.approvalStatus],
+          )}
+        >
+          {SO_APPROVAL_LABELS[row.original.approvalStatus]}
+        </span>
+        {row.original.backordered && (
+          <span className="text-xs font-medium text-orange-600">backorder</span>
+        )}
+      </span>
     ),
   },
   {
     accessorKey: "status",
-    header: "Status",
+    header: "Fulfilment",
     cell: ({ row }) => <OrderStatusBadge status={row.original.status} />,
   },
 ];

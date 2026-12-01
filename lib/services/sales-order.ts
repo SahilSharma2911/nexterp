@@ -11,7 +11,7 @@ import type {
 const SORTABLE = ["name", "totalQty", "totalAmount", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-type Filters = { status?: string };
+type Filters = { status?: string; approvalStatus?: string; report?: string };
 
 function validate(input: SalesOrderFormValues) {
   if (!input.customerId) throw new Error("Select a customer");
@@ -25,26 +25,74 @@ function validate(input: SalesOrderFormValues) {
 
 function buildRows(input: SalesOrderFormValues) {
   let totalQty = 0;
-  let totalAmount = 0;
+  let net = 0;
   const rows = input.items.map((it) => {
     const qty = Number(it.qty);
     const rate = Number(it.rate) || 0;
     const amount = round2(qty * rate);
     totalQty += qty;
-    totalAmount += amount;
+    net += amount;
     return { itemId: it.itemId, qty, rate, amount };
   });
-  return { rows, totalQty, totalAmount: round2(totalAmount) };
+  const totalAmount = round2(net);
+  const discountPct = input.discountPct ?? null;
+  const discountAmount = round2((totalAmount * (discountPct ?? 0)) / 100);
+  const taxable = round2(totalAmount - discountAmount);
+  const taxPercent = input.taxPercent ?? null;
+  const taxAmount = round2((taxable * (taxPercent ?? 0)) / 100);
+  const grandTotal = round2(taxable + taxAmount);
+  return {
+    rows,
+    totalQty,
+    totalAmount,
+    discountPct,
+    discountAmount,
+    taxPercent,
+    taxAmount,
+    grandTotal,
+  };
+}
+
+// Customer credit exposure: unpaid invoices + value of other open (approved,
+// undelivered) sales orders.
+async function creditSnapshot(customerId: string, excludeSoId?: string) {
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: { creditLimit: true },
+  });
+  const [invoices, openOrders] = await Promise.all([
+    prisma.salesInvoice.aggregate({
+      where: { customerId, status: "SUBMITTED" },
+      _sum: { outstanding: true },
+    }),
+    prisma.salesOrder.aggregate({
+      where: {
+        customerId,
+        status: "TO_FULFILL",
+        ...(excludeSoId ? { id: { not: excludeSoId } } : {}),
+      },
+      _sum: { grandTotal: true },
+    }),
+  ]);
+  const creditLimit = customer?.creditLimit != null ? Number(customer.creditLimit) : null;
+  const outstanding = round2(
+    Number(invoices._sum.outstanding ?? 0) + Number(openOrders._sum.grandTotal ?? 0),
+  );
+  return { creditLimit, outstanding };
 }
 
 export async function listSalesOrders(
   p: ListParams,
   filters: Filters = {},
 ): Promise<ListResponse<SalesOrderListItem>> {
-  const where: Prisma.SalesOrderWhereInput = {
-    ...(p.search ? { name: { contains: p.search, mode: "insensitive" } } : {}),
-    ...(filters.status ? { status: filters.status as never } : {}),
-  };
+  const and: Prisma.SalesOrderWhereInput[] = [];
+  if (p.search) and.push({ name: { contains: p.search, mode: "insensitive" } });
+  if (filters.status) and.push({ status: filters.status as never });
+  if (filters.approvalStatus)
+    and.push({ approvalStatus: filters.approvalStatus as never });
+  if (filters.report === "backordered")
+    and.push({ items: { some: { backorderQty: { gt: 0 } } } });
+  const where: Prisma.SalesOrderWhereInput = and.length ? { AND: and } : {};
   const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
 
   const [rows, total] = await Promise.all([
@@ -55,7 +103,7 @@ export async function listSalesOrders(
       take: p.limit,
       include: {
         customer: { select: { customerName: true } },
-        _count: { select: { items: true } },
+        items: { select: { backorderQty: true } },
       },
     }),
     prisma.salesOrder.count({ where }),
@@ -67,9 +115,12 @@ export async function listSalesOrders(
       name: r.name,
       customer: r.customer.customerName,
       status: r.status,
+      approvalStatus: r.approvalStatus,
+      grandTotal: Number(r.grandTotal),
       totalQty: r.totalQty,
       totalAmount: Number(r.totalAmount),
-      itemCount: r._count.items,
+      itemCount: r.items.length,
+      backordered: r.items.some((i) => i.backorderQty > 1e-9),
     })),
     total,
     page: p.page,
@@ -89,6 +140,11 @@ export async function getSalesOrder(
     },
   });
   if (!r) return null;
+  const grandTotal = Number(r.grandTotal);
+  // creditSnapshot excludes this order; add its grand total back for total exposure.
+  const { creditLimit, outstanding } = await creditSnapshot(r.customerId, r.id);
+  const exposure = round2(outstanding + grandTotal);
+  const creditExceeded = creditLimit != null && exposure > creditLimit + 1e-9;
   return {
     id: r.id,
     name: r.name,
@@ -97,9 +153,25 @@ export async function getSalesOrder(
     customer: r.customer.customerName,
     warehouse: r.warehouse.warehouseName,
     status: r.status,
+    approvalStatus: r.approvalStatus,
+    deliveryDate: r.deliveryDate ? r.deliveryDate.toISOString() : null,
     remarks: r.remarks,
     totalQty: r.totalQty,
     totalAmount: Number(r.totalAmount),
+    discountPct: r.discountPct,
+    discountAmount: Number(r.discountAmount),
+    taxPercent: r.taxPercent,
+    taxAmount: Number(r.taxAmount),
+    grandTotal,
+    approvedBy: r.approvedBy,
+    approvedAt: r.approvedAt ? r.approvedAt.toISOString() : null,
+    rejectedReason: r.rejectedReason,
+    creditOverride: r.creditOverride,
+    creditLimit,
+    outstanding,
+    exposure,
+    creditExceeded,
+    anyBackorder: r.items.some((i) => i.backorderQty > 1e-9),
     items: r.items.map((it) => ({
       id: it.id,
       itemId: it.itemId,
@@ -109,6 +181,7 @@ export async function getSalesOrder(
       rate: Number(it.rate),
       amount: Number(it.amount),
       deliveredQty: it.deliveredQty,
+      backorderQty: it.backorderQty,
     })),
   };
 }
@@ -148,7 +221,7 @@ export async function createSalesOrder(input: SalesOrderFormValues) {
   const year = new Date().getFullYear();
   const count = await prisma.salesOrder.count();
   const name = `SO-${year}-${String(count + 1).padStart(5, "0")}`;
-  const { rows, totalQty, totalAmount } = buildRows(input);
+  const b = buildRows(input);
   const row = await prisma.salesOrder.create({
     data: {
       name,
@@ -156,9 +229,14 @@ export async function createSalesOrder(input: SalesOrderFormValues) {
       warehouseId: input.warehouseId,
       deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : null,
       remarks: input.remarks?.trim() || null,
-      totalQty,
-      totalAmount,
-      items: { create: rows },
+      totalQty: b.totalQty,
+      totalAmount: b.totalAmount,
+      discountPct: b.discountPct,
+      discountAmount: b.discountAmount,
+      taxPercent: b.taxPercent,
+      taxAmount: b.taxAmount,
+      grandTotal: b.grandTotal,
+      items: { create: b.rows },
     },
   });
   return { id: row.id, name };
@@ -171,8 +249,9 @@ export async function updateSalesOrder(
   validate(input);
   const so = await prisma.salesOrder.findUnique({ where: { id } });
   if (!so) throw new Error("Sales Order not found");
-  if (so.status !== "DRAFT") throw new Error("Only draft orders can be edited");
-  const { rows, totalQty, totalAmount } = buildRows(input);
+  if (so.status !== "DRAFT" || so.approvalStatus === "PENDING")
+    throw new Error("Only a draft (not pending) order can be edited");
+  const b = buildRows(input);
   await prisma.$transaction([
     prisma.salesOrderItem.deleteMany({ where: { salesOrderId: id } }),
     prisma.salesOrder.update({
@@ -182,9 +261,14 @@ export async function updateSalesOrder(
         warehouseId: input.warehouseId,
         deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : null,
         remarks: input.remarks?.trim() || null,
-        totalQty,
-        totalAmount,
-        items: { create: rows },
+        totalQty: b.totalQty,
+        totalAmount: b.totalAmount,
+        discountPct: b.discountPct,
+        discountAmount: b.discountAmount,
+        taxPercent: b.taxPercent,
+        taxAmount: b.taxAmount,
+        grandTotal: b.grandTotal,
+        items: { create: b.rows },
       },
     }),
   ]);
@@ -198,24 +282,83 @@ export async function deleteSalesOrder(id: string) {
   await prisma.salesOrder.delete({ where: { id } });
 }
 
+// DRAFT / REJECTED → PENDING (send for approval).
 export async function submitSalesOrder(id: string) {
+  const so = await prisma.salesOrder.findUnique({ where: { id } });
+  if (!so) throw new Error("Sales Order not found");
+  if (so.status !== "DRAFT" || so.approvalStatus === "APPROVED")
+    throw new Error("This order can't be submitted for approval");
+  await prisma.salesOrder.update({
+    where: { id },
+    data: { approvalStatus: "PENDING", rejectedReason: null },
+  });
+}
+
+// PENDING → APPROVED: credit check, reserve stock, snapshot backorder shortages.
+export async function approveSalesOrder(
+  id: string,
+  opts: { override?: boolean; approver?: string } = {},
+) {
+  const head = await prisma.salesOrder.findUnique({ where: { id } });
+  if (!head) throw new Error("Sales Order not found");
+  if (head.approvalStatus !== "PENDING")
+    throw new Error("Only a pending order can be approved");
+
+  const { creditLimit, outstanding } = await creditSnapshot(head.customerId, id);
+  const exposure = round2(outstanding + Number(head.grandTotal));
+  const exceeded = creditLimit != null && exposure > creditLimit + 1e-9;
+  if (exceeded && !opts.override)
+    throw new Error(
+      `Over credit limit — exposure ${exposure} exceeds ${creditLimit}. Finance override required.`,
+    );
+
   await prisma.$transaction(async (tx) => {
     const so = await tx.salesOrder.findUnique({
       where: { id },
       include: { items: true },
     });
     if (!so) throw new Error("Sales Order not found");
-    if (so.status !== "DRAFT") throw new Error("Only draft orders can be submitted");
-    for (const it of so.items)
+    for (const it of so.items) {
+      // Snapshot shortage before reserving (available = on-hand − reserved).
+      const bin = await tx.bin.findUnique({
+        where: {
+          itemId_warehouseId: { itemId: it.itemId, warehouseId: so.warehouseId },
+        },
+      });
+      const available = bin ? bin.actualQty - bin.reservedQty : 0;
+      const backorder = Math.max(0, round2(it.qty - Math.max(0, available)));
+      await tx.salesOrderItem.update({
+        where: { id: it.id },
+        data: { backorderQty: backorder },
+      });
       await adjustBinReservation(tx, {
         itemId: it.itemId,
         warehouseId: so.warehouseId,
         reservedDelta: it.qty,
       });
+    }
     await tx.salesOrder.update({
-      where: { id: so.id },
-      data: { status: "TO_FULFILL", submittedAt: new Date() },
+      where: { id },
+      data: {
+        approvalStatus: "APPROVED",
+        approvedBy: opts.approver ?? null,
+        approvedAt: new Date(),
+        status: "TO_FULFILL",
+        submittedAt: new Date(),
+        creditOverride: exceeded && !!opts.override,
+      },
     });
+  });
+}
+
+export async function rejectSalesOrder(id: string, reason?: string) {
+  const so = await prisma.salesOrder.findUnique({ where: { id } });
+  if (!so) throw new Error("Sales Order not found");
+  if (so.approvalStatus !== "PENDING")
+    throw new Error("Only a pending order can be rejected");
+  await prisma.salesOrder.update({
+    where: { id },
+    data: { approvalStatus: "REJECTED", rejectedReason: reason?.trim() || null },
   });
 }
 

@@ -63,7 +63,9 @@ export function SalesOrderForm({ orderId }: { orderId?: string }) {
       form.reset({
         customerId: existing.customerId,
         warehouseId: existing.warehouseId,
-        deliveryDate: null,
+        deliveryDate: existing.deliveryDate ? existing.deliveryDate.slice(0, 10) : null,
+        discountPct: existing.discountPct ?? null,
+        taxPercent: existing.taxPercent ?? null,
         remarks: existing.remarks ?? "",
         items: existing.items.map((it) => ({
           itemId: it.itemId,
@@ -76,10 +78,16 @@ export function SalesOrderForm({ orderId }: { orderId?: string }) {
   }, [isEdit, existing]);
 
   const watched = form.watch("items");
-  const total = (watched ?? []).reduce(
+  const discountPct = form.watch("discountPct");
+  const taxPercent = form.watch("taxPercent");
+  const net = (watched ?? []).reduce(
     (s, r) => s + (Number(r.qty) || 0) * (Number(r.rate) || 0),
     0,
   );
+  const discountAmount = (net * (Number(discountPct) || 0)) / 100;
+  const taxable = net - discountAmount;
+  const taxAmount = (taxable * (Number(taxPercent) || 0)) / 100;
+  const grand = taxable + taxAmount;
   const pending = create.isPending || update.isPending;
 
   function onSubmit(values: SalesOrderFormValues) {
@@ -159,6 +167,56 @@ export function SalesOrderForm({ orderId }: { orderId?: string }) {
                       type="date"
                       value={field.value ?? ""}
                       onChange={(e) => field.onChange(e.target.value || null)}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="discountPct"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Discount %</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      placeholder="0"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="taxPercent"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tax %</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      placeholder="0"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
                     />
                   </FormControl>
                   <FormMessage />
@@ -324,11 +382,36 @@ export function SalesOrderForm({ orderId }: { orderId?: string }) {
                 </tbody>
                 <tfoot>
                   <tr className="border-t">
+                    <td colSpan={3} className="p-2 text-right text-sm text-muted-foreground">
+                      Net
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{fmtMoney(net)}</td>
+                    <td />
+                  </tr>
+                  <tr>
+                    <td colSpan={3} className="p-2 text-right text-sm text-muted-foreground">
+                      Discount ({Number(discountPct) || 0}%)
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      −{fmtMoney(discountAmount)}
+                    </td>
+                    <td />
+                  </tr>
+                  <tr>
+                    <td colSpan={3} className="p-2 text-right text-sm text-muted-foreground">
+                      Tax ({Number(taxPercent) || 0}%)
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {fmtMoney(taxAmount)}
+                    </td>
+                    <td />
+                  </tr>
+                  <tr className="border-t">
                     <td colSpan={3} className="p-3 text-right text-sm font-medium">
-                      Total
+                      Grand Total
                     </td>
                     <td className="p-3 text-right font-semibold tabular-nums">
-                      {fmtMoney(total)}
+                      {fmtMoney(grand)}
                     </td>
                     <td />
                   </tr>

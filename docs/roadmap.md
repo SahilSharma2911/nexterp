@@ -81,8 +81,11 @@ same rhythm as the BOM module (schema → service → API → UI → tests → d
   (held unavailable), rejected is not stocked; bin allocation (storageBin per
   line); **returns to supplier** re-open the PO. Unlocks the supplier
   **rejection rate** (P2).
-- **P5 — Sales Order** — discounts, **credit validation** (limit + outstanding),
-  approval, backorder management. (Stock reservation already exists.)
+- **P5 — Sales Order** ✅ shipped — header discount + tax (net/discount/tax/grand),
+  approval workflow (Draft → submit → Pending → Approve-&-reserve / Reject),
+  **credit validation** (limit vs outstanding invoices + open orders) with a
+  Finance override, and **backorder** snapshots (shortage vs on-hand) + a
+  Backordered report filter. Approving is what reserves stock.
 - **P6 — Delivery Note** — per-EV VIN/motor/battery serials, transport +
   in-transit tracking, dispatch approval, dealer receipt confirmation, exceptions.
 - **P7 — Approval roles** — folds into the paused **B6 RBAC** (Procurement /

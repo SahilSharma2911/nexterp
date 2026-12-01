@@ -3,10 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Truck } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Pencil,
+  Send,
+  Trash2,
+  Truck,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,19 +29,30 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { useCanWrite } from "@/components/session-context";
+import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import {
   useSalesOrder,
   useCancelSalesOrder,
   useDeleteSalesOrder,
   useSubmitSalesOrder,
+  useApproveSalesOrder,
+  useRejectSalesOrder,
 } from "./queries";
+import { SO_APPROVAL_LABELS, type OrderApprovalStatus } from "./schema";
+
+const APPROVAL_STYLE: Record<OrderApprovalStatus, string> = {
+  DRAFT: "bg-muted text-muted-foreground",
+  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  APPROVED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
+};
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 text-sm font-medium">{value}</p>
+      <p className="mt-0.5 text-sm font-medium">{value ?? "—"}</p>
     </div>
   );
 }
@@ -42,9 +62,14 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
   const canWrite = useCanWrite("selling");
   const { data: so, isLoading } = useSalesOrder(orderId);
   const submit = useSubmitSalesOrder();
+  const approve = useApproveSalesOrder();
+  const reject = useRejectSalesOrder();
   const cancel = useCancelSalesOrder();
   const del = useDeleteSalesOrder();
-  const [confirm, setConfirm] = useState<null | "cancel" | "delete">(null);
+  const [confirm, setConfirm] = useState<null | "cancel" | "delete" | "reject">(
+    null,
+  );
+  const [reason, setReason] = useState("");
 
   if (isLoading || !so) {
     return (
@@ -56,7 +81,9 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
     );
   }
 
-  const isDraft = so.status === "DRAFT";
+  const ap = so.approvalStatus;
+  const isDraftLike = so.status === "DRAFT" && ap !== "PENDING";
+  const isPending = ap === "PENDING";
   const isOpen = so.status === "TO_FULFILL";
 
   return (
@@ -65,9 +92,18 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
         title={so.name}
         subtitle={so.customer}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+                APPROVAL_STYLE[ap],
+              )}
+            >
+              {SO_APPROVAL_LABELS[ap]}
+            </span>
             <OrderStatusBadge status={so.status} />
-            {canWrite && isDraft && (
+
+            {canWrite && isDraftLike && (
               <>
                 <Button asChild variant="outline">
                   <Link href={`/selling/sales-order/${so.id}/edit`}>
@@ -83,14 +119,42 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                   <Trash2 className="size-4" />
                   Delete
                 </Button>
-                <Button
-                  disabled={submit.isPending}
-                  onClick={() => submit.mutate(so.id)}
-                >
-                  {submit.isPending ? "Submitting…" : "Submit"}
+                <Button disabled={submit.isPending} onClick={() => submit.mutate(so.id)}>
+                  <Send className="size-4" />
+                  {submit.isPending ? "Sending…" : "Submit for approval"}
                 </Button>
               </>
             )}
+
+            {canWrite && isPending && (
+              <>
+                <Button
+                  variant="outline"
+                  className="text-destructive"
+                  onClick={() => {
+                    setReason("");
+                    setConfirm("reject");
+                  }}
+                >
+                  <XCircle className="size-4" />
+                  Reject
+                </Button>
+                <Button
+                  disabled={approve.isPending}
+                  onClick={() =>
+                    approve.mutate({ id: so.id, override: so.creditExceeded })
+                  }
+                >
+                  <CheckCircle2 className="size-4" />
+                  {approve.isPending
+                    ? "Approving…"
+                    : so.creditExceeded
+                      ? "Approve (credit override)"
+                      : "Approve & reserve"}
+                </Button>
+              </>
+            )}
+
             {canWrite && isOpen && (
               <>
                 <Button asChild>
@@ -108,12 +172,71 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
         }
       />
 
+      {isPending && so.creditExceeded && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          <AlertTriangle className="mr-1 inline size-4" />
+          Credit exposure {fmtMoney(so.exposure)} exceeds the limit{" "}
+          {so.creditLimit != null ? fmtMoney(so.creditLimit) : "—"} — approving
+          applies a <b>Finance override</b>.
+        </div>
+      )}
+      {so.creditOverride && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          Approved with a <b>credit override</b> (over limit).
+        </div>
+      )}
+      {ap === "REJECTED" && so.rejectedReason && (
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <span className="font-medium">Rejected:</span> {so.rejectedReason}
+        </div>
+      )}
+      {so.anyBackorder && (
+        <div className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-800 dark:bg-orange-500/10 dark:text-orange-300">
+          <AlertTriangle className="mr-1 inline size-4" />
+          Backordered — some lines exceed on-hand stock. Link to procurement or
+          production to cover the shortfall.
+        </div>
+      )}
+
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Meta label="Customer" value={so.customer} />
           <Meta label="Warehouse" value={so.warehouse} />
+          <Meta
+            label="Delivery date"
+            value={
+              so.deliveryDate
+                ? new Date(so.deliveryDate).toLocaleDateString()
+                : null
+            }
+          />
           <Meta label="Total Qty" value={fmtQty(so.totalQty)} />
-          <Meta label="Total Amount" value={fmtMoney(so.totalAmount)} />
+          <Meta label="Net" value={fmtMoney(so.totalAmount)} />
+          <Meta
+            label={`Discount${so.discountPct ? ` (${so.discountPct}%)` : ""}`}
+            value={`−${fmtMoney(so.discountAmount)}`}
+          />
+          <Meta
+            label={`Tax${so.taxPercent ? ` (${so.taxPercent}%)` : ""}`}
+            value={fmtMoney(so.taxAmount)}
+          />
+          <Meta
+            label="Grand Total"
+            value={<span className="font-semibold">{fmtMoney(so.grandTotal)}</span>}
+          />
+          <Meta
+            label="Credit limit / outstanding"
+            value={`${so.creditLimit != null ? fmtMoney(so.creditLimit) : "—"} / ${fmtMoney(so.outstanding)}`}
+          />
+          {so.approvedBy && (
+            <Meta
+              label="Approved by"
+              value={`${so.approvedBy}${
+                so.approvedAt
+                  ? ` · ${new Date(so.approvedAt).toLocaleDateString()}`
+                  : ""
+              }`}
+            />
+          )}
           {so.remarks && (
             <div className="sm:col-span-2 lg:col-span-4">
               <Meta label="Remarks" value={so.remarks} />
@@ -133,6 +256,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 text-right font-medium">Qty</th>
                 <th className="p-3 text-right font-medium">Delivered</th>
+                <th className="p-3 text-right font-medium">Backorder</th>
                 <th className="p-3 text-right font-medium">Rate</th>
                 <th className="p-3 text-right font-medium">Amount</th>
               </tr>
@@ -151,6 +275,16 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                   <td className="p-3 text-right tabular-nums">{fmtQty(it.qty)}</td>
                   <td className="p-3 text-right tabular-nums text-muted-foreground">
                     {fmtQty(it.deliveredQty)}
+                  </td>
+                  <td
+                    className={cn(
+                      "p-3 text-right tabular-nums",
+                      it.backorderQty > 0
+                        ? "font-medium text-orange-600"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {it.backorderQty > 0 ? fmtQty(it.backorderQty) : "—"}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtRate(it.rate)}
@@ -172,18 +306,32 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm === "delete" ? `Delete ${so.name}?` : `Cancel ${so.name}?`}
+              {confirm === "delete"
+                ? `Delete ${so.name}?`
+                : confirm === "reject"
+                  ? `Reject ${so.name}?`
+                  : `Cancel ${so.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "delete"
                 ? "This permanently deletes the draft order."
-                : "This releases the reserved quantities. Delivered goods must be reversed first."}
+                : confirm === "reject"
+                  ? "Sends the order back to draft for the salesperson to amend."
+                  : "This releases the reserved quantities. Delivered goods must be reversed first."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {confirm === "reject" && (
+            <Textarea
+              rows={3}
+              placeholder="Reason for rejection (optional)…"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
             <AlertDialogAction
-              disabled={del.isPending || cancel.isPending}
+              disabled={del.isPending || cancel.isPending || reject.isPending}
               onClick={(ev) => {
                 ev.preventDefault();
                 if (confirm === "delete") {
@@ -193,12 +341,21 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                       router.push("/selling/sales-order");
                     },
                   });
+                } else if (confirm === "reject") {
+                  reject.mutate(
+                    { id: so.id, reason },
+                    { onSuccess: () => setConfirm(null) },
+                  );
                 } else {
                   cancel.mutate(so.id, { onSuccess: () => setConfirm(null) });
                 }
               }}
             >
-              {confirm === "delete" ? "Delete" : "Cancel Order"}
+              {confirm === "delete"
+                ? "Delete"
+                : confirm === "reject"
+                  ? "Reject"
+                  : "Cancel Order"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

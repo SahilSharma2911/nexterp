@@ -7,7 +7,11 @@ import type {
   SalesOrderPrefill,
 } from "./schema";
 
-export type SalesOrdersQuery = ListQuery & { status: string };
+export type SalesOrdersQuery = ListQuery & {
+  status?: string;
+  approvalStatus?: string;
+  report?: string;
+};
 
 export async function fetchSalesOrders(params: SalesOrdersQuery) {
   const { data } = await api.get<ListResponse<SalesOrderListItem>>(
@@ -54,6 +58,14 @@ export async function deleteSalesOrder(id: string) {
 
 export async function submitSalesOrder(id: string) {
   await api.post(`/sales-orders/${id}/submit`);
+}
+
+export async function approveSalesOrder(id: string, override?: boolean) {
+  await api.post(`/sales-orders/${id}/approve`, { override });
+}
+
+export async function rejectSalesOrder(id: string, reason?: string) {
+  await api.post(`/sales-orders/${id}/reject`, { reason });
 }
 
 export async function cancelSalesOrder(id: string) {

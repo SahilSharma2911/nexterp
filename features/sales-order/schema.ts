@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+export const SO_APPROVAL_STATUSES = [
+  "DRAFT",
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+] as const;
+
+export type OrderApprovalStatus = (typeof SO_APPROVAL_STATUSES)[number];
+
+export const SO_APPROVAL_LABELS: Record<OrderApprovalStatus, string> = {
+  DRAFT: "Draft",
+  PENDING: "Pending Approval",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
 export const soItemSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   qty: z.number().positive("Qty must be > 0"),
@@ -10,6 +26,8 @@ export const salesOrderFormSchema = z.object({
   customerId: z.string().min(1, "Select a customer"),
   warehouseId: z.string().min(1, "Select a warehouse"),
   deliveryDate: z.string().optional().nullable(),
+  discountPct: z.number().min(0).max(100).optional().nullable(),
+  taxPercent: z.number().min(0).max(100).optional().nullable(),
   remarks: z.string().trim().optional(),
   items: z.array(soItemSchema).min(1, "Add at least one item"),
 });
@@ -22,6 +40,8 @@ export const emptySalesOrder: SalesOrderFormValues = {
   customerId: "",
   warehouseId: "",
   deliveryDate: null,
+  discountPct: null,
+  taxPercent: null,
   remarks: "",
   items: [{ ...emptySoItem }],
 };
@@ -31,9 +51,12 @@ export type SalesOrderListItem = {
   name: string;
   customer: string;
   status: string;
+  approvalStatus: OrderApprovalStatus;
+  grandTotal: number;
   totalQty: number;
   totalAmount: number;
   itemCount: number;
+  backordered: boolean;
 };
 
 export type SalesOrderItemRow = {
@@ -45,6 +68,7 @@ export type SalesOrderItemRow = {
   rate: number;
   amount: number;
   deliveredQty: number;
+  backorderQty: number;
 };
 
 export type SalesOrderDetail = {
@@ -55,9 +79,26 @@ export type SalesOrderDetail = {
   customer: string;
   warehouse: string;
   status: string;
+  approvalStatus: OrderApprovalStatus;
+  deliveryDate: string | null;
   remarks: string | null;
   totalQty: number;
   totalAmount: number;
+  discountPct: number | null;
+  discountAmount: number;
+  taxPercent: number | null;
+  taxAmount: number;
+  grandTotal: number;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectedReason: string | null;
+  creditOverride: boolean;
+  // credit snapshot
+  creditLimit: number | null;
+  outstanding: number;
+  exposure: number;
+  creditExceeded: boolean;
+  anyBackorder: boolean;
   items: SalesOrderItemRow[];
 };
 

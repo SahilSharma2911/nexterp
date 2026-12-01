@@ -87,7 +87,35 @@ export function useSubmitSalesOrder() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: salesOrderKeys.all });
       qc.invalidateQueries({ queryKey: salesOrderKeys.detail(id) });
-      toast.success("Sales Order submitted — stock reserved");
+      toast.success("Sent for approval");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useApproveSalesOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, override }: { id: string; override?: boolean }) =>
+      soApi.approveSalesOrder(id, override),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: salesOrderKeys.all });
+      qc.invalidateQueries({ queryKey: salesOrderKeys.detail(id) });
+      toast.success("Sales Order approved — stock reserved");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRejectSalesOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      soApi.rejectSalesOrder(id, reason),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: salesOrderKeys.all });
+      qc.invalidateQueries({ queryKey: salesOrderKeys.detail(id) });
+      toast.success("Sales Order rejected");
     },
     onError: (e: Error) => toast.error(e.message),
   });

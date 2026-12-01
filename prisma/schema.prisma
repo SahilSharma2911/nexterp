@@ -1003,20 +1003,30 @@ model PurchaseOrderItem {
 
 // ERPNext: Sales Order — order from a customer (increments Bin.reservedQty).
 model SalesOrder {
-  id           String      @id @default(uuid()) @db.Uuid
-  name         String      @unique
-  customerId   String      @db.Uuid
-  warehouseId  String      @db.Uuid
-  status       OrderStatus @default(DRAFT)
-  postingAt    DateTime    @default(now())
-  deliveryDate DateTime?
-  totalQty     Float       @default(0)
-  totalAmount  Decimal     @default(0) @db.Decimal(18, 2)
-  remarks      String?
-  submittedAt  DateTime?
-  cancelledAt  DateTime?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id             String              @id @default(uuid()) @db.Uuid
+  name           String              @unique
+  customerId     String              @db.Uuid
+  warehouseId    String              @db.Uuid
+  status         OrderStatus         @default(DRAFT) // fulfilment
+  approvalStatus OrderApprovalStatus @default(DRAFT)
+  postingAt      DateTime            @default(now())
+  deliveryDate   DateTime?
+  totalQty       Float               @default(0)
+  totalAmount    Decimal             @default(0) @db.Decimal(18, 2) // gross line total
+  discountPct    Float?
+  discountAmount Decimal             @default(0) @db.Decimal(18, 2)
+  taxPercent     Float?
+  taxAmount      Decimal             @default(0) @db.Decimal(18, 2)
+  grandTotal     Decimal             @default(0) @db.Decimal(18, 2)
+  remarks        String?
+  approvedBy     String?
+  approvedAt     DateTime?
+  rejectedReason String?
+  creditOverride Boolean             @default(false) // approved over the credit limit
+  submittedAt    DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
   customer   Customer         @relation(fields: [customerId], references: [id])
   warehouse  Warehouse        @relation("SOWh", fields: [warehouseId], references: [id])
@@ -1024,6 +1034,7 @@ model SalesOrder {
   deliveries DeliveryNote[]
 
   @@index([status])
+  @@index([approvalStatus])
 }
 
 model SalesOrderItem {
@@ -1034,6 +1045,7 @@ model SalesOrderItem {
   rate         Decimal @default(0) @db.Decimal(18, 6)
   amount       Decimal @default(0) @db.Decimal(18, 2)
   deliveredQty Float   @default(0)
+  backorderQty Float   @default(0) // qty not covered by on-hand at approval (shortage)
 
   salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   item       Item       @relation("SOItem", fields: [itemId], references: [id])

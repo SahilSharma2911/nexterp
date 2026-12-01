@@ -36,6 +36,10 @@ export function SalesOrdersTable() {
     "status",
     parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
   );
+  const [report, setReport] = useQueryState(
+    "report",
+    parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
+  );
   const [search, setSearch] = useState(params.q);
 
   const { data, isFetching } = useSalesOrders({
@@ -44,6 +48,7 @@ export function SalesOrdersTable() {
     q: params.q,
     sort: params.sort,
     status,
+    report,
   });
 
   useEffect(() => {
@@ -95,6 +100,21 @@ export function SalesOrdersTable() {
                   {s.label}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={report || "all"}
+            onValueChange={(v) => {
+              setReport(v === "all" ? null : v);
+              setParams({ page: 1 });
+            }}
+          >
+            <SelectTrigger className="w-[150px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All orders</SelectItem>
+              <SelectItem value="backordered">Backordered</SelectItem>
             </SelectContent>
           </Select>
         </div>
