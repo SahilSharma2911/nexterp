@@ -12,16 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { useDeleteItem } from "./queries";
 import type { ItemListItem } from "./schema";
@@ -62,31 +53,14 @@ export function CellAction({ item }: { item: ItemListItem }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {item.itemCode}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes “{item.itemName}”. This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(item.id, {
-                  onSuccess: () => setConfirmOpen(false),
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {item.itemCode}?</>}
+        description={<>This permanently removes “{item.itemName}”. This action cannot be
+              undone.</>}
+        onConfirm={() => del.mutateAsync(item.id)}
+      />
     </div>
   );
 }

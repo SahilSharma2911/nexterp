@@ -12,16 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { useDeleteServiceBay } from "./queries";
 import type { ServiceBay } from "./schema";
@@ -62,31 +53,14 @@ export function CellAction({ bay }: { bay: ServiceBay }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {bay.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Bays referenced by job cards or appointments can&apos;t be deleted
-              — mark them inactive instead.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(bay.id, {
-                  onSuccess: () => setConfirmOpen(false),
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {bay.name}?</>}
+        description={<>Bays referenced by job cards or appointments can&apos;t be deleted
+              — mark them inactive instead.</>}
+        onConfirm={() => del.mutateAsync(bay.id)}
+      />
     </div>
   );
 }

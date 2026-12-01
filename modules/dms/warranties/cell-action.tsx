@@ -12,16 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { COMPONENT_LABELS, type Warranty } from "./schema";
 import { useDeleteWarranty } from "./queries";
@@ -64,31 +55,14 @@ export function CellAction({ warranty }: { warranty: Warranty }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {title}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the warranty. Warranties with claims
-              can&apos;t be deleted — void them instead.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(warranty.id, {
-                  onSuccess: () => setConfirmOpen(false),
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {title}?</>}
+        description={<>This permanently removes the warranty. Warranties with claims
+              can&apos;t be deleted — void them instead.</>}
+        onConfirm={() => del.mutateAsync(warranty.id)}
+      />
     </div>
   );
 }

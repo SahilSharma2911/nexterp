@@ -12,16 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import {
   useCancelAppointment,
@@ -96,45 +87,21 @@ export function CellAction({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog
-        open={confirm !== null}
+      <ConfirmDialog
+        open={confirm === "delete"}
         onOpenChange={(o) => !o && setConfirm(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirm === "delete"
-                ? `Delete ${appointment.name}?`
-                : `Cancel ${appointment.name}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm === "delete"
-                ? "This permanently removes the appointment."
-                : "This marks the appointment as cancelled."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Back</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending || cancel.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                if (confirm === "delete") {
-                  del.mutate(appointment.id, {
-                    onSuccess: () => setConfirm(null),
-                  });
-                } else {
-                  cancel.mutate(appointment.id, {
-                    onSuccess: () => setConfirm(null),
-                  });
-                }
-              }}
-            >
-              {confirm === "delete" ? "Delete" : "Cancel appointment"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>Delete {appointment.name}?</>}
+        description="This permanently removes the appointment."
+        onConfirm={() => del.mutateAsync(appointment.id)}
+      />
+      <ConfirmDialog
+        open={confirm === "cancel"}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={<>Cancel {appointment.name}?</>}
+        description="This marks the appointment as cancelled."
+        confirmLabel="Cancel appointment"
+        onConfirm={() => cancel.mutateAsync(appointment.id)}
+      />
     </div>
   );
 }

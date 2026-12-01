@@ -8,16 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
 import { WarehouseRacks } from "@/features/locations/warehouse-racks";
@@ -155,33 +146,16 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
 
       <WarehouseRacks warehouseId={w.id} />
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {w.warehouseName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the warehouse. This can&apos;t be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={del.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                del.mutate(w.id, {
-                  onSuccess: () => {
-                    setConfirmOpen(false);
-                    router.push("/stock/warehouses");
-                  },
-                });
-              }}
-            >
-              {del.isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={<>Delete {w.warehouseName}?</>}
+        description="This permanently removes the warehouse. This can't be undone."
+        onConfirm={async () => {
+          await del.mutateAsync(w.id);
+          router.push("/stock/warehouses");
+        }}
+      />
     </div>
   );
 }
