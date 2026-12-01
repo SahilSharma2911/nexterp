@@ -1,20 +1,6 @@
-import { PageHeader } from "@/components/page-header";
-import { getLocationTree } from "@/lib/services/locations";
-import { LocationGrid } from "@/features/locations/location-grid";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Locations · Seeka Motor" };
-
-export const dynamic = "force-dynamic";
-
-export default async function LocationsPage() {
-  const data = await getLocationTree();
-  return (
-    <>
-      <PageHeader
-        title="Locations"
-        subtitle="Warehouses, racks & bins in one place"
-      />
-      <LocationGrid data={data} />
-    </>
-  );
+// Locations was merged into the Warehouses module.
+export default function LocationsPage() {
+  redirect("/stock/warehouses");
 }

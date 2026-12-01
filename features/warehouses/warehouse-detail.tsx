@@ -165,7 +165,7 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
                 del.mutate(w.id, {
                   onSuccess: () => {
                     setConfirmOpen(false);
-                    router.push("/stock/locations");
+                    router.push("/stock/warehouses");
                   },
                 });
               }}
