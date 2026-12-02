@@ -576,6 +576,7 @@ export type ItemStockRow = {
   warehouse: string;
   onHand: number;
   reserved: number;
+  held: number;
   available: number;
   ordered: number;
   projected: number;
@@ -593,14 +594,18 @@ export async function getItemStock(itemId: string): Promise<ItemStockRow[]> {
   return bins
     .filter(
       (b) =>
-        b.actualQty !== 0 || b.reservedQty !== 0 || b.orderedQty !== 0,
+        b.actualQty !== 0 ||
+        b.reservedQty !== 0 ||
+        b.heldQty !== 0 ||
+        b.orderedQty !== 0,
     )
     .map((b) => ({
       warehouseId: b.warehouseId,
       warehouse: b.warehouse.warehouseName,
       onHand: b.actualQty,
       reserved: b.reservedQty,
-      available: b.actualQty - b.reservedQty,
+      held: b.heldQty,
+      available: b.actualQty - b.reservedQty - b.heldQty,
       ordered: b.orderedQty,
       projected: b.projectedQty,
       valuationRate: Number(b.valuationRate),

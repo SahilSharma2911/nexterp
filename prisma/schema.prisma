@@ -312,6 +312,7 @@ model Bin {
   warehouseId   String   @db.Uuid
   actualQty     Float    @default(0)
   reservedQty   Float    @default(0)
+  heldQty       Float    @default(0) // sum of non-available holds (QI/blocked/damaged/scrap/…)
   orderedQty    Float    @default(0)
   plannedQty    Float    @default(0)
   projectedQty  Float    @default(0)
@@ -323,6 +324,49 @@ model Bin {
   warehouse Warehouse @relation(fields: [warehouseId], references: [id])
 
   @@unique([itemId, warehouseId])
+  @@index([itemId])
+  @@index([warehouseId])
+}
+
+// First-class stock status (PRD §5.2). UNRESTRICTED is the normal available
+// bucket (tracked on Bin.actualQty); the rest are "held" — physically on hand
+// and valued, but excluded from availability until released back.
+enum StockStatus {
+  UNRESTRICTED
+  QUALITY_INSPECTION
+  BLOCKED
+  DAMAGED
+  IN_TRANSIT
+  WIP
+  SCRAP
+}
+
+// Running held balance per (item, warehouse, status). Available-to-reserve =
+// Bin.actualQty − reservedQty − Σ StockHold.qty (denormalised onto Bin.heldQty).
+model StockHold {
+  id          String      @id @default(uuid()) @db.Uuid
+  itemId      String      @db.Uuid // loose ref to Item
+  warehouseId String      @db.Uuid // loose ref to Warehouse
+  status      StockStatus
+  qty         Float       @default(0)
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([itemId, warehouseId, status])
+  @@index([itemId])
+  @@index([warehouseId])
+}
+
+// Audit trail of hold/release actions (qty > 0 held, qty < 0 released).
+model StockHoldEvent {
+  id          String      @id @default(uuid()) @db.Uuid
+  itemId      String      @db.Uuid
+  warehouseId String      @db.Uuid
+  status      StockStatus
+  qty         Float
+  reason      String?
+  byUser      String?
+  at          DateTime    @default(now())
+
   @@index([itemId])
   @@index([warehouseId])
 }

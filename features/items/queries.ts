@@ -74,6 +74,47 @@ export function useItemReservations(id?: string) {
   });
 }
 
+export function useItemHolds(id?: string) {
+  return useQuery({
+    queryKey: [...itemKeys.detail(id ?? ""), "holds"] as const,
+    queryFn: () => itemsApi.fetchItemHolds(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useHoldItemStock(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (values: {
+      warehouseId: string;
+      status: "QUALITY_INSPECTION" | "BLOCKED" | "DAMAGED" | "SCRAP";
+      qty: number;
+      reason?: string | null;
+    }) => itemsApi.holdItemStock(id, values),
+    onSuccess: () => qc.invalidateQueries({ queryKey: itemKeys.detail(id) }),
+  });
+}
+
+export function useReleaseItemHold(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (values: {
+      warehouseId: string;
+      status:
+        | "QUALITY_INSPECTION"
+        | "BLOCKED"
+        | "DAMAGED"
+        | "SCRAP"
+        | "IN_TRANSIT"
+        | "WIP"
+        | "UNRESTRICTED";
+      qty: number;
+      reason?: string | null;
+    }) => itemsApi.releaseItemHold(id, values),
+    onSuccess: () => qc.invalidateQueries({ queryKey: itemKeys.detail(id) }),
+  });
+}
+
 export function useCreateItem() {
   const qc = useQueryClient();
   return useMutation({

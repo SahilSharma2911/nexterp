@@ -43,7 +43,8 @@ export async function availableQty(itemId: string, warehouseId: string) {
   });
   const onHand = bin?.actualQty ?? 0;
   const reserved = bin?.reservedQty ?? 0;
-  return { onHand, reserved, available: onHand - reserved };
+  const held = bin?.heldQty ?? 0;
+  return { onHand, reserved, held, available: onHand - reserved - held };
 }
 
 export async function listReservations(
@@ -100,10 +101,11 @@ export async function assertAvailable(
   });
   const onHand = bin?.actualQty ?? 0;
   const reserved = bin?.reservedQty ?? 0;
-  const available = onHand - reserved;
+  const held = bin?.heldQty ?? 0;
+  const available = onHand - reserved - held;
   if (qty > available + 1e-9) {
     throw new Error(
-      `Can't ${label} ${qty}: only ${available} available (on-hand ${onHand}, reserved ${reserved}). Release the reservation first.`,
+      `Can't ${label} ${qty}: only ${available} available (on-hand ${onHand}, reserved ${reserved}, held ${held}). Release the reservation or hold first.`,
     );
   }
 }
@@ -124,7 +126,7 @@ export async function createReservation(
              "updatedAt" = now()
        WHERE "itemId" = ${values.itemId}::uuid
          AND "warehouseId" = ${values.warehouseId}::uuid
-         AND ("actualQty" - "reservedQty") >= ${qty}
+         AND ("actualQty" - "reservedQty" - "heldQty") >= ${qty}
     `;
     if (affected === 0) {
       const a = await availableQty(values.itemId, values.warehouseId);

@@ -312,6 +312,9 @@ The detailed per-area matrices follow.
 
 ## Prioritised optimisation roadmap
 
+> **Progress:** **P0 shipped** (P0-1…P0-6 — advisory-lock posting, atomic submit-claim, receipt guards, delivery over-dispatch + exact-VIN, party/item status validation, maker-checker; P0-7 Float→Decimal held for a reviewed migration, P0-8 is server config). **P1-1 shipped** — first-class stock statuses: `StockStatus` enum + `StockHold`/`StockHoldEvent` + `Bin.heldQty`; availability (reserve + issue) now subtracts held; hold/release in place from the item stock card. Remaining P1 open.
+
+
 Ordered by the PRD's own principle: **correctness/integrity first, then integration/traceability, then masters/scale.** Effort is relative (S/M/L). Items marked **migration** touch existing data — do them carefully, non-destructively, with a review of production rows first.
 
 ### P0 — correctness, integrity & safety (do first; mostly additive, low risk)

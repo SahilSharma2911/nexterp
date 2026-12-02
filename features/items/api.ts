@@ -10,6 +10,11 @@ import type {
 } from "./schema";
 import type { ItemImportRow, ItemImportResult } from "./bulk-schema";
 import type { ItemReservationRow, ItemStockRow } from "@/lib/services/items";
+import type {
+  HoldValues,
+  ReleaseHoldValues,
+  StockHoldRow,
+} from "@/features/stock-status/schema";
 
 export type ItemsQuery = {
   page: number;
@@ -34,6 +39,25 @@ export async function fetchItemOptions() {
 export async function fetchItemStock(id: string) {
   const { data } = await api.get<ItemStockRow[]>(`/items/${id}/stock`);
   return data;
+}
+
+export async function fetchItemHolds(id: string) {
+  const { data } = await api.get<StockHoldRow[]>(`/items/${id}/holds`);
+  return data;
+}
+
+export async function holdItemStock(
+  id: string,
+  values: Omit<HoldValues, "itemId">,
+) {
+  await api.post(`/items/${id}/holds`, values);
+}
+
+export async function releaseItemHold(
+  id: string,
+  values: Omit<ReleaseHoldValues, "itemId">,
+) {
+  await api.post(`/items/${id}/holds/release`, values);
 }
 
 export async function fetchItemReservations(id: string) {
