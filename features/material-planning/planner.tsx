@@ -105,12 +105,20 @@ export function MaterialPlanner() {
               <p
                 className={cn(
                   "mt-1 inline-flex items-center gap-1.5 text-lg font-semibold",
-                  data.anyShortage ? "text-red-600" : "text-emerald-600",
+                  data.anyNetShortage
+                    ? "text-red-600"
+                    : data.anyShortage
+                      ? "text-amber-600"
+                      : "text-emerald-600",
                 )}
               >
-                {data.anyShortage ? (
+                {data.anyNetShortage ? (
                   <>
-                    <AlertTriangle className="size-5" /> Short
+                    <AlertTriangle className="size-5" /> Must procure
+                  </>
+                ) : data.anyShortage ? (
+                  <>
+                    <AlertTriangle className="size-5" /> Incoming covers
                   </>
                 ) : (
                   <>
@@ -118,13 +126,18 @@ export function MaterialPlanner() {
                   </>
                 )}
               </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {data.anyShortage && !data.anyNetShortage
+                  ? "short now — open POs cover it"
+                  : "from stock available now"}
+              </p>
             </div>
             <div className="rounded-lg border bg-card p-4">
-              <p className="text-xs text-muted-foreground">Shortage value</p>
+              <p className="text-xs text-muted-foreground">To procure</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {fmtMoney(data.totalShortageValue)}
+                {fmtMoney(data.totalNetShortageValue)}
               </p>
-              <p className="text-xs text-muted-foreground">to procure</p>
+              <p className="text-xs text-muted-foreground">net of incoming POs</p>
             </div>
           </div>
 
@@ -148,7 +161,9 @@ export function MaterialPlanner() {
                     <th className="p-3 text-right font-medium">Per unit</th>
                     <th className="p-3 text-right font-medium">Required</th>
                     <th className="p-3 text-right font-medium">Available</th>
-                    <th className="p-3 text-right font-medium">Shortage</th>
+                    <th className="p-3 text-right font-medium">Incoming</th>
+                    <th className="p-3 text-right font-medium">Net short</th>
+                    <th className="p-3 font-medium">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -169,21 +184,44 @@ export function MaterialPlanner() {
                       <td className="p-3 text-right tabular-nums">
                         {fmtQty(l.available)}
                       </td>
+                      <td className="p-3 text-right tabular-nums text-muted-foreground">
+                        {l.expectedReceipts > 0 ? fmtQty(l.expectedReceipts) : "—"}
+                      </td>
                       <td
                         className={cn(
                           "p-3 text-right font-medium tabular-nums",
-                          l.shortage > 0
+                          l.netShortage > 0
                             ? "text-red-600 dark:text-red-400"
-                            : "text-muted-foreground",
+                            : l.shortage > 0
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-muted-foreground",
                         )}
                       >
-                        {l.shortage > 0 ? fmtQty(l.shortage) : "—"}
+                        {l.netShortage > 0
+                          ? fmtQty(l.netShortage)
+                          : l.shortage > 0
+                            ? `(${fmtQty(l.shortage)})`
+                            : "—"}
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={cn(
+                            "inline-flex rounded px-1.5 py-0.5 text-xs font-medium",
+                            l.suggestedAction === "Purchase"
+                              ? "bg-red-500/15 text-red-600 dark:text-red-400"
+                              : l.suggestedAction === "Await receipt"
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+                          )}
+                        >
+                          {l.suggestedAction}
+                        </span>
                       </td>
                     </tr>
                   ))}
                   {lines.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="p-4 text-center text-muted-foreground">
+                      <td colSpan={7} className="p-4 text-center text-muted-foreground">
                         {onlyShort ? "No shortages 🎉" : "No components."}
                       </td>
                     </tr>

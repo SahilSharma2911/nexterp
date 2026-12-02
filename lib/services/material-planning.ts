@@ -1,10 +1,17 @@
 import { prisma } from "@/lib/prisma";
 
-// Material planning for a BOM: explode to raw materials, net the requirement for
-// a target quantity against available stock (on-hand − reserved), and report the
-// buildable quantity + shortages. Read-only — no schema of its own.
+// Material planning for a BOM (PRD §9.3). Explodes the BOM to its materials and,
+// for a target output qty, nets the gross requirement against:
+//   • eligible available stock  = on-hand − held (excludes QI/blocked/damaged/
+//     scrap) − reservations → what can be committed now
+//   • confirmed supply due      = open approved-PO quantity (Bin.orderedQty)
+// Net shortage = gross − available − expected receipts. Physical-now (available)
+// is shown separately from expected-future (receipts), and no term is double-
+// counted (reservations are already netted out of `available`). Read-only.
 
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
+
+export type SuggestedAction = "Available" | "Await receipt" | "Purchase";
 
 export type RequirementLine = {
   itemId: string;
@@ -12,10 +19,18 @@ export type RequirementLine = {
   itemName: string;
   uom: string;
   perUnit: number; // required per 1 finished unit
-  required: number; // perUnit × targetQty
-  available: number; // on-hand − reserved
-  shortage: number; // max(0, required − available)
+  required: number; // gross = perUnit × targetQty × (1 + scrap)
+  eligibleOnHand: number; // usable physical stock (on-hand − held)
+  reserved: number; // committed to other demand
+  held: number; // in a non-available status (QI/blocked/damaged/scrap)
+  available: number; // eligibleOnHand − reserved → committable now
+  expectedReceipts: number; // open approved-PO supply (confirmed, incoming)
+  shortage: number; // max(0, required − available) → short right now
+  netShortage: number; // max(0, required − available − expectedReceipts) → must procure
   shortageValue: number; // shortage × valuation rate
+  netShortageValue: number; // netShortage × valuation rate
+  suggestedAction: SuggestedAction;
+  requiredBy: string | null;
 };
 
 export type BomRequirement = {
@@ -24,9 +39,12 @@ export type BomRequirement = {
   finishedItemCode: string;
   finishedItemName: string;
   targetQty: number;
-  buildable: number; // max finished units buildable from current stock
-  anyShortage: boolean;
+  buildable: number; // max finished units buildable from stock available now
+  anyShortage: boolean; // any component short right now
+  anyNetShortage: boolean; // any component still short after incoming supply
   totalShortageValue: number;
+  totalNetShortageValue: number; // value still to procure after incoming
+  requiredBy: string | null;
   lines: RequirementLine[];
 };
 
@@ -34,6 +52,7 @@ export async function bomRequirement(
   bomId: string,
   targetQty: number,
   warehouseId?: string,
+  requiredBy?: string | null,
 ): Promise<BomRequirement> {
   const qty = targetQty > 0 ? targetQty : 1;
   const bom = await prisma.bom.findUnique({
@@ -71,27 +90,61 @@ export async function bomRequirement(
           itemId: { in: matIds },
           ...(warehouseId ? { warehouseId } : {}),
         },
-        _sum: { actualQty: true, reservedQty: true },
+        _sum: {
+          actualQty: true,
+          reservedQty: true,
+          heldQty: true,
+          orderedQty: true,
+        },
       })
     : [];
-  const availOf = new Map(
+  const supplyOf = new Map(
     bins.map((b) => [
       b.itemId,
-      (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0),
+      {
+        onHand: b._sum.actualQty ?? 0,
+        reserved: b._sum.reservedQty ?? 0,
+        held: b._sum.heldQty ?? 0,
+        ordered: b._sum.orderedQty ?? 0,
+      },
     ]),
   );
 
   let buildable = Infinity;
   let totalShortageValue = 0;
+  let totalNetShortageValue = 0;
 
   const lines: RequirementLine[] = source.map((s) => {
     const perUnit = round6(s.qty / base);
-    const required = round6(perUnit * qty);
-    const available = round6(availOf.get(s.itemId) ?? 0);
+    // Per-line scrap factor is wired in a later phase (BOM scrap/yield); until
+    // then it is 0, so gross = perUnit × qty.
+    const scrap = 0;
+    const required = round6(perUnit * qty * (1 + scrap));
+
+    const sup = supplyOf.get(s.itemId) ?? {
+      onHand: 0,
+      reserved: 0,
+      held: 0,
+      ordered: 0,
+    };
+    const eligibleOnHand = round6(sup.onHand - sup.held);
+    const available = round6(eligibleOnHand - sup.reserved);
+    const expectedReceipts = round6(sup.ordered);
+
     const shortage = Math.max(0, round6(required - available));
+    const netShortage = Math.max(
+      0,
+      round6(required - available - expectedReceipts),
+    );
     const rate = Number(s.item.valuationRate);
     const shortageValue = round6(shortage * rate);
+    const netShortageValue = round6(netShortage * rate);
     totalShortageValue += shortageValue;
+    totalNetShortageValue += netShortageValue;
+
+    const suggestedAction: SuggestedAction =
+      netShortage > 0 ? "Purchase" : shortage > 0 ? "Await receipt" : "Available";
+
     if (perUnit > 0) {
       buildable = Math.min(buildable, Math.floor(available / perUnit));
     }
@@ -102,9 +155,17 @@ export async function bomRequirement(
       uom: s.item.stockUom ?? "Nos",
       perUnit,
       required,
+      eligibleOnHand,
+      reserved: round6(sup.reserved),
+      held: round6(sup.held),
       available,
+      expectedReceipts,
       shortage,
+      netShortage,
       shortageValue,
+      netShortageValue,
+      suggestedAction,
+      requiredBy: requiredBy ?? null,
     };
   });
 
@@ -116,7 +177,13 @@ export async function bomRequirement(
     targetQty: qty,
     buildable: Number.isFinite(buildable) ? Math.max(0, buildable) : 0,
     anyShortage: lines.some((l) => l.shortage > 0),
+    anyNetShortage: lines.some((l) => l.netShortage > 0),
     totalShortageValue: Math.round(totalShortageValue * 100) / 100,
-    lines: lines.sort((a, b) => b.shortage - a.shortage),
+    totalNetShortageValue: Math.round(totalNetShortageValue * 100) / 100,
+    requiredBy: requiredBy ?? null,
+    // procurement-first: biggest net shortages at the top
+    lines: lines.sort(
+      (a, b) => b.netShortage - a.netShortage || b.shortage - a.shortage,
+    ),
   };
 }
