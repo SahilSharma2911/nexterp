@@ -17,6 +17,7 @@ export async function resetDb() {
   await prisma.allocationRule.deleteMany();
   await prisma.recallItem.deleteMany(); // FK to vehicle + campaign
   await prisma.recallCampaign.deleteMany();
+  await prisma.pdi.deleteMany(); // cascades items/photos/defects/signoffs/events
   await prisma.vehicle.deleteMany();
   await prisma.dealer.deleteMany();
   await prisma.gLEntry.deleteMany();

@@ -714,6 +714,48 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    slug: "pdi",
+    title: "Pre-Delivery Inspection (PDI)",
+    area: "Dealership",
+    open: "/dms/pdi",
+    summary:
+      "The full quality workspace run on a vehicle before it is handed over.",
+    sections: [
+      {
+        heading: "What the PDI is",
+        body: [
+          "A PDI is the staffed quality check every vehicle goes through before delivery. Open one against a vehicle and it is seeded with the standard checklist and the four sign-off roles automatically — no setup needed.",
+        ],
+        list: [
+          "Checklist — grouped checks (exterior, battery & electrical, mechanical, interior, road test, documents). Mark each Pass, Fail or N/A.",
+          "Photo documentation — attach photos as evidence of condition.",
+          "Punch list — log defects found, each with a severity and an assignee, and track them to Resolved.",
+          "Sign-off — Technician, Service Advisor, Quality Manager and Dealer Manager each sign.",
+          "Activity log — every change is recorded with who and when.",
+        ],
+      },
+      {
+        heading: "How the status works",
+        body: [
+          "The status is computed from the work, you don't set it by hand.",
+        ],
+        list: [
+          "Scheduled — opened, nothing marked yet.",
+          "In Progress — some checks done or a role has signed.",
+          "Failed — every check decided but at least one is a Fail (flip the item back to Pass to recover).",
+          "Signed Off — every check passed AND all four roles signed. This is the gate that clears the vehicle.",
+          "Cancelled — abandoned; the PDI becomes read-only. You can open a fresh one for the vehicle.",
+        ],
+      },
+      {
+        heading: "It advances the vehicle",
+        body: [
+          "When a PDI reaches Signed Off, a vehicle that is At Dealer moves forward to PDI Done automatically, and the move is written to the vehicle's own lifecycle timeline — so the showroom always knows which cars are cleared for handover.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "dealers",
     title: "Dealers",
     area: "Dealership",

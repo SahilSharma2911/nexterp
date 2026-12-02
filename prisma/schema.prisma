@@ -230,27 +230,27 @@ model Warehouse {
   disabled      Boolean  @default(false)
   createdAt     DateTime @default(now())
 
-  ledgerEntries    StockLedgerEntry[]
-  batches          Batch[]
-  serials          SerialNo[]
-  dealer           Dealer?                   @relation(fields: [dealerId], references: [id], onDelete: SetNull)
-  bins             Bin[]
-  reservations     StockReservation[]
-  racks            Rack[]
-  storageBins      StorageBin[]
-  defaultForItems  Item[]                    @relation("ItemDefaultWarehouse")
-  stockEntriesFrom StockEntry[]              @relation("SEFrom")
-  stockEntriesTo   StockEntry[]              @relation("SETo")
-  sedFrom          StockEntryDetail[]        @relation("SEDFrom")
-  sedTo            StockEntryDetail[]        @relation("SEDTo")
-  woSource         WorkOrder[]               @relation("WoSource")
-  woFg             WorkOrder[]               @relation("WoFg")
-  reconItems       StockReconciliationItem[] @relation("SRWh")
-  purchaseReceipts PurchaseReceipt[]         @relation("PRWh")
-  quarantineReceipts PurchaseReceipt[]       @relation("PRQuarantineWh")
-  deliveryNotes    DeliveryNote[]            @relation("DNWh")
-  purchaseOrders   PurchaseOrder[]           @relation("POWh")
-  salesOrders      SalesOrder[]              @relation("SOWh")
+  ledgerEntries      StockLedgerEntry[]
+  batches            Batch[]
+  serials            SerialNo[]
+  dealer             Dealer?                   @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  bins               Bin[]
+  reservations       StockReservation[]
+  racks              Rack[]
+  storageBins        StorageBin[]
+  defaultForItems    Item[]                    @relation("ItemDefaultWarehouse")
+  stockEntriesFrom   StockEntry[]              @relation("SEFrom")
+  stockEntriesTo     StockEntry[]              @relation("SETo")
+  sedFrom            StockEntryDetail[]        @relation("SEDFrom")
+  sedTo              StockEntryDetail[]        @relation("SEDTo")
+  woSource           WorkOrder[]               @relation("WoSource")
+  woFg               WorkOrder[]               @relation("WoFg")
+  reconItems         StockReconciliationItem[] @relation("SRWh")
+  purchaseReceipts   PurchaseReceipt[]         @relation("PRWh")
+  quarantineReceipts PurchaseReceipt[]         @relation("PRQuarantineWh")
+  deliveryNotes      DeliveryNote[]            @relation("DNWh")
+  purchaseOrders     PurchaseOrder[]           @relation("POWh")
+  salesOrders        SalesOrder[]              @relation("SOWh")
 
   @@index([disabled])
 }
@@ -667,9 +667,9 @@ model StockEntryDetail {
  */
 
 model Customer {
-  id             String  @id @default(uuid()) @db.Uuid
+  id             String              @id @default(uuid()) @db.Uuid
   code           String? // CUST-##### (uniqueness enforced in the service)
-  customerName   String  @unique
+  customerName   String              @unique
   customerGroup  String? // legacy free-text group (kept)
   classification String? // Dealer, Distributor, Fleet, Institutional
   territory      String?
@@ -684,13 +684,13 @@ model Customer {
   country        String?
   postalCode     String?
   // commercial terms
-  priceList   String?
-  discountPct Float?
-  paymentTerms String?
-  creditDays  Int?
-  creditLimit Decimal? @db.Decimal(18, 2)
+  priceList      String?
+  discountPct    Float?
+  paymentTerms   String?
+  creditDays     Int?
+  creditLimit    Decimal?            @db.Decimal(18, 2)
   // optional link to the network Dealer master (no duplication)
-  dealerId String? @db.Uuid
+  dealerId       String?             @db.Uuid
   // approval (Sales creates → Manager approves; Finance approves credit)
   approvalStatus PartyApprovalStatus @default(DRAFT)
   approvedBy     String?
@@ -698,7 +698,7 @@ model Customer {
   rejectedReason String?
   disabled       Boolean             @default(false)
   createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt @default(now())
+  updatedAt      DateTime            @default(now()) @updatedAt
 
   dealer         Dealer?            @relation(fields: [dealerId], references: [id], onDelete: SetNull)
   documents      CustomerDocument[]
@@ -734,28 +734,28 @@ enum PartyApprovalStatus {
 }
 
 model Supplier {
-  id            String  @id @default(uuid()) @db.Uuid
-  code          String? // SUP-##### (uniqueness enforced in the service)
-  supplierName  String  @unique
-  supplierGroup String? // legacy free-text group (kept)
-  category      String? // battery, motor, controller, chassis, tyres, electronics, packaging, services
-  gstin         String?
-  pan           String?
-  contactPerson String?
-  phone         String?
-  email         String?
-  addressLine1  String?
-  addressLine2  String?
-  city          String?
-  state         String?
-  country       String?
-  postalCode    String?
+  id             String              @id @default(uuid()) @db.Uuid
+  code           String? // SUP-##### (uniqueness enforced in the service)
+  supplierName   String              @unique
+  supplierGroup  String? // legacy free-text group (kept)
+  category       String? // battery, motor, controller, chassis, tyres, electronics, packaging, services
+  gstin          String?
+  pan            String?
+  contactPerson  String?
+  phone          String?
+  email          String?
+  addressLine1   String?
+  addressLine2   String?
+  city           String?
+  state          String?
+  country        String?
+  postalCode     String?
   // commercial terms
-  paymentTerms  String? // e.g. "Net 30"
-  creditDays    Int?
-  creditLimit   Decimal? @db.Decimal(18, 2)
-  minOrderQty   Float?
-  deliveryTerms String?
+  paymentTerms   String? // e.g. "Net 30"
+  creditDays     Int?
+  creditLimit    Decimal?            @db.Decimal(18, 2)
+  minOrderQty    Float?
+  deliveryTerms  String?
   // approval (Procurement creates → Manager approves; Finance verifies bank)
   approvalStatus PartyApprovalStatus @default(DRAFT)
   approvedBy     String?
@@ -764,7 +764,7 @@ model Supplier {
   bankVerified   Boolean             @default(false)
   disabled       Boolean             @default(false)
   createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt @default(now())
+  updatedAt      DateTime            @default(now()) @updatedAt
 
   documents        SupplierDocument[]
   suppliedItems    SupplierItem[]
@@ -801,7 +801,7 @@ model SupplierItem {
   purchasePrice Decimal? @db.Decimal(18, 6)
   preferred     Boolean  @default(false)
   createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 
   supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   item     Item     @relation("ItemSupplierMap", fields: [itemId], references: [id], onDelete: Cascade)
@@ -894,21 +894,21 @@ model DeliveryNote {
   totalAmount    Decimal        @default(0) @db.Decimal(18, 2) // selling value
   totalCogs      Decimal        @default(0) @db.Decimal(18, 2) // cost of goods delivered
   // transport details
-  transporter String?
-  vehicleNo   String?
-  driverName  String?
-  destination String?
-  dispatchedAt DateTime?
-  deliveredAt  DateTime?
-  receivedBy   String? // dealer storekeeper who confirmed receipt
-  exceptionNote String?
-  remarks      String?
-  salesOrderId String?   @db.Uuid
-  submittedAt  DateTime?
-  cancelledAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  createdBy    String?
+  transporter    String?
+  vehicleNo      String?
+  driverName     String?
+  destination    String?
+  dispatchedAt   DateTime?
+  deliveredAt    DateTime?
+  receivedBy     String? // dealer storekeeper who confirmed receipt
+  exceptionNote  String?
+  remarks        String?
+  salesOrderId   String?        @db.Uuid
+  submittedAt    DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  createdBy      String?
 
   customer   Customer           @relation(fields: [customerId], references: [id])
   warehouse  Warehouse          @relation("DNWh", fields: [warehouseId], references: [id])
@@ -1267,6 +1267,7 @@ model Vehicle {
   subsidyClaims  SubsidyClaim[]
   events         VehicleEvent[]
   inspections    VehicleInspection[]
+  pdis           Pdi[]
   accessories    VehicleAccessory[]
   appointments   ServiceAppointment[]
   specifications VehicleSpecification[]
@@ -1362,6 +1363,147 @@ model VehicleInspItem {
 enum InspectionResult {
   PASS
   FAIL
+}
+
+// DMS vertical — a full Pre-Delivery Inspection workspace for one vehicle:
+// categorised checklist + photo evidence + punch list + multi-role sign-off +
+// its own activity log. Supersedes the thin VehicleInspection for the staffed
+// PDI flow; a complete sign-off advances the vehicle to PDI_DONE.
+model Pdi {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String    @unique // PDI-2026-00001
+  vehicleId    String    @db.Uuid
+  status       PdiStatus @default(SCHEDULED)
+  inspector    String? // lead inspector name
+  serviceBayId String?   @db.Uuid // loose ref to ServiceBay
+  location     String? // free-text bay / location label
+  odometer     Float? // reading at inspection
+  scheduledAt  DateTime?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  remarks      String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  vehicle  Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  items    PdiItem[]
+  photos   PdiPhoto[]
+  defects  PdiDefect[]
+  signoffs PdiSignoff[]
+  events   PdiEvent[]
+
+  @@index([vehicleId])
+  @@index([status])
+}
+
+// One checklist line, grouped under a category (Exterior, Battery, Road test…).
+model PdiItem {
+  id        String        @id @default(uuid()) @db.Uuid
+  pdiId     String        @db.Uuid
+  category  String
+  label     String
+  status    PdiItemStatus @default(PENDING)
+  note      String?
+  sortOrder Int           @default(0)
+
+  pdi Pdi @relation(fields: [pdiId], references: [id], onDelete: Cascade)
+
+  @@index([pdiId])
+}
+
+// Photo evidence attached to a PDI (stored URL from /api/uploads).
+model PdiPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  pdiId     String   @db.Uuid
+  url       String
+  caption   String?
+  createdAt DateTime @default(now())
+
+  pdi Pdi @relation(fields: [pdiId], references: [id], onDelete: Cascade)
+
+  @@index([pdiId])
+}
+
+// Punch-list defect found during the PDI — must be rectified before handover.
+model PdiDefect {
+  id          String            @id @default(uuid()) @db.Uuid
+  pdiId       String            @db.Uuid
+  title       String
+  description String?
+  severity    PdiDefectSeverity @default(MEDIUM)
+  status      PdiDefectStatus   @default(OPEN)
+  assignee    String?
+  createdAt   DateTime          @default(now())
+  resolvedAt  DateTime?
+
+  pdi Pdi @relation(fields: [pdiId], references: [id], onDelete: Cascade)
+
+  @@index([pdiId])
+}
+
+// One role's digital sign-off on the PDI (technician → advisor → quality …).
+model PdiSignoff {
+  id       String         @id @default(uuid()) @db.Uuid
+  pdiId    String         @db.Uuid
+  role     PdiSignoffRole
+  name     String? // who holds the role
+  signed   Boolean        @default(false)
+  signedBy String?
+  signedAt DateTime?
+
+  pdi Pdi @relation(fields: [pdiId], references: [id], onDelete: Cascade)
+
+  @@unique([pdiId, role])
+  @@index([pdiId])
+}
+
+// One entry in a PDI's own activity timeline.
+model PdiEvent {
+  id      String   @id @default(uuid()) @db.Uuid
+  pdiId   String   @db.Uuid
+  message String
+  byUser  String?
+  at      DateTime @default(now())
+
+  pdi Pdi @relation(fields: [pdiId], references: [id], onDelete: Cascade)
+
+  @@index([pdiId])
+}
+
+enum PdiStatus {
+  SCHEDULED
+  IN_PROGRESS
+  PASSED
+  FAILED
+  SIGNED_OFF
+  CANCELLED
+}
+
+enum PdiItemStatus {
+  PENDING
+  PASS
+  FAIL
+  NA
+}
+
+enum PdiDefectSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum PdiDefectStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum PdiSignoffRole {
+  TECHNICIAN
+  SERVICE_ADVISOR
+  QUALITY_MANAGER
+  DEALER_MANAGER
 }
 
 // DMS vertical — dealership in the OEM network. A specialization of the generic

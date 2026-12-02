@@ -99,6 +99,18 @@ STOCK / ADMIN), fine-grained roles wired in P7.
 
 ## Recently shipped (post-B5)
 
+- **PDI workspace** ✅ shipped — a dedicated **Pre-Delivery Inspection** module
+  under Dealership (`/dms/pdi`), replacing the thin inline lifecycle check with
+  a full screen matching the dealer-ops reference: categorised checklist
+  (Pass/Fail/N·A + progress %), photo documentation, a **punch list** of defects
+  (severity + assignee → Resolved), **multi-role sign-off** (Technician /
+  Service Advisor / Quality Manager / Dealer Manager) and a per-PDI activity
+  log. Status is computed from the work (Scheduled → In Progress →
+  Failed/Signed Off); a full sign-off auto-advances an **At Dealer** vehicle to
+  **PDI Done** and writes to the vehicle timeline. New Prisma aggregate
+  (`Pdi` + `PdiItem/PdiPhoto/PdiDefect/PdiSignoff/PdiEvent`),
+  `lib/services/pdi.ts`, `modules/dms/pdi/*`, `app/api/pdi/*`. The older
+  `VehicleInspection` lifecycle action is left intact for backward compat.
 - **Item classifications simplified** to Spare Part / Accessory / General
   (`features/items/item-groups.ts`) — labels only; existing items keep their
   stored value.
