@@ -1268,6 +1268,8 @@ model Vehicle {
   events         VehicleEvent[]
   inspections    VehicleInspection[]
   pdis           Pdi[]
+  gatePasses     GatePass[]
+  handovers      Handover[]
   accessories    VehicleAccessory[]
   appointments   ServiceAppointment[]
   specifications VehicleSpecification[]
@@ -1504,6 +1506,175 @@ enum PdiSignoffRole {
   SERVICE_ADVISOR
   QUALITY_MANAGER
   DEALER_MANAGER
+}
+
+// DMS vertical — a Gate Pass / transport record covering a vehicle's move from
+// the dealer-allocated stage through transit to arrival. One record, two phases
+// (DISPATCH then ARRIVAL): transport details, a condition checklist + photos at
+// each end, and a receiver sign-off. Creating it dispatches the vehicle
+// (ALLOCATED → IN_TRANSIT); marking it arrived advances it (→ AT_DEALER).
+model GatePass {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String         @unique // GP-2026-00001
+  vehicleId    String         @db.Uuid
+  status       GatePassStatus @default(IN_TRANSIT)
+  transporter  String? // carrier / logistics company
+  vehicleNo    String? // the truck / carrier registration
+  driverName   String?
+  driverPhone  String?
+  origin       String?
+  destination  String?
+  eta          DateTime? // expected arrival
+  dispatchedAt DateTime?
+  arrivedAt    DateTime?
+  receivedBy   String? // who received at the dealer
+  remarks      String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  vehicle Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  items   GatePassItem[]
+  photos  GatePassPhoto[]
+  events  GatePassEvent[]
+
+  @@index([vehicleId])
+  @@index([status])
+}
+
+// One condition-check line, captured at dispatch and re-checked on arrival.
+// Reuses PdiItemStatus (PASS = OK, FAIL = damaged, NA, PENDING).
+model GatePassItem {
+  id         String        @id @default(uuid()) @db.Uuid
+  gatePassId String        @db.Uuid
+  phase      GatePassPhase
+  label      String
+  status     PdiItemStatus @default(PENDING)
+  note       String?
+  sortOrder  Int           @default(0)
+
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@index([gatePassId])
+}
+
+model GatePassPhoto {
+  id         String        @id @default(uuid()) @db.Uuid
+  gatePassId String        @db.Uuid
+  phase      GatePassPhase
+  url        String
+  caption    String?
+  createdAt  DateTime      @default(now())
+
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@index([gatePassId])
+}
+
+model GatePassEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  gatePassId String   @db.Uuid
+  message    String
+  byUser     String?
+  at         DateTime @default(now())
+
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@index([gatePassId])
+}
+
+enum GatePassStatus {
+  IN_TRANSIT
+  ARRIVED
+  CANCELLED
+}
+
+enum GatePassPhase {
+  DISPATCH
+  ARRIVAL
+}
+
+// DMS vertical — the customer handover workspace, run at the final step
+// (PDI_DONE → DELIVERED). Captures the buyer, a handover checklist (documents /
+// keys / final checks), photos, payment status and the customer sign-off.
+// Completing it reuses the vehicle-delivery posting (GL + warranty + accessory
+// issue) and marks the vehicle DELIVERED.
+model Handover {
+  id                 String                @id @default(uuid()) @db.Uuid
+  name               String                @unique // HO-2026-00001
+  vehicleId          String                @db.Uuid
+  status             HandoverStatus        @default(PENDING)
+  customerId         String?               @db.Uuid // loose ref to core Customer
+  customerName       String?
+  customerPhone      String?
+  paymentStatus      HandoverPaymentStatus @default(PENDING)
+  paymentMode        String?
+  amountReceived     Decimal               @default(0) @db.Decimal(18, 2)
+  customerSigned     Boolean               @default(false)
+  customerSignedName String?
+  customerSignedAt   DateTime?
+  staffSignedBy      String?
+  completedAt        DateTime?
+  remarks            String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  vehicle Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  items   HandoverItem[]
+  photos  HandoverPhoto[]
+  events  HandoverEvent[]
+
+  @@index([vehicleId])
+  @@index([status])
+}
+
+model HandoverItem {
+  id         String  @id @default(uuid()) @db.Uuid
+  handoverId String  @db.Uuid
+  category   String
+  label      String
+  done       Boolean @default(false)
+  note       String?
+  sortOrder  Int     @default(0)
+
+  handover Handover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
+}
+
+model HandoverPhoto {
+  id         String   @id @default(uuid()) @db.Uuid
+  handoverId String   @db.Uuid
+  url        String
+  caption    String?
+  createdAt  DateTime @default(now())
+
+  handover Handover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
+}
+
+model HandoverEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  handoverId String   @db.Uuid
+  message    String
+  byUser     String?
+  at         DateTime @default(now())
+
+  handover Handover @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
+}
+
+enum HandoverStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum HandoverPaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
 }
 
 // DMS vertical — dealership in the OEM network. A specialization of the generic

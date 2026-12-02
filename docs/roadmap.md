@@ -99,6 +99,22 @@ STOCK / ADMIN), fine-grained roles wired in P7.
 
 ## Recently shipped (post-B5)
 
+- **Vehicle lifecycle — rich tabs** ✅ shipped — the thin note-only dispatch /
+  receive / deliver dialogs are replaced with professional workspaces, surfaced
+  as tabs on the **vehicle detail** page (`Overview · Transport · PDI ·
+  Handover`). **Transport / Gate Pass** (`GatePass` + items/photos/events; one
+  record, DISPATCH→ARRIVAL phases): transporter/driver/carrier/ETA, a condition
+  checklist + photos at each end, receiver sign-off; creating it dispatches
+  (ALLOCATED→IN_TRANSIT), arriving advances (→AT_DEALER), cancelling reverts to
+  ALLOCATED. **Handover** (`Handover` + items/photos/events): customer + payment,
+  a categorised handover checklist, photos, customer sign-off; **Complete**
+  reuses `deliverVehicle` (→DELIVERED, GL post, warranty activation, accessory
+  issue) and is gated on checklist-done + signed. The PDI tab embeds the PDI
+  workspace. `lib/services/gate-pass.ts` + `lib/services/handover.ts`,
+  `modules/dms/{gate-pass,handover}/*`, `app/api/{gate-pass,handover}/*`,
+  `app/api/vehicles/[id]/{gate-pass,handover}`; 16 new service tests
+  (suite 255). Allocation stays its own FIFO module; the old inline dialogs
+  remain as a fallback when no tab navigator is wired.
 - **PDI workspace** ✅ shipped — a dedicated **Pre-Delivery Inspection** module
   under Dealership (`/dms/pdi`), replacing the thin inline lifecycle check with
   a full screen matching the dealer-ops reference: categorised checklist

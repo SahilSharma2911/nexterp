@@ -50,7 +50,13 @@ function Kpi({
   );
 }
 
-export function PdiDetail({ pdiId }: { pdiId: string }) {
+export function PdiDetail({
+  pdiId,
+  embedded,
+}: {
+  pdiId: string;
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const canWrite = useCanWrite("dms");
   const { data: pdi, isLoading } = usePdi(pdiId);
@@ -79,13 +85,15 @@ export function PdiDetail({ pdiId }: { pdiId: string }) {
     <div className="space-y-6">
       {/* header */}
       <div className="flex flex-col gap-4">
-        <Link
-          href="/dms/pdi"
-          className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          All inspections
-        </Link>
+        {!embedded && (
+          <Link
+            href="/dms/pdi"
+            className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" />
+            All inspections
+          </Link>
+        )}
 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -136,15 +144,17 @@ export function PdiDetail({ pdiId }: { pdiId: string }) {
                   Cancel PDI
                 </Button>
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-destructive"
-                onClick={() => setDeleteOpen(true)}
-              >
-                <Trash2 className="size-4" />
-                Delete
-              </Button>
+              {!embedded && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </Button>
+              )}
             </div>
           )}
         </div>

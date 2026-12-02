@@ -48,7 +48,13 @@ import {
 
 type DialogKind = null | "allocate" | "dispatch" | "receive" | "pdi" | "deliver";
 
-export function VehicleLifecyclePanel({ vehicleId }: { vehicleId: string }) {
+export function VehicleLifecyclePanel({
+  vehicleId,
+  onNavigate,
+}: {
+  vehicleId: string;
+  onNavigate?: (tab: "transport" | "pdi" | "handover") => void;
+}) {
   const canWrite = useCanWrite("dms");
   const { data } = useVehicleLifecycle(vehicleId);
   const { data: dealerOptions = [] } = useDealerOptions();
@@ -121,23 +127,41 @@ export function VehicleLifecyclePanel({ vehicleId }: { vehicleId: string }) {
               </Button>
             )}
             {stage === "ALLOCATED" && (
-              <Button size="sm" onClick={() => openDialog("dispatch")}>
+              <Button
+                size="sm"
+                onClick={() =>
+                  onNavigate ? onNavigate("transport") : openDialog("dispatch")
+                }
+              >
                 Dispatch
               </Button>
             )}
             {stage === "IN_TRANSIT" && (
-              <Button size="sm" onClick={() => openDialog("receive")}>
+              <Button
+                size="sm"
+                onClick={() =>
+                  onNavigate ? onNavigate("transport") : openDialog("receive")
+                }
+              >
                 Receive at dealer
               </Button>
             )}
             {stage === "AT_DEALER" && (
-              <Button size="sm" onClick={() => openDialog("pdi")}>
+              <Button
+                size="sm"
+                onClick={() => (onNavigate ? onNavigate("pdi") : openDialog("pdi"))}
+              >
                 <ClipboardCheck className="size-4" />
                 Run PDI
               </Button>
             )}
             {stage === "PDI_DONE" && (
-              <Button size="sm" onClick={() => openDialog("deliver")}>
+              <Button
+                size="sm"
+                onClick={() =>
+                  onNavigate ? onNavigate("handover") : openDialog("deliver")
+                }
+              >
                 <CheckCircle2 className="size-4" />
                 Deliver
               </Button>

@@ -756,6 +756,61 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    slug: "transport",
+    title: "Transport / Gate Pass",
+    area: "Dealership",
+    open: "/dms/vehicles",
+    summary:
+      "Move a vehicle from the dealer-allocated stage to the showroom, with a condition record at both ends.",
+    sections: [
+      {
+        heading: "One record, two ends of the journey",
+        body: [
+          "Open the vehicle and use the Transport tab. Dispatching an allocated vehicle creates a Gate Pass and moves it to In Transit; marking it arrived moves it to At Dealer. One record tracks the whole move.",
+        ],
+        list: [
+          "Transport details — transporter, carrier/truck number, driver + phone, origin, destination and expected arrival.",
+          "Condition at dispatch — a quick checklist (bodywork, lights, tyres, charge, documents) you mark OK / Damaged, plus photos.",
+          "Condition on arrival — the same checks re-run at the dealer, with the receiver's name.",
+          "Damage noted — any 'Damaged' mark is counted so transit damage is obvious.",
+        ],
+      },
+      {
+        heading: "Cancelling a dispatch",
+        body: [
+          "If a dispatch was a mistake, cancel the gate pass while it is in transit — the vehicle goes back to the Allocated stage and can be dispatched again. An arrived gate pass can't be cancelled.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "handover",
+    title: "Customer Handover",
+    area: "Dealership",
+    open: "/dms/vehicles",
+    summary: "The final step — hand the vehicle to the customer, properly.",
+    sections: [
+      {
+        heading: "What the handover captures",
+        body: [
+          "After a vehicle passes PDI, open its Handover tab and start the handover. It is the controlled version of 'Deliver'.",
+        ],
+        list: [
+          "Customer & payment — link or name the buyer, phone, payment status/mode and amount received.",
+          "Handover checklist — documents (RC, invoice, insurance, warranty), keys & accessories, and final checks (cleaned, charged, walkthrough, plate).",
+          "Photos — the handover moment / vehicle state.",
+          "Customer sign-off — the customer confirms by name.",
+        ],
+      },
+      {
+        heading: "Completing the handover",
+        body: [
+          "Complete is only enabled once every check is done and the customer has signed. Completing runs the real delivery: the vehicle becomes Delivered, the sale posts to the ledger (Debtors Dr / Vehicle Sales + Accessory Sales Cr), fitted accessories are issued from stock and the OEM warranty is activated.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "dealers",
     title: "Dealers",
     area: "Dealership",

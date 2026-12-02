@@ -26,10 +26,19 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { Barcode } from "@/components/barcode";
+import { TransportTab } from "@/modules/dms/gate-pass/transport-tab";
+import { HandoverTab } from "@/modules/dms/handover/handover-tab";
+import { VehiclePdiTab } from "@/modules/dms/pdi/vehicle-pdi-tab";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { VEHICLE_STATUS_LABELS } from "./schema";
@@ -98,6 +107,7 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
   const { data: v, isLoading } = useVehicle(vehicleId);
   const del = useDeleteVehicle();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [tab, setTab] = useState("overview");
 
   if (isLoading || !v) {
     return (
@@ -202,9 +212,18 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
       </Card>
 
       {/* Content */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <VehicleLifecyclePanel vehicleId={v.id} />
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="transport">Transport</TabsTrigger>
+          <TabsTrigger value="pdi">PDI</TabsTrigger>
+          <TabsTrigger value="handover">Handover</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="space-y-4 lg:col-span-2">
+              <VehicleLifecyclePanel vehicleId={v.id} onNavigate={setTab} />
 
           <Card>
             <CardHeader>
@@ -349,9 +368,23 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
             </CardContent>
           </Card>
 
-          <VehicleHistory vehicleId={v.id} />
-        </aside>
-      </div>
+            <VehicleHistory vehicleId={v.id} />
+            </aside>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="transport">
+          <TransportTab vehicleId={v.id} vehicleStatus={v.status} />
+        </TabsContent>
+
+        <TabsContent value="pdi">
+          <VehiclePdiTab vehicleId={v.id} />
+        </TabsContent>
+
+        <TabsContent value="handover">
+          <HandoverTab vehicleId={v.id} vehicleStatus={v.status} />
+        </TabsContent>
+      </Tabs>
 
       <ConfirmDialog
         open={confirmOpen}
