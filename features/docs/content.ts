@@ -717,14 +717,14 @@ export const DOCS: Doc[] = [
     slug: "pdi",
     title: "Pre-Delivery Inspection (PDI)",
     area: "Dealership",
-    open: "/dms/pdi",
+    open: "/dms/vehicles",
     summary:
       "The full quality workspace run on a vehicle before it is handed over.",
     sections: [
       {
         heading: "What the PDI is",
         body: [
-          "A PDI is the staffed quality check every vehicle goes through before delivery. Open one against a vehicle and it is seeded with the standard checklist and the four sign-off roles automatically — no setup needed.",
+          "A PDI is the staffed quality check every vehicle goes through before delivery. It lives on the vehicle's PDI tab (alongside Transport and Handover) — open the vehicle, go to the PDI tab and start it. The standard checklist and the four sign-off roles are seeded automatically — no setup needed.",
         ],
         list: [
           "Checklist — grouped checks (exterior, battery & electrical, mechanical, interior, road test, documents). Mark each Pass, Fail or N/A.",

@@ -14,7 +14,7 @@ export function VehiclePdiTab({ vehicleId }: { vehicleId: string }) {
   const canWrite = useCanWrite("dms");
   const { data, isLoading } = usePdis({
     page: 1,
-    limit: 1,
+    limit: 10,
     q: "",
     sort: "",
     status: "",
@@ -24,8 +24,9 @@ export function VehiclePdiTab({ vehicleId }: { vehicleId: string }) {
 
   if (isLoading) return <Skeleton className="h-96 w-full rounded-xl" />;
 
-  const pdi = data?.rows?.[0];
-  if (pdi) return <PdiDetail pdiId={pdi.id} embedded />;
+  // Show the latest active inspection; a cancelled one lets you start fresh.
+  const pdi = data?.rows?.find((r) => r.status !== "CANCELLED");
+  if (pdi) return <PdiDetail pdiId={pdi.id} />;
 
   return (
     <Card>

@@ -3,8 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Car, Trash2 } from "lucide-react";
+import { Ban, Car } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +16,7 @@ import { PdiPhotos } from "./pdi-photos";
 import { PdiDefects } from "./pdi-defects";
 import { PdiSignoff } from "./pdi-signoff";
 import { PdiDetailsCard, PdiActivity } from "./pdi-info";
-import { usePdi, useCancelPdi, useDeletePdi } from "./queries";
+import { usePdi, useCancelPdi } from "./queries";
 
 function Kpi({
   label,
@@ -52,18 +51,13 @@ function Kpi({
 
 export function PdiDetail({
   pdiId,
-  embedded,
 }: {
   pdiId: string;
-  embedded?: boolean;
 }) {
-  const router = useRouter();
   const canWrite = useCanWrite("dms");
   const { data: pdi, isLoading } = usePdi(pdiId);
   const cancel = useCancelPdi(pdiId);
-  const del = useDeletePdi();
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (isLoading || !pdi) {
     return (
@@ -85,16 +79,6 @@ export function PdiDetail({
     <div className="space-y-6">
       {/* header */}
       <div className="flex flex-col gap-4">
-        {!embedded && (
-          <Link
-            href="/dms/pdi"
-            className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            All inspections
-          </Link>
-        )}
-
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="relative size-16 shrink-0 overflow-hidden rounded-lg border bg-muted/40">
@@ -142,17 +126,6 @@ export function PdiDetail({
                 >
                   <Ban className="size-4" />
                   Cancel PDI
-                </Button>
-              )}
-              {!embedded && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  <Trash2 className="size-4" />
-                  Delete
                 </Button>
               )}
             </div>
@@ -237,17 +210,6 @@ export function PdiDetail({
         confirmLabel="Cancel PDI"
         onConfirm={async () => {
           await cancel.mutateAsync();
-        }}
-      />
-
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={<>Delete {pdi.name}?</>}
-        description="This permanently removes the inspection, its checklist, photos, defects and sign-offs. This can't be undone."
-        onConfirm={async () => {
-          await del.mutateAsync(pdi.id);
-          router.push("/dms/pdi");
         }}
       />
     </div>

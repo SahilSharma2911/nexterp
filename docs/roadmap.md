@@ -115,8 +115,10 @@ STOCK / ADMIN), fine-grained roles wired in P7.
   `app/api/vehicles/[id]/{gate-pass,handover}`; 16 new service tests
   (suite 255). Allocation stays its own FIFO module; the old inline dialogs
   remain as a fallback when no tab navigator is wired.
-- **PDI workspace** ✅ shipped — a dedicated **Pre-Delivery Inspection** module
-  under Dealership (`/dms/pdi`), replacing the thin inline lifecycle check with
+- **PDI workspace** ✅ shipped — a full **Pre-Delivery Inspection** workspace,
+  surfaced as the **PDI tab on the vehicle detail** (alongside Transport &
+  Handover — the standalone `/dms/pdi` module + sidebar entry were removed so
+  all lifecycle steps live in one place), replacing the thin inline check with
   a full screen matching the dealer-ops reference: categorised checklist
   (Pass/Fail/N·A + progress %), photo documentation, a **punch list** of defects
   (severity + assignee → Resolved), **multi-role sign-off** (Technician /
