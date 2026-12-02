@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
+import { WorkOrderGenealogyPanel } from "@/features/genealogy/wo-genealogy-panel";
 import { WorkOrderStatusBadge } from "./status-badge";
 import {
   useCancelWorkOrder,
@@ -309,6 +310,15 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           </CardContent>
         </Card>
       )}
+
+      <WorkOrderGenealogyPanel
+        workOrderId={w.id}
+        components={w.items.map((it) => ({
+          id: it.itemId,
+          code: it.itemCode,
+          name: it.itemName,
+        }))}
+      />
 
       {/* Issue materials dialog */}
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>

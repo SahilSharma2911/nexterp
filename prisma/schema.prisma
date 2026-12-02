@@ -151,6 +151,27 @@ enum SerialStatus {
   IN_STOCK
   DELIVERED
   SCRAPPED
+  INSTALLED // consumed into a finished unit (see SerialGenealogy)
+}
+
+// Component-serial → finished-unit (VIN) genealogy (PRD §13.3). Each row links
+// one installed component serial to the finished unit it went into, captured at
+// work-order completion. Queryable both ways via the indexes below.
+model SerialGenealogy {
+  id              String   @id @default(uuid()) @db.Uuid
+  workOrderId     String?  @db.Uuid // loose ref to WorkOrder
+  finishedItemId  String   @db.Uuid // the produced item
+  finishedSerial  String // VIN / finished unit serial
+  componentItemId String   @db.Uuid
+  componentSerial String // installed component serial
+  installedAt     DateTime @default(now())
+  byUser          String?
+
+  @@unique([componentItemId, componentSerial])
+  @@index([finishedSerial])
+  @@index([componentSerial])
+  @@index([workOrderId])
+  @@index([finishedItemId])
 }
 
 // Stock · serial-number tracking. One record per individual unit of a

@@ -39,6 +39,7 @@ import { Barcode } from "@/components/barcode";
 import { TransportTab } from "@/modules/dms/gate-pass/transport-tab";
 import { HandoverTab } from "@/modules/dms/handover/handover-tab";
 import { VehiclePdiTab } from "@/modules/dms/pdi/vehicle-pdi-tab";
+import { VehicleGenealogy } from "@/features/genealogy/vehicle-genealogy";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { VEHICLE_STATUS_LABELS } from "./schema";
@@ -260,6 +261,8 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
               <Field icon={Palette} label="Colour" value={v.color ?? dash} />
             </CardContent>
           </Card>
+
+          <VehicleGenealogy vehicleId={v.id} />
 
           {v.specifications && v.specifications.length > 0 && (
             <Card>

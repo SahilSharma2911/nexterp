@@ -15,6 +15,7 @@ const STATUS_STYLE: Record<SerialStatus, string> = {
   IN_STOCK: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
   DELIVERED: "bg-sky-500/15 text-sky-600 dark:text-sky-400",
   SCRAPPED: "bg-muted text-muted-foreground",
+  INSTALLED: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
 };
 
 export function SerialStatusBadge({ status }: { status: SerialStatus }) {
