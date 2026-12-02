@@ -9,6 +9,10 @@ import {
 } from "@/lib/serial-stock";
 import { adjustBinReservation } from "@/lib/bin";
 import { assertAvailable } from "@/lib/services/reservations";
+import {
+  assertItemsActive,
+  assertSupplierActive,
+} from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseReceiptDetail,
@@ -19,6 +23,10 @@ import type {
 const VT = "Purchase Receipt";
 const SORTABLE = ["name", "postingAt", "totalQty", "totalAmount", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+// Fraction of the ordered qty a receipt may exceed the open PO qty by. 0 = no
+// over-receipt. Make this a per-item/warehouse policy in a later phase.
+const OVER_RECEIPT_TOLERANCE = 0;
 
 type Filters = { status?: string };
 
@@ -162,6 +170,8 @@ export async function getPurchaseReceipt(
 
 export async function createPurchaseReceipt(input: PurchaseReceiptFormValues) {
   validate(input);
+  await assertSupplierActive(input.supplierId);
+  await assertItemsActive(input.items.map((i) => i.itemId));
   const year = new Date().getFullYear();
   const count = await prisma.purchaseReceipt.count();
   const name = `PR-${year}-${String(count + 1).padStart(5, "0")}`;
@@ -239,7 +249,56 @@ export async function submitPurchaseReceipt(id: string) {
   const serialTracked = new Set(
     flags.filter((i) => i.hasSerialNo).map((i) => i.id),
   );
+
+  // Guard: a batch/serial-tracked item must carry its identifiers before posting
+  // (previously these were silently skipped when left blank).
+  for (const it of pr.items) {
+    if (it.qty <= 1e-9) continue;
+    if (batchTracked.has(it.itemId) && !it.batchNo?.trim())
+      throw new Error(
+        "A batch-tracked item has no batch number — capture it before posting",
+      );
+    if (serialTracked.has(it.itemId) && !it.serials?.trim())
+      throw new Error(
+        "A serial-tracked item has no serial numbers — capture them before posting",
+      );
+  }
+
+  // Guard: never post against a cancelled PO, and never over-receive beyond the
+  // open PO quantity (within the configured tolerance).
+  if (pr.purchaseOrderId) {
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: pr.purchaseOrderId },
+      include: { items: true },
+    });
+    if (po) {
+      if (po.status === "CANCELLED")
+        throw new Error("Can't post a receipt against a cancelled purchase order");
+      const recv = new Map<string, number>();
+      for (const it of pr.items)
+        recv.set(it.itemId, (recv.get(it.itemId) ?? 0) + it.qty);
+      for (const [itemId, q] of Array.from(recv.entries())) {
+        const poItem = po.items.find((p) => p.itemId === itemId);
+        if (!poItem) continue; // ad-hoc line not on the PO — not capped
+        const open = poItem.qty - poItem.receivedQty;
+        const allowed = open + Math.abs(poItem.qty) * OVER_RECEIPT_TOLERANCE;
+        if (q > allowed + 1e-6)
+          throw new Error(
+            `Over-receipt: receiving ${round2(q)} exceeds the ${round2(open)} still open on the purchase order`,
+          );
+      }
+    }
+  }
+
   await prisma.$transaction(async (tx) => {
+    // Atomically claim the receipt: a concurrent or retried submit finds it is
+    // no longer DRAFT and aborts without double-posting.
+    const claim = await tx.purchaseReceipt.updateMany({
+      where: { id: pr.id, status: "DRAFT" },
+      data: { status: "SUBMITTED", submittedAt: new Date() },
+    });
+    if (claim.count === 0)
+      throw new Error("This receipt was already submitted");
     for (const it of pr.items) {
       let batchId: string | undefined;
       if (batchTracked.has(it.itemId) && it.batchNo) {
@@ -316,10 +375,7 @@ export async function submitPurchaseReceipt(id: string) {
         });
       }
     }
-    await tx.purchaseReceipt.update({
-      where: { id: pr.id },
-      data: { status: "SUBMITTED", submittedAt: new Date() },
-    });
+    // status already claimed atomically at the top of this transaction
   });
 }
 

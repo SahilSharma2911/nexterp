@@ -693,6 +693,7 @@ model Customer {
   dealerId       String?             @db.Uuid
   // approval (Sales creates → Manager approves; Finance approves credit)
   approvalStatus PartyApprovalStatus @default(DRAFT)
+  createdBy      String? // maker — must differ from approver
   approvedBy     String?
   approvedAt     DateTime?
   rejectedReason String?
@@ -758,6 +759,7 @@ model Supplier {
   deliveryTerms  String?
   // approval (Procurement creates → Manager approves; Finance verifies bank)
   approvalStatus PartyApprovalStatus @default(DRAFT)
+  createdBy      String? // maker — must differ from approver
   approvedBy     String?
   approvedAt     DateTime?
   rejectedReason String?
@@ -975,6 +977,7 @@ model PurchaseOrder {
   grandTotal        Decimal             @default(0) @db.Decimal(18, 2) // net + tax
   version           Int                 @default(1)
   remarks           String?
+  createdBy         String? // maker — must differ from approver
   approvedBy        String?
   approvedAt        DateTime?
   rejectedReason    String?
@@ -1042,6 +1045,7 @@ model SalesOrder {
   taxAmount      Decimal             @default(0) @db.Decimal(18, 2)
   grandTotal     Decimal             @default(0) @db.Decimal(18, 2)
   remarks        String?
+  createdBy      String? // maker — must differ from approver
   approvedBy     String?
   approvedAt     DateTime?
   rejectedReason String?

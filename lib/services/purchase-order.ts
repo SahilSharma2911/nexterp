@@ -1,6 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adjustBinReservation } from "@/lib/bin";
+import {
+  assertDifferentApprover,
+  assertItemsActive,
+  assertSupplierActive,
+} from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseOrderDetail,
@@ -201,8 +206,13 @@ export async function purchaseOrderPrefill(id: string) {
   };
 }
 
-export async function createPurchaseOrder(input: PurchaseOrderFormValues) {
+export async function createPurchaseOrder(
+  input: PurchaseOrderFormValues,
+  by?: string | null,
+) {
   validate(input);
+  await assertSupplierActive(input.supplierId);
+  await assertItemsActive(input.items.map((i) => i.itemId));
   const year = new Date().getFullYear();
   const count = await prisma.purchaseOrder.count();
   const name = `PO-${year}-${String(count + 1).padStart(5, "0")}`;
@@ -210,6 +220,7 @@ export async function createPurchaseOrder(input: PurchaseOrderFormValues) {
   const row = await prisma.purchaseOrder.create({
     data: {
       name,
+      createdBy: by ?? null,
       supplierId: input.supplierId,
       warehouseId: input.warehouseId,
       requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
@@ -279,6 +290,16 @@ export async function submitPurchaseOrder(id: string) {
 
 // PENDING → APPROVED, and open the order (reserve ordered qty, status TO_FULFILL).
 export async function approvePurchaseOrder(id: string, approver?: string) {
+  const pre = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    select: { createdBy: true, supplierId: true, approvalStatus: true },
+  });
+  if (!pre) throw new Error("Purchase Order not found");
+  if (pre.approvalStatus !== "PENDING")
+    throw new Error("Only a pending order can be approved");
+  assertDifferentApprover(pre.createdBy, approver);
+  await assertSupplierActive(pre.supplierId);
+
   await prisma.$transaction(async (tx) => {
     const po = await tx.purchaseOrder.findUnique({
       where: { id },

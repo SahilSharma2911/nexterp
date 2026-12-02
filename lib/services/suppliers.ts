@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { assertDifferentApprover } from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Supplier,
@@ -152,6 +153,7 @@ export async function getSupplierById(
 
 export async function createSupplier(
   values: SupplierFormValues,
+  by?: string | null,
 ): Promise<SupplierDetail> {
   const name = values.supplierName.trim();
   const dupe = await prisma.supplier.findUnique({
@@ -159,7 +161,7 @@ export async function createSupplier(
   });
   if (dupe) throw new Error(`Supplier "${name}" already exists`);
   const r = await prisma.supplier.create({
-    data: { ...toData(values), code: await nextCode() },
+    data: { ...toData(values), code: await nextCode(), createdBy: by ?? null },
     include: { documents: true },
   });
   return toDetail(r);
@@ -201,6 +203,7 @@ export async function deleteSupplier(id: string): Promise<void> {
 export async function approveSupplier(id: string, approver?: string) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
+  assertDifferentApprover(s.createdBy, approver);
   await prisma.supplier.update({
     where: { id },
     data: {

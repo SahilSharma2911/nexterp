@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseListParams } from "@/lib/api-list";
 import { errorResponse } from "@/lib/api-server";
+import { getSession } from "@/lib/auth";
 import { supplierFormSchema } from "@/features/suppliers/schema";
 import { createSupplier, listSuppliers } from "@/lib/services/suppliers";
 
@@ -18,7 +19,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const values = supplierFormSchema.parse(await req.json());
-    const row = await createSupplier(values);
+    const session = await getSession();
+    const row = await createSupplier(values, session?.email);
     return NextResponse.json(row, { status: 201 });
   } catch (e) {
     return errorResponse(e);

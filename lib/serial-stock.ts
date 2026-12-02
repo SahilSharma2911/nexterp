@@ -87,6 +87,52 @@ export async function consumeSerials(
   return picked.length;
 }
 
+// Consume the EXACT serials/VINs provided (not FIFO): validates each is in stock
+// at the issuing warehouse and that the count matches the qty, then flips them to
+// DELIVERED. Use this when the document names the specific units to dispatch.
+export async function consumeSpecificSerials(
+  tx: Prisma.TransactionClient,
+  p: {
+    itemId: string;
+    warehouseId: string;
+    serials: string[];
+    qty: number;
+    voucherType: string;
+    voucherNo: string;
+  },
+): Promise<number> {
+  if (p.serials.length === 0) return 0;
+  const expected = Math.round(p.qty);
+  if (p.serials.length !== expected)
+    throw new Error(
+      `Enter exactly ${expected} serial/VIN number(s) — got ${p.serials.length}.`,
+    );
+  const found = await tx.serialNo.findMany({
+    where: {
+      itemId: p.itemId,
+      serialNo: { in: p.serials },
+      status: "IN_STOCK",
+      OR: [{ warehouseId: p.warehouseId }, { warehouseId: null }],
+    },
+    select: { id: true, serialNo: true },
+  });
+  const foundSet = new Set(found.map((s) => s.serialNo));
+  const missing = p.serials.filter((s) => !foundSet.has(s));
+  if (missing.length)
+    throw new Error(
+      `Not in stock at this warehouse: ${missing.join(", ")}. Dispatch the exact unit(s) on hand.`,
+    );
+  await tx.serialNo.updateMany({
+    where: { id: { in: found.map((s) => s.id) } },
+    data: {
+      status: "DELIVERED",
+      outVoucherType: p.voucherType,
+      outVoucherNo: p.voucherNo,
+    },
+  });
+  return found.length;
+}
+
 // Remove serials that a receipt created (on cancel of that receipt). Only
 // deletes units still IN_STOCK — ones already issued are left alone.
 export async function removeReceivedSerials(

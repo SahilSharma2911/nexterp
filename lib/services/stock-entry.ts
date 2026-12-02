@@ -231,6 +231,13 @@ export async function submitStockEntry(id: string) {
   );
 
   await prisma.$transaction(async (tx) => {
+    // Atomically claim the entry so a concurrent/retried submit can't double-post.
+    const claim = await tx.stockEntry.updateMany({
+      where: { id: entry.id, status: "DRAFT" },
+      data: { status: "SUBMITTED", submittedAt: new Date() },
+    });
+    if (claim.count === 0)
+      throw new Error("This stock entry was already submitted");
     let incoming = 0;
     let outgoing = 0;
 
@@ -433,8 +440,7 @@ export async function submitStockEntry(id: string) {
     await tx.stockEntry.update({
       where: { id: entry.id },
       data: {
-        status: "SUBMITTED",
-        submittedAt: new Date(),
+        // status already claimed atomically at the top of this transaction
         totalIncomingValue: incoming,
         totalOutgoingValue: outgoing,
         valueDifference: incoming - outgoing,

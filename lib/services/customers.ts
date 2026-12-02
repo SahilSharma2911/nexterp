@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { assertDifferentApprover } from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Customer,
@@ -155,6 +156,7 @@ export async function getCustomerById(
 
 export async function createCustomer(
   values: CustomerFormValues,
+  by?: string | null,
 ): Promise<CustomerDetail> {
   const name = values.customerName.trim();
   const dupe = await prisma.customer.findUnique({
@@ -162,7 +164,7 @@ export async function createCustomer(
   });
   if (dupe) throw new Error(`Customer "${name}" already exists`);
   const r = await prisma.customer.create({
-    data: { ...toData(values), code: await nextCode() },
+    data: { ...toData(values), code: await nextCode(), createdBy: by ?? null },
     include: { documents: true, dealer: { select: { name: true } } },
   });
   return toDetail(r);
@@ -204,6 +206,7 @@ export async function deleteCustomer(id: string): Promise<void> {
 export async function approveCustomer(id: string, approver?: string) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
+  assertDifferentApprover(c.createdBy, approver);
   await prisma.customer.update({
     where: { id },
     data: {

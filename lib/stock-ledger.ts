@@ -39,6 +39,12 @@ export async function postStockLedger(
 ): Promise<PostStockResult> {
   if (!p.actualQty || Number.isNaN(p.actualQty)) throw new Error("actualQty must be a non-zero number");
 
+  // Serialize concurrent postings to the SAME item+warehouse balance so the
+  // read-modify-write below can't lose updates (TOCTOU). A transaction-scoped
+  // advisory lock covers the first-insert case too (no row to row-lock yet) and
+  // releases automatically at commit/rollback.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${p.itemId}:${p.warehouseId}`}, 0))`;
+
   const bin = await tx.bin.findUnique({
     where: { itemId_warehouseId: { itemId: p.itemId, warehouseId: p.warehouseId } },
   });

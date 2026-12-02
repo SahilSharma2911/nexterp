@@ -2,8 +2,17 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { postIssueFefo } from "@/lib/batch-stock";
-import { consumeSerials, restoreSerials } from "@/lib/serial-stock";
+import {
+  consumeSerials,
+  consumeSpecificSerials,
+  parseSerials,
+  restoreSerials,
+} from "@/lib/serial-stock";
 import { adjustBinReservation } from "@/lib/bin";
+import {
+  assertCustomerActive,
+  assertItemsActive,
+} from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   DeliveryNoteDetail,
@@ -163,6 +172,8 @@ export async function getDeliveryNote(
 
 export async function createDeliveryNote(input: DeliveryNoteFormValues) {
   validate(input);
+  await assertCustomerActive(input.customerId);
+  await assertItemsActive(input.items.map((i) => i.itemId));
   const year = new Date().getFullYear();
   const count = await prisma.deliveryNote.count();
   const name = `DN-${year}-${String(count + 1).padStart(5, "0")}`;
@@ -235,7 +246,37 @@ export async function submitDeliveryNote(id: string) {
   const serialTracked = new Set(
     itemFlags.filter((i) => i.hasSerialNo).map((i) => i.id),
   );
+
+  // Guard: never dispatch more than the sales order's remaining quantity.
+  if (dn.salesOrderId) {
+    const so = await prisma.salesOrder.findUnique({
+      where: { id: dn.salesOrderId },
+      include: { items: true },
+    });
+    if (so) {
+      const del = new Map<string, number>();
+      for (const it of dn.items)
+        del.set(it.itemId, (del.get(it.itemId) ?? 0) + it.qty);
+      for (const [itemId, q] of Array.from(del.entries())) {
+        const soItem = so.items.find((p) => p.itemId === itemId);
+        if (!soItem) continue;
+        const remaining = soItem.qty - soItem.deliveredQty;
+        if (q > remaining + 1e-6)
+          throw new Error(
+            `Over-dispatch: delivering ${round2(q)} exceeds the ${round2(remaining)} still open on the sales order`,
+          );
+      }
+    }
+  }
+
   await prisma.$transaction(async (tx) => {
+    // Atomically claim the note: a concurrent or retried submit aborts cleanly.
+    const claim = await tx.deliveryNote.updateMany({
+      where: { id: dn.id, status: "DRAFT" },
+      data: { status: "SUBMITTED", submittedAt: new Date() },
+    });
+    if (claim.count === 0)
+      throw new Error("This delivery note was already submitted");
     let cogs = 0;
     for (const it of dn.items) {
       const res = await postIssueFefo(
@@ -253,13 +294,27 @@ export async function submitDeliveryNote(id: string) {
       );
       cogs += Math.abs(res.valueDiff);
       if (serialTracked.has(it.itemId)) {
-        await consumeSerials(tx, {
-          itemId: it.itemId,
-          warehouseId: dn.warehouseId,
-          qty: it.qty,
-          voucherType: VT,
-          voucherNo: dn.name,
-        });
+        // Dispatch the exact VIN/serial named on the line; fall back to FIFO
+        // only when no specific unit was entered.
+        const named = parseSerials(it.vin);
+        if (named.length > 0) {
+          await consumeSpecificSerials(tx, {
+            itemId: it.itemId,
+            warehouseId: dn.warehouseId,
+            serials: named,
+            qty: it.qty,
+            voucherType: VT,
+            voucherNo: dn.name,
+          });
+        } else {
+          await consumeSerials(tx, {
+            itemId: it.itemId,
+            warehouseId: dn.warehouseId,
+            qty: it.qty,
+            voucherType: VT,
+            voucherNo: dn.name,
+          });
+        }
       }
       await tx.deliveryNoteItem.update({
         where: { id: it.id },
@@ -300,7 +355,7 @@ export async function submitDeliveryNote(id: string) {
     }
     await tx.deliveryNote.update({
       where: { id: dn.id },
-      data: { status: "SUBMITTED", submittedAt: new Date(), totalCogs: round2(cogs) },
+      data: { totalCogs: round2(cogs) }, // status already claimed at the top
     });
   });
 }

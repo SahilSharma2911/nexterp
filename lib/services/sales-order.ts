@@ -1,6 +1,11 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adjustBinReservation } from "@/lib/bin";
+import {
+  assertCustomerActive,
+  assertDifferentApprover,
+  assertItemsActive,
+} from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   SalesOrderDetail,
@@ -216,8 +221,13 @@ export async function salesOrderPrefill(id: string) {
   };
 }
 
-export async function createSalesOrder(input: SalesOrderFormValues) {
+export async function createSalesOrder(
+  input: SalesOrderFormValues,
+  by?: string | null,
+) {
   validate(input);
+  await assertCustomerActive(input.customerId);
+  await assertItemsActive(input.items.map((i) => i.itemId));
   const year = new Date().getFullYear();
   const count = await prisma.salesOrder.count();
   const name = `SO-${year}-${String(count + 1).padStart(5, "0")}`;
@@ -225,6 +235,7 @@ export async function createSalesOrder(input: SalesOrderFormValues) {
   const row = await prisma.salesOrder.create({
     data: {
       name,
+      createdBy: by ?? null,
       customerId: input.customerId,
       warehouseId: input.warehouseId,
       deliveryDate: input.deliveryDate ? new Date(input.deliveryDate) : null,
@@ -303,6 +314,8 @@ export async function approveSalesOrder(
   if (!head) throw new Error("Sales Order not found");
   if (head.approvalStatus !== "PENDING")
     throw new Error("Only a pending order can be approved");
+  assertDifferentApprover(head.createdBy, opts.approver);
+  await assertCustomerActive(head.customerId);
 
   const { creditLimit, outstanding } = await creditSnapshot(head.customerId, id);
   const exposure = round2(outstanding + Number(head.grandTotal));
