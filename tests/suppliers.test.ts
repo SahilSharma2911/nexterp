@@ -49,7 +49,12 @@ describe("suppliers (P1 master + approval)", () => {
 
   it("generates sequential codes", async () => {
     const a = await createSupplier({ supplierName: "A", ...base });
-    const b = await createSupplier({ supplierName: "B", ...base });
+    const b = await createSupplier({
+      supplierName: "B",
+      ...base,
+      gstin: "",
+      pan: "",
+    });
     expect(a.code).toBe("SUP-00001");
     expect(b.code).toBe("SUP-00002");
   });
@@ -88,7 +93,7 @@ describe("suppliers (P1 master + approval)", () => {
 
   it("only approved suppliers are offered as options", async () => {
     const a = await createSupplier({ supplierName: "Opt-A", ...base });
-    await createSupplier({ supplierName: "Opt-B", ...base }); // stays DRAFT
+    await createSupplier({ supplierName: "Opt-B", ...base, gstin: "", pan: "" }); // stays DRAFT
     await approveSupplier(a.id);
     const opts = await supplierOptions();
     expect(opts.map((o) => o.supplierName)).toEqual(["Opt-A"]);

@@ -96,7 +96,7 @@ describe("customers (P1 master + approval + dealer link)", () => {
 
   it("only approved customers are offered as options", async () => {
     const a = await createCustomer({ customerName: "Opt-A", ...base });
-    await createCustomer({ customerName: "Opt-B", ...base });
+    await createCustomer({ customerName: "Opt-B", ...base, gstin: "" });
     await approveCustomer(a.id);
     const opts = await customerOptions();
     expect(opts.map((o) => o.customerName)).toEqual(["Opt-A"]);

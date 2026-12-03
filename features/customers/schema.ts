@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GSTIN_RE, PAN_RE } from "@/lib/tax-id";
 
 export const CUSTOMER_CLASSIFICATIONS = [
   "Dealer",
@@ -31,13 +32,21 @@ export const PARTY_APPROVAL_LABELS: Record<PartyApprovalStatus, string> = {
 };
 
 const optStr = z.string().trim().optional();
+const gstinField = optStr.refine((v) => !v || GSTIN_RE.test(v.toUpperCase()), {
+  message: "Invalid GSTIN format",
+});
+const panField = optStr.refine((v) => !v || PAN_RE.test(v.toUpperCase()), {
+  message: "Invalid PAN format",
+});
 
 export const customerFormSchema = z.object({
   customerName: z.string().trim().min(1, "Customer Name is required"),
   customerGroup: optStr,
   classification: optStr,
   territory: optStr,
-  gstin: optStr,
+  gstin: gstinField,
+  pan: panField,
+  currency: optStr,
   contactPerson: optStr,
   phone: optStr,
   email: z.string().trim().email("Invalid email").optional().or(z.literal("")),
@@ -64,6 +73,8 @@ export const emptyCustomer: CustomerFormValues = {
   classification: "",
   territory: "",
   gstin: "",
+  pan: "",
+  currency: "INR",
   contactPerson: "",
   phone: "",
   email: "",
@@ -104,6 +115,8 @@ export type Customer = {
 
 export type CustomerDetail = Customer & {
   gstin: string | null;
+  pan: string | null;
+  currency: string | null;
   contactPerson: string | null;
   phone: string | null;
   email: string | null;

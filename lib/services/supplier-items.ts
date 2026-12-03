@@ -23,6 +23,7 @@ export async function listSupplierItems(
     itemName: r.item.itemName,
     supplierSku: r.supplierSku,
     leadTimeDays: r.leadTimeDays,
+    minOrderQty: r.minOrderQty,
     purchasePrice: r.purchasePrice != null ? Number(r.purchasePrice) : null,
     preferred: r.preferred,
   }));
@@ -46,6 +47,7 @@ export async function addSupplierItem(
       itemId: v.itemId,
       supplierSku: v.supplierSku?.trim() || null,
       leadTimeDays: v.leadTimeDays ?? null,
+      minOrderQty: v.minOrderQty ?? null,
       purchasePrice: v.purchasePrice ?? null,
       preferred: v.preferred ?? false,
     },
@@ -61,6 +63,7 @@ export async function updateSupplierItem(
     data: {
       supplierSku: v.supplierSku?.trim() || null,
       leadTimeDays: v.leadTimeDays ?? null,
+      minOrderQty: v.minOrderQty ?? null,
       purchasePrice: v.purchasePrice ?? null,
       preferred: v.preferred ?? false,
     },

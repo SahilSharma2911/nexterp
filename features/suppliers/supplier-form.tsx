@@ -70,6 +70,10 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
         creditLimit: existing.creditLimit ?? null,
         minOrderQty: existing.minOrderQty ?? null,
         deliveryTerms: existing.deliveryTerms ?? "",
+        currency: existing.currency ?? "INR",
+        bankName: existing.bankName ?? "",
+        bankAccountNo: existing.bankAccountNo ?? "",
+        ifsc: existing.ifsc ?? "",
         disabled: existing.disabled,
       });
     }
@@ -387,6 +391,58 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                   <FormLabel>Delivery terms</FormLabel>
                   <FormControl>
                     <Input placeholder="FOB / Ex-works…" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="currency"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Currency</FormLabel>
+                  <FormControl>
+                    <Input placeholder="INR" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="bankName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Bank name</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="bankAccountNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Account number</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="ifsc"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>IFSC</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GSTIN_RE, PAN_RE } from "@/lib/tax-id";
 
 export const SUPPLIER_CATEGORIES = [
   "Battery",
@@ -36,13 +37,19 @@ export const PARTY_APPROVAL_LABELS: Record<PartyApprovalStatus, string> = {
 };
 
 const optStr = z.string().trim().optional();
+const gstinField = optStr.refine((v) => !v || GSTIN_RE.test(v.toUpperCase()), {
+  message: "Invalid GSTIN format",
+});
+const panField = optStr.refine((v) => !v || PAN_RE.test(v.toUpperCase()), {
+  message: "Invalid PAN format",
+});
 
 export const supplierFormSchema = z.object({
   supplierName: z.string().trim().min(1, "Supplier Name is required"),
   supplierGroup: optStr,
   category: optStr,
-  gstin: optStr,
-  pan: optStr,
+  gstin: gstinField,
+  pan: panField,
   contactPerson: optStr,
   phone: optStr,
   email: z.string().trim().email("Invalid email").optional().or(z.literal("")),
@@ -57,6 +64,10 @@ export const supplierFormSchema = z.object({
   creditLimit: z.number().nonnegative().optional().nullable(),
   minOrderQty: z.number().nonnegative().optional().nullable(),
   deliveryTerms: optStr,
+  currency: optStr,
+  bankName: optStr,
+  bankAccountNo: optStr,
+  ifsc: optStr,
   disabled: z.boolean(),
 });
 
@@ -82,6 +93,10 @@ export const emptySupplier: SupplierFormValues = {
   creditLimit: null,
   minOrderQty: null,
   deliveryTerms: "",
+  currency: "INR",
+  bankName: "",
+  bankAccountNo: "",
+  ifsc: "",
   disabled: false,
 };
 
@@ -124,6 +139,10 @@ export type SupplierDetail = Supplier & {
   creditLimit: number | null;
   minOrderQty: number | null;
   deliveryTerms: string | null;
+  currency: string | null;
+  bankName: string | null;
+  bankAccountNo: string | null;
+  ifsc: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
   rejectedReason: string | null;
@@ -136,6 +155,7 @@ export const supplierItemSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   supplierSku: z.string().trim().optional(),
   leadTimeDays: z.number().int().nonnegative().optional().nullable(),
+  minOrderQty: z.number().nonnegative().optional().nullable(),
   purchasePrice: z.number().nonnegative().optional().nullable(),
   preferred: z.boolean().optional(),
 });
@@ -149,6 +169,7 @@ export type SupplierItemRow = {
   itemName: string;
   supplierSku: string | null;
   leadTimeDays: number | null;
+  minOrderQty: number | null;
   purchasePrice: number | null;
   preferred: boolean;
 };

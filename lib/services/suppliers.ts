@@ -46,6 +46,10 @@ function toDetail(r: DetailRow): SupplierDetail {
     creditLimit: r.creditLimit != null ? Number(r.creditLimit) : null,
     minOrderQty: r.minOrderQty,
     deliveryTerms: r.deliveryTerms,
+    currency: r.currency,
+    bankName: r.bankName,
+    bankAccountNo: r.bankAccountNo,
+    ifsc: r.ifsc,
     approvedBy: r.approvedBy,
     approvedAt: r.approvedAt ? r.approvedAt.toISOString() : null,
     rejectedReason: r.rejectedReason,
@@ -84,8 +88,37 @@ function toData(v: SupplierFormValues) {
     creditLimit: v.creditLimit ?? null,
     minOrderQty: v.minOrderQty ?? null,
     deliveryTerms: s(v.deliveryTerms),
+    currency: s(v.currency) ?? "INR",
+    bankName: s(v.bankName),
+    bankAccountNo: s(v.bankAccountNo),
+    ifsc: s(v.ifsc),
     disabled: v.disabled,
   };
+}
+
+// Reject a GSTIN/PAN already used by a different supplier (PRD §6.2/§6.5).
+async function assertUniqueTaxIds(
+  v: SupplierFormValues,
+  excludeId?: string,
+) {
+  const gstin = v.gstin?.trim();
+  const pan = v.pan?.trim();
+  if (gstin) {
+    const dupe = await prisma.supplier.findFirst({
+      where: { gstin, id: excludeId ? { not: excludeId } : undefined },
+      select: { supplierName: true },
+    });
+    if (dupe)
+      throw new Error(`GSTIN already used by supplier "${dupe.supplierName}"`);
+  }
+  if (pan) {
+    const dupe = await prisma.supplier.findFirst({
+      where: { pan, id: excludeId ? { not: excludeId } : undefined },
+      select: { supplierName: true },
+    });
+    if (dupe)
+      throw new Error(`PAN already used by supplier "${dupe.supplierName}"`);
+  }
 }
 
 async function nextCode() {
@@ -160,6 +193,7 @@ export async function createSupplier(
     where: { supplierName: name },
   });
   if (dupe) throw new Error(`Supplier "${name}" already exists`);
+  await assertUniqueTaxIds(values);
   const r = await prisma.supplier.create({
     data: { ...toData(values), code: await nextCode(), createdBy: by ?? null },
     include: { documents: true },
@@ -180,6 +214,7 @@ export async function updateSupplier(
     });
     if (dupe) throw new Error(`Supplier "${name}" already exists`);
   }
+  await assertUniqueTaxIds(values, id);
   const r = await prisma.supplier.update({
     where: { id },
     data: toData(values),

@@ -33,6 +33,8 @@ function toDetail(r: DetailRow): CustomerDetail {
   return {
     ...toItem(r),
     gstin: r.gstin,
+    pan: r.pan,
+    currency: r.currency,
     contactPerson: r.contactPerson,
     phone: r.phone,
     email: r.email,
@@ -65,6 +67,27 @@ function toDetail(r: DetailRow): CustomerDetail {
   };
 }
 
+async function assertUniqueTaxIds(v: CustomerFormValues, excludeId?: string) {
+  const gstin = v.gstin?.trim();
+  const pan = v.pan?.trim();
+  if (gstin) {
+    const dupe = await prisma.customer.findFirst({
+      where: { gstin, id: excludeId ? { not: excludeId } : undefined },
+      select: { customerName: true },
+    });
+    if (dupe)
+      throw new Error(`GSTIN already used by customer "${dupe.customerName}"`);
+  }
+  if (pan) {
+    const dupe = await prisma.customer.findFirst({
+      where: { pan, id: excludeId ? { not: excludeId } : undefined },
+      select: { customerName: true },
+    });
+    if (dupe)
+      throw new Error(`PAN already used by customer "${dupe.customerName}"`);
+  }
+}
+
 function toData(v: CustomerFormValues) {
   const s = (x?: string | null) => (x?.trim() ? x.trim() : null);
   return {
@@ -73,6 +96,8 @@ function toData(v: CustomerFormValues) {
     classification: s(v.classification),
     territory: s(v.territory),
     gstin: s(v.gstin),
+    pan: s(v.pan),
+    currency: s(v.currency) ?? "INR",
     contactPerson: s(v.contactPerson),
     phone: s(v.phone),
     email: s(v.email),
@@ -163,6 +188,7 @@ export async function createCustomer(
     where: { customerName: name },
   });
   if (dupe) throw new Error(`Customer "${name}" already exists`);
+  await assertUniqueTaxIds(values);
   const r = await prisma.customer.create({
     data: { ...toData(values), code: await nextCode(), createdBy: by ?? null },
     include: { documents: true, dealer: { select: { name: true } } },
@@ -183,6 +209,7 @@ export async function updateCustomer(
     });
     if (dupe) throw new Error(`Customer "${name}" already exists`);
   }
+  await assertUniqueTaxIds(values, id);
   const r = await prisma.customer.update({
     where: { id },
     data: toData(values),

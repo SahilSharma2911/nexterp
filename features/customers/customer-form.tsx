@@ -59,6 +59,8 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
         classification: existing.classification ?? "",
         territory: existing.territory ?? "",
         gstin: existing.gstin ?? "",
+        pan: existing.pan ?? "",
+        currency: existing.currency ?? "INR",
         contactPerson: existing.contactPerson ?? "",
         phone: existing.phone ?? "",
         email: existing.email ?? "",
@@ -163,6 +165,36 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                   <FormLabel>GSTIN</FormLabel>
                   <FormControl>
                     <Input placeholder="22AAAAA0000A1Z5" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="pan"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>PAN</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="AAAAA0000A"
+                      {...field}
+                      value={field.value ?? ""}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="currency"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Currency</FormLabel>
+                  <FormControl>
+                    <Input placeholder="INR" {...field} value={field.value ?? ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
