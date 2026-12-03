@@ -33,6 +33,20 @@ export async function finishWorkOrder(id: string, qty?: number) {
   await api.post(`/work-orders/${id}/finish`, qty != null ? { qty } : {});
 }
 
+export type MatLine = { itemId: string; qty: number };
+
+export async function consumeWorkOrderMaterials(id: string, lines: MatLine[]) {
+  await api.post(`/work-orders/${id}/consume`, { lines });
+}
+
+export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
+  await api.post(`/work-orders/${id}/return`, { lines });
+}
+
+export async function scrapWorkOrderMaterials(id: string, lines: MatLine[]) {
+  await api.post(`/work-orders/${id}/scrap`, { lines });
+}
+
 export async function releaseWorkOrder(id: string) {
   const { data } = await api.post<{
     reserved: number;

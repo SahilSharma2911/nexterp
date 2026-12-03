@@ -654,7 +654,10 @@ model WorkOrderItem {
   workOrderId String  @db.Uuid
   itemId      String  @db.Uuid
   requiredQty Float
-  consumedQty Float   @default(0)
+  issuedQty   Float   @default(0) // moved from stores into WIP
+  consumedQty Float   @default(0) // confirmed actually installed/used
+  returnedQty Float   @default(0) // unused issued material returned to stores
+  scrapQty    Float   @default(0) // issued material scrapped/lost
   reservedQty Float   @default(0) // currently soft-held at the source warehouse
   rate        Decimal @default(0) @db.Decimal(18, 6)
 

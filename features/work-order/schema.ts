@@ -83,7 +83,11 @@ export type WorkOrderItemRow = {
   itemCode: string;
   itemName: string;
   requiredQty: number;
+  issuedQty: number;
   consumedQty: number;
+  returnedQty: number;
+  scrapQty: number;
+  variance: number;
   reservedQty: number;
   rate: number;
 };

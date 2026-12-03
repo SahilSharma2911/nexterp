@@ -97,7 +97,12 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
       itemCode: i.item.itemCode,
       itemName: i.item.itemName,
       requiredQty: i.requiredQty,
+      issuedQty: i.issuedQty,
       consumedQty: i.consumedQty,
+      returnedQty: i.returnedQty,
+      scrapQty: i.scrapQty,
+      // net installed minus planned (over/under consumption)
+      variance: round6(i.consumedQty - i.requiredQty),
       reservedQty: i.reservedQty,
       rate: Number(i.rate),
     })),
@@ -246,7 +251,7 @@ export async function releaseWorkOrder(
   const shortages: { itemCode: string; needed: number; reserved: number }[] = [];
 
   for (const it of wo.items) {
-    const outstanding = round6(it.requiredQty - it.consumedQty - it.reservedQty);
+    const outstanding = round6(it.requiredQty - it.issuedQty - it.reservedQty);
     if (outstanding <= EPS) continue;
     const { available } = await availableQty(it.itemId, source);
     const toReserve = round6(Math.min(outstanding, Math.max(0, available)));
@@ -310,7 +315,7 @@ export async function issueWorkOrderMaterials(
       if (!woItem) throw new Error("Item is not a component of this Work Order");
       const qty = round6(Number(l.qty));
       if (qty <= 0) continue;
-      const outstanding = round6(woItem.requiredQty - woItem.consumedQty);
+      const outstanding = round6(woItem.requiredQty - woItem.issuedQty);
       if (qty > outstanding + EPS)
         throw new Error(
           `Can't issue ${qty} of ${l.itemId}: only ${outstanding} outstanding`,
@@ -319,7 +324,7 @@ export async function issueWorkOrderMaterials(
     }
   } else {
     for (const woItem of wo.items) {
-      const qty = round6(woItem.requiredQty - woItem.consumedQty);
+      const qty = round6(woItem.requiredQty - woItem.issuedQty);
       if (qty > EPS) plan.push({ woItem, qty });
     }
   }
@@ -368,7 +373,7 @@ export async function issueWorkOrderMaterials(
       });
       await tx.workOrderItem.update({
         where: { id: woItem.id },
-        data: { consumedQty: { increment: qty } },
+        data: { issuedQty: { increment: qty } },
       });
     }
 
@@ -487,9 +492,19 @@ export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
       },
     });
 
-    // Final receipt → drop any leftover component holds.
+    // Final receipt → confirm consumption of all issued-but-unconsumed material
+    // and drop any leftover component holds.
     if (isFinal) {
       for (const it of wo.items) {
+        const toConsume = round6(
+          it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+        );
+        if (toConsume > EPS) {
+          await tx.workOrderItem.update({
+            where: { id: it.id },
+            data: { consumedQty: { increment: toConsume } },
+          });
+        }
         if (it.reservedQty > EPS && wo.sourceWarehouseId) {
           await releaseWoReservation(
             tx,
@@ -545,7 +560,7 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
       // Cap at what's still outstanding so this can't double-consume what a
       // prior Material Issue already booked.
       const consume = round6(
-        Math.min(it.requiredQty * ratio, it.requiredQty - it.consumedQty),
+        Math.min(it.requiredQty * ratio, it.requiredQty - it.issuedQty),
       );
       if (consume <= 0) continue;
       // Free our own hold first so the stock is available to consume.
@@ -576,9 +591,13 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
           amount: round2(Math.abs(res.stockValueDifference)),
         },
       });
+      // backflush moves stock from stores (issue) and uses it (consume) at once
       await tx.workOrderItem.update({
         where: { id: it.id },
-        data: { consumedQty: { increment: consume } },
+        data: {
+          issuedQty: { increment: consume },
+          consumedQty: { increment: consume },
+        },
       });
     }
 
@@ -686,4 +705,161 @@ export async function cancelWorkOrder(id: string) {
       data: { status: "CANCELLED", materialsReserved: false },
     });
   });
+}
+
+type MatLine = { itemId: string; qty: number };
+
+async function loadActiveWo(id: string) {
+  const wo = await prisma.workOrder.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!wo) throw new Error("Work Order not found");
+  if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
+  return wo;
+}
+
+// Confirm actual consumption of material already issued to WIP. No stock moves
+// (the stock left stores at issue); this just records what was really used.
+export async function consumeWorkOrderMaterials(id: string, lines: MatLine[]) {
+  const wo = await loadActiveWo(id);
+  const byItem = new Map(wo.items.map((i) => [i.itemId, i]));
+  const plan: { it: (typeof wo.items)[number]; qty: number }[] = [];
+  for (const l of lines) {
+    const it = byItem.get(l.itemId);
+    if (!it) throw new Error("Item is not a component of this Work Order");
+    const qty = round6(Number(l.qty));
+    if (qty <= 0) continue;
+    const usable = round6(
+      it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+    );
+    if (qty > usable + EPS)
+      throw new Error(
+        `Can't consume ${qty}: only ${usable} issued-but-unused for this item`,
+      );
+    plan.push({ it, qty });
+  }
+  if (!plan.length) throw new Error("Nothing to consume");
+  await prisma.$transaction(async (tx) => {
+    for (const { it, qty } of plan)
+      await tx.workOrderItem.update({
+        where: { id: it.id },
+        data: { consumedQty: { increment: qty } },
+      });
+  });
+  return { ok: true };
+}
+
+// Return unused issued material to the source warehouse (posts it back into
+// stores and takes its value out of WIP).
+export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
+  const wo = await loadActiveWo(id);
+  if (!wo.sourceWarehouseId)
+    throw new Error("No source warehouse on this Work Order");
+  const source = wo.sourceWarehouseId;
+  const byItem = new Map(wo.items.map((i) => [i.itemId, i]));
+  const plan: { it: (typeof wo.items)[number]; qty: number }[] = [];
+  for (const l of lines) {
+    const it = byItem.get(l.itemId);
+    if (!it) throw new Error("Item is not a component of this Work Order");
+    const qty = round6(Number(l.qty));
+    if (qty <= 0) continue;
+    const returnable = round6(
+      it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+    );
+    if (qty > returnable + EPS)
+      throw new Error(
+        `Can't return ${qty}: only ${returnable} unused issued material for this item`,
+      );
+    plan.push({ it, qty });
+  }
+  if (!plan.length) throw new Error("Nothing to return");
+
+  const postingAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    const seName = await nextStockEntryName(tx, postingAt);
+    const se = await tx.stockEntry.create({
+      data: {
+        name: seName,
+        purpose: "MATERIAL_RECEIPT",
+        status: "SUBMITTED",
+        submittedAt: postingAt,
+        workOrderId: wo.id,
+        toWarehouseId: source,
+      },
+    });
+    let returnedValue = 0;
+    for (const { it, qty } of plan) {
+      const rate = Number(it.rate);
+      const res = await postStockLedger(tx, {
+        itemId: it.itemId,
+        warehouseId: source,
+        actualQty: qty,
+        incomingRate: rate,
+        voucherType: "Stock Entry",
+        voucherNo: seName,
+        postingAt,
+      });
+      const amt = Math.abs(res.stockValueDifference);
+      returnedValue += amt;
+      await tx.stockEntryDetail.create({
+        data: {
+          stockEntryId: se.id,
+          itemId: it.itemId,
+          tWarehouseId: source,
+          qty,
+          valuationRate: res.valuationRate,
+          amount: round2(amt),
+        },
+      });
+      await tx.workOrderItem.update({
+        where: { id: it.id },
+        data: { returnedQty: { increment: qty } },
+      });
+    }
+    await tx.stockEntry.update({
+      where: { id: se.id },
+      data: {
+        totalIncomingValue: round2(returnedValue),
+        valueDifference: round2(returnedValue),
+      },
+    });
+    // take the returned material's value back out of WIP
+    await tx.workOrder.update({
+      where: { id: wo.id },
+      data: { consumedValue: { decrement: round2(returnedValue) } },
+    });
+  });
+  return { ok: true };
+}
+
+// Record issued material scrapped/lost (quantity + optional reason). The value
+// stays absorbed by the finished-goods cost / variance.
+export async function scrapWorkOrderMaterials(id: string, lines: MatLine[]) {
+  const wo = await loadActiveWo(id);
+  const byItem = new Map(wo.items.map((i) => [i.itemId, i]));
+  const plan: { it: (typeof wo.items)[number]; qty: number }[] = [];
+  for (const l of lines) {
+    const it = byItem.get(l.itemId);
+    if (!it) throw new Error("Item is not a component of this Work Order");
+    const qty = round6(Number(l.qty));
+    if (qty <= 0) continue;
+    const scrappable = round6(
+      it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+    );
+    if (qty > scrappable + EPS)
+      throw new Error(
+        `Can't scrap ${qty}: only ${scrappable} unused issued material for this item`,
+      );
+    plan.push({ it, qty });
+  }
+  if (!plan.length) throw new Error("Nothing to scrap");
+  await prisma.$transaction(async (tx) => {
+    for (const { it, qty } of plan)
+      await tx.workOrderItem.update({
+        where: { id: it.id },
+        data: { scrapQty: { increment: qty } },
+      });
+  });
+  return { ok: true };
 }

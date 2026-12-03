@@ -28,6 +28,8 @@ import {
   useIssueWorkOrderMaterials,
   useReceiveWorkOrderFG,
   useReleaseWorkOrder,
+  useReturnWorkOrderMaterials,
+  useScrapWorkOrderMaterials,
   useWorkOrder,
 } from "./queries";
 
@@ -50,6 +52,8 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const receive = useReceiveWorkOrderFG();
   const finish = useFinishWorkOrder();
   const cancel = useCancelWorkOrder();
+  const returnMat = useReturnWorkOrderMaterials();
+  const scrapMat = useScrapWorkOrderMaterials();
 
   const [issueOpen, setIssueOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -58,6 +62,35 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const [issueQtys, setIssueQtys] = useState<Record<string, number>>({});
   const [receiveQty, setReceiveQty] = useState(0);
   const [finishQty, setFinishQty] = useState(0);
+  // null = closed; "return" | "scrap" = which material action modal is open
+  const [matAction, setMatAction] = useState<null | "return" | "scrap">(null);
+  const [matQtys, setMatQtys] = useState<Record<string, number>>({});
+
+  function openMatAction(kind: "return" | "scrap") {
+    if (!w) return;
+    const seed: Record<string, number> = {};
+    for (const it of w.items) {
+      const unused = round6(
+        it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+      );
+      if (unused > 1e-6) seed[it.itemId] = unused;
+    }
+    setMatQtys(seed);
+    setMatAction(kind);
+  }
+
+  function submitMatAction() {
+    if (!w || !matAction) return;
+    const lines = Object.entries(matQtys)
+      .map(([itemId, qty]) => ({ itemId, qty: Number(qty) }))
+      .filter((l) => l.qty > 0);
+    if (!lines.length) return;
+    const m = matAction === "return" ? returnMat : scrapMat;
+    m.mutate(
+      { id: w.id, lines },
+      { onSuccess: () => setMatAction(null) },
+    );
+  }
 
   const remaining = w ? round6(w.qty - w.producedQty) : 0;
 
@@ -65,7 +98,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
     if (!w) return;
     const seed: Record<string, number> = {};
     for (const it of w.items) {
-      const out = round6(it.requiredQty - it.consumedQty);
+      const out = round6(it.requiredQty - it.issuedQty);
       if (out > 1e-6) seed[it.itemId] = out;
     }
     setIssueQtys(seed);
@@ -97,7 +130,14 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const hasSource = !!w.sourceWarehouseId;
   const hasFg = !!w.fgWarehouseId;
   const outstandingToIssue = w.items.some(
-    (it) => round6(it.requiredQty - it.consumedQty) > 1e-6,
+    (it) => round6(it.requiredQty - it.issuedQty) > 1e-6,
+  );
+  // material issued to WIP but not yet consumed/returned/scrapped
+  const unusedIssued = w.items.some(
+    (it) =>
+      round6(
+        it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+      ) > 1e-6,
   );
   const pct = w.qty > 0 ? Math.min(100, (w.producedQty / w.qty) * 100) : 0;
   const wip = round6(w.consumedValue - w.receivedValue);
@@ -232,8 +272,27 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
           <CardTitle className="text-sm">Required Materials</CardTitle>
+          {canWrite && canProduce && unusedIssued && (
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => openMatAction("return")}
+              >
+                Return
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-destructive"
+                onClick={() => openMatAction("scrap")}
+              >
+                Scrap
+              </Button>
+            </div>
+          )}
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
@@ -242,14 +301,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 text-right font-medium">Required</th>
                 <th className="p-3 text-right font-medium">Reserved</th>
+                <th className="p-3 text-right font-medium">Issued</th>
                 <th className="p-3 text-right font-medium">Consumed</th>
+                <th className="p-3 text-right font-medium">Returned</th>
+                <th className="p-3 text-right font-medium">Scrap</th>
                 <th className="p-3 text-right font-medium">Rate</th>
               </tr>
             </thead>
             <tbody>
               {w.items.map((it) => {
-                const fullyConsumed =
-                  round6(it.requiredQty - it.consumedQty) <= 1e-6;
+                const fullyIssued =
+                  round6(it.requiredQty - it.issuedQty) <= 1e-6;
                 return (
                   <tr key={it.id} className="border-b last:border-0">
                     <td className="p-3">
@@ -270,9 +332,24 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                       {it.reservedQty > 1e-6 ? fmtQty(it.reservedQty) : "—"}
                     </td>
                     <td
-                      className={`p-3 text-right tabular-nums ${fullyConsumed ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}
+                      className={`p-3 text-right tabular-nums ${fullyIssued ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}
                     >
+                      {fmtQty(it.issuedQty)}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
                       {fmtQty(it.consumedQty)}
+                    </td>
+                    <td className="p-3 text-right tabular-nums text-muted-foreground">
+                      {it.returnedQty > 1e-6 ? fmtQty(it.returnedQty) : "—"}
+                    </td>
+                    <td className="p-3 text-right tabular-nums text-muted-foreground">
+                      {it.scrapQty > 1e-6 ? (
+                        <span className="text-red-600 dark:text-red-400">
+                          {fmtQty(it.scrapQty)}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="p-3 text-right tabular-nums">
                       {fmtRate(it.rate)}
@@ -284,6 +361,79 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           </table>
         </CardContent>
       </Card>
+
+      {/* Return / Scrap unused issued material */}
+      <Dialog open={!!matAction} onOpenChange={(o) => !o && setMatAction(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {matAction === "scrap"
+                ? "Scrap issued material"
+                : "Return issued material to stores"}
+            </DialogTitle>
+            <DialogDescription>
+              {matAction === "scrap"
+                ? "Record issued-but-unused material as scrapped/lost."
+                : "Post unused issued material back into the source warehouse."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {w.items
+              .filter(
+                (it) =>
+                  round6(
+                    it.issuedQty -
+                      it.consumedQty -
+                      it.returnedQty -
+                      it.scrapQty,
+                  ) > 1e-6,
+              )
+              .map((it) => {
+                const unused = round6(
+                  it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+                );
+                return (
+                  <div
+                    key={it.id}
+                    className="flex items-center gap-3 rounded border p-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-xs">{it.itemCode}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {it.itemName} · {fmtQty(unused)} unused
+                      </p>
+                    </div>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      max={unused}
+                      className="w-28"
+                      value={matQtys[it.itemId] ?? 0}
+                      onChange={(e) =>
+                        setMatQtys((q) => ({
+                          ...q,
+                          [it.itemId]: Number(e.target.value) || 0,
+                        }))
+                      }
+                    />
+                  </div>
+                );
+              })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMatAction(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={returnMat.isPending || scrapMat.isPending}
+              onClick={submitMatAction}
+            >
+              {matAction === "scrap" ? "Scrap" : "Return"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {w.stockEntries.length > 0 && (
         <Card>
@@ -332,9 +482,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">
             {w.items
-              .filter((it) => round6(it.requiredQty - it.consumedQty) > 1e-6)
+              .filter((it) => round6(it.requiredQty - it.issuedQty) > 1e-6)
               .map((it) => {
-                const out = round6(it.requiredQty - it.consumedQty);
+                const out = round6(it.requiredQty - it.issuedQty);
                 return (
                   <div
                     key={it.id}

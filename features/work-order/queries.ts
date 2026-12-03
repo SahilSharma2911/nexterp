@@ -98,6 +98,31 @@ export function useIssueWorkOrderMaterials() {
   });
 }
 
+function useMaterialAction(
+  fn: (id: string, lines: woApi.MatLine[]) => Promise<void>,
+  success: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, lines }: { id: string; lines: woApi.MatLine[] }) =>
+      fn(id, lines),
+    onSuccess: (_d, { id }) => {
+      qc.invalidateQueries({ queryKey: workOrderKeys.all });
+      qc.invalidateQueries({ queryKey: workOrderKeys.detail(id) });
+      qc.invalidateQueries({ queryKey: ["items"] });
+      toast.success(success);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export const useConsumeWorkOrderMaterials = () =>
+  useMaterialAction(woApi.consumeWorkOrderMaterials, "Consumption recorded");
+export const useReturnWorkOrderMaterials = () =>
+  useMaterialAction(woApi.returnWorkOrderMaterials, "Material returned to stores");
+export const useScrapWorkOrderMaterials = () =>
+  useMaterialAction(woApi.scrapWorkOrderMaterials, "Scrap recorded");
+
 export function useReceiveWorkOrderFG() {
   const qc = useQueryClient();
   return useMutation({

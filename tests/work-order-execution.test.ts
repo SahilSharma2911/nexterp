@@ -94,8 +94,10 @@ describe("work order execution (B5)", () => {
 
     const w = await getWorkOrder(wo.id);
     const byCode = Object.fromEntries(w!.items.map((i) => [i.itemCode, i]));
-    expect(byCode["C1-ISS"].consumedQty).toBe(10);
-    expect(byCode["C2-ISS"].consumedQty).toBe(5);
+    // issue moves material to WIP (issuedQty); consumption is confirmed later
+    expect(byCode["C1-ISS"].issuedQty).toBe(10);
+    expect(byCode["C2-ISS"].issuedQty).toBe(5);
+    expect(byCode["C1-ISS"].consumedQty).toBe(0);
     expect(byCode["C1-ISS"].reservedQty).toBe(0);
     // WIP value = 10×10 + 5×20 = 200
     expect(w!.consumedValue).toBe(200);
