@@ -14,6 +14,9 @@ const ENTITY_HREF: Record<string, (id: string) => string> = {
   PurchaseOrder: (id) => `/buying/purchase-order/${id}`,
   SalesOrder: (id) => `/selling/sales-order/${id}`,
   Bom: (id) => `/manufacturing/bom/${id}`,
+  SubsidyClaim: (id) => `/dms/subsidy-claims/${id}`,
+  WarrantyClaim: (id) => `/dms/warranty-claims/${id}`,
+  JobCard: (id) => `/dms/job-cards/${id}`,
 };
 
 const ACTION_TONE: Record<string, string> = {

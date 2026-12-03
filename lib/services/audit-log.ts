@@ -21,7 +21,10 @@ export type AuditEntity =
   | "Customer"
   | "PurchaseOrder"
   | "SalesOrder"
-  | "Bom";
+  | "Bom"
+  | "SubsidyClaim"
+  | "WarrantyClaim"
+  | "JobCard";
 
 export async function recordAudit(
   client: Client,

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import { recordAudit } from "@/lib/services/audit-log";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { allocateFefo } from "@/lib/batch-stock";
 import { consumeSerials, restoreSerials } from "@/lib/serial-stock";
@@ -323,13 +324,22 @@ export async function approveJobCard(
   if (!existing) throw new Error("Job Card not found");
   if (existing.status !== "ESTIMATE")
     throw new Error("Only estimates can be approved");
-  await prisma.jobCard.update({
-    where: { id },
-    data: {
-      status: "OPEN",
-      approvedAt: new Date(),
-      approvedBy: approvedBy?.trim() || null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.jobCard.update({
+      where: { id },
+      data: {
+        status: "OPEN",
+        approvedAt: new Date(),
+        approvedBy: approvedBy?.trim() || null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "JobCard",
+      entityId: id,
+      entityLabel: existing.name,
+      action: "APPROVED",
+      actor: approvedBy?.trim() || null,
+    });
   });
 }
 

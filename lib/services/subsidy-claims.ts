@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import { recordAudit } from "@/lib/services/audit-log";
 import {
   SUBSIDY_CLAIM_STATUSES,
   SUBSIDY_CLAIM_STATUS_LABELS,
@@ -187,13 +188,21 @@ export async function approveSubsidyClaim(id: string): Promise<void> {
   if (!claim) throw new Error("Subsidy claim not found");
   if (claim.status !== "SUBMITTED")
     throw new Error("Only submitted claims can be approved");
-  await prisma.subsidyClaim.update({
-    where: { id },
-    data: {
-      status: "APPROVED",
-      approvedAt: new Date(),
-      voucherNo: claim.voucherNo ?? claim.name.replace(/^SUB-/, "EVCH-"),
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.subsidyClaim.update({
+      where: { id },
+      data: {
+        status: "APPROVED",
+        approvedAt: new Date(),
+        voucherNo: claim.voucherNo ?? claim.name.replace(/^SUB-/, "EVCH-"),
+      },
+    });
+    await recordAudit(tx, {
+      entity: "SubsidyClaim",
+      entityId: id,
+      entityLabel: claim.name,
+      action: "APPROVED",
+    });
   });
 }
 
@@ -213,9 +222,17 @@ export async function rejectSubsidyClaim(id: string): Promise<void> {
   if (!claim) throw new Error("Subsidy claim not found");
   if (claim.status !== "SUBMITTED")
     throw new Error("Only submitted claims can be rejected");
-  await prisma.subsidyClaim.update({
-    where: { id },
-    data: { status: "REJECTED" },
+  await prisma.$transaction(async (tx) => {
+    await tx.subsidyClaim.update({
+      where: { id },
+      data: { status: "REJECTED" },
+    });
+    await recordAudit(tx, {
+      entity: "SubsidyClaim",
+      entityId: id,
+      entityLabel: claim.name,
+      action: "REJECTED",
+    });
   });
 }
 

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import { recordAudit } from "@/lib/services/audit-log";
 import {
   evaluateEligibilityReport,
   type EligibilityReportInput,
@@ -558,19 +559,28 @@ export async function approveClaim(
     body.approvedAmount != null
       ? round2(body.approvedAmount)
       : Number(claim.claimAmount);
-  await prisma.warrantyClaim.update({
-    where: { id },
-    data: {
-      status: "APPROVED",
-      approvedAmount: approved,
-      oemRef: body.oemRef?.trim() || claim.oemRef,
-      events: {
-        create: {
-          kind: "APPROVED",
-          note: `Approved for ₹${approved.toLocaleString("en-IN")}${body.oemRef ? ` · OEM ${body.oemRef.trim()}` : ""}`,
+  await prisma.$transaction(async (tx) => {
+    await tx.warrantyClaim.update({
+      where: { id },
+      data: {
+        status: "APPROVED",
+        approvedAmount: approved,
+        oemRef: body.oemRef?.trim() || claim.oemRef,
+        events: {
+          create: {
+            kind: "APPROVED",
+            note: `Approved for ₹${approved.toLocaleString("en-IN")}${body.oemRef ? ` · OEM ${body.oemRef.trim()}` : ""}`,
+          },
         },
       },
-    },
+    });
+    await recordAudit(tx, {
+      entity: "WarrantyClaim",
+      entityId: id,
+      entityLabel: claim.name,
+      action: "APPROVED",
+      detail: { approvedAmount: approved },
+    });
   });
 }
 
@@ -579,12 +589,20 @@ export async function rejectClaim(id: string): Promise<void> {
   if (!claim) throw new Error("Claim not found");
   if (claim.status !== "SUBMITTED")
     throw new Error("Only submitted claims can be rejected");
-  await prisma.warrantyClaim.update({
-    where: { id },
-    data: {
-      status: "REJECTED",
-      events: { create: { kind: "REJECTED", note: "Rejected by OEM" } },
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.warrantyClaim.update({
+      where: { id },
+      data: {
+        status: "REJECTED",
+        events: { create: { kind: "REJECTED", note: "Rejected by OEM" } },
+      },
+    });
+    await recordAudit(tx, {
+      entity: "WarrantyClaim",
+      entityId: id,
+      entityLabel: claim.name,
+      action: "REJECTED",
+    });
   });
 }
 
