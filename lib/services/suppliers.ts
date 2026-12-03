@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertDifferentApprover } from "@/lib/services/party-guards";
+import { recordAudit } from "@/lib/services/audit-log";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Supplier,
@@ -239,28 +240,46 @@ export async function approveSupplier(id: string, approver?: string) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
   assertDifferentApprover(s.createdBy, approver);
-  await prisma.supplier.update({
-    where: { id },
-    data: {
-      approvalStatus: "APPROVED",
-      approvedBy: approver ?? null,
-      approvedAt: new Date(),
-      rejectedReason: null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.supplier.update({
+      where: { id },
+      data: {
+        approvalStatus: "APPROVED",
+        approvedBy: approver ?? null,
+        approvedAt: new Date(),
+        rejectedReason: null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "Supplier",
+      entityId: id,
+      entityLabel: s.supplierName,
+      action: "APPROVED",
+      actor: approver,
+    });
   });
 }
 
 export async function rejectSupplier(id: string, reason?: string) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
-  await prisma.supplier.update({
-    where: { id },
-    data: {
-      approvalStatus: "REJECTED",
-      rejectedReason: reason?.trim() || null,
-      approvedBy: null,
-      approvedAt: null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.supplier.update({
+      where: { id },
+      data: {
+        approvalStatus: "REJECTED",
+        rejectedReason: reason?.trim() || null,
+        approvedBy: null,
+        approvedAt: null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "Supplier",
+      entityId: id,
+      entityLabel: s.supplierName,
+      action: "REJECTED",
+      reason,
+    });
   });
 }
 
@@ -269,9 +288,17 @@ export async function suspendSupplier(id: string) {
   if (!s) throw new Error("Supplier not found");
   if (s.approvalStatus !== "APPROVED")
     throw new Error("Only an approved supplier can be suspended");
-  await prisma.supplier.update({
-    where: { id },
-    data: { approvalStatus: "SUSPENDED" },
+  await prisma.$transaction(async (tx) => {
+    await tx.supplier.update({
+      where: { id },
+      data: { approvalStatus: "SUSPENDED" },
+    });
+    await recordAudit(tx, {
+      entity: "Supplier",
+      entityId: id,
+      entityLabel: s.supplierName,
+      action: "SUSPENDED",
+    });
   });
 }
 
@@ -280,9 +307,17 @@ export async function reactivateSupplier(id: string) {
   if (!s) throw new Error("Supplier not found");
   if (s.approvalStatus !== "SUSPENDED")
     throw new Error("Only a suspended supplier can be reactivated");
-  await prisma.supplier.update({
-    where: { id },
-    data: { approvalStatus: "APPROVED" },
+  await prisma.$transaction(async (tx) => {
+    await tx.supplier.update({
+      where: { id },
+      data: { approvalStatus: "APPROVED" },
+    });
+    await recordAudit(tx, {
+      entity: "Supplier",
+      entityId: id,
+      entityLabel: s.supplierName,
+      action: "REACTIVATED",
+    });
   });
 }
 

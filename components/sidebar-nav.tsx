@@ -11,6 +11,7 @@ import {
   BookmarkCheck,
   Boxes,
   Calculator,
+  History,
   ChevronDown,
   ClipboardList,
   TriangleAlert,
@@ -149,6 +150,7 @@ const NAV: NavGroup[] = [
       { href: "/accounts/payment-entry", label: "Payment Entry", icon: Wallet },
       { href: "/accounts/general-ledger", label: "General Ledger", icon: BookOpenCheck },
       { href: "/accounts/trial-balance", label: "Trial Balance", icon: Calculator },
+      { href: "/accounts/audit-log", label: "Audit Log", icon: History },
     ],
   },
   {

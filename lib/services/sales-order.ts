@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { adjustBinReservation } from "@/lib/bin";
+import { recordAudit } from "@/lib/services/audit-log";
 import {
   assertCustomerActive,
   assertDifferentApprover,
@@ -361,6 +362,15 @@ export async function approveSalesOrder(
         creditOverride: exceeded && !!opts.override,
       },
     });
+    await recordAudit(tx, {
+      entity: "SalesOrder",
+      entityId: so.id,
+      entityLabel: so.name,
+      action: "APPROVED",
+      actor: opts.approver,
+      detail:
+        exceeded && opts.override ? { creditOverride: true, exposure } : undefined,
+    });
   });
 }
 
@@ -369,9 +379,21 @@ export async function rejectSalesOrder(id: string, reason?: string) {
   if (!so) throw new Error("Sales Order not found");
   if (so.approvalStatus !== "PENDING")
     throw new Error("Only a pending order can be rejected");
-  await prisma.salesOrder.update({
-    where: { id },
-    data: { approvalStatus: "REJECTED", rejectedReason: reason?.trim() || null },
+  await prisma.$transaction(async (tx) => {
+    await tx.salesOrder.update({
+      where: { id },
+      data: {
+        approvalStatus: "REJECTED",
+        rejectedReason: reason?.trim() || null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "SalesOrder",
+      entityId: id,
+      entityLabel: so.name,
+      action: "REJECTED",
+      reason,
+    });
   });
 }
 

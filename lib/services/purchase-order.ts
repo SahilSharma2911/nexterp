@@ -7,6 +7,7 @@ import {
   assertSupplierActive,
 } from "@/lib/services/party-guards";
 import { emitEvent } from "@/lib/services/outbox";
+import { recordAudit } from "@/lib/services/audit-log";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseOrderDetail,
@@ -331,6 +332,13 @@ export async function approvePurchaseOrder(id: string, approver?: string) {
       { purchaseOrderId: po.id, name: po.name, supplierId: po.supplierId },
       approver,
     );
+    await recordAudit(tx, {
+      entity: "PurchaseOrder",
+      entityId: po.id,
+      entityLabel: po.name,
+      action: "APPROVED",
+      actor: approver,
+    });
   });
 }
 
@@ -339,9 +347,21 @@ export async function rejectPurchaseOrder(id: string, reason?: string) {
   if (!po) throw new Error("Purchase Order not found");
   if (po.approvalStatus !== "PENDING")
     throw new Error("Only a pending order can be rejected");
-  await prisma.purchaseOrder.update({
-    where: { id },
-    data: { approvalStatus: "REJECTED", rejectedReason: reason?.trim() || null },
+  await prisma.$transaction(async (tx) => {
+    await tx.purchaseOrder.update({
+      where: { id },
+      data: {
+        approvalStatus: "REJECTED",
+        rejectedReason: reason?.trim() || null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "PurchaseOrder",
+      entityId: id,
+      entityLabel: po.name,
+      action: "REJECTED",
+      reason,
+    });
   });
 }
 

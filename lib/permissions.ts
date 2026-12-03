@@ -104,6 +104,7 @@ export function areaForPath(path: string): Area | null {
     ["/api/sales-orders", "selling"],
     ["/api/delivery-notes", "selling"],
     ["/api/outbox", "accounts"],
+    ["/api/audit-log", "accounts"],
     ["/api/accounts", "accounts"],
     ["/api/sales-invoices", "accounts"],
     ["/api/purchase-invoices", "accounts"],

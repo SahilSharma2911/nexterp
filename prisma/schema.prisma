@@ -2311,3 +2311,22 @@ enum OutboxStatus {
   PROCESSED
   FAILED
 }
+
+// Unified, human-readable audit trail for governance actions (maker-checker
+// approvals, rejections, suspensions, cancellations) across core documents and
+// masters. Distinct from Outbox (machine integration events): this is the "who
+// approved/rejected what, when, and why" trail auditors read. Append-only.
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  entity      String // Supplier | Customer | PurchaseOrder | SalesOrder | Bom
+  entityId    String
+  entityLabel String? // human reference (code/name) captured at the time
+  action      String // SUBMITTED | APPROVED | REJECTED | SUSPENDED | REACTIVATED | CANCELLED
+  actor       String? // who performed it
+  reason      String? // rejection / suspension reason
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

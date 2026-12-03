@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertDifferentApprover } from "@/lib/services/party-guards";
+import { recordAudit } from "@/lib/services/audit-log";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Customer,
@@ -234,28 +235,46 @@ export async function approveCustomer(id: string, approver?: string) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
   assertDifferentApprover(c.createdBy, approver);
-  await prisma.customer.update({
-    where: { id },
-    data: {
-      approvalStatus: "APPROVED",
-      approvedBy: approver ?? null,
-      approvedAt: new Date(),
-      rejectedReason: null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.customer.update({
+      where: { id },
+      data: {
+        approvalStatus: "APPROVED",
+        approvedBy: approver ?? null,
+        approvedAt: new Date(),
+        rejectedReason: null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "Customer",
+      entityId: id,
+      entityLabel: c.customerName,
+      action: "APPROVED",
+      actor: approver,
+    });
   });
 }
 
 export async function rejectCustomer(id: string, reason?: string) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
-  await prisma.customer.update({
-    where: { id },
-    data: {
-      approvalStatus: "REJECTED",
-      rejectedReason: reason?.trim() || null,
-      approvedBy: null,
-      approvedAt: null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.customer.update({
+      where: { id },
+      data: {
+        approvalStatus: "REJECTED",
+        rejectedReason: reason?.trim() || null,
+        approvedBy: null,
+        approvedAt: null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "Customer",
+      entityId: id,
+      entityLabel: c.customerName,
+      action: "REJECTED",
+      reason,
+    });
   });
 }
 
@@ -264,9 +283,17 @@ export async function suspendCustomer(id: string) {
   if (!c) throw new Error("Customer not found");
   if (c.approvalStatus !== "APPROVED")
     throw new Error("Only an approved customer can be suspended");
-  await prisma.customer.update({
-    where: { id },
-    data: { approvalStatus: "SUSPENDED" },
+  await prisma.$transaction(async (tx) => {
+    await tx.customer.update({
+      where: { id },
+      data: { approvalStatus: "SUSPENDED" },
+    });
+    await recordAudit(tx, {
+      entity: "Customer",
+      entityId: id,
+      entityLabel: c.customerName,
+      action: "SUSPENDED",
+    });
   });
 }
 
@@ -275,9 +302,17 @@ export async function reactivateCustomer(id: string) {
   if (!c) throw new Error("Customer not found");
   if (c.approvalStatus !== "SUSPENDED")
     throw new Error("Only a suspended customer can be reactivated");
-  await prisma.customer.update({
-    where: { id },
-    data: { approvalStatus: "APPROVED" },
+  await prisma.$transaction(async (tx) => {
+    await tx.customer.update({
+      where: { id },
+      data: { approvalStatus: "APPROVED" },
+    });
+    await recordAudit(tx, {
+      entity: "Customer",
+      entityId: id,
+      entityLabel: c.customerName,
+      action: "REACTIVATED",
+    });
   });
 }
 

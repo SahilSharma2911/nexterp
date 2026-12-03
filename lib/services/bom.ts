@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import { recordAudit } from "@/lib/services/audit-log";
 import type {
   BomDetail,
   BomFormValues,
@@ -400,6 +401,13 @@ export async function approveBom(id: string, approver?: string) {
         rejectedReason: null,
       },
     });
+    await recordAudit(tx, {
+      entity: "Bom",
+      entityId: bom.id,
+      entityLabel: bom.name,
+      action: "APPROVED",
+      actor: approver,
+    });
   });
 }
 
@@ -408,13 +416,22 @@ export async function rejectBom(id: string, reason?: string) {
   if (!bom) throw new Error("BOM not found");
   if (bom.approvalStatus !== "PENDING")
     throw new Error("Only BOMs pending approval can be rejected");
-  await prisma.bom.update({
-    where: { id },
-    data: {
-      approvalStatus: "REJECTED",
-      status: "DRAFT",
-      rejectedReason: reason?.trim() || null,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.bom.update({
+      where: { id },
+      data: {
+        approvalStatus: "REJECTED",
+        status: "DRAFT",
+        rejectedReason: reason?.trim() || null,
+      },
+    });
+    await recordAudit(tx, {
+      entity: "Bom",
+      entityId: id,
+      entityLabel: bom.name,
+      action: "REJECTED",
+      reason,
+    });
   });
 }
 
