@@ -595,13 +595,14 @@ model Bom {
 }
 
 model BomItem {
-  id     String  @id @default(uuid()) @db.Uuid
-  bomId  String  @db.Uuid
-  itemId String  @db.Uuid
-  qty    Float
-  uom    String  @default("Nos")
-  rate   Decimal @default(0) @db.Decimal(18, 6)
-  amount Decimal @default(0) @db.Decimal(18, 2)
+  id          String  @id @default(uuid()) @db.Uuid
+  bomId       String  @db.Uuid
+  itemId      String  @db.Uuid
+  qty         Float
+  uom         String  @default("Nos")
+  scrapFactor Float   @default(0) // expected scrap/yield loss, fraction (0.1 = 10%)
+  rate        Decimal @default(0) @db.Decimal(18, 6)
+  amount      Decimal @default(0) @db.Decimal(18, 2)
 
   bom          Bom              @relation(fields: [bomId], references: [id], onDelete: Cascade)
   item         Item             @relation("BomComponent", fields: [itemId], references: [id])

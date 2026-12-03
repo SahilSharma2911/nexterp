@@ -81,6 +81,8 @@ export async function bomRequirement(
   // Prefer the fully-exploded raw materials; fall back to direct components for
   // BOMs that haven't been approved/exploded yet.
   const source = bom.explosionItems.length ? bom.explosionItems : bom.items;
+  // Per-component scrap factor (from the direct BOM lines), applied to gross.
+  const scrapOf = new Map(bom.items.map((i) => [i.itemId, i.scrapFactor ?? 0]));
 
   const matIds = Array.from(new Set(source.map((s) => s.itemId)));
   const bins = matIds.length
@@ -116,9 +118,7 @@ export async function bomRequirement(
 
   const lines: RequirementLine[] = source.map((s) => {
     const perUnit = round6(s.qty / base);
-    // Per-line scrap factor is wired in a later phase (BOM scrap/yield); until
-    // then it is 0, so gross = perUnit × qty.
-    const scrap = 0;
+    const scrap = scrapOf.get(s.itemId) ?? 0;
     const required = round6(perUnit * qty * (1 + scrap));
 
     const sup = supplyOf.get(s.itemId) ?? {

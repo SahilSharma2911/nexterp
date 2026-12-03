@@ -59,7 +59,7 @@ function AltRow({
     .map((o) => ({ value: o.id, label: `${o.itemCode} — ${o.itemName}` }));
   return (
     <tr className="border-b bg-muted/20 last:border-0">
-      <td colSpan={4} className="px-3 pb-3">
+      <td colSpan={5} className="px-3 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Alternatives:</span>
           {ids.length === 0 && (
@@ -126,6 +126,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
+          scrapPct: it.scrapPct,
           rate: it.rate,
           alternativeItemIds: it.alternatives.map((a) => a.itemId),
         })),
@@ -238,6 +239,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="p-3 font-medium">Item</th>
                     <th className="w-28 p-3 font-medium">Qty</th>
+                    <th className="w-24 p-3 font-medium">Scrap %</th>
                     <th className="w-32 p-3 font-medium">Rate</th>
                     <th className="w-10 p-3" />
                   </tr>
@@ -306,6 +308,32 @@ export function BomForm({ bomId }: { bomId?: string }) {
                                 />
                               </FormControl>
                               <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </td>
+                      <td className="p-2 align-top">
+                        <FormField
+                          control={form.control}
+                          name={`items.${i}.scrapPct`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <Input
+                                  type="number"
+                                  step="0.1"
+                                  min="0"
+                                  max="100"
+                                  value={field.value ?? 0}
+                                  onChange={(e) =>
+                                    field.onChange(
+                                      e.target.value === ""
+                                        ? 0
+                                        : Number(e.target.value),
+                                    )
+                                  }
+                                />
+                              </FormControl>
                             </FormItem>
                           )}
                         />

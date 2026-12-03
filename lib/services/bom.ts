@@ -85,6 +85,7 @@ function buildItemsCreate(
     itemId: r.itemId,
     qty: r.qty,
     uom: r.uom,
+    scrapFactor: Math.max(0, (items[i]?.scrapPct ?? 0) / 100),
     rate: r.rate,
     amount: r.amount,
     alternatives: {
@@ -243,6 +244,7 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       itemName: i.item.itemName,
       qty: i.qty,
       uom: i.uom,
+      scrapPct: Math.round((i.scrapFactor ?? 0) * 100 * 1e6) / 1e6,
       rate: Number(i.rate),
       amount: Number(i.amount),
       alternatives: i.alternatives.map((a) => ({
