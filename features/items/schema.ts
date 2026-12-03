@@ -11,6 +11,14 @@ export const itemVariantAttrSchema = z.object({
   values: z.string().trim(),
 });
 
+export const itemUomSchema = z.object({
+  uom: z.string().trim(),
+  conversionFactor: z.number().positive("Factor must be > 0"),
+  isPurchase: z.boolean(),
+  isSale: z.boolean(),
+});
+export type ItemUomRow = z.infer<typeof itemUomSchema>;
+
 // Single source of truth for the Item form — used by react-hook-form on the
 // client AND by the route handler for validation.
 export const itemFormSchema = z.object({
@@ -44,6 +52,7 @@ export const itemFormSchema = z.object({
   hasVariants: z.boolean(),
   specifications: z.array(itemSpecSchema),
   variantAttributes: z.array(itemVariantAttrSchema),
+  itemUoms: z.array(itemUomSchema),
 }).superRefine((v, ctx) => {
   // A template's code is the prefix for every variant SKU, so it can't be
   // auto-generated — require it. Normal items may leave it blank.
@@ -89,6 +98,7 @@ export const emptyItem: ItemFormValues = {
   hasVariants: false,
   specifications: [],
   variantAttributes: [],
+  itemUoms: [],
 };
 
 export type ItemSpec = { label: string; value: string };
@@ -132,6 +142,7 @@ export type Item = {
   variantOfName: string | null;
   specifications: ItemSpec[];
   variantAttributes: ItemVariantAttr[];
+  itemUoms: ItemUomRow[];
   variants: { id: string; itemCode: string; itemName: string }[];
 };
 

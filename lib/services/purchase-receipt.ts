@@ -13,6 +13,7 @@ import {
   assertItemsPurchasable,
   assertSupplierActive,
 } from "@/lib/services/party-guards";
+import { stockFactor } from "@/lib/services/uom";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseReceiptDetail,
@@ -23,6 +24,7 @@ import type {
 const VT = "Purchase Receipt";
 const SORTABLE = ["name", "postingAt", "totalQty", "totalAmount", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
 // Fraction of the ordered qty a receipt may exceed the open PO qty by. 0 = no
 // over-receipt. Make this a per-item/warehouse policy in a later phase.
@@ -51,6 +53,7 @@ function buildRows(input: PurchaseReceiptFormValues) {
     totalAmount += amount;
     return {
       itemId: it.itemId,
+      uom: it.uom?.trim() || "Nos",
       qty,
       orderedQty: it.orderedQty ?? null,
       rejectedQty: Number(it.rejectedQty) || 0,
@@ -290,6 +293,17 @@ export async function submitPurchaseReceipt(id: string) {
     }
   }
 
+  // UOM conversion: a line entered in a purchase UOM is normalised to stock units
+  // on posting (serial-tracked items are always 1:1). factor = stock units per 1
+  // of the receipt line's UOM.
+  const factorOf = new Map<string, number>();
+  for (const it of pr.items) {
+    factorOf.set(
+      it.id,
+      serialTracked.has(it.itemId) ? 1 : await stockFactor(it.itemId, it.uom),
+    );
+  }
+
   await prisma.$transaction(async (tx) => {
     // Atomically claim the receipt: a concurrent or retried submit finds it is
     // no longer DRAFT and aborts without double-posting.
@@ -317,11 +331,15 @@ export async function submitPurchaseReceipt(id: string) {
           serials: parseSerials(it.serials),
         });
       }
+      const f = factorOf.get(it.id) ?? 1;
+      // qty → stock units; rate (per receipt-UOM) → per stock unit, so the posted
+      // value (stockQty × stockRate) equals the line amount (qty × rate).
+      const stockRate = f !== 1 ? Number(it.rate) / f : Number(it.rate);
       await postStockLedger(tx, {
         itemId: it.itemId,
         warehouseId: pr.warehouseId,
-        actualQty: it.qty,
-        incomingRate: Number(it.rate),
+        actualQty: round6(it.qty * f),
+        incomingRate: stockRate,
         voucherType: VT,
         voucherNo: pr.name,
         voucherDetailId: it.id,
@@ -334,8 +352,8 @@ export async function submitPurchaseReceipt(id: string) {
         await postStockLedger(tx, {
           itemId: it.itemId,
           warehouseId: pr.quarantineWarehouseId,
-          actualQty: it.quarantineQty,
-          incomingRate: Number(it.rate),
+          actualQty: round6(it.quarantineQty * f),
+          incomingRate: stockRate,
           voucherType: VT,
           voucherNo: pr.name,
           voucherDetailId: it.id,

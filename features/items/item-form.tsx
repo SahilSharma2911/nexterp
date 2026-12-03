@@ -145,6 +145,7 @@ export function ItemForm({
     defaultValues: { ...emptyItem, itemGroup: defaultGroup ?? "" },
   });
   const specs = useFieldArray({ control: form.control, name: "specifications" });
+  const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
   const attrs = useFieldArray({
     control: form.control,
     name: "variantAttributes",
@@ -186,6 +187,7 @@ export function ItemForm({
         hasVariants: existing.hasVariants,
         specifications: existing.specifications,
         variantAttributes: existing.variantAttributes,
+        itemUoms: existing.itemUoms,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -570,6 +572,115 @@ export function ItemForm({
                 ))}
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+            <CardTitle className="text-sm">Alternate units</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                uoms.append({
+                  uom: "",
+                  conversionFactor: 1,
+                  isPurchase: true,
+                  isSale: false,
+                })
+              }
+            >
+              Add unit
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {uoms.fields.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Optional. Add a unit (e.g. Box) with how many stock units it
+                equals, so documents in that unit convert to stock automatically.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {uoms.fields.map((row, i) => (
+                  <div key={row.id} className="flex flex-wrap items-end gap-2">
+                    <FormField
+                      control={form.control}
+                      name={`itemUoms.${i}.uom`}
+                      render={({ field }) => (
+                        <FormItem className="w-32">
+                          <FormLabel className="text-xs">Unit</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="e.g. Box" />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`itemUoms.${i}.conversionFactor`}
+                      render={({ field }) => (
+                        <FormItem className="w-36">
+                          <FormLabel className="text-xs">
+                            Stock units per
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step="0.000001"
+                              min="0"
+                              value={field.value}
+                              onChange={(e) =>
+                                field.onChange(Number(e.target.value) || 0)
+                              }
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`itemUoms.${i}.isPurchase`}
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center gap-1.5 space-y-0 pb-2">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormLabel className="font-normal">Purchase</FormLabel>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`itemUoms.${i}.isSale`}
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center gap-1.5 space-y-0 pb-2">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormLabel className="font-normal">Sale</FormLabel>
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-9"
+                      onClick={() => uoms.remove(i)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 

@@ -77,6 +77,7 @@ export function PurchaseReceiptForm({
         remarks: existing.remarks ?? "",
         items: existing.items.map((it) => ({
           itemId: it.itemId,
+          uom: it.uom ?? "",
           qty: it.qty,
           orderedQty: it.orderedQty ?? null,
           rejectedQty: it.rejectedQty || null,
@@ -103,6 +104,7 @@ export function PurchaseReceiptForm({
         remarks: "",
         items: prefill.items.map((it) => ({
           itemId: it.itemId,
+          uom: "",
           qty: it.remaining,
           orderedQty: it.remaining,
           rejectedQty: null,
@@ -304,6 +306,11 @@ export function PurchaseReceiptForm({
                                         opt.valuationRate,
                                       );
                                     }
+                                    if (opt && !form.getValues(`items.${i}.uom`))
+                                      form.setValue(
+                                        `items.${i}.uom`,
+                                        opt.stockUom,
+                                      );
                                   }}
                                 >
                                   <FormControl>
@@ -321,6 +328,20 @@ export function PurchaseReceiptForm({
                                 </Select>
                                 <FormMessage />
                               </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name={`items.${i}.uom`}
+                            render={({ field }) => (
+                              <FormControl>
+                                <Input
+                                  placeholder="UOM"
+                                  className="mt-1.5 h-8 text-xs"
+                                  {...field}
+                                  value={field.value ?? ""}
+                                />
+                              </FormControl>
                             )}
                           />
                           {itemOptions.find((o) => o.id === r?.itemId)

@@ -98,6 +98,7 @@ const SORTABLE = [
 const itemInclude = {
   specifications: { orderBy: { sortOrder: "asc" } },
   variantAttributes: { orderBy: { sortOrder: "asc" } },
+  itemUoms: { orderBy: { uom: "asc" } },
   variantOf: { select: { itemCode: true, itemName: true } },
   variants: {
     orderBy: { itemCode: "asc" },
@@ -185,6 +186,12 @@ function toItem(r: ItemRow): Item {
       attribute: a.attribute,
       values: a.values,
     })),
+    itemUoms: r.itemUoms.map((u) => ({
+      uom: u.uom,
+      conversionFactor: u.conversionFactor,
+      isPurchase: u.isPurchase,
+      isSale: u.isSale,
+    })),
     variants: r.variants.map((v) => ({
       id: v.id,
       itemCode: v.itemCode,
@@ -245,6 +252,17 @@ function variantAttrCreate(v: ItemFormValues) {
       attribute: a.attribute.trim(),
       values: a.values.trim(),
       sortOrder: i,
+    }));
+}
+
+function uomCreate(v: ItemFormValues) {
+  return (v.itemUoms ?? [])
+    .filter((u) => u.uom.trim() && u.uom.trim() !== v.stockUom.trim())
+    .map((u) => ({
+      uom: u.uom.trim(),
+      conversionFactor: u.conversionFactor > 0 ? u.conversionFactor : 1,
+      isPurchase: u.isPurchase,
+      isSale: u.isSale,
     }));
 }
 
@@ -381,6 +399,7 @@ export async function createItem(values: ItemFormValues): Promise<Item> {
       itemCode: code,
       specifications: { create: specCreate(values) },
       variantAttributes: { create: variantAttrCreate(values) },
+      itemUoms: { create: uomCreate(values) },
     },
     include: itemInclude,
   });
@@ -417,6 +436,7 @@ export async function updateItem(
   const r = await prisma.$transaction(async (tx) => {
     await tx.itemSpecification.deleteMany({ where: { itemId: id } });
     await tx.itemVariantAttribute.deleteMany({ where: { itemId: id } });
+    await tx.itemUom.deleteMany({ where: { itemId: id } });
     return tx.item.update({
       where: { id },
       data: {
@@ -424,6 +444,7 @@ export async function updateItem(
         itemCode: code,
         specifications: { create: specCreate(values) },
         variantAttributes: { create: variantAttrCreate(values) },
+        itemUoms: { create: uomCreate(values) },
       },
       include: itemInclude,
     });

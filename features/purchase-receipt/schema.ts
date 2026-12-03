@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const prItemSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
+  uom: z.string().trim().optional(), // receipt UOM; converted to stock on posting
   qty: z.number().positive("Accepted qty must be > 0"),
   orderedQty: z.number().optional().nullable(),
   rejectedQty: z.number().min(0).optional().nullable(),
@@ -37,6 +38,7 @@ export type PurchaseReceiptFormValues = z.infer<
 
 export const emptyPrItem = {
   itemId: "",
+  uom: "",
   qty: 1,
   orderedQty: null,
   rejectedQty: null,

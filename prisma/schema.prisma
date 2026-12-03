@@ -110,6 +110,7 @@ model Item {
 
   specifications    ItemSpecification[]
   variantAttributes ItemVariantAttribute[]
+  itemUoms          ItemUom[]
 
   storageBin       StorageBin? @relation(fields: [storageBinId], references: [id])
   defaultWarehouse Warehouse?  @relation("ItemDefaultWarehouse", fields: [defaultWarehouseId], references: [id])
@@ -243,6 +244,23 @@ model ItemSpecification {
 
   item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
+  @@index([itemId])
+}
+
+// Alternate unit of measure for an item with an explicit factor to the stock
+// UOM (PRD §4.2). e.g. uom "Box", conversionFactor 12 → 1 Box = 12 stock units.
+// Documents entered in this UOM are normalised to stock units on posting.
+model ItemUom {
+  id               String  @id @default(uuid()) @db.Uuid
+  itemId           String  @db.Uuid
+  uom              String
+  conversionFactor Float   @default(1) // stock units per 1 of this uom
+  isPurchase       Boolean @default(false)
+  isSale           Boolean @default(false)
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, uom])
   @@index([itemId])
 }
 
