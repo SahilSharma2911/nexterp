@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CheckCircle2, History, Save } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
@@ -10,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { useBomOptions } from "@/features/bom/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { useBomRequirement } from "./queries";
+import { useBomRequirement, useSaveMaterialPlanRun } from "./queries";
 
 export function MaterialPlanner() {
   const { data: boms = [] } = useBomOptions();
@@ -21,6 +23,7 @@ export function MaterialPlanner() {
   const [onlyShort, setOnlyShort] = useState(false);
 
   const { data, isFetching } = useBomRequirement(bomId, qty, warehouseId);
+  const save = useSaveMaterialPlanRun();
 
   const lines = data
     ? onlyShort
@@ -30,6 +33,26 @@ export function MaterialPlanner() {
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/manufacturing/material-planning/runs">
+            <History className="size-4" /> Saved plans
+          </Link>
+        </Button>
+        <Button
+          size="sm"
+          disabled={!data || save.isPending}
+          onClick={() =>
+            save.mutate({
+              bomId,
+              targetQty: qty,
+              warehouseId: warehouseId || undefined,
+            })
+          }
+        >
+          <Save className="size-4" /> {save.isPending ? "Saving…" : "Save plan"}
+        </Button>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">Plan</CardTitle>

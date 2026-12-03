@@ -1,7 +1,10 @@
 import { api } from "@/lib/axios";
-import type { BomRequirement } from "@/lib/services/material-planning";
+import type {
+  BomRequirement,
+  PlanRunSummary,
+} from "@/lib/services/material-planning";
 
-export type { BomRequirement };
+export type { BomRequirement, PlanRunSummary };
 
 export async function fetchBomRequirement(params: {
   bomId: string;
@@ -12,4 +15,21 @@ export async function fetchBomRequirement(params: {
     params,
   });
   return data;
+}
+
+export async function saveMaterialPlanRun(body: {
+  bomId: string;
+  targetQty: number;
+  warehouseId?: string;
+  note?: string;
+}) {
+  const { data } = await api.post<{ id: string }>("/material-planning", body);
+  return data;
+}
+
+export async function fetchMaterialPlanRuns() {
+  const { data } = await api.get<{ runs: PlanRunSummary[] }>(
+    "/material-planning/runs",
+  );
+  return data.runs;
 }

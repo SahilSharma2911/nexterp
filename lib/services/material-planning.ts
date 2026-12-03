@@ -187,3 +187,151 @@ export async function bomRequirement(
     ),
   };
 }
+
+// ---- persisted plan-run snapshots (PRD §9.3) ----
+
+export type PlanRunSummary = {
+  id: string;
+  bomId: string;
+  bomName: string;
+  finishedItemCode: string;
+  finishedItemName: string;
+  targetQty: number;
+  warehouseName: string | null;
+  buildable: number;
+  anyShortage: boolean;
+  anyNetShortage: boolean;
+  totalNetShortageValue: number;
+  runBy: string | null;
+  note: string | null;
+  createdAt: string;
+};
+
+// Compute the live requirement and freeze it to a MaterialPlanRun + lines.
+export async function saveMaterialPlanRun(input: {
+  bomId: string;
+  targetQty: number;
+  warehouseId?: string | null;
+  requiredBy?: string | null;
+  runBy?: string | null;
+  note?: string | null;
+}): Promise<{ id: string }> {
+  const req = await bomRequirement(
+    input.bomId,
+    input.targetQty,
+    input.warehouseId ?? undefined,
+    input.requiredBy ?? null,
+  );
+  const warehouse = input.warehouseId
+    ? await prisma.warehouse.findUnique({
+        where: { id: input.warehouseId },
+        select: { warehouseName: true },
+      })
+    : null;
+
+  const run = await prisma.materialPlanRun.create({
+    data: {
+      bomId: req.bomId,
+      bomName: req.bomName,
+      finishedItemCode: req.finishedItemCode,
+      finishedItemName: req.finishedItemName,
+      targetQty: req.targetQty,
+      warehouseId: input.warehouseId ?? null,
+      warehouseName: warehouse?.warehouseName ?? null,
+      buildable: req.buildable,
+      anyShortage: req.anyShortage,
+      anyNetShortage: req.anyNetShortage,
+      totalShortageValue: req.totalShortageValue,
+      totalNetShortageValue: req.totalNetShortageValue,
+      requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
+      runBy: input.runBy ?? null,
+      note: input.note?.trim() || null,
+      lines: {
+        create: req.lines.map((l) => ({
+          itemId: l.itemId,
+          itemCode: l.itemCode,
+          itemName: l.itemName,
+          uom: l.uom,
+          perUnit: l.perUnit,
+          required: l.required,
+          available: l.available,
+          expectedReceipts: l.expectedReceipts,
+          shortage: l.shortage,
+          netShortage: l.netShortage,
+          netShortageValue: l.netShortageValue,
+          suggestedAction: l.suggestedAction,
+        })),
+      },
+    },
+  });
+  return { id: run.id };
+}
+
+export async function listMaterialPlanRuns(
+  limit = 100,
+): Promise<PlanRunSummary[]> {
+  const runs = await prisma.materialPlanRun.findMany({
+    orderBy: { createdAt: "desc" },
+    take: Math.min(limit, 300),
+  });
+  return runs.map((r) => ({
+    id: r.id,
+    bomId: r.bomId,
+    bomName: r.bomName,
+    finishedItemCode: r.finishedItemCode,
+    finishedItemName: r.finishedItemName,
+    targetQty: r.targetQty,
+    warehouseName: r.warehouseName,
+    buildable: r.buildable,
+    anyShortage: r.anyShortage,
+    anyNetShortage: r.anyNetShortage,
+    totalNetShortageValue: r.totalNetShortageValue,
+    runBy: r.runBy,
+    note: r.note,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+export async function getMaterialPlanRun(id: string) {
+  const run = await prisma.materialPlanRun.findUnique({
+    where: { id },
+    include: {
+      lines: {
+        orderBy: [{ netShortage: "desc" }, { shortage: "desc" }],
+      },
+    },
+  });
+  if (!run) return null;
+  return {
+    id: run.id,
+    bomId: run.bomId,
+    bomName: run.bomName,
+    finishedItemCode: run.finishedItemCode,
+    finishedItemName: run.finishedItemName,
+    targetQty: run.targetQty,
+    warehouseName: run.warehouseName,
+    buildable: run.buildable,
+    anyShortage: run.anyShortage,
+    anyNetShortage: run.anyNetShortage,
+    totalShortageValue: run.totalShortageValue,
+    totalNetShortageValue: run.totalNetShortageValue,
+    requiredBy: run.requiredBy ? run.requiredBy.toISOString() : null,
+    runBy: run.runBy,
+    note: run.note,
+    createdAt: run.createdAt.toISOString(),
+    lines: run.lines.map((l) => ({
+      itemId: l.itemId,
+      itemCode: l.itemCode,
+      itemName: l.itemName,
+      uom: l.uom,
+      perUnit: l.perUnit,
+      required: l.required,
+      available: l.available,
+      expectedReceipts: l.expectedReceipts,
+      shortage: l.shortage,
+      netShortage: l.netShortage,
+      netShortageValue: l.netShortageValue,
+      suggestedAction: l.suggestedAction,
+    })),
+  };
+}

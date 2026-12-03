@@ -2330,3 +2330,51 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
 }
+
+// A saved snapshot of a material-planning run (PRD §9.3). The planner is
+// read-only and recomputes live; this captures the numbers AS OF a point in
+// time so a plan can be referenced, compared, or handed to procurement even
+// after stock moves. Immutable once written.
+model MaterialPlanRun {
+  id                    String                @id @default(uuid()) @db.Uuid
+  bomId                 String                @db.Uuid
+  bomName               String
+  finishedItemCode      String
+  finishedItemName      String
+  targetQty             Float
+  warehouseId           String?               @db.Uuid
+  warehouseName         String?
+  buildable             Float                 @default(0)
+  anyShortage           Boolean               @default(false)
+  anyNetShortage        Boolean               @default(false)
+  totalShortageValue    Float                 @default(0)
+  totalNetShortageValue Float                 @default(0)
+  requiredBy            DateTime?
+  runBy                 String?
+  note                  String?
+  createdAt             DateTime              @default(now())
+  lines                 MaterialPlanRunLine[]
+
+  @@index([bomId])
+  @@index([createdAt])
+}
+
+model MaterialPlanRunLine {
+  id               String          @id @default(uuid()) @db.Uuid
+  runId            String          @db.Uuid
+  run              MaterialPlanRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  itemId           String          @db.Uuid
+  itemCode         String
+  itemName         String
+  uom              String
+  perUnit          Float
+  required         Float
+  available        Float
+  expectedReceipts Float
+  shortage         Float
+  netShortage      Float
+  netShortageValue Float
+  suggestedAction  String
+
+  @@index([runId])
+}
