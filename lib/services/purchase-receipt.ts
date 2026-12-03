@@ -14,6 +14,7 @@ import {
   assertSupplierActive,
 } from "@/lib/services/party-guards";
 import { stockFactor } from "@/lib/services/uom";
+import { emitEvent } from "@/lib/services/outbox";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseReceiptDetail,
@@ -393,6 +394,13 @@ export async function submitPurchaseReceipt(id: string) {
         });
       }
     }
+    await emitEvent(tx, "PurchaseReceiptPosted", {
+      receiptId: pr.id,
+      name: pr.name,
+      supplierId: pr.supplierId,
+      warehouseId: pr.warehouseId,
+      purchaseOrderId: pr.purchaseOrderId,
+    });
     // status already claimed atomically at the top of this transaction
   });
 }

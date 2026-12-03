@@ -34,6 +34,7 @@ export async function resetDb() {
   await prisma.supplier.deleteMany(); // cascades supplier documents
   await prisma.customer.deleteMany();
   await prisma.stockLedgerEntry.deleteMany(); // FK to batch
+  await prisma.outbox.deleteMany();
   await prisma.stockHold.deleteMany();
   await prisma.stockHoldEvent.deleteMany();
   await prisma.serialGenealogy.deleteMany();

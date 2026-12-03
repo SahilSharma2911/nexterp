@@ -6,6 +6,7 @@ import {
   assertItemsPurchasable,
   assertSupplierActive,
 } from "@/lib/services/party-guards";
+import { emitEvent } from "@/lib/services/outbox";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseOrderDetail,
@@ -324,6 +325,12 @@ export async function approvePurchaseOrder(id: string, approver?: string) {
         submittedAt: new Date(),
       },
     });
+    await emitEvent(
+      tx,
+      "PurchaseOrderApproved",
+      { purchaseOrderId: po.id, name: po.name, supplierId: po.supplierId },
+      approver,
+    );
   });
 }
 

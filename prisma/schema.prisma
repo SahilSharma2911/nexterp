@@ -2278,3 +2278,29 @@ enum SubsidyClaimStatus {
   REJECTED
   CANCELLED
 }
+
+// Transactional outbox (PRD §16.4/§16.5). Integration events are written in the
+// SAME database transaction as the business change that produced them, so a
+// committed change always has its event and a rolled-back one never does. A
+// dispatcher drains PENDING rows to downstream consumers.
+model Outbox {
+  id          String       @id @default(uuid()) @db.Uuid
+  eventType   String // e.g. PurchaseReceiptPosted, DeliveryNotePosted
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  error       String?
+  byUser      String?
+  createdAt   DateTime     @default(now())
+  processedAt DateTime?
+
+  @@index([status])
+  @@index([eventType])
+  @@index([createdAt])
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}

@@ -13,6 +13,7 @@ import {
   assertCustomerActive,
   assertItemsSellable,
 } from "@/lib/services/party-guards";
+import { emitEvent } from "@/lib/services/outbox";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   DeliveryNoteDetail,
@@ -356,6 +357,13 @@ export async function submitDeliveryNote(id: string) {
     await tx.deliveryNote.update({
       where: { id: dn.id },
       data: { totalCogs: round2(cogs) }, // status already claimed at the top
+    });
+    await emitEvent(tx, "DeliveryNotePosted", {
+      deliveryNoteId: dn.id,
+      name: dn.name,
+      customerId: dn.customerId,
+      warehouseId: dn.warehouseId,
+      salesOrderId: dn.salesOrderId,
     });
   });
 }

@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { createReservation, assertAvailable, availableQty } from "@/lib/services/reservations";
+import { emitEvent } from "@/lib/services/outbox";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   WorkOrderDetail,
@@ -490,6 +491,14 @@ export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
         status: isFinal ? "COMPLETED" : "IN_PROCESS",
         ...(isFinal ? { materialsReserved: false } : {}),
       },
+    });
+    await emitEvent(tx, "FinishedGoodsReceived", {
+      workOrderId: wo.id,
+      name: wo.name,
+      itemId: wo.productionItemId,
+      qty,
+      warehouseId: wo.fgWarehouseId,
+      completed: isFinal,
     });
 
     // Final receipt → confirm consumption of all issued-but-unconsumed material
