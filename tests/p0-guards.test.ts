@@ -80,7 +80,7 @@ describe("P0 integrity guards", () => {
         warehouseId: wh.id,
         items: [{ itemId: item.id, qty: 1, rate: 10 }],
       }),
-    ).rejects.toThrow(/disabled/i);
+    ).rejects.toThrow(/draft|inactive|disabled/i);
   });
 
   // ---- P0-6: maker-checker ----

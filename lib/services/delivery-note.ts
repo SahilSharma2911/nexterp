@@ -11,7 +11,7 @@ import {
 import { adjustBinReservation } from "@/lib/bin";
 import {
   assertCustomerActive,
-  assertItemsActive,
+  assertItemsSellable,
 } from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
@@ -173,7 +173,7 @@ export async function getDeliveryNote(
 export async function createDeliveryNote(input: DeliveryNoteFormValues) {
   validate(input);
   await assertCustomerActive(input.customerId);
-  await assertItemsActive(input.items.map((i) => i.itemId));
+  await assertItemsSellable(input.items.map((i) => i.itemId));
   const year = new Date().getFullYear();
   const count = await prisma.deliveryNote.count();
   const name = `DN-${year}-${String(count + 1).padStart(5, "0")}`;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ITEM_LIFECYCLES, OPERATIONAL_TYPES } from "./governance";
 
 export const itemSpecSchema = z.object({
   label: z.string().trim(),
@@ -17,6 +18,15 @@ export const itemFormSchema = z.object({
   itemName: z.string().trim().min(1, "Item Name is required"),
   description: z.string().trim().optional(),
   itemGroup: z.string().trim().optional(),
+  operationalType: z.enum(OPERATIONAL_TYPES).optional().nullable(),
+  manufacturer: z.string().trim().optional(),
+  lifecycleStatus: z.enum(ITEM_LIFECYCLES),
+  canPurchase: z.boolean(),
+  canManufacture: z.boolean(),
+  canSell: z.boolean(),
+  canConsume: z.boolean(),
+  canBeBomComponent: z.boolean(),
+  canBeBomOutput: z.boolean(),
   brand: z.string().trim().optional(),
   barcode: z.string().trim().optional(),
   taxCode: z.string().trim().optional(),
@@ -53,6 +63,15 @@ export const emptyItem: ItemFormValues = {
   itemName: "",
   description: "",
   itemGroup: "",
+  operationalType: null,
+  manufacturer: "",
+  lifecycleStatus: "ACTIVE",
+  canPurchase: true,
+  canManufacture: true,
+  canSell: true,
+  canConsume: true,
+  canBeBomComponent: true,
+  canBeBomOutput: true,
   brand: "",
   barcode: "",
   taxCode: "",
@@ -82,6 +101,15 @@ export type Item = {
   itemName: string;
   description: string | null;
   itemGroup: string | null;
+  operationalType: string | null;
+  manufacturer: string | null;
+  lifecycleStatus: string;
+  canPurchase: boolean;
+  canManufacture: boolean;
+  canSell: boolean;
+  canConsume: boolean;
+  canBeBomComponent: boolean;
+  canBeBomOutput: boolean;
   brand: string | null;
   barcode: string | null;
   taxCode: string | null;

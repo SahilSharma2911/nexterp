@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { adjustBinReservation } from "@/lib/bin";
 import {
   assertDifferentApprover,
-  assertItemsActive,
+  assertItemsPurchasable,
   assertSupplierActive,
 } from "@/lib/services/party-guards";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
@@ -212,7 +212,7 @@ export async function createPurchaseOrder(
 ) {
   validate(input);
   await assertSupplierActive(input.supplierId);
-  await assertItemsActive(input.items.map((i) => i.itemId));
+  await assertItemsPurchasable(input.items.map((i) => i.itemId));
   const year = new Date().getFullYear();
   const count = await prisma.purchaseOrder.count();
   const name = `PO-${year}-${String(count + 1).padStart(5, "0")}`;

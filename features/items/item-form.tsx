@@ -22,10 +22,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { emptyItem, itemFormSchema, type ItemFormValues } from "./schema";
 import { cn } from "@/lib/utils";
 import { COMMON_UOMS } from "./uom";
 import { ITEM_CLASSIFICATIONS, COMMON_ITEM_GROUPS } from "./item-groups";
+import {
+  ALLOWED_USE_FLAGS,
+  ITEM_LIFECYCLES,
+  ITEM_LIFECYCLE_LABELS,
+  OPERATIONAL_TYPES,
+  OPERATIONAL_TYPE_LABELS,
+} from "./governance";
 import { HSN_CODES } from "./hsn-codes";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
@@ -143,6 +157,18 @@ export function ItemForm({
         itemName: existing.itemName,
         description: existing.description ?? "",
         itemGroup: existing.itemGroup ?? "",
+        operationalType:
+          (existing.operationalType as ItemFormValues["operationalType"]) ??
+          null,
+        manufacturer: existing.manufacturer ?? "",
+        lifecycleStatus:
+          existing.lifecycleStatus as ItemFormValues["lifecycleStatus"],
+        canPurchase: existing.canPurchase,
+        canManufacture: existing.canManufacture,
+        canSell: existing.canSell,
+        canConsume: existing.canConsume,
+        canBeBomComponent: existing.canBeBomComponent,
+        canBeBomOutput: existing.canBeBomOutput,
         brand: existing.brand ?? "",
         barcode: existing.barcode ?? "",
         taxCode: existing.taxCode ?? "",
@@ -442,6 +468,108 @@ export function ItemForm({
                 </FormItem>
               )}
             />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Classification &amp; governance</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <FormField
+                control={form.control}
+                name="operationalType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Operational type</FormLabel>
+                    <Select
+                      value={field.value ?? "none"}
+                      onValueChange={(v) =>
+                        field.onChange(v === "none" ? null : v)
+                      }
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Unset" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Unset</SelectItem>
+                        {OPERATIONAL_TYPES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {OPERATIONAL_TYPE_LABELS[t]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="manufacturer"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Manufacturer</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="lifecycleStatus"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Lifecycle</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {ITEM_LIFECYCLES.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {ITEM_LIFECYCLE_LABELS[s]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div>
+              <FormLabel className="text-xs text-muted-foreground">
+                Allowed use
+              </FormLabel>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {ALLOWED_USE_FLAGS.map((f) => (
+                  <FormField
+                    key={f.key}
+                    control={form.control}
+                    name={f.key}
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center gap-2 space-y-0">
+                        <FormControl>
+                          <Checkbox
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <FormLabel className="font-normal">{f.label}</FormLabel>
+                      </FormItem>
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
           </CardContent>
         </Card>
 

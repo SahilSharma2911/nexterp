@@ -140,6 +140,15 @@ function toItem(r: ItemRow): Item {
     itemName: r.itemName,
     description: r.description,
     itemGroup: r.itemGroup,
+    operationalType: r.operationalType,
+    manufacturer: r.manufacturer,
+    lifecycleStatus: r.lifecycleStatus,
+    canPurchase: r.canPurchase,
+    canManufacture: r.canManufacture,
+    canSell: r.canSell,
+    canConsume: r.canConsume,
+    canBeBomComponent: r.canBeBomComponent,
+    canBeBomOutput: r.canBeBomOutput,
     brand: r.brand,
     barcode: r.barcode,
     taxCode: r.taxCode,
@@ -191,6 +200,15 @@ function toScalarData(v: ItemFormValues) {
     itemName: v.itemName.trim(),
     description: v.description?.trim() || null,
     itemGroup: v.itemGroup?.trim() || null,
+    operationalType: v.operationalType ?? null,
+    manufacturer: v.manufacturer?.trim() || null,
+    lifecycleStatus: v.lifecycleStatus,
+    canPurchase: v.canPurchase,
+    canManufacture: v.canManufacture,
+    canSell: v.canSell,
+    canConsume: v.canConsume,
+    canBeBomComponent: v.canBeBomComponent,
+    canBeBomOutput: v.canBeBomOutput,
     brand: v.brand?.trim() || null,
     barcode: v.barcode?.trim() || null,
     taxCode: v.taxCode?.trim() || null,
@@ -380,6 +398,21 @@ export async function updateItem(
   if (code !== existing.itemCode) {
     const dupe = await prisma.item.findUnique({ where: { itemCode: code } });
     if (dupe) throw new Error(`Item Code "${code}" already exists`);
+  }
+
+  // Governance (PRD §4.3): once an item has posted stock movements, its code,
+  // stock UOM and batch/serial policy are frozen — changing them would corrupt
+  // historical transactions.
+  const codeChanged = code !== existing.itemCode;
+  const uomChanged = values.stockUom.trim() !== existing.stockUom;
+  const batchChanged = values.hasBatchNo !== existing.hasBatchNo;
+  const serialChanged = values.hasSerialNo !== existing.hasSerialNo;
+  if (codeChanged || uomChanged || batchChanged || serialChanged) {
+    const posted = await prisma.stockLedgerEntry.count({ where: { itemId: id } });
+    if (posted > 0)
+      throw new Error(
+        "This item has posted stock transactions — its code, stock UOM and batch/serial tracking can't be changed.",
+      );
   }
   const r = await prisma.$transaction(async (tx) => {
     await tx.itemSpecification.deleteMany({ where: { itemId: id } });

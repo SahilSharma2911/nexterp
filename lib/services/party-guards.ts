@@ -7,17 +7,46 @@ import { prisma } from "@/lib/prisma";
 export async function assertItemsActive(itemIds: string[]) {
   const ids = Array.from(new Set(itemIds.filter(Boolean)));
   if (!ids.length) return;
-  const disabled = await prisma.item.findMany({
-    where: { id: { in: ids }, disabled: true },
+  const blocked = await prisma.item.findMany({
+    where: {
+      id: { in: ids },
+      OR: [{ disabled: true }, { lifecycleStatus: { not: "ACTIVE" } }],
+    },
     select: { itemCode: true },
   });
-  if (disabled.length)
+  if (blocked.length)
     throw new Error(
-      `Disabled item(s) can't be used on a document: ${disabled
+      `Draft/inactive item(s) can't be used on a document: ${blocked
         .map((d) => d.itemCode)
         .join(", ")}`,
     );
 }
+
+// Active + allowed for a specific use (canPurchase / canSell / …).
+async function assertItemsAllowed(
+  itemIds: string[],
+  flag: "canPurchase" | "canSell",
+  verb: string,
+) {
+  await assertItemsActive(itemIds);
+  const ids = Array.from(new Set(itemIds.filter(Boolean)));
+  if (!ids.length) return;
+  const notAllowed = await prisma.item.findMany({
+    where: { id: { in: ids }, [flag]: false },
+    select: { itemCode: true },
+  });
+  if (notAllowed.length)
+    throw new Error(
+      `These item(s) aren't flagged to ${verb}: ${notAllowed
+        .map((d) => d.itemCode)
+        .join(", ")}`,
+    );
+}
+
+export const assertItemsPurchasable = (ids: string[]) =>
+  assertItemsAllowed(ids, "canPurchase", "purchase");
+export const assertItemsSellable = (ids: string[]) =>
+  assertItemsAllowed(ids, "canSell", "sell");
 
 export async function assertSupplierActive(supplierId: string) {
   const s = await prisma.supplier.findUnique({

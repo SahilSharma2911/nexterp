@@ -39,6 +39,27 @@ enum Role {
  * ============================== Masters ==============================
  */
 
+// Physical/production role of an item (PRD §4.2) — distinct from the commercial
+// category stored in Item.itemGroup.
+enum ItemOperationalType {
+  RAW_MATERIAL
+  COMPONENT
+  SUBASSEMBLY
+  FINISHED_GOOD
+  SPARE_PART
+  ACCESSORY
+  PACKAGING
+  CONSUMABLE
+  NON_STOCK
+}
+
+// Item lifecycle (PRD §4.3). Only ACTIVE items may be used in posted documents.
+enum ItemLifecycle {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
 // ERPNext: Item
 model Item {
   id                 String  @id @default(uuid()) @db.Uuid
@@ -66,6 +87,19 @@ model Item {
   reorderLevel       Float   @default(0)
   imageUrl           String? // product image
   disabled           Boolean @default(false)
+
+  // Governance (PRD §4.2/§4.3). operationalType is the physical/production role,
+  // kept SEPARATE from itemGroup (the commercial category). Allowed-use flags
+  // control which modules may select the item; lifecycleStatus gates usability.
+  operationalType   ItemOperationalType?
+  manufacturer      String?
+  lifecycleStatus   ItemLifecycle        @default(ACTIVE)
+  canPurchase       Boolean              @default(true)
+  canManufacture    Boolean              @default(true)
+  canSell           Boolean              @default(true)
+  canConsume        Boolean              @default(true)
+  canBeBomComponent Boolean              @default(true)
+  canBeBomOutput    Boolean              @default(true)
 
   // Variants (ERPNext: Item Variants). A template item defines variant
   // attributes; concrete variants point back via variantOfId.

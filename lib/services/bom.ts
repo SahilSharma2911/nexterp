@@ -26,6 +26,35 @@ function validate(input: BomFormValues) {
   }
 }
 
+// Governance (PRD §8.5): the finished item must be a permitted BOM output and
+// every component a permitted, active BOM component.
+async function assertBomItemsAllowed(input: BomFormValues) {
+  const fg = await prisma.item.findUnique({
+    where: { id: input.itemId },
+    select: { itemCode: true, disabled: true, lifecycleStatus: true, canBeBomOutput: true },
+  });
+  if (!fg) throw new Error("Finished item not found");
+  if (fg.disabled || fg.lifecycleStatus !== "ACTIVE")
+    throw new Error("The finished item is draft/inactive");
+  if (!fg.canBeBomOutput)
+    throw new Error(`${fg.itemCode} isn't flagged as a BOM output`);
+
+  const compIds = Array.from(new Set(input.items.map((i) => i.itemId)));
+  const comps = await prisma.item.findMany({
+    where: { id: { in: compIds } },
+    select: { itemCode: true, disabled: true, lifecycleStatus: true, canBeBomComponent: true },
+  });
+  const bad = comps.filter(
+    (c) => c.disabled || c.lifecycleStatus !== "ACTIVE" || !c.canBeBomComponent,
+  );
+  if (bad.length)
+    throw new Error(
+      `These can't be used as BOM components (inactive or not flagged): ${bad
+        .map((c) => c.itemCode)
+        .join(", ")}`,
+    );
+}
+
 async function buildRows(items: BomFormValues["items"]) {
   const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const comps = await prisma.item.findMany({
@@ -252,6 +281,7 @@ export async function bomOptions(): Promise<BomOption[]> {
 
 export async function createBom(input: BomFormValues) {
   validate(input);
+  await assertBomItemsAllowed(input);
   const item = await prisma.item.findUnique({ where: { id: input.itemId } });
   if (!item) throw new Error("Finished item not found");
   const count = await prisma.bom.count({ where: { itemId: input.itemId } });
