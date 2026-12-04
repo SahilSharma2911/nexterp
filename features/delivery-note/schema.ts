@@ -21,6 +21,7 @@ export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
 export const dnItemSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   qty: z.number().positive("Qty must be > 0"),
+  uom: z.string().trim().optional().nullable(),
   rate: z.number().min(0, "Rate must be ≥ 0"),
   vin: z.string().trim().optional().nullable(),
   motorSerial: z.string().trim().optional().nullable(),
@@ -44,6 +45,7 @@ export type DeliveryNoteFormValues = z.infer<typeof deliveryNoteFormSchema>;
 export const emptyDnItem = {
   itemId: "",
   qty: 1,
+  uom: null,
   rate: 0,
   vin: null,
   motorSerial: null,

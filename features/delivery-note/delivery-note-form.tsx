@@ -80,6 +80,7 @@ export function DeliveryNoteForm({
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
+          uom: it.uom ?? null,
           rate: it.rate,
           vin: it.vin ?? null,
           motorSerial: it.motorSerial ?? null,
@@ -296,6 +297,12 @@ export function DeliveryNoteForm({
                                         opt.valuationRate,
                                       );
                                     }
+                                    if (opt && !form.getValues(`items.${i}.uom`)) {
+                                      form.setValue(
+                                        `items.${i}.uom`,
+                                        opt.stockUom,
+                                      );
+                                    }
                                   }}
                                 >
                                   <FormControl>
@@ -364,6 +371,20 @@ export function DeliveryNoteForm({
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name={`items.${i}.uom`}
+                            render={({ field }) => (
+                              <FormControl>
+                                <Input
+                                  className="mt-1.5 text-xs"
+                                  placeholder="UOM"
+                                  {...field}
+                                  value={field.value ?? ""}
+                                />
+                              </FormControl>
                             )}
                           />
                         </td>

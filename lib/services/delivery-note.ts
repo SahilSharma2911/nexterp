@@ -14,6 +14,7 @@ import {
   assertItemsSellable,
 } from "@/lib/services/party-guards";
 import { emitEvent } from "@/lib/services/outbox";
+import { stockFactor } from "@/lib/services/uom";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   DeliveryNoteDetail,
@@ -24,8 +25,35 @@ import type {
 const VT = "Delivery Note";
 const SORTABLE = ["name", "postingAt", "totalQty", "totalAmount", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
 type Filters = { status?: string; deliveryStatus?: string };
+
+// Stock-unit quantity per delivery line (PRD §4.2/§7.9). A line is entered in a
+// sale UOM (e.g. "2 Box"); stock, the sales order and serials all move in stock
+// units, so the quantity is converted at posting. Serial-tracked items (each a
+// unique unit, e.g. a vehicle) are always 1:1 and never converted.
+async function lineStockQty(
+  items: { id: string; itemId: string; qty: number; uom?: string | null }[],
+  serialTracked: Set<string>,
+): Promise<Map<string, number>> {
+  const cache = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const it of items) {
+    if (serialTracked.has(it.itemId)) {
+      out.set(it.id, it.qty);
+      continue;
+    }
+    const key = `${it.itemId}|${it.uom ?? ""}`;
+    let f = cache.get(key);
+    if (f === undefined) {
+      f = await stockFactor(it.itemId, it.uom);
+      cache.set(key, f);
+    }
+    out.set(it.id, round6(it.qty * f));
+  }
+  return out;
+}
 
 function validate(input: DeliveryNoteFormValues) {
   if (!input.customerId) throw new Error("Select a customer");
@@ -49,6 +77,7 @@ function buildRows(input: DeliveryNoteFormValues) {
     return {
       itemId: it.itemId,
       qty,
+      uom: it.uom?.trim() || "Nos",
       rate,
       amount,
       vin: it.vin?.trim() || null,
@@ -248,6 +277,10 @@ export async function submitDeliveryNote(id: string) {
     itemFlags.filter((i) => i.hasSerialNo).map((i) => i.id),
   );
 
+  // Quantities move through stock / the sales order in stock units.
+  const stockQty = await lineStockQty(dn.items, serialTracked);
+  const qOf = (it: { id: string; qty: number }) => stockQty.get(it.id) ?? it.qty;
+
   // Guard: never dispatch more than the sales order's remaining quantity.
   if (dn.salesOrderId) {
     const so = await prisma.salesOrder.findUnique({
@@ -257,7 +290,7 @@ export async function submitDeliveryNote(id: string) {
     if (so) {
       const del = new Map<string, number>();
       for (const it of dn.items)
-        del.set(it.itemId, (del.get(it.itemId) ?? 0) + it.qty);
+        del.set(it.itemId, (del.get(it.itemId) ?? 0) + qOf(it));
       for (const [itemId, q] of Array.from(del.entries())) {
         const soItem = so.items.find((p) => p.itemId === itemId);
         if (!soItem) continue;
@@ -285,7 +318,7 @@ export async function submitDeliveryNote(id: string) {
         {
           itemId: it.itemId,
           warehouseId: dn.warehouseId,
-          qty: it.qty,
+          qty: qOf(it),
           voucherType: VT,
           voucherNo: dn.name,
           voucherDetailId: it.id,
@@ -296,14 +329,15 @@ export async function submitDeliveryNote(id: string) {
       cogs += Math.abs(res.valueDiff);
       if (serialTracked.has(it.itemId)) {
         // Dispatch the exact VIN/serial named on the line; fall back to FIFO
-        // only when no specific unit was entered.
+        // only when no specific unit was entered. (Serial lines are never UOM-
+        // converted, so qOf == it.qty here.)
         const named = parseSerials(it.vin);
         if (named.length > 0) {
           await consumeSpecificSerials(tx, {
             itemId: it.itemId,
             warehouseId: dn.warehouseId,
             serials: named,
-            qty: it.qty,
+            qty: qOf(it),
             voucherType: VT,
             voucherNo: dn.name,
           });
@@ -311,7 +345,7 @@ export async function submitDeliveryNote(id: string) {
           await consumeSerials(tx, {
             itemId: it.itemId,
             warehouseId: dn.warehouseId,
-            qty: it.qty,
+            qty: qOf(it),
             voucherType: VT,
             voucherNo: dn.name,
           });
@@ -330,7 +364,7 @@ export async function submitDeliveryNote(id: string) {
       if (so) {
         const del = new Map<string, number>();
         for (const it of dn.items)
-          del.set(it.itemId, (del.get(it.itemId) ?? 0) + it.qty);
+          del.set(it.itemId, (del.get(it.itemId) ?? 0) + qOf(it));
         for (const [itemId, q] of Array.from(del.entries())) {
           const soItem = so.items.find((p) => p.itemId === itemId);
           if (!soItem) continue;
@@ -376,6 +410,16 @@ export async function cancelDeliveryNote(id: string) {
   if (!dn) throw new Error("Delivery Note not found");
   if (dn.status !== "SUBMITTED")
     throw new Error("Only submitted notes can be cancelled");
+  const serialTracked = new Set(
+    (
+      await prisma.item.findMany({
+        where: { id: { in: dn.items.map((i) => i.itemId) }, hasSerialNo: true },
+        select: { id: true },
+      })
+    ).map((i) => i.id),
+  );
+  const stockQty = await lineStockQty(dn.items, serialTracked);
+  const qOf = (it: { id: string; qty: number }) => stockQty.get(it.id) ?? it.qty;
   await prisma.$transaction(async (tx) => {
     const sles = await tx.stockLedgerEntry.findMany({
       where: { voucherType: VT, voucherNo: dn.name, isCancelled: false },
@@ -407,7 +451,7 @@ export async function cancelDeliveryNote(id: string) {
       if (so && so.status !== "CANCELLED") {
         const del = new Map<string, number>();
         for (const it of dn.items)
-          del.set(it.itemId, (del.get(it.itemId) ?? 0) + it.qty);
+          del.set(it.itemId, (del.get(it.itemId) ?? 0) + qOf(it));
         for (const [itemId, q] of Array.from(del.entries())) {
           const soItem = so.items.find((p) => p.itemId === itemId);
           if (!soItem) continue;
