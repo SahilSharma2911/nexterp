@@ -55,7 +55,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { canSeeNav, isAdmin, type Area, type Role } from "@/lib/permissions";
+import { sessionCanNav, isAdmin, type Area, type Role } from "@/lib/permissions";
 import { isModuleEnabled, type ModuleId } from "@/lib/modules";
 import {
   Tooltip,
@@ -191,7 +191,10 @@ const NAV: NavGroup[] = [
   },
   {
     heading: "Settings",
-    items: [{ href: "/settings/users", label: "Users", icon: UserCog }],
+    items: [
+      { href: "/settings/users", label: "Users", icon: UserCog },
+      { href: "/settings/roles", label: "Role Access", icon: ShieldCheck },
+    ],
   },
 ];
 
@@ -213,37 +216,42 @@ function isActive(pathname: string, href: string) {
 }
 
 // Nav groups this role is allowed to see (also feeds the header quick search).
-export function visibleNavGroups(role: Role): NavGroup[] {
+// `nav` is the user's effective navigable areas from the editable role matrix;
+// omit it to fall back to role defaults.
+export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
+  const s = { role, n: nav };
   return NAV.filter((g) => {
     if (HIDDEN_HEADINGS.has(g.heading)) return false;
     const mod = HEADING_MODULE[g.heading];
     if (mod && !isModuleEnabled(mod)) return false;
     if (g.heading === "Settings") return isAdmin(role);
     const area = HEADING_AREA[g.heading];
-    return area === null || canSeeNav(role, area);
+    return area === null || sessionCanNav(s, area);
   })
     // Drop items the role can't access (for area-spanning groups like Trade),
     // then drop any group left with nothing visible.
     .map((g) => ({
       ...g,
-      items: g.items.filter((it) => !it.area || canSeeNav(role, it.area)),
+      items: g.items.filter((it) => !it.area || sessionCanNav(s, it.area)),
     }))
     .filter((g) => g.items.length > 0);
 }
 
 export function SidebarNav({
   role,
+  nav,
   collapsed = false,
   onToggleCollapse,
   onNavigate,
 }: {
   role: Role;
+  nav?: Area[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const groups = visibleNavGroups(role);
+  const groups = visibleNavGroups(role, nav);
 
   // Explicit open/closed overrides per section (expanded mode). A section with
   // no override defaults to open when it contains the active route.

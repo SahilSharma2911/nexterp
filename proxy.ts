@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
-import { areaForPath, canWrite, isAdminOnlyPath } from "@/lib/permissions";
+import { areaForPath, sessionCanWrite, isAdminOnlyPath } from "@/lib/permissions";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -53,7 +53,7 @@ export async function proxy(req: NextRequest) {
   // Write-gate: block mutations the role isn't allowed to make.
   if (MUTATING.has(req.method) && !isAuthApi) {
     const area = areaForPath(pathname);
-    if (area && !canWrite(session.role, area)) {
+    if (area && !sessionCanWrite(session, area)) {
       return NextResponse.json(
         { message: "You don't have permission to change this." },
         { status: 403 },

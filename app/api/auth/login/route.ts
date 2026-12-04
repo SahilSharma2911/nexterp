@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/auth";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
+import { effectivePerms } from "@/lib/services/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,14 @@ export async function POST(req: NextRequest) {
   if (!user || user.disabled) return invalid();
   if (!(await verifyPassword(String(password), user.passwordHash))) return invalid();
 
+  const perms = await effectivePerms(user.role);
   const token = await signSession({
     id: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
+    w: perms.w,
+    n: perms.n,
   });
 
   const res = NextResponse.json({

@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
-import type { Role } from "@/lib/permissions";
+import type { Role, Area } from "@/lib/permissions";
 
 // Edge- and node-safe JWT session (no DB, no bcrypt). Used by middleware and
 // server code alike.
@@ -11,6 +11,11 @@ export type SessionUser = {
   email: string;
   name: string;
   role: Role;
+  // Effective per-module permissions, baked in at login from the editable role
+  // matrix. Optional for backward-compat with tokens issued before RBAC; the
+  // permission checks fall back to role defaults when these are absent.
+  w?: Area[]; // writable areas
+  n?: Area[]; // navigable areas
 };
 
 function secret() {
@@ -20,7 +25,13 @@ function secret() {
 }
 
 export async function signSession(user: SessionUser): Promise<string> {
-  return new SignJWT({ email: user.email, name: user.name, role: user.role })
+  return new SignJWT({
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    w: user.w,
+    n: user.n,
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setIssuedAt()
@@ -36,6 +47,8 @@ export async function verifySession(token: string): Promise<SessionUser | null> 
       email: String(payload.email),
       name: String(payload.name),
       role: payload.role as Role,
+      w: Array.isArray(payload.w) ? (payload.w as Area[]) : undefined,
+      n: Array.isArray(payload.n) ? (payload.n as Area[]) : undefined,
     };
   } catch {
     return null;

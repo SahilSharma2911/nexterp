@@ -20,7 +20,11 @@ const base = {
 
 export const userCreateSchema = z.object({
   ...base,
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  // Blank = auto-generate a strong temporary password (shown once on create).
+  password: z
+    .string()
+    .refine((v) => v === "" || v.length >= 6, "Password must be at least 6 characters")
+    .optional(),
 });
 
 export const userUpdateSchema = z.object({
@@ -55,6 +59,10 @@ export type UserRow = {
   disabled: boolean;
   createdAt: string;
 };
+
+// Returned on create — carries the generated temp password once (when the admin
+// left the password blank) so the UI can show it a single time.
+export type UserCreated = UserRow & { tempPassword?: string };
 
 export type UsersTableMeta = {
   sort: string;

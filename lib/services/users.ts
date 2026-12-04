@@ -1,9 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth";
+import { hashPassword, generateTempPassword } from "@/lib/auth";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   UserCreateValues,
+  UserCreated,
   UserRow,
   UserUpdateValues,
 } from "@/features/users/schema";
@@ -54,20 +55,23 @@ export async function getUserById(id: string): Promise<UserRow | null> {
   return r ? toRow(r) : null;
 }
 
-export async function createUser(v: UserCreateValues): Promise<UserRow> {
+export async function createUser(v: UserCreateValues): Promise<UserCreated> {
   const email = v.email.trim().toLowerCase();
   const dupe = await prisma.user.findUnique({ where: { email } });
   if (dupe) throw new Error(`A user with email ${email} already exists`);
+  // Blank password → generate a temporary one and hand it back once.
+  const generated = v.password ? null : generateTempPassword();
+  const password = v.password || generated!;
   const r = await prisma.user.create({
     data: {
       name: v.name.trim(),
       email,
       role: v.role,
       disabled: v.disabled,
-      passwordHash: await hashPassword(v.password),
+      passwordHash: await hashPassword(password),
     },
   });
-  return toRow(r);
+  return { ...toRow(r), tempPassword: generated ?? undefined };
 }
 
 export async function updateUser(

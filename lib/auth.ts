@@ -5,12 +5,21 @@ import {
   verifySession,
   type SessionUser,
 } from "@/lib/session";
-import { canWrite, type Area } from "@/lib/permissions";
+import { sessionCanWrite, type Area } from "@/lib/permissions";
 
 // Server-only auth helpers (bcrypt + reading the session cookie).
 
 export function hashPassword(pw: string): Promise<string> {
   return bcrypt.hash(pw, 10);
+}
+
+// A readable but strong temporary password for user onboarding, e.g. "Seeka-7F3KQ9".
+export function generateTempPassword(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  let s = "";
+  for (const b of bytes) s += alphabet[b % alphabet.length];
+  return `Seeka-${s}`;
 }
 
 export function verifyPassword(pw: string, hash: string): Promise<boolean> {
@@ -25,5 +34,5 @@ export async function getSession(): Promise<SessionUser | null> {
 // Server-side write check for gating controls in server components.
 export async function canWriteServer(area: Area): Promise<boolean> {
   const s = await getSession();
-  return s ? canWrite(s.role, area) : false;
+  return s ? sessionCanWrite(s, area) : false;
 }

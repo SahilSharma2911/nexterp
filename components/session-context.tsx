@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { SessionUser } from "@/lib/session";
-import { canWrite, isAdmin, type Area } from "@/lib/permissions";
+import { sessionCanWrite, isAdmin, type Area } from "@/lib/permissions";
 
 // Makes the logged-in user available to client components so the UI can hide
 // controls the user isn't allowed to use. The server (proxy + route handlers)
@@ -29,7 +29,7 @@ export function useSession(): SessionUser {
 }
 
 export function useCanWrite(area: Area): boolean {
-  return canWrite(useSession().role, area);
+  return sessionCanWrite(useSession(), area);
 }
 
 export function useIsAdmin(): boolean {

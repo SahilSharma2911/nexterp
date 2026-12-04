@@ -55,6 +55,7 @@ export function AppShell({
       >
         <SidebarNav
           role={user.role}
+          nav={user.n}
           collapsed={collapsed}
           onToggleCollapse={toggleCollapsed}
         />
@@ -77,7 +78,7 @@ export function AppShell({
             >
               <X className="size-4" />
             </Button>
-            <SidebarNav role={user.role} onNavigate={() => setMobileOpen(false)} />
+            <SidebarNav role={user.role} nav={user.n} onNavigate={() => setMobileOpen(false)} />
           </div>
         </div>
       )}
@@ -119,7 +120,7 @@ export function AppShell({
             priority
           />
 
-          <QuickSearch role={user.role} className="hidden md:block" />
+          <QuickSearch role={user.role} nav={user.n} className="hidden md:block" />
 
           <div className="ml-auto flex items-center gap-1">
             <Button asChild variant="ghost" size="sm" className="hidden gap-1.5 sm:flex">

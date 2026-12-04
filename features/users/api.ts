@@ -2,6 +2,7 @@ import { api } from "@/lib/axios";
 import type { ListQuery, ListResponse } from "@/lib/api-list";
 import type {
   UserCreateValues,
+  UserCreated,
   UserRow,
   UserUpdateValues,
 } from "./schema";
@@ -17,7 +18,7 @@ export async function fetchUser(id: string) {
 }
 
 export async function createUser(values: UserCreateValues) {
-  const { data } = await api.post<UserRow>("/users", values);
+  const { data } = await api.post<UserCreated>("/users", values);
   return data;
 }
 

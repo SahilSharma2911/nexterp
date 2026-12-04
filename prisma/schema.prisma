@@ -26,6 +26,20 @@ model User {
   updatedAt    DateTime @updatedAt
 }
 
+// Editable per-module access for each role (admin-configurable). ADMIN is always
+// full access and is not stored here. A missing (role, area) row falls back to
+// the built-in default in lib/permissions.ts. canNav = show the module;
+// canWrite = create/edit/submit/cancel within it.
+model RolePermission {
+  id       String  @id @default(uuid()) @db.Uuid
+  role     Role
+  area     String // stock | manufacturing | buying | selling | accounts | dms
+  canNav   Boolean @default(false)
+  canWrite Boolean @default(false)
+
+  @@unique([role, area])
+}
+
 enum Role {
   ADMIN // everything, plus user management
   STOCK // stock + manufacturing

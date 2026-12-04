@@ -52,6 +52,27 @@ const NAV: Record<Role, Area[] | "all"> = {
   ACCOUNTS: ["accounts", "buying", "selling"],
 };
 
+export const AREA_VALUES: Area[] = [
+  "stock",
+  "manufacturing",
+  "buying",
+  "selling",
+  "accounts",
+  "dms",
+];
+
+// Built-in defaults, expanded to concrete area lists. Used to seed the editable
+// matrix and as a fallback when a role/area has no stored row (or an old
+// session token without embedded perms).
+export function defaultWriteAreas(role: Role): Area[] {
+  const w = WRITE[role];
+  return w === "all" ? [...AREA_VALUES] : w;
+}
+export function defaultNavAreas(role: Role): Area[] {
+  const n = NAV[role];
+  return n === "all" ? [...AREA_VALUES] : n;
+}
+
 export function canWrite(role: Role, area: Area): boolean {
   const w = WRITE[role];
   return w === "all" || w.includes(area);
@@ -62,12 +83,31 @@ export function canSeeNav(role: Role, area: Area): boolean {
   return n === "all" || n.includes(area);
 }
 
+// Session-aware checks. Permissions are embedded in the session at login
+// (session.w / session.n); if absent (older token), fall back to role defaults.
+// ADMIN is always full access.
+type SessionLike = { role: Role; w?: Area[]; n?: Area[] };
+
+export function sessionCanWrite(s: SessionLike, area: Area): boolean {
+  if (s.role === "ADMIN") return true;
+  return (s.w ?? defaultWriteAreas(s.role)).includes(area);
+}
+
+export function sessionCanNav(s: SessionLike, area: Area): boolean {
+  if (s.role === "ADMIN") return true;
+  return (s.n ?? defaultNavAreas(s.role)).includes(area);
+}
+
 export const isAdmin = (role: Role) => role === "ADMIN";
 
 // Admin-only sections (user management). Fully gated — non-admins can neither
 // read nor write here.
 export function isAdminOnlyPath(path: string): boolean {
-  return path.startsWith("/settings") || path.startsWith("/api/users");
+  return (
+    path.startsWith("/settings") ||
+    path.startsWith("/api/users") ||
+    path.startsWith("/api/roles")
+  );
 }
 
 // Map a request path to its area (for write-gating). null = no area gate.

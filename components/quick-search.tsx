@@ -4,11 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Role } from "@/lib/permissions";
+import type { Role, Area } from "@/lib/permissions";
 import { visibleNavGroups } from "@/components/sidebar-nav";
 
 // Header search: jump to any screen the user can see. Ctrl/⌘+K focuses it.
-export function QuickSearch({ role, className }: { role: Role; className?: string }) {
+export function QuickSearch({
+  role,
+  nav,
+  className,
+}: {
+  role: Role;
+  nav?: Area[];
+  className?: string;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
@@ -17,10 +25,10 @@ export function QuickSearch({ role, className }: { role: Role; className?: strin
 
   const all = useMemo(
     () =>
-      visibleNavGroups(role).flatMap((g) =>
+      visibleNavGroups(role, nav).flatMap((g) =>
         g.items.map((i) => ({ ...i, group: g.heading })),
       ),
-    [role],
+    [role, nav],
   );
   const term = q.trim().toLowerCase();
   const results = term

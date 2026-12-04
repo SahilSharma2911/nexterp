@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Copy } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Form,
   FormControl,
@@ -55,6 +66,9 @@ export function UserForm({ userId }: { userId?: string }) {
   }, [isEdit, existing]);
 
   const pending = create.isPending || update.isPending;
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(
+    null,
+  );
 
   function onSubmit(values: UserFormValues) {
     const done = () => router.push("/settings/users");
@@ -62,15 +76,16 @@ export function UserForm({ userId }: { userId?: string }) {
     if (isEdit && userId) {
       update.mutate({ id: userId, values }, { onSuccess: done });
     } else {
-      // Password is required when creating.
-      if (!values.password) {
-        form.setError("password", { message: "Password is required" });
-        return;
-      }
-      create.mutate(
-        { ...values, password: values.password },
-        { onSuccess: done },
-      );
+      // Blank password → the server auto-generates and returns a temp one.
+      create.mutate(values, {
+        onSuccess: (data) => {
+          if (data.tempPassword) {
+            setCreated({ email: data.email, password: data.tempPassword });
+          } else {
+            done();
+          }
+        },
+      });
     }
   }
 
@@ -127,14 +142,16 @@ export function UserForm({ userId }: { userId?: string }) {
                     <Input
                       type="password"
                       autoComplete="new-password"
-                      placeholder={isEdit ? "Leave blank to keep" : "••••••••"}
+                      placeholder={
+                        isEdit ? "Leave blank to keep" : "Leave blank to auto-generate"
+                      }
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
                     {isEdit
                       ? "Leave blank to keep the current password."
-                      : "At least 6 characters."}
+                      : "Leave blank and the system generates a strong temporary password (shown once)."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -196,6 +213,47 @@ export function UserForm({ userId }: { userId?: string }) {
           </Button>
         </div>
       </form>
+
+      <AlertDialog open={!!created}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>User created — copy the password now</AlertDialogTitle>
+            <AlertDialogDescription>
+              This temporary password is shown only once. Share it with the user;
+              they can change it later. If lost, reset it from the user&apos;s Edit page.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {created && (
+            <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+              <div>
+                <span className="text-muted-foreground">Email: </span>
+                <span className="font-medium">{created.email}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <code className="rounded bg-background px-2 py-1 font-mono text-base">
+                  {created.password}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(created.password);
+                    toast.success("Password copied");
+                  }}
+                >
+                  <Copy className="size-4" /> Copy
+                </Button>
+              </div>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => router.push("/settings/users")}>
+              Done
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Form>
   );
 }
