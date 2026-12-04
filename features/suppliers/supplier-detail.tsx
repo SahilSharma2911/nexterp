@@ -8,6 +8,7 @@ import {
   BadgeCheck,
   CheckCircle2,
   FileText,
+  Landmark,
   Loader2,
   Pencil,
   Trash2,
@@ -360,10 +361,26 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
           />
           <Meta label="Min order qty" value={s.minOrderQty ?? null} />
           <Meta label="Delivery terms" value={s.deliveryTerms} />
-          <div className="sm:col-span-2 lg:col-span-2">
-            <p className="text-xs text-muted-foreground">
-              Bank verification (Finance)
-            </p>
+          <Meta label="Currency" value={s.currency} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Landmark className="size-4" />
+            Bank Details
+            <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+              restricted access
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Meta label="Bank name" value={s.bankName} />
+          <Meta label="Account number" value={s.bankAccountNo} />
+          <Meta label="IFSC" value={s.ifsc} />
+          <div>
+            <p className="text-xs text-muted-foreground">Verification (Finance)</p>
             <div className="mt-1 flex items-center gap-2">
               <span
                 className={cn(
@@ -388,6 +405,10 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
               )}
             </div>
           </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+            Account number &amp; IFSC are shown in full only to Finance / Admin;
+            other roles see a masked value.
+          </p>
         </CardContent>
       </Card>
 
