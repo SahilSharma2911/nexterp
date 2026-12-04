@@ -45,6 +45,22 @@ export function useSupplier(id?: string) {
   });
 }
 
+export function useSupplierTransactions(id?: string) {
+  return useQuery({
+    queryKey: [...supplierKeys.detail(id ?? ""), "transactions"] as const,
+    queryFn: () => suppliersApi.fetchSupplierTransactions(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useSupplierPayments(id: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...supplierKeys.detail(id ?? ""), "payments"] as const,
+    queryFn: () => suppliersApi.fetchSupplierPayments(id as string),
+    enabled: !!id && enabled,
+  });
+}
+
 export function useCreateSupplier() {
   const qc = useQueryClient();
   return useMutation({

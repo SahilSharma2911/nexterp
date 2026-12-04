@@ -32,6 +32,48 @@ export async function fetchSupplier(id: string) {
   return data;
 }
 
+export type SupplierPoRow = {
+  id: string;
+  name: string;
+  postingAt: string;
+  status: string;
+  approvalStatus: string;
+  grandTotal: number;
+  requiredBy: string | null;
+};
+export type SupplierReceiptRow = {
+  id: string;
+  name: string;
+  postingAt: string;
+  status: string;
+  totalAmount: number;
+  rejectedQty: number;
+};
+export type SupplierPaymentRow = {
+  id: string;
+  name: string;
+  postingAt: string;
+  status: string;
+  amount: number;
+  account: string;
+  remarks: string | null;
+};
+
+export async function fetchSupplierTransactions(id: string) {
+  const { data } = await api.get<{
+    purchaseOrders: SupplierPoRow[];
+    purchaseReceipts: SupplierReceiptRow[];
+  }>(`/suppliers/${id}/transactions`);
+  return data;
+}
+
+export async function fetchSupplierPayments(id: string) {
+  const { data } = await api.get<{ payments: SupplierPaymentRow[] }>(
+    `/suppliers/${id}/payments`,
+  );
+  return data.payments;
+}
+
 export async function createSupplier(values: SupplierFormValues) {
   const { data } = await api.post<SupplierDetail>("/suppliers", values);
   return data;

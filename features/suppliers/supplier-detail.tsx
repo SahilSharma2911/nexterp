@@ -37,12 +37,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useCanWrite } from "@/components/session-context";
+import { useCanWrite, useSession } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
-import { fmtMoney } from "@/lib/format";
+import { fmtMoney, fmtDateTime } from "@/lib/format";
+import { canSeeFinancialPii } from "@/lib/field-mask";
 import {
   useSupplier,
+  useSupplierTransactions,
+  useSupplierPayments,
   useApproveSupplier,
   useRejectSupplier,
   useSuspendSupplier,
@@ -190,6 +193,148 @@ function DocumentsCard({ supplierId }: { supplierId: string }) {
                       <X className="size-4" />
                     </Button>
                   )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function docBadge(s: string) {
+  const tone =
+    s === "APPROVED" || s === "SUBMITTED" || s === "COMPLETED"
+      ? "text-emerald-600"
+      : s === "REJECTED" || s === "CANCELLED"
+        ? "text-red-600"
+        : s === "TO_FULFILL" || s === "PENDING"
+          ? "text-amber-600"
+          : "text-muted-foreground";
+  return <span className={cn("text-xs font-medium", tone)}>{s}</span>;
+}
+
+function RelatedTransactionsCard({ supplierId }: { supplierId: string }) {
+  const { data, isLoading } = useSupplierTransactions(supplierId);
+  const pos = data?.purchaseOrders ?? [];
+  const receipts = data?.purchaseReceipts ?? [];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm">Related transactions</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-6 lg:grid-cols-2">
+        <div>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
+            Purchase Orders ({pos.length})
+          </p>
+          {isLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : pos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None yet.</p>
+          ) : (
+            <ul className="divide-y rounded-lg border">
+              {pos.slice(0, 8).map((p) => (
+                <li key={p.id} className="px-3 py-2 text-sm">
+                  <Link
+                    href={`/buying/purchase-order/${p.id}`}
+                    className="flex items-center justify-between gap-2 hover:underline"
+                  >
+                    <span className="font-medium text-primary">{p.name}</span>
+                    <span className="tabular-nums">{fmtMoney(p.grandTotal)}</span>
+                  </Link>
+                  <div className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{fmtDateTime(p.postingAt)}</span>
+                    {docBadge(p.status === "DRAFT" ? p.approvalStatus : p.status)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
+            Purchase Receipts ({receipts.length})
+          </p>
+          {isLoading ? (
+            <Skeleton className="h-20 w-full" />
+          ) : receipts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None yet.</p>
+          ) : (
+            <ul className="divide-y rounded-lg border">
+              {receipts.slice(0, 8).map((r) => (
+                <li key={r.id} className="px-3 py-2 text-sm">
+                  <Link
+                    href={`/buying/purchase-receipt/${r.id}`}
+                    className="flex items-center justify-between gap-2 hover:underline"
+                  >
+                    <span className="font-medium text-primary">{r.name}</span>
+                    <span className="tabular-nums">{fmtMoney(r.totalAmount)}</span>
+                  </Link>
+                  <div className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{fmtDateTime(r.postingAt)}</span>
+                    <span className="flex items-center gap-2">
+                      {r.rejectedQty > 0 && (
+                        <span className="text-red-600">
+                          {r.rejectedQty} rejected
+                        </span>
+                      )}
+                      {docBadge(r.status)}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PaymentHistoryCard({ supplierId }: { supplierId: string }) {
+  const { role } = useSession();
+  const isFinance = canSeeFinancialPii(role);
+  const { data: payments = [], isLoading } = useSupplierPayments(
+    supplierId,
+    isFinance,
+  );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm">
+          Payment history
+          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+            finance only
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {!isFinance ? (
+          <p className="text-sm text-muted-foreground">
+            Restricted to the finance team (Accounts / Admin).
+          </p>
+        ) : isLoading ? (
+          <Skeleton className="h-20 w-full" />
+        ) : payments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No payments recorded.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {payments.map((p) => (
+              <li key={p.id} className="px-3 py-2 text-sm">
+                <Link
+                  href={`/accounts/payment-entry/${p.id}`}
+                  className="flex items-center justify-between gap-2 hover:underline"
+                >
+                  <span className="font-medium text-primary">{p.name}</span>
+                  <span className="tabular-nums">{fmtMoney(p.amount)}</span>
+                </Link>
+                <div className="mt-0.5 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    {fmtDateTime(p.postingAt)} · {p.account}
+                  </span>
+                  {docBadge(p.status)}
                 </div>
               </li>
             ))}
@@ -415,6 +560,10 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
       <SuppliedItemsCard supplierId={s.id} />
 
       <SupplierPerformanceCard supplierId={s.id} />
+
+      <RelatedTransactionsCard supplierId={s.id} />
+
+      <PaymentHistoryCard supplierId={s.id} />
 
       <DocumentsCard supplierId={s.id} />
 
