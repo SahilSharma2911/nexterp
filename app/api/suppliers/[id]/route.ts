@@ -6,6 +6,8 @@ import {
   getSupplierById,
   updateSupplier,
 } from "@/lib/services/suppliers";
+import { getSession } from "@/lib/auth";
+import { canSeeFinancialPii, maskSupplierPii } from "@/lib/field-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,10 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   const row = await getSupplierById(id);
   if (!row)
     return NextResponse.json({ message: "Supplier not found" }, { status: 404 });
-  return NextResponse.json(row);
+  const session = await getSession();
+  return NextResponse.json(
+    maskSupplierPii(row, canSeeFinancialPii(session?.role)),
+  );
 }
 
 export async function PATCH(req: NextRequest, { params }: Ctx) {

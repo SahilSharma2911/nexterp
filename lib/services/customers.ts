@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertDifferentApprover } from "@/lib/services/party-guards";
 import { recordAudit } from "@/lib/services/audit-log";
+import { isMasked } from "@/lib/field-mask";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Customer,
@@ -210,6 +211,8 @@ export async function updateCustomer(
     });
     if (dupe) throw new Error(`Customer "${name}" already exists`);
   }
+  // A non-finance editor sees a masked PAN; never write the mask back.
+  if (isMasked(values.pan)) values.pan = existing.pan ?? "";
   await assertUniqueTaxIds(values, id);
   const r = await prisma.customer.update({
     where: { id },

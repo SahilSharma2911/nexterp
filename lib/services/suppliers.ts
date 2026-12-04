@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertDifferentApprover } from "@/lib/services/party-guards";
 import { recordAudit } from "@/lib/services/audit-log";
+import { isMasked } from "@/lib/field-mask";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Supplier,
@@ -215,6 +216,10 @@ export async function updateSupplier(
     });
     if (dupe) throw new Error(`Supplier "${name}" already exists`);
   }
+  // A non-finance editor sees masked bank/PAN values; never write the mask back.
+  if (isMasked(values.bankAccountNo)) values.bankAccountNo = existing.bankAccountNo ?? "";
+  if (isMasked(values.ifsc)) values.ifsc = existing.ifsc ?? "";
+  if (isMasked(values.pan)) values.pan = existing.pan ?? "";
   await assertUniqueTaxIds(values, id);
   const r = await prisma.supplier.update({
     where: { id },
