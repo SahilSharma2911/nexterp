@@ -246,7 +246,8 @@ export const DOCS: Doc[] = [
         list: [
           "Pick the finished item and the quantity it produces.",
           "Add component items with quantities and rates; each component can list alternate items.",
-          "Submit for approval → approve to activate it (approving supersedes older versions). Revise an approved BOM to start a new version.",
+          "Scrap % — an optional per-component wastage allowance. Material Planning adds it to the gross requirement (e.g. a battery at 2% means 50 scooters need 51 batteries).",
+          "Submit for approval → a different reviewer approves to activate it (maker-checker; approving supersedes older versions and logs to the Audit Log). Revise an approved BOM to start a new version.",
           "Download the BOM as a PDF from its detail page.",
         ],
       },
@@ -299,21 +300,40 @@ export const DOCS: Doc[] = [
       {
         heading: "What it is",
         body: [
-          "A live calculator (nothing is saved). Pick one approved BOM and a target quantity to see exactly what materials you'd need and whether you have them.",
+          "A live calculator: pick one approved BOM and a target quantity to see what materials you'd need, what you have, what's already on the way, and what's still short.",
+          "It recomputes every time. You can also Save plan to freeze the numbers as a snapshot (see below).",
         ],
       },
       {
-        heading: "What it shows",
+        heading: "What it shows (per material)",
         list: [
-          "Per-material required vs available (on-hand − reserved) and the shortage + its value.",
-          "Buildable now — the most finished units you can make from current stock (limited by the scarcest material).",
-          "Optionally scope the check to a single warehouse.",
+          "Required — per-unit from the BOM × your quantity, including each component's scrap % allowance.",
+          "Available — usable stock now = on-hand − held (QI/blocked) − reserved.",
+          "Incoming — confirmed supply already on the way (open approved Purchase Orders).",
+          "Net short — what's still missing after available + incoming; this drives the suggested action.",
+          "Buildable now — the most finished units makeable from current stock (limited by the scarcest material).",
         ],
       },
       {
-        heading: "How you use it",
+        heading: "The three statuses (and why they flip)",
+        list: [
+          "🟢 Available — enough in stock; do nothing.",
+          "🟡 Await receipt — short now, but open POs already cover it; just wait.",
+          "🔴 Purchase — still short after incoming supply; you must buy more.",
+          "The header is the worst line: Can build / Incoming covers / Must procure — it changes with the quantity you ask for (small qty you can cover = Can build; more than you hold = Must procure).",
+        ],
+      },
+      {
+        heading: "Saving & acting on a plan",
         body: [
-          "Answer “a customer wants 10 units — do I have the parts?” in seconds, then order the shortfall or raise a Work Order.",
+          "Save plan freezes the current calculation as an immutable snapshot (it won't change when stock moves later). Saved runs live under Saved plans.",
+          "From a saved plan showing Must procure, Create draft POs turns the shortages into draft Purchase Orders — one per preferred approved supplier, sized up to each item's minimum order qty. Items with no approved supplier are listed as skipped, not silently dropped.",
+        ],
+      },
+      {
+        heading: "How it connects",
+        body: [
+          "BOM → Material Planning → (Create draft POs) → Purchase Order → receive stock. It answers “can I build X?” and hands the shortfall straight to procurement. To actually build, use a Production Plan → Work Order.",
         ],
       },
     ],
@@ -349,6 +369,38 @@ export const DOCS: Doc[] = [
   },
   // ---------------- Buying ----------------
   {
+    slug: "trade-dashboard",
+    title: "Trade Dashboard",
+    area: "Buying",
+    open: "/trade",
+    summary: "Owner overview of buying + selling — suppliers, customers, orders and money.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "A single owner-facing page that rolls up the whole Stock Trade area (Buying + Selling) so you don't have to open each list to see how trading is going.",
+        ],
+      },
+      {
+        heading: "What it shows",
+        list: [
+          "KPIs — sales this month, purchases this month, receivables (owed by customers), payables (owed to suppliers), open sales & purchase orders (count + value), supplier & customer counts, total pending approvals.",
+          "Trade activity — a 6-month sales-vs-purchases trend.",
+          "Top suppliers by spend and top customers by revenue.",
+          "Pending-approval queue — POs, SOs, suppliers and customers awaiting sign-off, each linking to its list.",
+          "Supplier summary — every supplier with orders (open), purchase value, on-time %, rejection %, last order.",
+          "Customer summary — every customer with orders (open), sales value, outstanding, credit used %, last order.",
+        ],
+      },
+      {
+        heading: "How you use it",
+        body: [
+          "The owner's one-stop view: spot who owes you, who you owe, which orders are stuck in approval, and which partners drive the most value. The summary tables are searchable and sortable.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "suppliers",
     title: "Suppliers",
     area: "Buying",
@@ -364,17 +416,33 @@ export const DOCS: Doc[] = [
       {
         heading: "The master",
         list: [
-          "Profile — category, GSTIN/PAN, contacts and addresses.",
-          "Commercial terms — payment terms, credit period, credit limit, MOQ, delivery terms.",
+          "Identity — legal name, code, category/group, GSTIN and PAN. GSTIN/PAN are format-validated when entered, and duplicates are rejected across suppliers.",
+          "Contact & address — contact person, phone, email, full address.",
+          "Commercial terms — payment terms, credit period, credit limit, min order qty, delivery terms, currency (see “How the terms are used”).",
+          "Bank details (restricted) — bank name, account number, IFSC + a Finance “verified” flag.",
           "Documents — GST certificate, agreement, compliance, bank proof (uploaded).",
-          "Supplied items — which items they provide, with supplier SKU, lead time and price.",
+          "Supplied items — which items they provide, with supplier SKU, lead time, price and per-item minimum order qty.",
+        ],
+      },
+      {
+        heading: "How the commercial terms are used",
+        body: [
+          "Most terms are master-data reference today — they inform the buyer and are meant to print on the PO. The one that drives automation is the per-item Minimum Order Qty: when Material Planning drafts a PO, it rounds the quantity up to that minimum.",
+          "Payment terms, credit period, supplier credit limit and delivery terms are recorded but not yet auto-applied (credit-limit enforcement currently lives on the customer/sales side, not buying).",
+        ],
+      },
+      {
+        heading: "Restricted fields (who sees what)",
+        body: [
+          "Bank account number, IFSC and PAN are financial PII: they're shown in full only to Finance (Accounts) and Admin. Other roles see a masked tail (e.g. ••••••7890).",
+          "A guard ensures a non-finance user editing the form can never overwrite the real stored value with the masked one.",
         ],
       },
       {
         heading: "Approval & performance",
         body: [
-          "Procurement creates the supplier; a manager approves it (Draft → Approved, or Rejected/Suspended). Finance verifies bank details separately. Only approved suppliers appear on new POs.",
-          "The detail page shows performance — orders, purchase value, on-time delivery %, average delay and rejection rate (from receipt QC).",
+          "Procurement creates the supplier; a different manager approves it (Draft → Approved, or Rejected/Suspended) — maker-checker. Finance verifies bank details separately. Only approved suppliers appear on new POs.",
+          "Every approve / reject / suspend / reactivate is written to the Audit Log. The detail page shows performance — orders, purchase value, on-time delivery %, average delay and rejection rate (from receipt QC).",
         ],
       },
     ],
@@ -435,6 +503,13 @@ export const DOCS: Doc[] = [
         ],
       },
       {
+        heading: "Units & costing",
+        body: [
+          "A line can be received in an alternate purchase unit (e.g. “2 Box”). On posting, the system converts it to the item's stock unit using the item's UOM conversion — so “2 Box @ ₹120” with 12/Box stocks 24 units at ₹10 each. Serial-tracked items stay 1:1.",
+          "Posting also takes an advisory lock and claims the receipt atomically, so a double-click or retry can't post stock twice.",
+        ],
+      },
+      {
         heading: "Returns",
         body: [
           "Return accepted goods to the supplier from a submitted receipt — this issues the stock back out and re-opens the PO line. Rejected quantities feed the supplier's rejection rate.",
@@ -460,14 +535,16 @@ export const DOCS: Doc[] = [
         heading: "The master",
         list: [
           "Classification — Dealer / Distributor / Fleet / Institutional; optional link to a network Dealer.",
-          "Commercial terms — price list, discount %, payment terms, credit limit.",
-          "GSTIN, contacts, addresses and documents (dealership agreement, GST, verification).",
+          "Commercial terms — price list, discount %, payment terms, credit limit, currency.",
+          "GSTIN and PAN (format-validated; duplicates rejected), contacts, addresses and documents (dealership agreement, GST, verification).",
+          "PAN is masked for non-finance roles, like supplier bank details.",
         ],
       },
       {
-        heading: "Approval",
+        heading: "Approval & credit",
         body: [
-          "Sales creates the customer; a manager approves (Finance signs off credit terms). Only approved customers appear on new Sales Orders.",
+          "Sales creates the customer; a different manager approves (maker-checker; Finance signs off credit terms). Only approved customers appear on new Sales Orders, and every approve/reject/suspend/reactivate is written to the Audit Log.",
+          "The credit limit is actively enforced: a Sales Order that would push the customer over their limit is blocked at approval unless Finance overrides it (see Sales Order).",
         ],
       },
     ],
@@ -516,6 +593,8 @@ export const DOCS: Doc[] = [
         heading: "Dispatch & tracking",
         list: [
           "Capture per-EV VIN / motor / battery serials and transport details (transporter, vehicle, driver, destination).",
+          "Serial-tracked lines dispatch the exact VIN/serial named on the line (not just any unit); over-dispatch beyond the Sales Order's open quantity is blocked.",
+          "A line can be entered in a sale unit (e.g. “Box”): the note keeps the entered units, while stock, the SO and serials move in base units.",
           "Lifecycle after submit: Dispatch → In Transit → Delivered, tracked separately from the stock posting.",
           "The dealer confirms receipt (who received it); flag a delivery exception for shortage, damage or rejected delivery.",
         ],
@@ -527,6 +606,38 @@ export const DOCS: Doc[] = [
     ],
   },
   // ---------------- Accounts ----------------
+  {
+    slug: "audit-log",
+    title: "Audit Log",
+    area: "Accounts",
+    open: "/accounts/audit-log",
+    summary: "Who approved, rejected, suspended or cancelled which document — and why.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "A single, human-readable governance trail across the whole app. Every maker-checker decision is recorded here: the document, the action, who did it, when, and the reason (for rejections).",
+        ],
+      },
+      {
+        heading: "What's captured",
+        list: [
+          "Suppliers & Customers — approve / reject / suspend / reactivate.",
+          "Purchase Orders & Sales Orders — approve / reject.",
+          "BOMs — approve / reject.",
+          "Dealership — subsidy, warranty and job-card approvals.",
+          "Each entry stores the actor, timestamp, a link to the document, and the reason where one applies.",
+        ],
+      },
+      {
+        heading: "How it works",
+        body: [
+          "The audit entry is written inside the same database transaction as the state change it describes, so the trail can never drift from what actually happened. The log is append-only — entries are never edited or deleted.",
+          "Distinct from the Outbox (which carries machine integration events); this is the compliance trail a person reads.",
+        ],
+      },
+    ],
+  },
   {
     slug: "chart-of-accounts",
     title: "Chart of Accounts",
