@@ -99,6 +99,22 @@ describe("suppliers (P1 master + approval)", () => {
     expect(opts.map((o) => o.supplierName)).toEqual(["Opt-A"]);
   });
 
+  it("separation of duties: creator can't self-approve unless Admin", async () => {
+    const { createSupplier } = await import("@/lib/services/suppliers");
+    const s = await createSupplier(
+      { supplierName: "Self", ...base, gstin: "", pan: "" },
+      "maker@seeka.test",
+    );
+    // Same non-admin person who created it → blocked.
+    await expect(
+      approveSupplier(s.id, "maker@seeka.test", "BUYING"),
+    ).rejects.toThrow(/separation of duties/i);
+    // Admin may self-approve.
+    await approveSupplier(s.id, "maker@seeka.test", "ADMIN");
+    const d = await getSupplierById(s.id);
+    expect(d!.approvalStatus).toBe("APPROVED");
+  });
+
   it("bank verification toggles independently of approval", async () => {
     const s = await createSupplier({ supplierName: "Bank", ...base });
     await setSupplierBankVerified(s.id, true);

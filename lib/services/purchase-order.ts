@@ -291,7 +291,11 @@ export async function submitPurchaseOrder(id: string) {
 }
 
 // PENDING → APPROVED, and open the order (reserve ordered qty, status TO_FULFILL).
-export async function approvePurchaseOrder(id: string, approver?: string) {
+export async function approvePurchaseOrder(
+  id: string,
+  approver?: string,
+  approverRole?: string,
+) {
   const pre = await prisma.purchaseOrder.findUnique({
     where: { id },
     select: { createdBy: true, supplierId: true, approvalStatus: true },
@@ -299,7 +303,7 @@ export async function approvePurchaseOrder(id: string, approver?: string) {
   if (!pre) throw new Error("Purchase Order not found");
   if (pre.approvalStatus !== "PENDING")
     throw new Error("Only a pending order can be approved");
-  assertDifferentApprover(pre.createdBy, approver);
+  assertDifferentApprover(pre.createdBy, approver, approverRole);
   await assertSupplierActive(pre.supplierId);
 
   await prisma.$transaction(async (tx) => {

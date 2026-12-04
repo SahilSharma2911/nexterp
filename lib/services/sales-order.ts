@@ -309,13 +309,13 @@ export async function submitSalesOrder(id: string) {
 // PENDING → APPROVED: credit check, reserve stock, snapshot backorder shortages.
 export async function approveSalesOrder(
   id: string,
-  opts: { override?: boolean; approver?: string } = {},
+  opts: { override?: boolean; approver?: string; approverRole?: string } = {},
 ) {
   const head = await prisma.salesOrder.findUnique({ where: { id } });
   if (!head) throw new Error("Sales Order not found");
   if (head.approvalStatus !== "PENDING")
     throw new Error("Only a pending order can be approved");
-  assertDifferentApprover(head.createdBy, opts.approver);
+  assertDifferentApprover(head.createdBy, opts.approver, opts.approverRole);
   await assertCustomerActive(head.customerId);
 
   const { creditLimit, outstanding } = await creditSnapshot(head.customerId, id);

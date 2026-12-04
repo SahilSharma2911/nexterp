@@ -234,10 +234,14 @@ export async function deleteCustomer(id: string): Promise<void> {
 
 // ---- approval workflow (Sales creates → Manager approves; Finance = credit) ----
 
-export async function approveCustomer(id: string, approver?: string) {
+export async function approveCustomer(
+  id: string,
+  approver?: string,
+  approverRole?: string,
+) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
-  assertDifferentApprover(c.createdBy, approver);
+  assertDifferentApprover(c.createdBy, approver, approverRole);
   await prisma.$transaction(async (tx) => {
     await tx.customer.update({
       where: { id },

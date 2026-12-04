@@ -442,7 +442,7 @@ export const DOCS: Doc[] = [
         heading: "Who can approve / reject (and the conditions)",
         list: [
           "Who: any role with Edit access to Buying (by default Buying + Admin; configurable in Settings → Role Access). Everyone else is blocked by the server, not just hidden buttons.",
-          "Separation of duties (maker-checker): the approver must be a DIFFERENT person than the creator. If the same user who created the supplier tries to approve it, the system refuses — so the workflow needs at least two people.",
+          "Separation of duties (maker-checker): a non-admin approver must be a DIFFERENT person than the creator — so staff workflows need at least two people. Admin is exempt and may create and approve the same record (owner override).",
           "Status rules: Approve/Reject only from Draft or Rejected; Suspend only from Approved; Reactivate only from Suspended.",
           "Only Approved suppliers can be selected on new Purchase Orders.",
         ],

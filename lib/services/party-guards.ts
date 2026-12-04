@@ -73,11 +73,14 @@ export async function assertCustomerActive(customerId: string) {
 }
 
 // Maker-checker / separation-of-duties: the person approving must not be the one
-// who created the document.
+// who created the document. Admin is exempt — the owner may create AND approve;
+// the control still binds every non-admin role.
 export function assertDifferentApprover(
   createdBy: string | null | undefined,
   approver: string | null | undefined,
+  approverRole?: string | null,
 ) {
+  if (approverRole === "ADMIN") return;
   if (createdBy && approver && createdBy === approver)
     throw new Error(
       "Separation of duties: the approver must be different from the person who created this document",

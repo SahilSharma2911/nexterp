@@ -241,10 +241,14 @@ export async function deleteSupplier(id: string): Promise<void> {
 
 // ---- approval workflow (Procurement creates → Manager approves) ----
 
-export async function approveSupplier(id: string, approver?: string) {
+export async function approveSupplier(
+  id: string,
+  approver?: string,
+  approverRole?: string,
+) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
-  assertDifferentApprover(s.createdBy, approver);
+  assertDifferentApprover(s.createdBy, approver, approverRole);
   await prisma.$transaction(async (tx) => {
     await tx.supplier.update({
       where: { id },

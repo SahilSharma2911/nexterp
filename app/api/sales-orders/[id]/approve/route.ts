@@ -16,6 +16,7 @@ export async function POST(
     await approveSalesOrder(id, {
       override: !!body?.override,
       approver: session?.email,
+      approverRole: session?.role,
     });
     return NextResponse.json({ ok: true });
   } catch (e) {

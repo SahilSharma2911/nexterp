@@ -12,7 +12,7 @@ export async function POST(
   try {
     const { id } = await params;
     const session = await getSession();
-    await approveCustomer(id, session?.email);
+    await approveCustomer(id, session?.email, session?.role);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);
