@@ -13,10 +13,19 @@ export const SUPPLIER_CATEGORIES = [
 ] as const;
 
 export const SUPPLIER_DOC_TYPES = [
-  "GST Certificate",
-  "Agreement",
-  "Compliance",
-  "Bank Verification",
+  "PAN Card",
+  "GST Registration Certificate",
+  "Certificate of Incorporation",
+  "Partnership Deed",
+  "Udyam Registration Certificate",
+  "Shop & Establishment / Trade Licence",
+  "Address Proof",
+  "Cancelled Cheque",
+  "Bank Account Details",
+  "Authorised Signatory ID Proof",
+  "Authorisation Letter / Board Resolution",
+  "Company Profile",
+  "Contact Details",
   "Other",
 ] as const;
 
@@ -69,6 +78,17 @@ export const supplierFormSchema = z.object({
   bankAccountNo: optStr,
   ifsc: optStr,
   disabled: z.boolean(),
+  // Documents attached at creation time (uploaded to storage first). On edit,
+  // documents are managed from the detail page instead.
+  documents: z
+    .array(
+      z.object({
+        docType: z.string().trim().min(1),
+        fileName: z.string().trim().min(1),
+        fileUrl: z.string().trim().min(1),
+      }),
+    )
+    .optional(),
 });
 
 export type SupplierFormValues = z.infer<typeof supplierFormSchema>;
@@ -98,6 +118,7 @@ export const emptySupplier: SupplierFormValues = {
   bankAccountNo: "",
   ifsc: "",
   disabled: false,
+  documents: [],
 };
 
 export type SupplierDocument = {

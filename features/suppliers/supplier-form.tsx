@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Upload, FileText, X, Loader2 } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -26,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SUPPLIER_CATEGORIES,
+  SUPPLIER_DOC_TYPES,
   emptySupplier,
   supplierFormSchema,
   type SupplierFormValues,
@@ -47,6 +50,27 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
     resolver: zodResolver(supplierFormSchema),
     defaultValues: emptySupplier,
   });
+  const docs = useFieldArray({ control: form.control, name: "documents" });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [docType, setDocType] = useState<string>(SUPPLIER_DOC_TYPES[0]);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleDocFile(file: File) {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/uploads/file", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Upload failed");
+      docs.append({ docType, fileName: data.fileName, fileUrl: data.url });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
 
   useEffect(() => {
     if (isEdit && existing) {
@@ -75,6 +99,7 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
         bankAccountNo: existing.bankAccountNo ?? "",
         ifsc: existing.ifsc ?? "",
         disabled: existing.disabled,
+        documents: [],
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -466,11 +491,95 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
           </CardContent>
         </Card>
 
+        {!isEdit && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Documents (optional)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Attach registration, tax, bank or compliance documents now, or add
+                them later from the supplier page. None are mandatory.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={docType} onValueChange={setDocType}>
+                  <SelectTrigger className="w-72">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPLIER_DOC_TYPES.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleDocFile(f);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {uploading ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Upload className="size-4" />
+                  )}
+                  Upload
+                </Button>
+              </div>
+
+              {docs.fields.length > 0 && (
+                <ul className="divide-y rounded-lg border">
+                  {docs.fields.map((d, i) => (
+                    <li
+                      key={d.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <FileText className="size-4 shrink-0" />
+                        <span className="truncate">
+                          {form.getValues(`documents.${i}.fileName`)}
+                        </span>
+                      </span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          {form.getValues(`documents.${i}.docType`)}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="size-7"
+                          onClick={() => docs.remove(i)}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || uploading}>
             {pending ? "Saving…" : isEdit ? "Save changes" : "Create supplier"}
           </Button>
         </div>

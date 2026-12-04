@@ -115,6 +115,25 @@ describe("suppliers (P1 master + approval)", () => {
     expect(d!.approvalStatus).toBe("APPROVED");
   });
 
+  it("attaches documents provided at creation time", async () => {
+    const s = await createSupplier({
+      supplierName: "WithDocs",
+      ...base,
+      gstin: "",
+      pan: "",
+      documents: [
+        { docType: "PAN Card", fileName: "pan.pdf", fileUrl: "https://x/pan.pdf" },
+        { docType: "Cancelled Cheque", fileName: "chq.jpg", fileUrl: "https://x/chq.jpg" },
+      ],
+    });
+    const d = await getSupplierById(s.id);
+    expect(d!.documents).toHaveLength(2);
+    expect(d!.documents.map((x) => x.docType).sort()).toEqual([
+      "Cancelled Cheque",
+      "PAN Card",
+    ]);
+  });
+
   it("bank verification toggles independently of approval", async () => {
     const s = await createSupplier({ supplierName: "Bank", ...base });
     await setSupplierBankVerified(s.id, true);

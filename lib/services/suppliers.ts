@@ -196,8 +196,21 @@ export async function createSupplier(
   });
   if (dupe) throw new Error(`Supplier "${name}" already exists`);
   await assertUniqueTaxIds(values);
+  const docs = (values.documents ?? [])
+    .filter((d) => d.fileUrl && d.fileName)
+    .map((d) => ({
+      docType: d.docType.trim() || "Other",
+      fileName: d.fileName.trim(),
+      fileUrl: d.fileUrl.trim(),
+      uploadedBy: by ?? null,
+    }));
   const r = await prisma.supplier.create({
-    data: { ...toData(values), code: await nextCode(), createdBy: by ?? null },
+    data: {
+      ...toData(values),
+      code: await nextCode(),
+      createdBy: by ?? null,
+      ...(docs.length ? { documents: { create: docs } } : {}),
+    },
     include: { documents: true },
   });
   return toDetail(r);

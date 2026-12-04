@@ -420,7 +420,7 @@ export const DOCS: Doc[] = [
           "Contact & address — contact person, phone, email, full address.",
           "Commercial terms — payment terms, credit period, credit limit, min order qty, delivery terms, currency (see “How the terms are used”).",
           "Bank details (restricted) — bank name, account number, IFSC + a Finance “verified” flag.",
-          "Documents — GST certificate, agreement, compliance, bank proof (uploaded).",
+          "Documents — PAN, GST certificate, incorporation/partnership deed, Udyam, trade licence, address proof, cancelled cheque, bank details, signatory ID, authorisation letter, company profile, etc. Attach them during creation or later from the supplier page (none are mandatory).",
           "Supplied items — which items they provide, with supplier SKU, lead time, price and per-item minimum order qty.",
         ],
       },
