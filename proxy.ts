@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
-import { areaForPath, sessionCanWrite, isAdminOnlyPath } from "@/lib/permissions";
+import {
+  areaForPath,
+  sessionCanWrite,
+  sessionCanNav,
+  isAdminOnlyPath,
+} from "@/lib/permissions";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -50,14 +55,32 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Write-gate: block mutations the role isn't allowed to make.
-  if (MUTATING.has(req.method) && !isAuthApi) {
+  if (!isAuthApi) {
     const area = areaForPath(pathname);
-    if (area && !sessionCanWrite(session, area)) {
-      return NextResponse.json(
-        { message: "You don't have permission to change this." },
-        { status: 403 },
-      );
+    const isApi = pathname.startsWith("/api/");
+
+    // Write-gate: block mutations the role isn't allowed to make (API + pages).
+    if (area && MUTATING.has(req.method) && !sessionCanWrite(session, area)) {
+      if (isApi) {
+        return NextResponse.json(
+          { message: "You don't have permission to change this." },
+          { status: 403 },
+        );
+      }
+      const url = req.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
+    // Read-gate for PAGE navigation: can't browse to a module you can't view,
+    // even by direct URL. (API GETs stay open so cross-module reference reads —
+    // e.g. item options on an invoice form — keep working.)
+    if (area && !isApi && !MUTATING.has(req.method) && !sessionCanNav(session, area)) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
     }
   }
 

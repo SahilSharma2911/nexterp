@@ -3,6 +3,8 @@ import { errorResponse } from "@/lib/api-server";
 import { getSession } from "@/lib/auth";
 import { userUpdateSchema } from "@/features/users/schema";
 import { deleteUser, getUserById, updateUser } from "@/lib/services/users";
+import { recordAudit } from "@/lib/services/audit-log";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,24 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       throw new Error("You can't remove your own admin access.");
     }
 
+    const before = await getUserById(id);
     const row = await updateUser(id, values);
+
+    // Audit security-relevant changes to an account.
+    if (before && (before.role !== row.role || before.disabled !== row.disabled)) {
+      const bits: string[] = [];
+      if (before.role !== row.role) bits.push(`role ${before.role}→${row.role}`);
+      if (before.disabled !== row.disabled)
+        bits.push(row.disabled ? "disabled" : "re-enabled");
+      await recordAudit(prisma, {
+        entity: "User",
+        entityId: id,
+        entityLabel: row.email,
+        action: row.disabled && before.disabled !== row.disabled ? "DISABLED" : "UPDATED",
+        actor: me?.email,
+        reason: bits.join(", "),
+      });
+    }
     return NextResponse.json(row);
   } catch (e) {
     return errorResponse(e);
