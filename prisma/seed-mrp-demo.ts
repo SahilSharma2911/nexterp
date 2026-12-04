@@ -17,6 +17,7 @@ import {
   approveBom,
 } from "../lib/services/bom";
 import { saveMaterialPlanRun } from "../lib/services/material-planning";
+import { createProductionPlan } from "../lib/services/production-plans";
 import { createSupplier, approveSupplier } from "../lib/services/suppliers";
 import { addSupplierItem } from "../lib/services/supplier-items";
 import {
@@ -67,6 +68,11 @@ async function clean() {
   const ids = items.map((i) => i.id);
   await prisma.materialPlanRun.deleteMany({
     where: { finishedItemCode: { startsWith: PREFIX } },
+  });
+  // Work orders generated from the demo plan, then the plan, then the BOM.
+  await prisma.workOrder.deleteMany({ where: { itemId: { in: ids } } });
+  await prisma.productionPlan.deleteMany({
+    where: { items: { some: { itemId: { in: ids } } } },
   });
   await prisma.bom.deleteMany({ where: { itemId: { in: ids } } });
   await prisma.purchaseOrder.deleteMany({
@@ -182,12 +188,22 @@ async function main() {
     note: "Demo: build 50 city scooters",
   });
 
+  // ---- A DRAFT Production Plan to build 50 scooters (generate WOs from the UI) ----
+  await createProductionPlan({
+    fromDate: null,
+    toDate: null,
+    remarks: "Demo production plan — click Generate Work Orders",
+    items: [{ itemId: scooter.id, bomId, qty: 50 }],
+  });
+
   console.log("✅ MRP demo seeded.");
   console.log("   • Manufacturing → BOM:   'E-Scooter City (Demo)'  (approved)");
   console.log("   • Manufacturing → Material Planning: pick that BOM, qty 50");
   console.log("        Motor/Controller = Available · Frame = Await receipt · Battery/Tyre = Purchase");
   console.log("   • Material Planning → Saved plans: one snapshot (build 50)");
   console.log("        open it → 'Create draft POs' drafts a PO to Volt Components");
+  console.log("   • Manufacturing → Production Plans: a DRAFT plan (build 50)");
+  console.log("        open it → 'Generate Work Orders' creates a Work Order");
 }
 
 main()
