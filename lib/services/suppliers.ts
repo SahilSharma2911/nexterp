@@ -265,7 +265,7 @@ export async function approveSupplier(id: string, approver?: string) {
   });
 }
 
-export async function rejectSupplier(id: string, reason?: string) {
+export async function rejectSupplier(id: string, reason?: string, by?: string) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
   await prisma.$transaction(async (tx) => {
@@ -283,6 +283,7 @@ export async function rejectSupplier(id: string, reason?: string) {
       entityId: id,
       entityLabel: s.supplierName,
       action: "REJECTED",
+      actor: by,
       reason,
     });
   });

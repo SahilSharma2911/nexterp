@@ -258,7 +258,7 @@ export async function approveCustomer(id: string, approver?: string) {
   });
 }
 
-export async function rejectCustomer(id: string, reason?: string) {
+export async function rejectCustomer(id: string, reason?: string, by?: string) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
   await prisma.$transaction(async (tx) => {
@@ -276,6 +276,7 @@ export async function rejectCustomer(id: string, reason?: string) {
       entityId: id,
       entityLabel: c.customerName,
       action: "REJECTED",
+      actor: by,
       reason,
     });
   });

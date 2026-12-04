@@ -374,7 +374,7 @@ export async function approveSalesOrder(
   });
 }
 
-export async function rejectSalesOrder(id: string, reason?: string) {
+export async function rejectSalesOrder(id: string, reason?: string, by?: string) {
   const so = await prisma.salesOrder.findUnique({ where: { id } });
   if (!so) throw new Error("Sales Order not found");
   if (so.approvalStatus !== "PENDING")
@@ -392,6 +392,7 @@ export async function rejectSalesOrder(id: string, reason?: string) {
       entityId: id,
       entityLabel: so.name,
       action: "REJECTED",
+      actor: by,
       reason,
     });
   });

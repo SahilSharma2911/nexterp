@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
 import { rejectSupplier } from "@/lib/services/suppliers";
+import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,12 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
-    await rejectSupplier(id, typeof body?.reason === "string" ? body.reason : undefined);
+    const session = await getSession();
+    await rejectSupplier(
+      id,
+      typeof body?.reason === "string" ? body.reason : undefined,
+      session?.email,
+    );
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

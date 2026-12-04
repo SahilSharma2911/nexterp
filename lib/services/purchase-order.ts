@@ -342,7 +342,7 @@ export async function approvePurchaseOrder(id: string, approver?: string) {
   });
 }
 
-export async function rejectPurchaseOrder(id: string, reason?: string) {
+export async function rejectPurchaseOrder(id: string, reason?: string, by?: string) {
   const po = await prisma.purchaseOrder.findUnique({ where: { id } });
   if (!po) throw new Error("Purchase Order not found");
   if (po.approvalStatus !== "PENDING")
@@ -360,6 +360,7 @@ export async function rejectPurchaseOrder(id: string, reason?: string) {
       entityId: id,
       entityLabel: po.name,
       action: "REJECTED",
+      actor: by,
       reason,
     });
   });

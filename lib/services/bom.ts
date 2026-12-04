@@ -411,7 +411,7 @@ export async function approveBom(id: string, approver?: string) {
   });
 }
 
-export async function rejectBom(id: string, reason?: string) {
+export async function rejectBom(id: string, reason?: string, by?: string) {
   const bom = await prisma.bom.findUnique({ where: { id } });
   if (!bom) throw new Error("BOM not found");
   if (bom.approvalStatus !== "PENDING")
@@ -430,6 +430,7 @@ export async function rejectBom(id: string, reason?: string) {
       entityId: id,
       entityLabel: bom.name,
       action: "REJECTED",
+      actor: by,
       reason,
     });
   });
