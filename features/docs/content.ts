@@ -439,10 +439,26 @@ export const DOCS: Doc[] = [
         ],
       },
       {
-        heading: "Approval & performance",
+        heading: "Who can approve / reject (and the conditions)",
+        list: [
+          "Who: any role with Edit access to Buying (by default Buying + Admin; configurable in Settings → Role Access). Everyone else is blocked by the server, not just hidden buttons.",
+          "Separation of duties (maker-checker): the approver must be a DIFFERENT person than the creator. If the same user who created the supplier tries to approve it, the system refuses — so the workflow needs at least two people.",
+          "Status rules: Approve/Reject only from Draft or Rejected; Suspend only from Approved; Reactivate only from Suspended.",
+          "Only Approved suppliers can be selected on new Purchase Orders.",
+        ],
+      },
+      {
+        heading: "Rejections — where the data lives & who sees it",
+        list: [
+          "The reason is saved on the supplier as its current state and shown as a red “Rejected: …” banner. Approving later clears it.",
+          "It's also written permanently to the Audit Log (entity Supplier, action REJECTED, with the reason, who did it and when) — append-only, never cleared.",
+          "Visibility: the banner is seen by anyone with View access to Buying; the Audit Log entry is seen by Accounts / Admin.",
+        ],
+      },
+      {
+        heading: "Performance",
         body: [
-          "Procurement creates the supplier; a different manager approves it (Draft → Approved, or Rejected/Suspended) — maker-checker. Finance verifies bank details separately. Only approved suppliers appear on new POs.",
-          "Every approve / reject / suspend / reactivate is written to the Audit Log. The detail page shows performance — orders, purchase value, on-time delivery %, average delay and rejection rate (from receipt QC).",
+          "Finance verifies bank details separately from approval. The detail page shows performance — orders, purchase value, on-time delivery %, average delay and rejection rate (from receipt QC) — plus related POs, receipts and (finance-only) payment history.",
         ],
       },
     ],
