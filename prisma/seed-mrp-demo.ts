@@ -69,10 +69,16 @@ async function clean() {
   await prisma.materialPlanRun.deleteMany({
     where: { finishedItemCode: { startsWith: PREFIX } },
   });
-  // Work orders generated from the demo plan, then the plan, then the BOM.
-  await prisma.workOrder.deleteMany({ where: { itemId: { in: ids } } });
+  // Plan (cascades its lines) → work orders (by the demo BOMs) → BOMs.
   await prisma.productionPlan.deleteMany({
     where: { items: { some: { itemId: { in: ids } } } },
+  });
+  const demoBoms = await prisma.bom.findMany({
+    where: { itemId: { in: ids } },
+    select: { id: true },
+  });
+  await prisma.workOrder.deleteMany({
+    where: { bomId: { in: demoBoms.map((b) => b.id) } },
   });
   await prisma.bom.deleteMany({ where: { itemId: { in: ids } } });
   await prisma.purchaseOrder.deleteMany({

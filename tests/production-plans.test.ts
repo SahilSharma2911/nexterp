@@ -10,6 +10,7 @@ import {
   updateProductionPlan,
   generateWorkOrders,
   cancelProductionPlan,
+  deleteProductionPlan,
 } from "@/lib/services/production-plans";
 import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
 
@@ -153,5 +154,17 @@ describe("production plans", () => {
     await cancelProductionPlan(id);
     const plan = await getProductionPlan(id);
     expect(plan!.status).toBe("CANCELLED");
+  });
+
+  it("names don't collide after a plan is deleted", async () => {
+    const { fg } = await approvedBom("PP5");
+    const line = [{ itemId: fg.id, bomId: "", qty: 1 }];
+    const a = await createProductionPlan({ fromDate: "", toDate: "", remarks: "", items: line });
+    const b = await createProductionPlan({ fromDate: "", toDate: "", remarks: "", items: line });
+    expect(a.name).not.toBe(b.name);
+    // Delete the first → a count-based name would reuse b's number and collide.
+    await deleteProductionPlan(a.id);
+    const c = await createProductionPlan({ fromDate: "", toDate: "", remarks: "", items: line });
+    expect(c.name).not.toBe(b.name);
   });
 });

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { createWorkOrder } from "@/lib/services/work-order";
@@ -172,16 +172,42 @@ async function resolveLines(items: PlanFormValues["items"]) {
   return out;
 }
 
+// Next PLAN-<year>-NNNN from the highest existing name for the year — robust to
+// deleted/cancelled plans (a plain row count would reuse a freed number and
+// collide on the unique name).
+async function nextPlanName(): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefix = `PLAN-${year}-`;
+  const last = await prisma.productionPlan.findFirst({
+    where: { name: { startsWith: prefix } },
+    orderBy: { name: "desc" },
+    select: { name: true },
+  });
+  const seq = last ? parseInt(last.name.slice(prefix.length), 10) || 0 : 0;
+  return `${prefix}${String(seq + 1).padStart(4, "0")}`;
+}
+
 export async function createProductionPlan(values: PlanFormValues) {
   if (!values.items.length) throw new Error("Add at least one line");
-  const count = await prisma.productionPlan.count();
-  const name = `PLAN-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
   const header = toHeader(values);
   const items = await resolveLines(values.items);
-  const plan = await prisma.productionPlan.create({
-    data: { name, ...header, items: { create: items } },
-  });
-  return { id: plan.id, name };
+  // Retry a few times in case two plans are created at the same instant.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const plan = await prisma.productionPlan.create({
+        data: { name: await nextPlanName(), ...header, items: { create: items } },
+      });
+      return { id: plan.id, name: plan.name };
+    } catch (e) {
+      if (
+        attempt < 4 &&
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002"
+      )
+        continue;
+      throw e;
+    }
+  }
 }
 
 export async function updateProductionPlan(id: string, values: PlanFormValues) {
