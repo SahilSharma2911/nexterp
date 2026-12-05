@@ -5,6 +5,8 @@ import {
   getCoreRowModel,
   useReactTable,
   type ColumnDef,
+  type OnChangeFn,
+  type RowSelectionState,
   type TableMeta,
 } from "@tanstack/react-table";
 import {
@@ -24,6 +26,10 @@ type DataTableProps<TData, TValue> = {
   loading?: boolean;
   meta?: TableMeta<TData>;
   emptyMessage?: string;
+  /** Optional checkbox selection (pair with a select column). Keys are row ids. */
+  rowSelection?: RowSelectionState;
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+  getRowId?: (row: TData) => string;
 };
 
 // Presentational, server-driven table. Pagination and sorting are "manual"
@@ -34,6 +40,9 @@ export function DataTable<TData, TValue>({
   loading,
   meta,
   emptyMessage = "No results.",
+  rowSelection,
+  onRowSelectionChange,
+  getRowId,
 }: DataTableProps<TData, TValue>) {
   const table = useReactTable({
     data,
@@ -42,6 +51,10 @@ export function DataTable<TData, TValue>({
     manualPagination: true,
     manualSorting: true,
     meta,
+    getRowId,
+    enableRowSelection: !!onRowSelectionChange,
+    onRowSelectionChange,
+    state: rowSelection ? { rowSelection } : undefined,
   });
 
   return (
@@ -73,7 +86,7 @@ export function DataTable<TData, TValue>({
             ))
           ) : table.getRowModel().rows.length ? (
             table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} data-state={row.getIsSelected() ? "selected" : undefined}>
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

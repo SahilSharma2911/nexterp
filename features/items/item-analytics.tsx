@@ -9,6 +9,7 @@ import Link from "next/link";
 import { ItemThumb } from "@/components/item-art";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UNCLASSIFIED_LABEL } from "./item-groups";
 
 function compactMoney(v: number) {
   if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
@@ -19,38 +20,72 @@ function compactMoney(v: number) {
 export function ItemAnalytics() {
   const { data, isLoading } = useItemAnalytics();
 
+  // Every card opens the screen that explains its number.
   const items: StatItem[] | undefined = data && [
-    { label: "Total items", value: data.total, icon: Package },
+    {
+      label: "Total items",
+      value: data.total,
+      icon: Package,
+      href: "/stock/items#items-list",
+      sub:
+        data.disabled > 0
+          ? `in item master · ${data.disabled} disabled`
+          : "products & materials in item master",
+    },
     {
       label: "Stock items",
       value: data.stockItems,
       icon: Boxes,
-      sub: "tracked in inventory",
+      href: "/stock/balance",
+      sub:
+        data.nonStock > 0
+          ? `qty tracked · ${data.inStock} in stock · ${data.nonStock} non-stock`
+          : `qty tracked · ${data.inStock} have stock on hand`,
     },
     {
       label: "Stock value",
       value: compactMoney(data.stockValue),
       icon: Wallet,
-      sub: "on-hand valuation",
+      href: "/stock/balance",
+      sub: "on-hand qty × valuation rate",
     },
     {
       label: "Low stock",
       value: data.lowStock,
       icon: AlertTriangle,
+      href: "/stock/low-stock",
       tone: data.lowStock > 0 ? "negative" : "positive",
-      sub: "below reorder level",
+      sub: "on-hand below reorder level",
     },
   ];
+
+  const groupHref = (name: string) =>
+    `/stock/items?group=${encodeURIComponent(name)}#items-list`;
 
   return (
     <div className="space-y-3">
       <StatCards items={items} loading={isLoading} />
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <CategoryBarChart
-          title="Items by group"
+          title="Items by classification"
           data={data?.byGroup ?? []}
           emptyMessage="No items yet."
           insights
+          hrefFor={groupHref}
+          secondaryInsight={
+            data && data.unclassified > 0
+              ? {
+                  label: "Needs classification",
+                  value: `${data.unclassified} item${data.unclassified === 1 ? "" : "s"}`,
+                  sub: "Spare Part / Accessory / General not set",
+                  href: groupHref(UNCLASSIFIED_LABEL),
+                }
+              : {
+                  label: "Classified",
+                  value: "All items",
+                  sub: "every item has a classification",
+                }
+          }
         />
         <CatalogShowcase />
       </div>

@@ -3,11 +3,34 @@
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { fmtMoney } from "@/lib/format";
 import { ItemThumb } from "@/components/item-art";
 import { CellAction } from "./cell-action";
 import type { ItemListItem } from "./schema";
+
+// Checkbox column for bulk actions (allocate to dealer, print barcodes).
+export const selectColumn: ColumnDef<ItemListItem> = {
+  id: "select",
+  header: ({ table }) => (
+    <Checkbox
+      aria-label="Select all on this page"
+      checked={
+        table.getIsAllPageRowsSelected() ||
+        (table.getIsSomePageRowsSelected() && "indeterminate")
+      }
+      onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
+    />
+  ),
+  cell: ({ row }) => (
+    <Checkbox
+      aria-label={`Select ${row.original.itemCode}`}
+      checked={row.getIsSelected()}
+      onCheckedChange={(v) => row.toggleSelected(!!v)}
+    />
+  ),
+};
 
 export const columns: ColumnDef<ItemListItem>[] = [
   {

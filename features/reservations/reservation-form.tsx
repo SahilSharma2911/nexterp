@@ -29,6 +29,7 @@ import { useWarehouseOptions } from "@/features/warehouses/queries";
 import {
   emptyReservation,
   reservationFormSchema,
+  RESERVATION_PURPOSE_LABELS,
   RESERVATION_REFERENCE_TYPES,
   type ReservationFormValues,
 } from "./schema";
@@ -143,7 +144,7 @@ export function ReservationForm() {
               name="referenceType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Reference Type</FormLabel>
+                  <FormLabel>Reserved for</FormLabel>
                   <Select
                     value={field.value || "Manual"}
                     onValueChange={field.onChange}
@@ -156,7 +157,7 @@ export function ReservationForm() {
                     <SelectContent>
                       {RESERVATION_REFERENCE_TYPES.map((t) => (
                         <SelectItem key={t} value={t}>
-                          {t}
+                          {RESERVATION_PURPOSE_LABELS[t]}
                         </SelectItem>
                       ))}
                     </SelectContent>

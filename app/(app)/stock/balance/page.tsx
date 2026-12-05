@@ -2,6 +2,7 @@ import { getStockBalance } from "@/actions/reports";
 import { PageHeader } from "@/components/page-header";
 import { fmtMoney } from "@/lib/format";
 import type { AgeBucket } from "@/lib/services/stock-reports";
+import { StockBalanceSummary } from "@/features/stock-reports/summaries";
 import { StockBalanceTable } from "./columns";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,10 @@ export default async function StockBalancePage({
           </span>
         }
       />
-      <StockBalanceTable data={rows} initialBucket={initialBucket} />
+      <div className="space-y-4">
+        <StockBalanceSummary rows={rows} />
+        <StockBalanceTable data={rows} initialBucket={initialBucket} />
+      </div>
     </>
   );
 }

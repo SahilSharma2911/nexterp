@@ -12,7 +12,10 @@ import type {
   ItemImportRow,
   ItemImportResult,
 } from "@/features/items/bulk-schema";
-import { COMMON_ITEM_GROUPS } from "@/features/items/item-groups";
+import {
+  COMMON_ITEM_GROUPS,
+  UNCLASSIFIED_LABEL,
+} from "@/features/items/item-groups";
 
 // Management insights for the Items list header.
 // Stats for one item group — powers the Spare Parts / Accessories modules.
@@ -45,40 +48,53 @@ export async function itemGroupStats(group: string): Promise<ItemGroupStats> {
 }
 
 export async function itemAnalytics(): Promise<ItemAnalytics> {
-  const [total, stockItems, grouped, stockVal, reorderItems, binSums] =
-    await Promise.all([
-      prisma.item.count(),
-      prisma.item.count({ where: { isStockItem: true, disabled: false } }),
-      prisma.item.groupBy({
-        by: ["itemGroup"],
-        _count: true,
-        where: { disabled: false },
-      }),
-      prisma.bin.aggregate({ _sum: { stockValue: true } }),
-      prisma.item.findMany({
-        where: { reorderLevel: { gt: 0 }, disabled: false },
-        select: { id: true, reorderLevel: true },
-      }),
-      prisma.bin.groupBy({ by: ["itemId"], _sum: { actualQty: true } }),
-    ]);
+  const [allItems, stockVal, binSums] = await Promise.all([
+    prisma.item.findMany({
+      select: {
+        id: true,
+        itemGroup: true,
+        isStockItem: true,
+        disabled: true,
+        reorderLevel: true,
+      },
+    }),
+    // Valuation of what is physically on hand across every warehouse.
+    prisma.bin.aggregate({ _sum: { stockValue: true } }),
+    prisma.bin.groupBy({ by: ["itemId"], _sum: { actualQty: true } }),
+  ]);
 
   const onHand = new Map(
     binSums.map((b) => [b.itemId, b._sum.actualQty ?? 0]),
   );
-  const lowStock = reorderItems.filter(
-    (it) => (onHand.get(it.id) ?? 0) < it.reorderLevel,
+  const active = allItems.filter((it) => !it.disabled);
+  // "Stock items" are the active items whose quantity is tracked in inventory
+  // (Item.isStockItem); services / non-stock items are catalogued but carry no
+  // stock. Of those, "in stock" have a positive on-hand balance somewhere.
+  const stock = active.filter((it) => it.isStockItem);
+  const lowStock = stock.filter(
+    (it) => it.reorderLevel > 0 && (onHand.get(it.id) ?? 0) < it.reorderLevel,
   ).length;
 
-  const byGroup = grouped
-    .map((g) => ({ name: g.itemGroup ?? "Ungrouped", value: g._count }))
+  const counts = new Map<string, number>();
+  for (const it of active) {
+    const name = it.itemGroup?.trim() || UNCLASSIFIED_LABEL;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const byGroup = [...counts]
+    .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 8);
 
   return {
-    total,
-    stockItems,
+    total: allItems.length,
+    active: active.length,
+    disabled: allItems.length - active.length,
+    stockItems: stock.length,
+    nonStock: active.length - stock.length,
+    inStock: stock.filter((it) => (onHand.get(it.id) ?? 0) > 0).length,
     lowStock,
     stockValue: Number(stockVal._sum.stockValue ?? 0),
+    unclassified: counts.get(UNCLASSIFIED_LABEL) ?? 0,
     byGroup,
   };
 }
@@ -282,7 +298,9 @@ export async function listItems(
         { storageBin: { code: { contains: p.search, mode: "insensitive" } } },
       ],
     });
-  if (filters.group)
+  if (filters.group === UNCLASSIFIED_LABEL)
+    and.push({ OR: [{ itemGroup: null }, { itemGroup: "" }] });
+  else if (filters.group)
     and.push({ itemGroup: { equals: filters.group, mode: "insensitive" } });
   const where: Prisma.ItemWhereInput = and.length ? { AND: and } : {};
   const orderBy = parseSort(p.sort, SORTABLE, { itemCode: "asc" });
@@ -401,6 +419,19 @@ export async function createItem(values: ItemFormValues): Promise<Item> {
       variantAttributes: { create: variantAttrCreate(values) },
       itemUoms: { create: uomCreate(values) },
     },
+    include: itemInclude,
+  });
+  return toItem(r);
+}
+
+// Photo-only update (from the item detail page).
+export async function setItemImage(
+  id: string,
+  imageUrl: string | null,
+): Promise<Item> {
+  const r = await prisma.item.update({
+    where: { id },
+    data: { imageUrl },
     include: itemInclude,
   });
   return toItem(r);

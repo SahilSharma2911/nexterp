@@ -32,7 +32,11 @@ import {
 import { emptyItem, itemFormSchema, type ItemFormValues } from "./schema";
 import { cn } from "@/lib/utils";
 import { COMMON_UOMS } from "./uom";
-import { ITEM_CLASSIFICATIONS, COMMON_ITEM_GROUPS } from "./item-groups";
+import {
+  ITEM_CLASSIFICATIONS,
+  COMMON_ITEM_GROUPS,
+  SPARE_PART_GROUP,
+} from "./item-groups";
 import {
   ALLOWED_USE_FLAGS,
   ITEM_LIFECYCLES,
@@ -142,7 +146,9 @@ export function ItemForm({
 
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
-    defaultValues: { ...emptyItem, itemGroup: defaultGroup ?? "" },
+    // Client rule: almost every item is a spare part, so new items start with
+    // Spare Part ticked (a ?group= link, e.g. from Accessories, overrides it).
+    defaultValues: { ...emptyItem, itemGroup: defaultGroup ?? SPARE_PART_GROUP },
   });
   const specs = useFieldArray({ control: form.control, name: "specifications" });
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
@@ -346,8 +352,11 @@ export function ItemForm({
                       })}
                     </div>
                     <FormDescription>
-                      Spare Part &amp; Accessory also appear in the Dealership ›
-                      Parts module.
+                      How the item is sold / stocked. Spare Part is ticked by
+                      default; Spare Part &amp; Accessory also appear in the
+                      Dealership › Parts module. What the item <em>is</em>{" "}
+                      (raw material, component, finished good…) is set under
+                      Item type below.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -484,7 +493,7 @@ export function ItemForm({
                 name="operationalType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Operational type</FormLabel>
+                    <FormLabel>Item type</FormLabel>
                     <Select
                       value={field.value ?? "none"}
                       onValueChange={(v) =>
@@ -505,6 +514,9 @@ export function ItemForm({
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormDescription>
+                      What it is — raw material, component, finished good…
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

@@ -10,6 +10,11 @@ import type {
 } from "./schema";
 import type { ItemImportRow, ItemImportResult } from "./bulk-schema";
 import type { ItemReservationRow, ItemStockRow } from "@/lib/services/items";
+import type { ItemLabelRow } from "@/lib/services/item-labels";
+import type {
+  ItemInventorySummary,
+  ItemMovementRow,
+} from "@/lib/services/item-inventory";
 import type {
   HoldValues,
   ReleaseHoldValues,
@@ -33,6 +38,26 @@ export async function fetchItems(params: ItemsQuery) {
 
 export async function fetchItemOptions() {
   const { data } = await api.get<ItemOption[]>("/items/options");
+  return data;
+}
+
+export async function fetchItemInventory(id: string) {
+  const { data } = await api.get<ItemInventorySummary>(`/items/${id}/inventory`);
+  return data;
+}
+
+export async function fetchItemMovements(id: string, page: number, limit: number) {
+  const { data } = await api.get<ListResponse<ItemMovementRow>>(
+    `/items/${id}/movements`,
+    { params: { page, limit } },
+  );
+  return data;
+}
+
+export async function fetchItemLabels(ids: string[]) {
+  const { data } = await api.get<ItemLabelRow[]>("/items/labels", {
+    params: ids.length ? { ids: ids.join(",") } : {},
+  });
   return data;
 }
 
@@ -95,6 +120,11 @@ export async function fetchItem(id: string) {
 
 export async function createItem(values: ItemFormValues) {
   const { data } = await api.post<Item>("/items", values);
+  return data;
+}
+
+export async function setItemImage(id: string, imageUrl: string | null) {
+  const { data } = await api.patch<Item>(`/items/${id}/image`, { imageUrl });
   return data;
 }
 

@@ -51,6 +51,29 @@ export const columns: ColumnDef<LowStockRow>[] = [
     ),
   },
   {
+    accessorKey: "ordered",
+    header: ({ column }) => <SortHeader column={column} label="On open POs" />,
+    cell: ({ row }) => (
+      <span className="tabular-nums text-muted-foreground">
+        {fmtQty(row.original.ordered)} {row.original.uom}
+      </span>
+    ),
+  },
+  {
+    accessorKey: "uncovered",
+    header: ({ column }) => <SortHeader column={column} label="Still to order" />,
+    cell: ({ row }) => (
+      <span
+        className={
+          "font-medium tabular-nums " +
+          (row.original.uncovered > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600")
+        }
+      >
+        {fmtQty(row.original.uncovered)} {row.original.uom}
+      </span>
+    ),
+  },
+  {
     accessorKey: "defaultWarehouse",
     header: "Default warehouse",
     cell: ({ row }) =>
