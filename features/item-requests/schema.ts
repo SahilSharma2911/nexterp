@@ -1,0 +1,162 @@
+import { z } from "zod";
+import type { Channel, Priority } from "./logic";
+
+export type ItemRequestChannel = Channel;
+export type ItemRequestPriority = Priority;
+export type ItemRequestStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "PARTIALLY_APPROVED"
+  | "REJECTED"
+  | "FULFILLED"
+  | "CANCELLED";
+
+export const CHANNELS = [
+  "MANUFACTURING",
+  "DEALER",
+  "DISTRIBUTOR",
+  "INDEPENDENT_CUSTOMER",
+  "INTERNAL",
+] as const;
+export const CHANNEL_LABELS: Record<ItemRequestChannel, string> = {
+  MANUFACTURING: "Manufacturing",
+  DEALER: "Dealer",
+  DISTRIBUTOR: "Distributor",
+  INDEPENDENT_CUSTOMER: "Independent customer",
+  INTERNAL: "Internal use",
+};
+
+export const PRIORITIES = ["URGENT", "HIGH", "NORMAL", "LOW"] as const;
+export const PRIORITY_LABELS: Record<ItemRequestPriority, string> = {
+  URGENT: "Urgent",
+  HIGH: "High",
+  NORMAL: "Normal",
+  LOW: "Low",
+};
+
+export const STATUS_LABELS: Record<ItemRequestStatus, string> = {
+  PENDING: "Pending approval",
+  APPROVED: "Approved · reserved",
+  PARTIALLY_APPROVED: "Partly approved",
+  REJECTED: "Rejected",
+  FULFILLED: "Fulfilled",
+  CANCELLED: "Cancelled",
+};
+
+export const itemRequestFormSchema = z
+  .object({
+    channel: z.enum(CHANNELS),
+    priority: z.enum(PRIORITIES),
+    requiredBy: z.string().optional().nullable(),
+    sourceWarehouseId: z.string().min(1, "Select the warehouse to supply from"),
+    targetWarehouseId: z.string().optional().nullable(),
+    dealerId: z.string().optional().nullable(),
+    customerId: z.string().optional().nullable(),
+    referenceNo: z.string().trim().optional(),
+    purpose: z.string().trim().optional(),
+    remarks: z.string().trim().optional(),
+    lines: z
+      .array(
+        z.object({
+          itemId: z.string().min(1, "Select an item"),
+          qty: z.number().positive("Qty must be > 0"),
+        }),
+      )
+      .min(1, "Add at least one item"),
+  })
+  .superRefine((v, ctx) => {
+    if ((v.channel === "DEALER" || v.channel === "DISTRIBUTOR") && !v.dealerId)
+      ctx.addIssue({ code: "custom", message: "Select the dealer / distributor", path: ["dealerId"] });
+  });
+
+export type ItemRequestFormValues = z.infer<typeof itemRequestFormSchema>;
+
+export const emptyItemRequest: ItemRequestFormValues = {
+  channel: "DEALER",
+  priority: "NORMAL",
+  requiredBy: "",
+  sourceWarehouseId: "",
+  targetWarehouseId: "",
+  dealerId: "",
+  customerId: "",
+  referenceNo: "",
+  purpose: "",
+  remarks: "",
+  lines: [{ itemId: "", qty: 1 }],
+};
+
+export const itemRequestDecisionSchema = z.object({
+  lines: z
+    .array(z.object({ lineId: z.string(), qty: z.number().min(0) }))
+    .optional(),
+});
+export type ItemRequestDecision = z.infer<typeof itemRequestDecisionSchema>;
+
+export type ItemRequestLine = {
+  id: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  requestedQty: number;
+  approvedQty: number;
+  fulfilledQty: number;
+  available: number; // live, in the source warehouse
+  reserved: boolean;
+};
+
+export type ItemRequest = {
+  id: string;
+  name: string;
+  channel: ItemRequestChannel;
+  status: ItemRequestStatus;
+  priority: ItemRequestPriority;
+  requiredBy: string | null;
+  sourceWarehouseId: string;
+  sourceWarehouse: string;
+  targetWarehouseId: string | null;
+  targetWarehouse: string | null;
+  dealerId: string | null;
+  customerId: string | null;
+  party: string | null;
+  referenceNo: string | null;
+  purpose: string | null;
+  remarks: string | null;
+  requestedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  fulfilledAt: string | null;
+  fulfilmentEntryNo: string | null;
+  createdAt: string;
+  lines: ItemRequestLine[];
+};
+
+export type ItemRequestListItem = {
+  id: string;
+  name: string;
+  channel: ItemRequestChannel;
+  status: ItemRequestStatus;
+  priority: ItemRequestPriority;
+  requiredBy: string | null;
+  party: string | null;
+  sourceWarehouse: string;
+  lineCount: number;
+  requestedQty: number;
+  approvedQty: number;
+  createdAt: string;
+};
+
+export type ItemRequestAnalytics = {
+  pending: number;
+  urgentPending: number;
+  awaitingFulfilment: number;
+  shortageQty: number; // approved short of requested
+  byChannel: {
+    channel: ItemRequestChannel;
+    requests: number;
+    requested: number;
+    allotted: number;
+    fulfilled: number;
+  }[];
+};
