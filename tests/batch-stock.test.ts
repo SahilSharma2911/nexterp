@@ -4,6 +4,7 @@ import {
   createBatch,
   deleteBatch,
   batchesForItem,
+  batchByBarcode,
 } from "@/lib/services/batches";
 import {
   createStockEntry,
@@ -69,6 +70,17 @@ describe("batch stock + FEFO", () => {
       batchForm({ itemId: item.id, batchNo: "L0", qty: 10 }),
     );
     expect(b.onHand).toBe(0);
+  });
+
+  it("auto-generates a unique barcode per batch and resolves it by scan", async () => {
+    const wh = await makeWarehouse();
+    const item = await batchItem("MOTOR-X");
+    const b = await createBatch(
+      batchForm({ itemId: item.id, warehouseId: wh.id, batchNo: "LOT-9", qty: 5 }),
+    );
+    expect(b.barcode).toBe("MOTOR-X-LOT-9"); // <itemCode>-<batchNo>, globally unique
+    const found = await batchByBarcode("MOTOR-X-LOT-9");
+    expect(found?.id).toBe(b.id); // scanning resolves to exactly this lot
   });
 
   it("FEFO consumes the earliest-expiry lot first", async () => {

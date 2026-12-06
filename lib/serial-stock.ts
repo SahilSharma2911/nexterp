@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { entityBarcode } from "@/lib/entity-barcode";
 
 // Split a pasted serials blob (one per line, or comma/semicolon separated) into
 // clean, de-duplicated serial numbers.
@@ -40,10 +41,15 @@ export async function receiveSerials(
     throw new Error(
       `Serial(s) already exist for this item: ${dupes.map((d) => d.serialNo).join(", ")}`,
     );
+  const item = await tx.item.findUnique({
+    where: { id: p.itemId },
+    select: { itemCode: true },
+  });
   await tx.serialNo.createMany({
     data: p.serials.map((serialNo) => ({
       itemId: p.itemId,
       serialNo,
+      barcode: entityBarcode(item?.itemCode ?? "ITEM", serialNo),
       warehouseId: p.warehouseId,
       status: "IN_STOCK" as const,
     })),

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { entityBarcode } from "@/lib/entity-barcode";
 import { postStockLedger } from "@/lib/stock-ledger";
 
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
@@ -100,10 +101,15 @@ export async function ensureBatch(
     }
     return existing.id;
   }
+  const item = await tx.item.findUnique({
+    where: { id: p.itemId },
+    select: { itemCode: true },
+  });
   const created = await tx.batch.create({
     data: {
       itemId: p.itemId,
       batchNo,
+      barcode: entityBarcode(item?.itemCode ?? "ITEM", batchNo),
       warehouseId: p.warehouseId ?? null,
       expiryDate: p.expiryDate ?? null,
       qty: 0,

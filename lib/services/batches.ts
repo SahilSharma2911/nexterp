@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { entityBarcode } from "@/lib/entity-barcode";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { batchOnHand } from "@/lib/batch-stock";
@@ -224,11 +225,13 @@ export async function createBatch(values: BatchFormValues): Promise<Batch> {
   return prisma.$transaction(async (tx) => {
     const item = await tx.item.findUnique({
       where: { id: values.itemId },
-      select: { valuationRate: true },
+      select: { valuationRate: true, itemCode: true },
     });
     if (!item) throw new Error("Item not found");
 
-    const r = await tx.batch.create({ data: toData(values), include: INCLUDE });
+    const data = toData(values);
+    if (!data.barcode) data.barcode = entityBarcode(item.itemCode, data.batchNo);
+    const r = await tx.batch.create({ data, include: INCLUDE });
 
     let onHand = 0;
     // Receiving a lot with a warehouse + qty posts a real stock receipt,

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { entityBarcode } from "@/lib/entity-barcode";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Serial,
@@ -133,7 +134,14 @@ export async function createSerial(values: SerialFormValues): Promise<Serial> {
     throw new Error(
       `Serial "${values.serialNo.trim()}" already exists for this item`,
     );
-  const r = await prisma.serialNo.create({ data: toData(values), include: INCLUDE });
+  const item = await prisma.item.findUnique({
+    where: { id: values.itemId },
+    select: { itemCode: true },
+  });
+  const data = toData(values);
+  if (!data.barcode && item)
+    data.barcode = entityBarcode(item.itemCode, data.serialNo);
+  const r = await prisma.serialNo.create({ data, include: INCLUDE });
   return toDetail(r);
 }
 
