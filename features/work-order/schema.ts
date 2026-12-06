@@ -44,6 +44,7 @@ export type IssueMaterialsValues = z.infer<typeof issueMaterialsSchema>;
 // B5 — FG Receipt.
 export const receiveFgSchema = z.object({
   qty: z.number().positive().optional(),
+  rejectedQty: z.number().min(0).optional(),
 });
 
 export type ReceiveFgValues = z.infer<typeof receiveFgSchema>;
@@ -103,6 +104,7 @@ export type WorkOrderDetail = {
   bomName: string;
   qty: number;
   producedQty: number;
+  rejectedQty: number;
   status: WorkOrderStatus;
   useMultiLevelBom: boolean;
   materialsReserved: boolean;

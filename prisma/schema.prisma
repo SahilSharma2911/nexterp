@@ -677,6 +677,7 @@ model WorkOrder {
   bomId             String          @db.Uuid
   qty               Float
   producedQty       Float           @default(0)
+  rejectedQty       Float           @default(0) // failed quality inspection — scrapped, not stocked
   useMultiLevelBom  Boolean         @default(true)
   status            WorkOrderStatus @default(NOT_STARTED)
   sourceWarehouseId String?         @db.Uuid

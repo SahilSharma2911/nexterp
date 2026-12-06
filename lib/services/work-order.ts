@@ -82,6 +82,7 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
     bomName: w.bom.name,
     qty: w.qty,
     producedQty: w.producedQty,
+    rejectedQty: w.rejectedQty,
     status: w.status as WorkOrderStatus,
     useMultiLevelBom: w.useMultiLevelBom,
     materialsReserved: w.materialsReserved,
@@ -400,7 +401,11 @@ export async function issueWorkOrderMaterials(
 // receives finished goods, valuing them from accrued WIP (consumedValue −
 // receivedValue). The final receipt absorbs any residual WIP and releases any
 // leftover component holds.
-export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
+export async function receiveWorkOrderFG(
+  id: string,
+  receiveQty?: number,
+  rejectedQty?: number,
+) {
   const wo = await prisma.workOrder.findUnique({
     where: { id },
     include: { items: true },
@@ -412,11 +417,15 @@ export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
     throw new Error("Set the finished-goods warehouse on the Work Order first");
 
   const remaining = round6(wo.qty - wo.producedQty);
+  // Quality inspection: `qty` passed QC (stocked as finished goods); `rejected`
+  // failed and is scrapped — recorded for rejection analysis, never stocked.
   const qty = receiveQty != null ? round6(Number(receiveQty)) : remaining;
-  if (!(qty > 0)) throw new Error("Nothing left to receive");
+  const rejected = rejectedQty != null ? round6(Math.max(0, Number(rejectedQty))) : 0;
+  if (qty < 0) throw new Error("Accepted qty can't be negative");
+  if (qty <= EPS && rejected <= EPS) throw new Error("Nothing to receive or reject");
   if (qty > remaining + EPS) throw new Error(`Only ${remaining} left to receive`);
 
-  const isFinal = qty >= remaining - EPS;
+  const isFinal = qty > EPS && qty >= remaining - EPS;
   const wipValue = round2(wo.consumedValue - wo.receivedValue);
   // Standard material cost per FG unit — fallback when nothing is issued yet.
   const expectedUnit =
@@ -441,6 +450,7 @@ export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
   const postingAt = new Date();
 
   await prisma.$transaction(async (tx) => {
+   if (qty > EPS) {
     const seName = await nextStockEntryName(tx, postingAt);
     const se = await tx.stockEntry.create({
       data: {
@@ -490,6 +500,7 @@ export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
         receivedValue: { increment: round2(fgValue) },
         status: isFinal ? "COMPLETED" : "IN_PROCESS",
         ...(isFinal ? { materialsReserved: false } : {}),
+        ...(rejected > EPS ? { rejectedQty: { increment: rejected } } : {}),
       },
     });
     await emitEvent(tx, "FinishedGoodsReceived", {
@@ -525,6 +536,24 @@ export async function receiveWorkOrderFG(id: string, receiveQty?: number) {
           );
         }
       }
+    }
+   } else if (rejected > EPS) {
+     // Inspection with no accepted units — just record the rejects.
+     await tx.workOrder.update({
+       where: { id: wo.id },
+       data: { rejectedQty: { increment: rejected } },
+     });
+   }
+
+    // Quality inspection failed units — scrapped, not stocked (rejection analysis).
+    if (rejected > EPS) {
+      await emitEvent(tx, "FinishedGoodsRejected", {
+        workOrderId: wo.id,
+        name: wo.name,
+        itemId: wo.productionItemId,
+        qty: rejected,
+        warehouseId: wo.fgWarehouseId,
+      });
     }
   });
 }

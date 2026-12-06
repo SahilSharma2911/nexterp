@@ -62,8 +62,15 @@ export async function issueWorkOrderMaterials(
   await api.post(`/work-orders/${id}/issue`, lines ? { lines } : {});
 }
 
-export async function receiveWorkOrderFG(id: string, qty?: number) {
-  await api.post(`/work-orders/${id}/receive`, qty != null ? { qty } : {});
+export async function receiveWorkOrderFG(
+  id: string,
+  qty?: number,
+  rejectedQty?: number,
+) {
+  await api.post(`/work-orders/${id}/receive`, {
+    ...(qty != null ? { qty } : {}),
+    ...(rejectedQty != null ? { rejectedQty } : {}),
+  });
 }
 
 export async function cancelWorkOrder(id: string) {

@@ -12,8 +12,8 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
-    const { qty } = receiveFgSchema.parse(body ?? {});
-    await receiveWorkOrderFG(id, qty);
+    const { qty, rejectedQty } = receiveFgSchema.parse(body ?? {});
+    await receiveWorkOrderFG(id, qty, rejectedQty);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

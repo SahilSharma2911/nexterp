@@ -157,6 +157,42 @@ describe("work order execution (B5)", () => {
     expect(bin!.actualQty).toBe(5);
   });
 
+  it("quality inspection: accepted units stock, rejected are recorded not stocked", async () => {
+    const { wo, fg, fgWh } = await setup("QC");
+    await releaseWorkOrder(wo.id);
+    await issueWorkOrderMaterials(wo.id);
+
+    // inspect: 3 pass, 2 fail QC
+    await receiveWorkOrderFG(wo.id, 3, 2);
+
+    const w = await getWorkOrder(wo.id);
+    expect(w!.producedQty).toBe(3); // only accepted count as produced
+    expect(w!.rejectedQty).toBe(2);
+    expect(w!.status).toBe("IN_PROCESS"); // 3 of 5 good units
+
+    // finished stock holds the 3 accepted, not the 2 rejected
+    const bin = await prisma.bin.findUnique({
+      where: { itemId_warehouseId: { itemId: fg.id, warehouseId: fgWh.id } },
+    });
+    expect(bin!.actualQty).toBe(3);
+  });
+
+  it("quality inspection: an all-reject batch stocks nothing", async () => {
+    const { wo, fg, fgWh } = await setup("QC2");
+    await releaseWorkOrder(wo.id);
+    await issueWorkOrderMaterials(wo.id);
+
+    await receiveWorkOrderFG(wo.id, 0, 2); // 0 accepted, 2 rejected
+
+    const w = await getWorkOrder(wo.id);
+    expect(w!.producedQty).toBe(0);
+    expect(w!.rejectedQty).toBe(2);
+    const bin = await prisma.bin.findUnique({
+      where: { itemId_warehouseId: { itemId: fg.id, warehouseId: fgWh.id } },
+    });
+    expect(bin).toBeNull(); // nothing stocked
+  });
+
   it("cancel releases component holds", async () => {
     const { wo, wh, c1 } = await setup("CAN");
     await releaseWorkOrder(wo.id);

@@ -126,12 +126,19 @@ export const useScrapWorkOrderMaterials = () =>
 export function useReceiveWorkOrderFG() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, qty }: { id: string; qty?: number }) =>
-      woApi.receiveWorkOrderFG(id, qty),
+    mutationFn: ({
+      id,
+      qty,
+      rejectedQty,
+    }: {
+      id: string;
+      qty?: number;
+      rejectedQty?: number;
+    }) => woApi.receiveWorkOrderFG(id, qty, rejectedQty),
     onSuccess: (_d, { id }) => {
       qc.invalidateQueries({ queryKey: workOrderKeys.all });
       qc.invalidateQueries({ queryKey: workOrderKeys.detail(id) });
-      toast.success("Finished goods received");
+      toast.success("Inspection recorded · finished goods received");
     },
     onError: (e: Error) => toast.error(e.message),
   });

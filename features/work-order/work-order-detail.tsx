@@ -61,6 +61,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [issueQtys, setIssueQtys] = useState<Record<string, number>>({});
   const [receiveQty, setReceiveQty] = useState(0);
+  const [rejectQty, setRejectQty] = useState(0);
   const [finishQty, setFinishQty] = useState(0);
   // null = closed; "return" | "scrap" = which material action modal is open
   const [matAction, setMatAction] = useState<null | "return" | "scrap">(null);
@@ -107,6 +108,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
   function openReceive() {
     setReceiveQty(remaining);
+    setRejectQty(0);
     setReceiveOpen(true);
   }
 
@@ -222,6 +224,23 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               label="Produced"
               value={`${fmtQty(w.producedQty)} / ${fmtQty(w.qty)} ${w.uom}`}
             />
+            {w.rejectedQty > 0 && (
+              <Meta
+                label="Rejected (QC)"
+                value={
+                  <span className="text-red-600">
+                    {fmtQty(w.rejectedQty)} {w.uom}
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      (
+                      {Math.round(
+                        (w.rejectedQty / (w.producedQty + w.rejectedQty)) * 100,
+                      )}
+                      % reject rate)
+                    </span>
+                  </span>
+                }
+              />
+            )}
             <Meta
               label="WIP value"
               value={
@@ -542,25 +561,45 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
       <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Receive finished goods</DialogTitle>
+            <DialogTitle>Quality inspection &amp; finished-goods receipt</DialogTitle>
             <DialogDescription>
-              Receives FG into {w.fgWarehouse}, valued from work-in-progress.{" "}
-              {fmtQty(remaining)} {w.uom} remaining.
+              Accepted units enter {w.fgWarehouse} (valued from WIP); rejected
+              units are scrapped and recorded, not stocked. {fmtQty(remaining)}{" "}
+              {w.uom} remaining.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="receive-qty">Quantity to receive now</Label>
-            <Input
-              id="receive-qty"
-              type="number"
-              step="0.001"
-              min="0"
-              max={remaining}
-              value={receiveQty}
-              onChange={(e) =>
-                setReceiveQty(e.target.value === "" ? 0 : Number(e.target.value))
-              }
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="receive-qty" className="text-emerald-700">
+                Accepted (passed QC)
+              </Label>
+              <Input
+                id="receive-qty"
+                type="number"
+                step="0.001"
+                min="0"
+                max={remaining}
+                value={receiveQty}
+                onChange={(e) =>
+                  setReceiveQty(e.target.value === "" ? 0 : Number(e.target.value))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reject-qty" className="text-red-700">
+                Rejected (failed QC)
+              </Label>
+              <Input
+                id="reject-qty"
+                type="number"
+                step="0.001"
+                min="0"
+                value={rejectQty}
+                onChange={(e) =>
+                  setRejectQty(e.target.value === "" ? 0 : Number(e.target.value))
+                }
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setReceiveOpen(false)}>
@@ -569,17 +608,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             <Button
               disabled={
                 receive.isPending ||
-                !(receiveQty > 0) ||
-                receiveQty > remaining + 1e-6
+                receiveQty > remaining + 1e-6 ||
+                !(receiveQty > 0 || rejectQty > 0)
               }
               onClick={() =>
                 receive.mutate(
-                  { id: w.id, qty: receiveQty },
+                  { id: w.id, qty: receiveQty || undefined, rejectedQty: rejectQty || undefined },
                   { onSuccess: () => setReceiveOpen(false) },
                 )
               }
             >
-              {receive.isPending ? "Posting…" : "Receive"}
+              {receive.isPending ? "Posting…" : "Record inspection"}
             </Button>
           </DialogFooter>
         </DialogContent>
