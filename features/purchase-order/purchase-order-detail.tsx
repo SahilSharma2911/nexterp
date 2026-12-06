@@ -206,7 +206,22 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Meta label="Warehouse" value={po.warehouse} />
-          <Meta label="Requirement" value={po.requirementSource} />
+          <Meta
+            label="Requirement"
+            value={
+              po.requisitionName ? (
+                <Link
+                  href={`/buying/purchase-requisition/${po.requisitionId}`}
+                  className="text-primary hover:underline"
+                >
+                  {po.requisitionName}
+                  {po.requisitionBom ? ` · ${po.requisitionBom}` : ""}
+                </Link>
+              ) : (
+                po.requirementSource
+              )
+            }
+          />
           <Meta
             label="Required by"
             value={

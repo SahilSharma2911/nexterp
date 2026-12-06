@@ -438,6 +438,7 @@ export async function getPurchaseOrder(
     include: {
       supplier: { select: { supplierName: true } },
       warehouse: { select: { warehouseName: true } },
+      requisition: { select: { id: true, name: true, bomName: true } },
       items: { include: { item: { select: { itemCode: true, itemName: true } } } },
       revisions: { orderBy: { version: "desc" } },
     },
@@ -456,6 +457,9 @@ export async function getPurchaseOrder(
     approvalStatus: r.approvalStatus,
     receiptStatus: receiptStatusOf(r.status, r.items),
     requirementSource: r.requirementSource,
+    requisitionId: r.requisition?.id ?? null,
+    requisitionName: r.requisition?.name ?? null,
+    requisitionBom: r.requisition?.bomName ?? null,
     requiredBy: r.requiredBy ? r.requiredBy.toISOString() : null,
     remarks: r.remarks,
     totalQty: r.totalQty,

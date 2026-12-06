@@ -124,6 +124,56 @@ export default async function RequisitionDetailPage({
           </table>
         </CardContent>
       </Card>
+
+      {/* Traceability log: where it came from and what it became */}
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle className="text-sm">History</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <div className="flex items-start gap-3">
+            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />
+            <div>
+              <p>
+                <span className="font-medium">Raised</span> from Material Planning
+                {r.bomName ? ` for ${r.bomName}` : ""}
+                {r.targetQty != null ? ` (${fmtQty(r.targetQty)} unit(s))` : ""}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {fmtDateTime(r.createdAt)}
+                {r.createdBy ? ` · ${r.createdBy}` : ""}
+              </p>
+            </div>
+          </div>
+          {r.purchaseOrders.map((po) => (
+            <div key={po.id} className="flex items-start gap-3">
+              <span className="mt-1.5 size-2 shrink-0 rounded-full bg-emerald-500" />
+              <div>
+                <p>
+                  <span className="font-medium">Purchase Order generated</span> —{" "}
+                  <Link
+                    href={`/buying/purchase-order/${po.id}`}
+                    className="font-mono text-xs text-primary hover:underline"
+                  >
+                    {po.name}
+                  </Link>{" "}
+                  → {po.supplier} · {fmtMoney(po.grandTotal)} ({po.approvalStatus})
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {fmtDateTime(po.createdAt)}
+                  {po.createdBy ? ` · ${po.createdBy}` : ""}
+                </p>
+              </div>
+            </div>
+          ))}
+          {r.purchaseOrders.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              No purchase orders generated yet — the Purchasing team reviews this
+              request, confirms suppliers, then generates POs.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }

@@ -95,6 +95,12 @@ describe("material purchase requisition flow (M-5/M-6)", () => {
     const mappedLine = detail!.items.find((i) => i.itemCode === "C-MAP")!;
     expect(mappedLine.orderedQty).toBeGreaterThan(0);
     expect(mappedLine.remaining).toBe(0);
+
+    // two-way traceability: requisition lists its PO, PO links back to requisition
+    expect(detail!.purchaseOrders).toHaveLength(1);
+    expect(detail!.purchaseOrders[0].name).toBe(po!.name);
+    expect(detail!.purchaseOrders[0].supplier).toBe("Cells Co");
+    expect(po!.requisitionId).toBe(req.id);
   });
 
   it("re-generating does not double-order the already-ordered balance", async () => {

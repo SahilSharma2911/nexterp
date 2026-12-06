@@ -995,8 +995,9 @@ model PurchaseRequisition {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
-  warehouse Warehouse?                @relation("ReqWh", fields: [warehouseId], references: [id])
-  items     PurchaseRequisitionItem[]
+  warehouse      Warehouse?                @relation("ReqWh", fields: [warehouseId], references: [id])
+  items          PurchaseRequisitionItem[]
+  purchaseOrders PurchaseOrder[]
 
   @@index([status])
   @@index([createdAt])
@@ -1168,6 +1169,7 @@ model PurchaseOrder {
   status            OrderStatus         @default(DRAFT) // fulfilment: DRAFT→TO_FULFILL→COMPLETED
   approvalStatus    OrderApprovalStatus @default(DRAFT)
   requirementSource String? // Manual, Low Stock, BOM, Work Order
+  requisitionId     String?             @db.Uuid // source Material Purchase Request
   postingAt         DateTime            @default(now())
   requiredBy        DateTime?
   totalQty          Float               @default(0)
@@ -1186,14 +1188,16 @@ model PurchaseOrder {
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 
-  supplier  Supplier                @relation(fields: [supplierId], references: [id])
-  warehouse Warehouse               @relation("POWh", fields: [warehouseId], references: [id])
-  items     PurchaseOrderItem[]
-  receipts  PurchaseReceipt[]
-  revisions PurchaseOrderRevision[]
+  supplier    Supplier                @relation(fields: [supplierId], references: [id])
+  warehouse   Warehouse               @relation("POWh", fields: [warehouseId], references: [id])
+  requisition PurchaseRequisition?    @relation(fields: [requisitionId], references: [id])
+  items       PurchaseOrderItem[]
+  receipts    PurchaseReceipt[]
+  revisions   PurchaseOrderRevision[]
 
   @@index([status])
   @@index([approvalStatus])
+  @@index([requisitionId])
 }
 
 // Version-history snapshot captured each time an open PO is revised.

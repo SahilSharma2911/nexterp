@@ -99,6 +99,9 @@ export type PurchaseOrderDetail = {
   approvalStatus: OrderApprovalStatus;
   receiptStatus: string;
   requirementSource: string | null;
+  requisitionId: string | null;
+  requisitionName: string | null;
+  requisitionBom: string | null;
   requiredBy: string | null;
   remarks: string | null;
   totalQty: number;

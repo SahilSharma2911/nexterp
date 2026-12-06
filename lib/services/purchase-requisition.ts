@@ -126,6 +126,17 @@ export type RequisitionDetail = {
     estRate: number;
     estAmount: number;
   }[];
+  // POs Purchasing generated from this request — the audit trail of what it became
+  purchaseOrders: {
+    id: string;
+    name: string;
+    supplier: string;
+    status: string;
+    approvalStatus: string;
+    grandTotal: number;
+    createdBy: string | null;
+    createdAt: string;
+  }[];
 };
 
 export async function getRequisition(id: string): Promise<RequisitionDetail | null> {
@@ -135,6 +146,10 @@ export async function getRequisition(id: string): Promise<RequisitionDetail | nu
       warehouse: { select: { warehouseName: true } },
       items: {
         include: { item: { select: { itemCode: true, itemName: true } } },
+      },
+      purchaseOrders: {
+        orderBy: { createdAt: "asc" },
+        include: { supplier: { select: { supplierName: true } } },
       },
     },
   });
@@ -151,6 +166,16 @@ export async function getRequisition(id: string): Promise<RequisitionDetail | nu
     remarks: r.remarks,
     createdBy: r.createdBy,
     createdAt: r.createdAt.toISOString(),
+    purchaseOrders: r.purchaseOrders.map((po) => ({
+      id: po.id,
+      name: po.name,
+      supplier: po.supplier.supplierName,
+      status: po.status,
+      approvalStatus: po.approvalStatus,
+      grandTotal: Number(po.grandTotal),
+      createdBy: po.createdBy,
+      createdAt: po.createdAt.toISOString(),
+    })),
     items: r.items.map((it) => {
       const rate = Number(it.estRate);
       return {
@@ -311,6 +336,12 @@ export async function generatePosFromRequisition(
       },
       by,
     );
+    // structured back-link so the PO can be traced to this requisition and the
+    // requisition can list the POs it produced
+    await prisma.purchaseOrder.update({
+      where: { id: po.id },
+      data: { requisitionId: req.id },
+    });
     result.created.push({
       purchaseOrderId: po.id,
       name: po.name,
