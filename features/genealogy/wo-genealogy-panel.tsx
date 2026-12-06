@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { GitBranch, Plus, Trash2 } from "lucide-react";
+import { Camera, GitBranch, Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BarcodeCameraScanner } from "@/components/barcode-scanner";
 import {
   Select,
   SelectContent,
@@ -33,6 +34,8 @@ export function WorkOrderGenealogyPanel({
   const [rows, setRows] = useState<{ itemId: string; serial: string }[]>([
     { itemId: components[0]?.id ?? "", serial: "" },
   ]);
+  // Which field a camera scan should fill: "vin" or a component row index.
+  const [scanTarget, setScanTarget] = useState<null | "vin" | number>(null);
 
   function submit() {
     const cleaned = rows
@@ -98,12 +101,22 @@ export function WorkOrderGenealogyPanel({
           <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
             <div>
               <Label className="text-xs">Finished unit VIN / serial</Label>
-              <Input
-                className="mt-1"
-                value={vin}
-                onChange={(e) => setVin(e.target.value)}
-                placeholder="e.g. SEEKA-VIN-001"
-              />
+              <div className="mt-1 flex gap-2">
+                <Input
+                  value={vin}
+                  onChange={(e) => setVin(e.target.value)}
+                  placeholder="e.g. SEEKA-VIN-001"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  title="Scan VIN"
+                  onClick={() => setScanTarget("vin")}
+                >
+                  <Camera className="size-4" />
+                </Button>
+              </div>
             </div>
             <div className="space-y-2">
               <Label className="text-xs">Installed components</Label>
@@ -142,6 +155,16 @@ export function WorkOrderGenealogyPanel({
                   />
                   <Button
                     type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-8 shrink-0"
+                    title="Scan component serial"
+                    onClick={() => setScanTarget(i)}
+                  >
+                    <Camera className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
                     variant="ghost"
                     size="icon"
                     className="size-8"
@@ -177,6 +200,29 @@ export function WorkOrderGenealogyPanel({
             >
               Record genealogy
             </Button>
+
+            {scanTarget !== null && (
+              <div className="mt-2">
+                <BarcodeCameraScanner
+                  title={
+                    scanTarget === "vin"
+                      ? "Scan the vehicle VIN"
+                      : "Scan the component serial"
+                  }
+                  onClose={() => setScanTarget(null)}
+                  onDetected={(code) => {
+                    if (scanTarget === "vin") setVin(code);
+                    else
+                      setRows((arr) =>
+                        arr.map((x, j) =>
+                          j === scanTarget ? { ...x, serial: code } : x,
+                        ),
+                      );
+                    setScanTarget(null);
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
       </CardContent>
