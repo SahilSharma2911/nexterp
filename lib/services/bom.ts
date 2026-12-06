@@ -13,6 +13,134 @@ import type { BulkBomRow, BulkBomResult } from "@/features/bom/bulk-schema";
 const SORTABLE = ["name", "quantity", "totalCost", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+// ---- Owner BOM dashboard (manufacturing/bom page) ----
+
+export type BomDashboard = {
+  totalBoms: number;
+  approvedBoms: number;
+  draftPendingBoms: number;
+  avgBomCost: number; // average material cost per product (approved recipes)
+  plannedMaterialCost: number; // estimated cost of all planned production
+  costVariance: number; // current component rates vs the BOM's costed rates
+  costVariancePct: number | null;
+  shortageComponents: number; // approved-BOM components with no stock available
+  shortageNames: string[]; // first few, for the card sub-line
+  bomsUsed: number; // approved BOMs referenced by a plan / work order
+  bomUtilizationPct: number | null;
+};
+
+// The 8 metrics the owner asked for, each wired to real data. "Approved" is the
+// production-ready set, so cost/variance/shortage/utilization are measured over
+// approved BOMs; counts cover all live (non-cancelled) BOMs.
+export async function getBomDashboard(): Promise<BomDashboard> {
+  const boms = await prisma.bom.findMany({
+    where: { status: { not: "CANCELLED" } },
+    select: {
+      id: true,
+      approvalStatus: true,
+      totalCost: true,
+      quantity: true,
+      items: { select: { itemId: true, qty: true, rate: true } },
+      _count: { select: { workOrders: true, planItems: true } },
+    },
+  });
+
+  const totalBoms = boms.length;
+  const approved = boms.filter((b) => b.approvalStatus === "APPROVED");
+  const approvedBoms = approved.length;
+  const draftPendingBoms = boms.filter(
+    (b) => b.approvalStatus === "DRAFT" || b.approvalStatus === "PENDING",
+  ).length;
+
+  const perUnit = (b: { totalCost: Prisma.Decimal; quantity: number }) =>
+    b.quantity > 0 ? Number(b.totalCost) / b.quantity : Number(b.totalCost);
+
+  // average material cost per product (approved recipes; fall back to all live)
+  const costBase = approved.length ? approved : boms;
+  const avgBomCost = costBase.length
+    ? round2(costBase.reduce((s, b) => s + perUnit(b), 0) / costBase.length)
+    : 0;
+
+  // estimated cost of all planned production (open production plans)
+  const planItems = await prisma.productionPlanItem.findMany({
+    where: { plan: { status: { not: "CANCELLED" } }, bomId: { not: null } },
+    select: { bomId: true, qty: true },
+  });
+  const perUnitByBom = new Map(boms.map((b) => [b.id, perUnit(b)]));
+  let plannedMaterialCost = 0;
+  for (const pi of planItems) {
+    const c = perUnitByBom.get(pi.bomId!);
+    if (c != null) plannedMaterialCost += c * pi.qty;
+  }
+
+  // component current rate (Item.valuationRate) + availability (Bin) for the
+  // approved BOMs — drives cost variance and material shortage
+  const compIds = Array.from(
+    new Set(approved.flatMap((b) => b.items.map((i) => i.itemId))),
+  );
+  const [items, bins] = await Promise.all([
+    compIds.length
+      ? prisma.item.findMany({
+          where: { id: { in: compIds } },
+          select: { id: true, itemName: true, valuationRate: true },
+        })
+      : Promise.resolve([] as { id: string; itemName: string; valuationRate: Prisma.Decimal }[]),
+    compIds.length
+      ? prisma.bin.groupBy({
+          by: ["itemId"],
+          where: { itemId: { in: compIds } },
+          _sum: { actualQty: true, reservedQty: true },
+        })
+      : Promise.resolve([] as { itemId: string; _sum: { actualQty: number | null; reservedQty: number | null } }[]),
+  ]);
+  const rateById = new Map(items.map((i) => [i.id, Number(i.valuationRate)]));
+  const nameById = new Map(items.map((i) => [i.id, i.itemName]));
+  const availById = new Map(
+    bins.map((b) => [b.itemId, (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0)]),
+  );
+
+  // cost variance: current component rate vs the rate stored on the BOM line.
+  // Positive → component costs have risen since the BOM was costed.
+  let storedCost = 0;
+  let currentCost = 0;
+  for (const b of approved) {
+    for (const it of b.items) {
+      const stored = Number(it.rate);
+      const current = rateById.get(it.itemId) ?? stored;
+      storedCost += it.qty * stored;
+      currentCost += it.qty * current;
+    }
+  }
+  const costVariance = round2(currentCost - storedCost);
+  const costVariancePct =
+    storedCost > 0 ? Math.round((costVariance / storedCost) * 100) : null;
+
+  // material shortage: approved-BOM components with nothing available to issue
+  const shortIds = compIds.filter((id) => (availById.get(id) ?? 0) <= 0);
+  const shortageNames = shortIds.slice(0, 4).map((id) => nameById.get(id) ?? id);
+
+  // utilization: approved BOMs actually referenced by a plan or work order
+  const bomsUsed = approved.filter(
+    (b) => b._count.workOrders > 0 || b._count.planItems > 0,
+  ).length;
+  const bomUtilizationPct =
+    approvedBoms > 0 ? Math.round((bomsUsed / approvedBoms) * 100) : null;
+
+  return {
+    totalBoms,
+    approvedBoms,
+    draftPendingBoms,
+    avgBomCost,
+    plannedMaterialCost: round2(plannedMaterialCost),
+    costVariance,
+    costVariancePct,
+    shortageComponents: shortIds.length,
+    shortageNames,
+    bomsUsed,
+    bomUtilizationPct,
+  };
+}
+
 type Filters = { status?: string };
 
 function validate(input: BomFormValues) {

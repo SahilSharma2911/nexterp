@@ -1,17 +1,21 @@
 import { PageHeader } from "@/components/page-header";
 import { BomsTable } from "@/features/bom/boms-table";
+import { BomDashboard } from "@/features/bom/bom-dashboard";
+import { getBomDashboard } from "@/lib/services/bom";
 
 export const metadata = { title: "BOM · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
-export default function BomListPage() {
+export default async function BomListPage() {
+  const dashboard = await getBomDashboard();
   return (
     <>
       <PageHeader
         title="Bill of Materials"
         subtitle="Component recipes for manufactured items"
       />
+      <BomDashboard data={dashboard} />
       <BomsTable />
     </>
   );
