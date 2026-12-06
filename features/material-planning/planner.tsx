@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, History, Save } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,9 @@ import { useBomRequirement, useSaveMaterialPlanRun } from "./queries";
 export function MaterialPlanner() {
   const { data: boms = [] } = useBomOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
-  const [bomId, setBomId] = useState("");
+  // Prefill the BOM when arriving from a BOM's "Check stock" link (?bom=…).
+  const sp = useSearchParams();
+  const [bomId, setBomId] = useState(sp.get("bom") ?? "");
   // Keep the raw input string so the field can be cleared/retyped; the numeric
   // quantity used for the plan is derived (clamped to a whole number ≥ 1).
   const [qtyInput, setQtyInput] = useState("1");

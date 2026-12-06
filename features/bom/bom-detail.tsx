@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CopyPlus,
   Factory,
+  PackageSearch,
   Pencil,
   Printer,
   Send,
@@ -159,6 +160,12 @@ export function BomDetail({ bomId }: { bomId: string }) {
 
             {isApproved && (
               <>
+                <Button asChild variant="outline">
+                  <Link href={`/manufacturing/material-planning?bom=${b.id}`}>
+                    <PackageSearch className="size-4" />
+                    Check stock
+                  </Link>
+                </Button>
                 {b.isActive && canWrite && (
                   <Button asChild>
                     <Link href={`/manufacturing/work-order/new?bom=${b.id}`}>
