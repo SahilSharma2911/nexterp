@@ -207,6 +207,152 @@ export async function getReceiptBreakdowns(): Promise<{
   return { bySupplier, byWarehouse };
 }
 
+// ---- Goods Receipt Note (GRN) printable document ----
+
+export type GrnPrintData = {
+  name: string;
+  status: string;
+  postingAt: string;
+  poName: string | null;
+  remarks: string | null;
+  totalAmount: number;
+  totalAccepted: number;
+  totalRejected: number;
+  totalQuarantine: number;
+  totalDamaged: number;
+  supplier: {
+    name: string;
+    code: string | null;
+    address: string;
+    phone: string | null;
+    email: string | null;
+    gstin: string | null;
+  };
+  receiveInto: { name: string; address: string };
+  quarantineWarehouse: string | null;
+  items: {
+    id: string;
+    itemCode: string;
+    itemName: string;
+    orderedQty: number | null;
+    accepted: number;
+    rejected: number;
+    quarantine: number;
+    damaged: number;
+    uom: string;
+    batchNo: string | null;
+    serials: string | null;
+    amount: number;
+  }[];
+};
+
+const joinAddr = (...p: (string | null | undefined)[]) =>
+  p.map((x) => x?.trim()).filter(Boolean).join(", ");
+
+// Enriched Purchase Receipt data for the printable Goods Receipt Note: full
+// supplier & receiving-warehouse addresses, QC breakdown and batch/serial
+// identifiers (not in the lean detail view). This is the document the client
+// stores/shares as the formal record of what physically arrived.
+export async function getPurchaseReceiptForPrint(
+  id: string,
+): Promise<GrnPrintData | null> {
+  const r = await prisma.purchaseReceipt.findUnique({
+    where: { id },
+    include: {
+      supplier: {
+        select: {
+          supplierName: true,
+          code: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          country: true,
+          postalCode: true,
+          phone: true,
+          email: true,
+          gstin: true,
+        },
+      },
+      warehouse: {
+        select: {
+          warehouseName: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+        },
+      },
+      quarantineWarehouse: { select: { warehouseName: true } },
+      purchaseOrder: { select: { name: true } },
+      items: {
+        include: { item: { select: { itemCode: true, itemName: true } } },
+      },
+    },
+  });
+  if (!r) return null;
+  const s = r.supplier;
+  const w = r.warehouse;
+  let accepted = 0,
+    rejected = 0,
+    quarantine = 0,
+    damaged = 0;
+  const items = r.items.map((it) => {
+    accepted += it.qty;
+    rejected += it.rejectedQty;
+    quarantine += it.quarantineQty;
+    damaged += it.damagedQty;
+    return {
+      id: it.id,
+      itemCode: it.item.itemCode,
+      itemName: it.item.itemName,
+      orderedQty: it.orderedQty,
+      accepted: it.qty,
+      rejected: it.rejectedQty,
+      quarantine: it.quarantineQty,
+      damaged: it.damagedQty,
+      uom: it.uom,
+      batchNo: it.batchNo,
+      serials: it.serials,
+      amount: Number(it.amount),
+    };
+  });
+  return {
+    name: r.name,
+    status: r.status,
+    postingAt: r.postingAt.toISOString(),
+    poName: r.purchaseOrder?.name ?? null,
+    remarks: r.remarks,
+    totalAmount: Number(r.totalAmount),
+    totalAccepted: round2(accepted),
+    totalRejected: round2(rejected),
+    totalQuarantine: round2(quarantine),
+    totalDamaged: round2(damaged),
+    supplier: {
+      name: s.supplierName,
+      code: s.code,
+      address: joinAddr(
+        s.addressLine1,
+        s.addressLine2,
+        s.city,
+        s.state,
+        s.country,
+        s.postalCode,
+      ),
+      phone: s.phone,
+      email: s.email,
+      gstin: s.gstin,
+    },
+    receiveInto: {
+      name: w.warehouseName,
+      address: joinAddr(w.addressLine1, w.addressLine2, w.city, w.state, w.postalCode),
+    },
+    quarantineWarehouse: r.quarantineWarehouse?.warehouseName ?? null,
+    items,
+  };
+}
+
 // Fraction of the ordered qty a receipt may exceed the open PO qty by. 0 = no
 // over-receipt. Make this a per-item/warehouse policy in a later phase.
 const OVER_RECEIPT_TOLERANCE = 0;

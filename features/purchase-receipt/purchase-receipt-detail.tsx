@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Pencil, Trash2, Undo2 } from "lucide-react";
+import { FileText, Pencil, Printer, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,6 +91,12 @@ export function PurchaseReceiptDetail({ receiptId }: { receiptId: string }) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <DocStatusBadge status={pr.status} />
+            <Button asChild variant="outline">
+              <Link href={`/buying/purchase-receipt/${pr.id}/print`}>
+                <Printer className="size-4" />
+                Goods Receipt Note
+              </Link>
+            </Button>
             {canWrite && isDraft && (
               <>
                 <Button asChild variant="outline">

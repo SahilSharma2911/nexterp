@@ -6,6 +6,7 @@ import {
   returnPurchaseReceiptItems,
   getReceiptOverview,
   getReceiptBreakdowns,
+  getPurchaseReceiptForPrint,
 } from "@/lib/services/purchase-receipt";
 import { getSupplierPerformance } from "@/lib/services/supplier-items";
 import { prisma } from "@/lib/prisma";
@@ -138,5 +139,31 @@ describe("purchase receipt QC (P4)", () => {
     expect(sup.shortQty).toBe(0); // no open PO
     const wh = bd.byWarehouse.find((w) => w.id === main.id)!;
     expect(wh.acceptedQty).toBe(8);
+  });
+
+  it("builds the Goods Receipt Note document with QC breakdown", async () => {
+    const { main, quar, supplier, item } = await setup("GRN");
+    const { id } = await createPurchaseReceipt({
+      supplierId: supplier.id,
+      warehouseId: main.id,
+      quarantineWarehouseId: quar.id,
+      purchaseOrderId: null,
+      items: [
+        { itemId: item.id, qty: 8, rejectedQty: 1, quarantineQty: 2, rate: 100 },
+      ],
+    });
+    await submitPurchaseReceipt(id);
+
+    const grn = await getPurchaseReceiptForPrint(id);
+    expect(grn).not.toBeNull();
+    expect(grn!.supplier.name).toBe(supplier.supplierName);
+    expect(grn!.receiveInto.name).toBe(main.warehouseName);
+    expect(grn!.quarantineWarehouse).toBe(quar.warehouseName);
+    expect(grn!.totalAccepted).toBe(8);
+    expect(grn!.totalRejected).toBe(1);
+    expect(grn!.totalQuarantine).toBe(2);
+    expect(grn!.items).toHaveLength(1);
+    expect(grn!.items[0].itemCode).toBe(item.itemCode);
+    expect(await getPurchaseReceiptForPrint("00000000-0000-0000-0000-000000000000")).toBeNull();
   });
 });
