@@ -12,7 +12,6 @@ import {
   Boxes,
   Calculator,
   History,
-  BarChart3,
   ChevronDown,
   ClipboardList,
   TriangleAlert,
@@ -134,7 +133,6 @@ const NAV: NavGroup[] = [
   {
     heading: "Stock Trade",
     items: [
-      { href: "/trade", label: "Trade Dashboard", icon: BarChart3 },
       { href: "/buying/suppliers", label: "Suppliers", icon: Truck, area: "buying" },
       { href: "/buying/purchase-order", label: "Purchase Order", icon: ShoppingCart, area: "buying" },
       { href: "/buying/purchase-receipt", label: "Purchase Receipt", icon: PackageCheck, area: "buying" },

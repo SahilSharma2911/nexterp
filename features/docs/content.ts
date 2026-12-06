@@ -369,38 +369,6 @@ export const DOCS: Doc[] = [
   },
   // ---------------- Buying ----------------
   {
-    slug: "trade-dashboard",
-    title: "Trade Dashboard",
-    area: "Buying",
-    open: "/trade",
-    summary: "Owner overview of buying + selling — suppliers, customers, orders and money.",
-    sections: [
-      {
-        heading: "What it is",
-        body: [
-          "A single owner-facing page that rolls up the whole Stock Trade area (Buying + Selling) so you don't have to open each list to see how trading is going.",
-        ],
-      },
-      {
-        heading: "What it shows",
-        list: [
-          "KPIs — sales this month, purchases this month, receivables (owed by customers), payables (owed to suppliers), open sales & purchase orders (count + value), supplier & customer counts, total pending approvals.",
-          "Trade activity — a 6-month sales-vs-purchases trend.",
-          "Top suppliers by spend and top customers by revenue.",
-          "Pending-approval queue — POs, SOs, suppliers and customers awaiting sign-off, each linking to its list.",
-          "Supplier summary — every supplier with orders (open), purchase value, on-time %, rejection %, last order.",
-          "Customer summary — every customer with orders (open), sales value, outstanding, credit used %, last order.",
-        ],
-      },
-      {
-        heading: "How you use it",
-        body: [
-          "The owner's one-stop view: spot who owes you, who you owe, which orders are stuck in approval, and which partners drive the most value. The summary tables are searchable and sortable.",
-        ],
-      },
-    ],
-  },
-  {
     slug: "suppliers",
     title: "Suppliers",
     area: "Buying",
