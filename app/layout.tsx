@@ -15,23 +15,21 @@ export const metadata: Metadata = {
   description: "A generic ERP (ERPNext-modeled) on Next.js",
 };
 
-// Single brand theme: lock the accent to blue (picker is hidden).
-const accentScript = `try{document.documentElement.setAttribute('data-accent','blue');}catch(e){}`;
-
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
+    // Single brand theme: accent locked to blue (picker hidden). Set the
+    // attribute directly on <html> — no inline script needed, so it renders
+    // server-side with no flash and no React "script tag" warning.
     <html
       lang="en"
+      data-accent="blue"
       className={cn("h-full antialiased", manrope.variable, "font-sans")}
       suppressHydrationWarning
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: accentScript }} />
-      </head>
       <body className="min-h-full bg-background text-foreground">
         <Providers>{children}</Providers>
       </body>
