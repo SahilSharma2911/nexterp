@@ -6,6 +6,14 @@ import {
   CheckCircle2,
   Info,
   XCircle,
+  IndianRupee,
+  ClipboardList,
+  HandCoins,
+  CreditCard,
+  Users,
+  Wallet,
+  Truck,
+  Building2,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
@@ -14,8 +22,33 @@ import { cn } from "@/lib/utils";
 
 type Tone = "good" | "warn" | "bad" | "info";
 
+// Icon components can't cross the server→client boundary, so pages pass a KPI
+// icon by name and it's resolved to a component here (client side).
+export type KpiIcon =
+  | "rupee"
+  | "orders"
+  | "receivables"
+  | "credit"
+  | "parties"
+  | "building"
+  | "payables"
+  | "truck";
+
+const KPI_ICON: Record<KpiIcon, React.ElementType> = {
+  rupee: IndianRupee,
+  orders: ClipboardList,
+  receivables: HandCoins,
+  credit: CreditCard,
+  parties: Users,
+  building: Building2,
+  payables: Wallet,
+  truck: Truck,
+};
+
+export type TradeKpi = Omit<StatItem, "icon"> & { icon?: KpiIcon };
+
 export type TradeInsightsProps = {
-  kpis: StatItem[];
+  kpis: TradeKpi[];
   trendTitle: string;
   trend: { month: string; value: number }[];
   topTitle: string;
@@ -59,7 +92,13 @@ export function TradeInsights({
   return (
     <div className="mb-6 space-y-4">
       {/* KPIs */}
-      <StatCards items={kpis} className="lg:grid-cols-5" />
+      <StatCards
+        items={kpis.map((k): StatItem => ({
+          ...k,
+          icon: k.icon ? KPI_ICON[k.icon] : undefined,
+        }))}
+        className="lg:grid-cols-5"
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Trend */}

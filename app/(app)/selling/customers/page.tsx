@@ -1,4 +1,3 @@
-import { IndianRupee, ClipboardList, HandCoins, CreditCard, Users } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { CustomersTable } from "@/features/customers/customers-table";
@@ -26,14 +25,14 @@ export default async function CustomersPage() {
           {
             label: "Sales this month",
             value: fmtMoney(a.kpis.monthSales),
-            icon: IndianRupee,
+            icon: "rupee",
             color: "blue",
           },
           {
             label: "Open sales orders",
             value: a.kpis.openSoCount,
             sub: fmtMoney(a.kpis.openSoValue),
-            icon: ClipboardList,
+            icon: "orders",
             color: "violet",
           },
           {
@@ -43,7 +42,7 @@ export default async function CustomersPage() {
               a.kpis.receivablesOverdue > 0
                 ? `${fmtMoney(a.kpis.receivablesOverdue)} overdue`
                 : "nothing overdue",
-            icon: HandCoins,
+            icon: "receivables",
             tone: a.kpis.receivablesOverdue > 0 ? "negative" : "default",
           },
           {
@@ -53,14 +52,14 @@ export default async function CustomersPage() {
               a.credit.backorderUnits > 0
                 ? `${a.credit.backorderUnits} units backordered`
                 : "no backorders",
-            icon: CreditCard,
+            icon: "credit",
             tone: a.credit.overLimit > 0 ? "negative" : "default",
           },
           {
             label: "Customers",
             value: a.kpis.customersTotal,
             sub: `${a.kpis.customersApproved} approved · ${a.kpis.pendingApprovals} pending`,
-            icon: Users,
+            icon: "parties",
             color: "teal",
           },
         ]}
