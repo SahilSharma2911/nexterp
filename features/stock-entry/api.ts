@@ -51,3 +51,14 @@ export async function submitStockEntry(id: string) {
 export async function cancelStockEntry(id: string) {
   await api.post(`/stock-entries/${id}/cancel`);
 }
+
+export async function requestStockEntryApproval(id: string) {
+  await api.post(`/stock-entries/${id}/request-approval`);
+}
+
+export async function decideStockEntry(
+  id: string,
+  decision: { approve: boolean; reason?: string },
+) {
+  await api.post(`/stock-entries/${id}/decide`, decision);
+}

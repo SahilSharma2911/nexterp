@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { DealerAllocationForm } from "@/features/dealer-stock/allocation-form";
+import { uuidList } from "@/lib/uuid";
 
 export const metadata = { title: "Dealer Allocation · Seeka Motor" };
 
@@ -11,7 +12,7 @@ export default async function DealerAllocatePage({
   searchParams: Promise<{ items?: string }>;
 }) {
   const { items } = await searchParams;
-  const initialItemIds = (items ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const initialItemIds = uuidList(items);
   return (
     <>
       <PageHeader

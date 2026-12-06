@@ -58,7 +58,7 @@ async function categorise(lines: LedgerLine[]) {
     seNames.size
       ? prisma.stockEntry.findMany({
           where: { name: { in: [...seNames] } },
-          select: { name: true, purpose: true, workOrderId: true },
+          select: { name: true, purpose: true, workOrderId: true, receiptType: true },
         })
       : [],
     dnNames.size
@@ -84,6 +84,7 @@ async function categorise(lines: LedgerLine[]) {
       actualQty: l.actualQty,
       dealerWarehouse: !!l.warehouse.dealerId,
       stockEntryPurpose: se?.purpose ?? null,
+      receiptType: se?.receiptType ?? null,
       workOrder: !!se?.workOrderId,
       dealerCustomer: dn ? isDealerCustomer(dn.customer) : false,
     });

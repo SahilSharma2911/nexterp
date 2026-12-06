@@ -138,8 +138,15 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
             />
             <FlowRow
               icon={Boxes}
-              label="Opening stock / direct receipts"
-              hint="stock entry — material receipt (no PO)"
+              label="Opening stock"
+              hint="existed before go-live"
+              value={f.openingStock}
+              tone="in"
+            />
+            <FlowRow
+              icon={ArrowDownToLine}
+              label="Direct purchases / other receipts"
+              hint="stock entry receipts without a PO"
               value={f.directReceived}
               tone="in"
             />

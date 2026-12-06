@@ -221,12 +221,14 @@ const monthStart = () => {
 };
 
 export type StockEntrySummary = {
-  received: number; // all inward units this month
+  received: number; // PO receipts + opening + direct receipts this month
   poReceipts: number; // via purchase receipts
-  directReceipts: number; // stock entry receipts without a PO (opening / local buys)
+  openingStock: number; // opening-stock receipts
+  directReceipts: number; // direct purchases / other receipts without a PO
   issued: number; // stock entry issues
   transferred: number; // units moved between warehouses
   drafts: number; // entries waiting to be posted
+  awaitingApproval: number;
   posted: number; // submitted this month
 };
 
@@ -238,14 +240,7 @@ export async function getStockEntrySummary(): Promise<StockEntrySummary> {
     prisma.stockEntryDetail
       .aggregate({ where, _sum: { qty: true } })
       .then((a) => a._sum.qty ?? 0);
-  const [inAll, pr, direct, issued, transferred, drafts, posted] = await Promise.all([
-    prisma.stockLedgerEntry
-      .aggregate({
-        where: { isCancelled: false, postingAt: { gte: from }, actualQty: { gt: 0 } },
-        _sum: { actualQty: true },
-      })
-      .then((a) => a._sum.actualQty ?? 0),
-    prisma.stockLedgerEntry
+  const [pr, opening, direct, issued, transferred, drafts, posted, awaiting] = await Promise.all([    prisma.stockLedgerEntry
       .aggregate({
         where: {
           isCancelled: false,
@@ -256,19 +251,34 @@ export async function getStockEntrySummary(): Promise<StockEntrySummary> {
         _sum: { actualQty: true },
       })
       .then((a) => a._sum.actualQty ?? 0),
-    sumQty({ stockEntry: { ...submitted, purpose: "MATERIAL_RECEIPT", workOrderId: null } }),
+    sumQty({
+      stockEntry: { ...submitted, purpose: "MATERIAL_RECEIPT", workOrderId: null, receiptType: "OPENING_STOCK" },
+    }),
+    sumQty({
+      stockEntry: {
+        ...submitted,
+        purpose: "MATERIAL_RECEIPT",
+        workOrderId: null,
+        OR: [{ receiptType: null }, { receiptType: { not: "OPENING_STOCK" } }],
+      },
+    }),
     sumQty({ stockEntry: { ...submitted, purpose: "MATERIAL_ISSUE" } }),
     sumQty({ stockEntry: { ...submitted, purpose: "MATERIAL_TRANSFER" } }),
     prisma.stockEntry.count({ where: { status: "DRAFT" } }),
     prisma.stockEntry.count({ where: submitted }),
+    prisma.stockEntry.count({ where: { status: "DRAFT", approvalStatus: "PENDING" } }),
   ]);
   return {
-    received: inAll,
+    // New stock into the company only — internal transfers and reconciliation
+    // corrections are not "received".
+    received: pr + opening + direct,
     poReceipts: pr,
+    openingStock: opening,
     directReceipts: direct,
     issued,
     transferred,
     drafts,
+    awaitingApproval: awaiting,
     posted,
   };
 }
@@ -320,6 +330,8 @@ export type ReconciliationSummary = {
   pending: number; // drafts not yet posted
   itemsWithVariance: number;
   accuracy: number | null; // % of counted qty that matched the system
+  // Variance by item classification: shortages (count < system) and excess.
+  byGroup: { name: string; shortage: number; excess: number }[];
 };
 
 export async function getReconciliationSummary(): Promise<ReconciliationSummary> {
@@ -328,15 +340,23 @@ export async function getReconciliationSummary(): Promise<ReconciliationSummary>
     prisma.stockReconciliation.count({ where: { status: "DRAFT" } }),
     prisma.stockReconciliationItem.findMany({
       where: { reconciliation: { status: "SUBMITTED" } },
-      select: { qty: true, currentQty: true },
+      select: { qty: true, currentQty: true, item: { select: { itemGroup: true } } },
     }),
   ]);
+  const groups = new Map<string, { shortage: number; excess: number }>();
   let variance = 0,
     system = 0,
     withVariance = 0;
   for (const l of lines) {
     const diff = Math.abs(l.qty - l.currentQty);
-    if (diff > 0) withVariance++;
+    if (diff > 0) {
+      withVariance++;
+      const name = l.item.itemGroup?.trim() || "Unclassified";
+      const g = groups.get(name) ?? { shortage: 0, excess: 0 };
+      if (l.qty < l.currentQty) g.shortage += diff;
+      else g.excess += diff;
+      groups.set(name, g);
+    }
     variance += diff;
     system += Math.abs(l.currentQty);
   }
@@ -345,5 +365,8 @@ export async function getReconciliationSummary(): Promise<ReconciliationSummary>
     pending,
     itemsWithVariance: withVariance,
     accuracy: system > 0 ? Math.max(0, 100 * (1 - variance / system)) : null,
+    byGroup: [...groups]
+      .map(([name, g]) => ({ name, ...g }))
+      .sort((a, b) => b.shortage + b.excess - (a.shortage + a.excess)),
   };
 }

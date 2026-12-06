@@ -55,6 +55,14 @@ describe("classifyMovement", () => {
       classifyMovement({ voucherType: "Stock Entry", actualQty: 50, stockEntryPurpose: "MATERIAL_RECEIPT" }),
     ).toBe("DIRECT_RECEIPT");
     expect(classifyMovement({ voucherType: "Stock Reconciliation", actualQty: -2 })).toBe("ADJUSTMENT");
+    expect(
+      classifyMovement({
+        voucherType: "Stock Entry",
+        actualQty: 500,
+        stockEntryPurpose: "MATERIAL_RECEIPT",
+        receiptType: "OPENING_STOCK",
+      }),
+    ).toBe("OPENING_STOCK");
   });
 });
 

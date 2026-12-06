@@ -544,6 +544,17 @@ model StockEntry {
   valueDifference    Decimal           @default(0) @db.Decimal(18, 2)
   remarks            String?
   workOrderId        String?           @db.Uuid
+  // Material receipts: where the stock came from — OPENING_STOCK (existed
+  // before go-live), DIRECT_PURCHASE (bought without a PO) or OTHER.
+  receiptType        String?
+  supplierName       String? // direct purchase: who it was bought from
+  referenceNo        String? // invoice / challan / bill no.
+  attachmentUrl      String? // scanned invoice / challan
+  // Optional approval before posting: null (not needed) → PENDING → APPROVED / REJECTED.
+  approvalStatus     String?
+  approvedBy         String?
+  approvedAt         DateTime?
+  rejectionReason    String?
   submittedAt        DateTime?
   cancelledAt        DateTime?
   createdAt          DateTime          @default(now())

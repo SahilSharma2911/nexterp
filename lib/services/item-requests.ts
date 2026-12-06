@@ -107,6 +107,9 @@ export async function createItemRequest(
   const isDealer = v.channel === "DEALER" || v.channel === "DISTRIBUTOR";
   if (isDealer && !v.dealerId)
     throw new Error("Select the dealer / distributor raising this request");
+  const ids = v.lines.map((l) => l.itemId);
+  if (new Set(ids).size !== ids.length)
+    throw new Error("Each item can appear only once on a request");
   const name = await nextName();
   const r = await prisma.itemRequest.create({
     data: {
@@ -190,6 +193,15 @@ export async function approveItemRequest(
   if (!r) throw new Error("Item request not found");
   if (r.status !== "PENDING") throw new Error("Only pending requests can be approved");
 
+  // Claim it so two approvers clicking at once can't both reserve stock.
+  const claim = await prisma.itemRequest.updateMany({
+    where: { id, status: "PENDING" },
+    data: { status: "APPROVED" },
+  });
+  if (claim.count === 0) throw new Error("This request was just decided by someone else");
+  const unclaim = () =>
+    prisma.itemRequest.update({ where: { id }, data: { status: "PENDING" } });
+
   const avail = await Promise.all(
     r.lines.map((l) => availableQty(l.itemId, r.sourceWarehouseId)),
   );
@@ -201,8 +213,10 @@ export async function approveItemRequest(
       approveQty: decision.lines?.find((d) => d.lineId === l.id)?.qty,
     })),
   );
-  if (plan.totalApproved <= 0)
+  if (plan.totalApproved <= 0) {
+    await unclaim();
     throw new Error("Nothing can be approved — no stock available. Reject it or raise a purchase.");
+  }
 
   const made: string[] = [];
   try {
@@ -230,6 +244,7 @@ export async function approveItemRequest(
       where: { requestId: id },
       data: { approvedQty: 0, reservationId: null },
     });
+    await unclaim();
     throw e;
   }
 
@@ -295,10 +310,27 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   if (isDealer && !r.targetWarehouseId)
     throw new Error("Set the dealer warehouse to transfer into before fulfilling");
 
-  // Release the holds first so the posting can take the reserved units; if the
-  // posting fails, put the holds back.
-  for (const l of lines) if (l.reservationId) await releaseReservation(l.reservationId);
+  // Claim it so a double click can't post the stock twice.
+  const claim = await prisma.itemRequest.updateMany({
+    where: { id, status: r.status },
+    data: { status: "FULFILLED" },
+  });
+  if (claim.count === 0) throw new Error("This request is already being fulfilled");
+
+  // Release the holds so the posting can take the reserved units. A hold that
+  // is already closed (e.g. settled by another issue) is simply skipped.
+  const released: string[] = [];
+  for (const l of lines) {
+    if (!l.reservationId) continue;
+    try {
+      await releaseReservation(l.reservationId);
+      released.push(l.id);
+    } catch {
+      /* already closed — nothing to release */
+    }
+  }
   let entryName: string;
+  let draftId: string | null = null;
   try {
     const entry = await createStockEntry({
       purpose: isDealer ? "MATERIAL_TRANSFER" : "MATERIAL_ISSUE",
@@ -316,10 +348,17 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
         serials: "",
       })),
     });
+    draftId = entry.id;
     await submitStockEntry(entry.id);
     entryName = entry.name;
   } catch (e) {
-    for (const l of lines) {
+    // Don't leave a stray draft behind.
+    if (draftId) await prisma.stockEntry.delete({ where: { id: draftId } }).catch(() => {});
+    // Put the holds back. If the stock has gone meanwhile, the line can no
+    // longer be held — reset it so the request is re-approved, not silently
+    // shown as reserved.
+    let lost = false;
+    for (const l of lines.filter((x) => released.includes(x.id))) {
       const res = await createReservation({
         itemId: l.itemId,
         warehouseId: r.sourceWarehouseId,
@@ -328,11 +367,20 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
         referenceNo: r.name,
         remarks: `Item request ${r.name}`,
       }).catch(() => null);
+      if (!res) lost = true;
       await prisma.itemRequestLine.update({
         where: { id: l.id },
-        data: { reservationId: res?.id ?? null },
+        data: res ? { reservationId: res.id } : { reservationId: null, approvedQty: 0 },
       });
     }
+    await prisma.itemRequest.update({
+      where: { id },
+      data: { status: lost ? "PENDING" : r.status },
+    });
+    if (lost)
+      throw new Error(
+        `${(e as Error).message} — the reserved stock was taken meanwhile, so this request is back to pending approval.`,
+      );
     throw e;
   }
 
@@ -389,7 +437,7 @@ export async function itemRequestAnalytics(): Promise<ItemRequestAnalytics> {
     c.requested += l.requestedQty;
     c.allotted += l.approvedQty;
     c.fulfilled += l.fulfilledQty;
-    if (l.request.status !== "REJECTED" && l.request.status !== "PENDING")
+    if (l.request.status === "APPROVED" || l.request.status === "PARTIALLY_APPROVED")
       shortage += Math.max(0, l.requestedQty - l.approvedQty);
   }
   return {

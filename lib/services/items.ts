@@ -77,7 +77,8 @@ export async function itemAnalytics(): Promise<ItemAnalytics> {
 
   const counts = new Map<string, number>();
   for (const it of active) {
-    const name = it.itemGroup?.trim() || UNCLASSIFIED_LABEL;
+    // Same rule as the list filter: only empty counts as unclassified.
+    const name = it.itemGroup || UNCLASSIFIED_LABEL;
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const byGroup = [...counts]

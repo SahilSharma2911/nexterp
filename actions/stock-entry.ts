@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { postStockLedger } from "@/lib/stock-ledger";
+import { nextStockEntryName } from "@/lib/stock-entry-name";
 
 const VOUCHER_TYPE = "Stock Entry";
 
@@ -46,9 +47,7 @@ function validate(input: StockEntryInput) {
 
 export async function createStockEntry(input: StockEntryInput) {
   validate(input);
-  const year = new Date().getFullYear();
-  const count = await prisma.stockEntry.count();
-  const name = `SE-${year}-${String(count + 1).padStart(5, "0")}`;
+  const name = await nextStockEntryName(prisma);
 
   const row = await prisma.stockEntry.create({
     data: {
@@ -78,6 +77,8 @@ export async function submitStockEntry(input: { id: string }) {
   const entry = await prisma.stockEntry.findUnique({ where: { id: input.id }, include: { items: true } });
   if (!entry) throw new Error("Stock Entry not found");
   if (entry.status !== "DRAFT") throw new Error("Only draft entries can be submitted");
+  if (entry.approvalStatus === "PENDING" || entry.approvalStatus === "REJECTED")
+    throw new Error("This entry needs approval before it can be posted");
   const purpose = entry.purpose as StockEntryPurpose;
   const postingAt = entry.postingAt;
   const from = entry.fromWarehouseId;

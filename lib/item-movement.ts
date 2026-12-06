@@ -6,7 +6,8 @@
 export type MovementCategory =
   | "PURCHASE_RECEIPT"
   | "PURCHASE_RETURN"
-  | "DIRECT_RECEIPT" // stock entry receipt — opening stock / non-PO purchase
+  | "OPENING_STOCK" // stock that existed before go-live
+  | "DIRECT_RECEIPT" // stock entry receipt — non-PO purchase / other inward
   | "PRODUCED" // finished goods out of manufacturing
   | "DEALER_SALE" // delivery note to a dealer / distributor
   | "CUSTOMER_SALE" // delivery note to an independent customer
@@ -24,7 +25,8 @@ export type MovementCategory =
 export const MOVEMENT_LABELS: Record<MovementCategory, string> = {
   PURCHASE_RECEIPT: "Purchase receipt",
   PURCHASE_RETURN: "Return to supplier",
-  DIRECT_RECEIPT: "Opening / direct receipt",
+  OPENING_STOCK: "Opening stock",
+  DIRECT_RECEIPT: "Direct purchase / receipt",
   PRODUCED: "Produced",
   DEALER_SALE: "Dealer / distributor sale",
   CUSTOMER_SALE: "Independent customer sale",
@@ -47,6 +49,8 @@ export type MovementInput = {
   dealerWarehouse?: boolean;
   /** Stock Entry voucher: its purpose + whether it belongs to a work order. */
   stockEntryPurpose?: string | null;
+  /** Stock Entry receipt type (OPENING_STOCK / DIRECT_PURCHASE / OTHER). */
+  receiptType?: string | null;
   workOrder?: boolean;
   /** Delivery Note voucher: the customer is a dealer / distributor. */
   dealerCustomer?: boolean;
@@ -85,7 +89,8 @@ export function classifyMovement(m: MovementInput): MovementCategory {
     case "Stock Entry":
       switch (m.stockEntryPurpose) {
         case "MATERIAL_RECEIPT":
-          return m.workOrder ? "MANUFACTURING_RETURN" : "DIRECT_RECEIPT";
+          if (m.workOrder) return "MANUFACTURING_RETURN";
+          return m.receiptType === "OPENING_STOCK" ? "OPENING_STOCK" : "DIRECT_RECEIPT";
         case "MATERIAL_ISSUE":
           if (m.workOrder) return inward ? "MANUFACTURING_RETURN" : "MANUFACTURING_ISSUE";
           return inward ? "OTHER_RECEIPT" : "OTHER_ISSUE";
@@ -106,7 +111,8 @@ export function classifyMovement(m: MovementInput): MovementCategory {
 export type MovementTotals = {
   purchaseReceived: number;
   purchaseReturned: number;
-  directReceived: number; // opening stock + non-PO receipts
+  openingStock: number; // existed before go-live
+  directReceived: number; // non-PO receipts
   produced: number;
   soldToDealers: number;
   soldToCustomers: number;
@@ -129,6 +135,7 @@ export function totalMovements(
   const t: MovementTotals = {
     purchaseReceived: 0,
     purchaseReturned: 0,
+    openingStock: 0,
     directReceived: 0,
     produced: 0,
     soldToDealers: 0,
@@ -157,6 +164,9 @@ export function totalMovements(
         break;
       case "PURCHASE_RETURN":
         t.purchaseReturned += -q;
+        break;
+      case "OPENING_STOCK":
+        t.openingStock += q;
         break;
       case "DIRECT_RECEIPT":
         t.directReceived += q;

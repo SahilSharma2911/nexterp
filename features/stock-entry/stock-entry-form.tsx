@@ -28,9 +28,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useItemOptions } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { FileAttach } from "@/components/file-attach";
+import { cn } from "@/lib/utils";
 import {
   PURPOSE_LABELS,
   PURPOSE_DESCRIPTIONS,
+  RECEIPT_TYPES,
+  RECEIPT_TYPE_LABELS,
+  RECEIPT_TYPE_DESCRIPTIONS,
   STOCK_ENTRY_PURPOSES,
   emptyStockEntry,
   emptyStockEntryItem,
@@ -69,6 +74,11 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
         fromWarehouseId: existing.fromWarehouseId,
         toWarehouseId: existing.toWarehouseId,
         remarks: existing.remarks ?? "",
+        receiptType:
+          (existing.receiptType as StockEntryFormValues["receiptType"]) ?? "OTHER",
+        supplierName: existing.supplierName ?? "",
+        referenceNo: existing.referenceNo ?? "",
+        attachmentUrl: existing.attachmentUrl,
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
@@ -85,6 +95,7 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
   }, [isEdit, existing]);
 
   const purpose = form.watch("purpose");
+  const receiptType = form.watch("receiptType");
   const needs = purposeNeeds(purpose);
   const watchedItems = form.watch("items");
   const isBatchRow = (i: number) =>
@@ -229,6 +240,89 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
                   <FormControl>
                     <Input placeholder="Optional…" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {purpose === "MATERIAL_RECEIPT" && (
+              <FormField
+                control={form.control}
+                name="receiptType"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2 lg:col-span-4">
+                    <FormLabel>Where is this stock coming from?</FormLabel>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {RECEIPT_TYPES.map((t) => (
+                        <label
+                          key={t}
+                          className={cn(
+                            "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                            field.value === t ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            className="mt-1"
+                            checked={field.value === t}
+                            onChange={() => field.onChange(t)}
+                          />
+                          <span className="space-y-0.5">
+                            <span className="block text-sm font-medium">{RECEIPT_TYPE_LABELS[t]}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {RECEIPT_TYPE_DESCRIPTIONS[t]}
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Goods bought against a purchase order are received through
+                      Buying › Purchase Receipt, not here.
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {purpose === "MATERIAL_RECEIPT" && receiptType === "DIRECT_PURCHASE" && (
+              <FormField
+                control={form.control}
+                name="supplierName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Bought from</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Shop / supplier name" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            <FormField
+              control={form.control}
+              name="referenceNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Reference / bill no.</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Invoice, challan, WO no.…" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="attachmentUrl"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel>Attachment</FormLabel>
+                  <FileAttach value={field.value} onChange={field.onChange} />
                   <FormMessage />
                 </FormItem>
               )}

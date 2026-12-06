@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { ItemLabelsBulk } from "@/features/items/item-labels-bulk";
+import { uuidList } from "@/lib/uuid";
 
 export const metadata = { title: "Print Item Barcodes · Seeka Motor" };
 
@@ -11,7 +12,7 @@ export default async function ItemLabelsPage({
   searchParams: Promise<{ ids?: string }>;
 }) {
   const { ids } = await searchParams;
-  const list = (ids ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const list = uuidList(ids);
   return (
     <>
       <div className="no-print">

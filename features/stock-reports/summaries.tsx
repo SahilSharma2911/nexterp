@@ -23,6 +23,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney } from "@/lib/format";
 import type {
   LedgerSummary,
@@ -248,30 +249,29 @@ export function StockEntryOverview({ s }: { s: StockEntrySummary }) {
       sub: "received against POs",
     },
     {
-      label: "Opening / direct receipts",
+      label: "Direct purchases",
       value: n(s.directReceipts),
       icon: Boxes,
-      sub: "material receipts without a PO",
+      sub: "received without a PO",
     },
     {
-      label: "Draft entries",
-      value: s.drafts,
-      icon: FileClock,
-      tone: s.drafts ? "warning" : "positive",
-      sub: s.drafts ? "not posted — stock not moved yet" : "nothing pending",
+      label: "Opening stock",
+      value: n(s.openingStock),
+      icon: Warehouse,
+      sub: "initial inventory entered",
     },
   ];
   const bottom: StatItem[] = [
     { label: "Stock issued", value: n(s.issued), icon: ArrowUpFromLine, sub: "material issues, month to date" },
     { label: "Warehouse transfers", value: n(s.transferred), icon: Warehouse, sub: "units moved, month to date" },
-    { label: "Entries posted", value: s.posted, icon: Receipt, sub: "submitted this month" },
     {
-      label: "Stock ledger",
-      value: "View",
-      icon: Scale,
-      href: "/stock/ledger",
-      sub: "every posted movement",
+      label: "Draft entries",
+      value: s.drafts,
+      icon: FileClock,
+      tone: s.drafts ? "warning" : "positive",
+      sub: s.drafts ? `not posted · ${s.awaitingApproval} awaiting approval` : "nothing pending",
     },
+    { label: "Entries posted", value: s.posted, icon: Receipt, sub: "submitted this month" },
   ];
   return (
     <div className="space-y-3">
@@ -357,5 +357,50 @@ export function ReconciliationOverview({ s }: { s: ReconciliationSummary }) {
       sub: "counted vs system qty",
     },
   ];
-  return <StatCards items={items} />;
+  const max = Math.max(1, ...s.byGroup.map((g) => Math.max(g.shortage, g.excess)));
+  return (
+    <div className="space-y-3">
+      <StatCards items={items} />
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle className="text-sm">Stock variance by classification</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {s.byGroup.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              No variances yet — posted counts matched the system.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {s.byGroup.map((g) => (
+                <div key={g.name} className="grid grid-cols-[8rem_1fr] items-center gap-3 text-sm">
+                  <span className="truncate font-medium">{g.name}</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 rounded-full bg-rose-500"
+                        style={{ width: `${(g.shortage / max) * 100}%`, minWidth: g.shortage ? 4 : 0 }}
+                      />
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {n(g.shortage)} short
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 rounded-full bg-emerald-500"
+                        style={{ width: `${(g.excess / max) * 100}%`, minWidth: g.excess ? 4 : 0 }}
+                      />
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {n(g.excess)} excess
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
 }

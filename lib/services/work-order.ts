@@ -10,6 +10,7 @@ import type {
   WorkOrderListItem,
   WorkOrderStatus,
 } from "@/features/work-order/schema";
+import { nextStockEntryName } from "@/lib/stock-entry-name";
 
 const SORTABLE = ["name", "qty", "producedQty", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -156,11 +157,6 @@ export async function createWorkOrder(input: WorkOrderFormValues) {
 }
 
 const EPS = 1e-6;
-
-async function nextStockEntryName(tx: Prisma.TransactionClient, at: Date) {
-  const count = await tx.stockEntry.count();
-  return `SE-${at.getFullYear()}-${String(count + 1).padStart(5, "0")}`;
-}
 
 // Free up to `qty` of this WO's ACTIVE component reservations (oldest first) at
 // the source warehouse, lowering Bin.reservedQty and WorkOrderItem.reservedQty
@@ -550,8 +546,7 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
   const postingAt = new Date();
 
   await prisma.$transaction(async (tx) => {
-    const count = await tx.stockEntry.count();
-    const seName = `SE-${postingAt.getFullYear()}-${String(count + 1).padStart(5, "0")}`;
+    const seName = await nextStockEntryName(tx, postingAt);
     const se = await tx.stockEntry.create({
       data: {
         name: seName,

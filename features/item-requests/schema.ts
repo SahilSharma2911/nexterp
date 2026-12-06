@@ -67,6 +67,18 @@ export const itemRequestFormSchema = z
   .superRefine((v, ctx) => {
     if ((v.channel === "DEALER" || v.channel === "DISTRIBUTOR") && !v.dealerId)
       ctx.addIssue({ code: "custom", message: "Select the dealer / distributor", path: ["dealerId"] });
+    // One line per item — the qty of a repeated item belongs on its first line.
+    const seen = new Set<string>();
+    v.lines.forEach((l, i) => {
+      if (!l.itemId) return;
+      if (seen.has(l.itemId))
+        ctx.addIssue({
+          code: "custom",
+          message: "This item is already on the request — change its qty instead",
+          path: ["lines", i, "itemId"],
+        });
+      seen.add(l.itemId);
+    });
   });
 
 export type ItemRequestFormValues = z.infer<typeof itemRequestFormSchema>;
