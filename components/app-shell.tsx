@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { QuickSearch } from "@/components/quick-search";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
 import { SessionProvider } from "@/components/session-context";
 
@@ -129,7 +128,6 @@ export function AppShell({
                 Docs
               </Link>
             </Button>
-            <ThemeToggle />
             <UserMenu name={user.name} role={user.role} />
           </div>
         </header>
