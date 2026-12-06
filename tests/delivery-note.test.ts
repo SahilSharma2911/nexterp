@@ -8,6 +8,7 @@ import {
   confirmDeliveryReceipt,
   flagDeliveryException,
   getDeliveryOverview,
+  getDeliveryBreakdowns,
   getDeliveryNoteForPrint,
 } from "@/lib/services/delivery-note";
 import { prisma } from "@/lib/prisma";
@@ -130,6 +131,15 @@ describe("delivery note dispatch lifecycle (P6)", () => {
     ov = await getDeliveryOverview();
     expect(ov.inTransit).toBe(0);
     expect(ov.delivered).toBe(1);
+
+    const bd = await getDeliveryBreakdowns();
+    expect(bd.byCustomer).toHaveLength(1);
+    expect(bd.byCustomer[0].notes).toBe(1);
+    expect(bd.byCustomer[0].units).toBe(2);
+    expect(bd.byCustomer[0].value).toBe(300);
+    expect(bd.byCustomer[0].delivered).toBe(1);
+    expect(bd.byWarehouse).toHaveLength(1);
+    expect(bd.byWarehouse[0].units).toBe(2);
   });
 
   it("builds the Delivery Challan document with transport + per-unit serials", async () => {

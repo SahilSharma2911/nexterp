@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Pencil,
+  Printer,
   Send,
   Trash2,
   Truck,
@@ -102,6 +103,12 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
               {SO_APPROVAL_LABELS[ap]}
             </span>
             <OrderStatusBadge status={so.status} />
+            <Button asChild variant="outline">
+              <Link href={`/selling/sales-order/${so.id}/print`}>
+                <Printer className="size-4" />
+                Sales Order PDF
+              </Link>
+            </Button>
 
             {canWrite && isDraftLike && (
               <>

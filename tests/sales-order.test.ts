@@ -6,6 +6,8 @@ import {
   approveSalesOrder,
   rejectSalesOrder,
   getSalesOverview,
+  getSalesBreakdowns,
+  getSalesOrderForPrint,
 } from "@/lib/services/sales-order";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
@@ -145,5 +147,39 @@ describe("sales order (P5: discount, credit, approval, backorder)", () => {
     expect(ov.pendingApprovals).toBe(0);
     expect(ov.deliveredValue).toBe(0); // nothing shipped yet
     expect(ov.pendingValue).toBe(1000);
+
+    const bd = await getSalesBreakdowns();
+    const row = bd.byCustomer.find((r) => r.id === c.id)!;
+    expect(row.orders).toBe(1);
+    expect(row.open).toBe(1); // approved → TO_FULFILL
+    expect(row.totalValue).toBe(1000);
+    expect(row.delivered).toBe(0);
+    expect(row.pending).toBe(1000);
+  });
+
+  it("builds the Sales Order confirmation document", async () => {
+    const c = await customer("Doc", null);
+    const wh = await makeWarehouse("WH-DOC");
+    const it = await makeItem("SO-DOC", 100);
+    const { id } = await createSalesOrder({
+      customerId: c.id,
+      warehouseId: wh.id,
+      deliveryDate: null,
+      discountPct: 10,
+      taxPercent: 18,
+      items: [{ itemId: it.id, qty: 5, rate: 100 }],
+    });
+    const so = await getSalesOrderForPrint(id);
+    expect(so).not.toBeNull();
+    expect(so!.customer.name).toBe("Doc");
+    expect(so!.shipFrom.name).toBe(wh.warehouseName);
+    expect(so!.totalAmount).toBe(500);
+    expect(so!.discountAmount).toBe(50);
+    expect(so!.grandTotal).toBe(531); // (500−50) + 18%
+    expect(so!.items).toHaveLength(1);
+    expect(so!.items[0].itemCode).toBe(it.itemCode);
+    expect(
+      await getSalesOrderForPrint("00000000-0000-0000-0000-000000000000"),
+    ).toBeNull();
   });
 });

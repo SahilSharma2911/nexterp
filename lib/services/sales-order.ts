@@ -147,6 +147,189 @@ export async function getSalesOverview(): Promise<SalesOverview> {
   };
 }
 
+export type SalesCustomerRow = {
+  id: string;
+  name: string;
+  orders: number;
+  open: number;
+  totalValue: number;
+  delivered: number;
+  pending: number;
+};
+
+// Owner drill-down for the Sales dashboard: value by customer (links to each
+// customer's record). Mirror of the Purchase by-supplier breakdown.
+export async function getSalesBreakdowns(): Promise<{
+  byCustomer: SalesCustomerRow[];
+}> {
+  const [sos, dns] = await Promise.all([
+    prisma.salesOrder.findMany({
+      where: { status: { not: "CANCELLED" } },
+      select: {
+        customerId: true,
+        customer: { select: { customerName: true } },
+        status: true,
+        grandTotal: true,
+      },
+    }),
+    prisma.deliveryNote.findMany({
+      where: { status: "SUBMITTED" },
+      select: { customerId: true, totalAmount: true },
+    }),
+  ]);
+
+  const cust = new Map<
+    string,
+    { name: string; orders: number; open: number; totalValue: number; delivered: number }
+  >();
+  for (const s of sos) {
+    const e =
+      cust.get(s.customerId) ??
+      { name: s.customer.customerName, orders: 0, open: 0, totalValue: 0, delivered: 0 };
+    e.orders += 1;
+    if (s.status === "TO_FULFILL") e.open += 1;
+    e.totalValue += Number(s.grandTotal);
+    cust.set(s.customerId, e);
+  }
+  for (const d of dns) {
+    const e = cust.get(d.customerId);
+    if (e) e.delivered += Number(d.totalAmount);
+  }
+
+  const byCustomer: SalesCustomerRow[] = Array.from(cust.entries())
+    .map(([id, e]) => ({
+      id,
+      name: e.name,
+      orders: e.orders,
+      open: e.open,
+      totalValue: round2(e.totalValue),
+      delivered: round2(e.delivered),
+      pending: round2(Math.max(0, e.totalValue - e.delivered)),
+    }))
+    .sort((a, b) => b.totalValue - a.totalValue);
+
+  return { byCustomer };
+}
+
+export type SalesOrderPrintData = {
+  name: string;
+  status: string;
+  approvalStatus: string;
+  postingAt: string;
+  deliveryDate: string | null;
+  approvedBy: string | null;
+  totalAmount: number;
+  discountPct: number | null;
+  discountAmount: number;
+  taxPercent: number | null;
+  taxAmount: number;
+  grandTotal: number;
+  remarks: string | null;
+  customer: {
+    name: string;
+    code: string | null;
+    address: string;
+    phone: string | null;
+    email: string | null;
+    gstin: string | null;
+  };
+  shipFrom: { name: string; address: string };
+  items: {
+    id: string;
+    itemCode: string;
+    itemName: string;
+    qty: number;
+    rate: number;
+    amount: number;
+  }[];
+};
+
+const joinAddr = (...p: (string | null | undefined)[]) =>
+  p.map((x) => x?.trim()).filter(Boolean).join(", ");
+
+// Enriched Sales Order data for the printable order confirmation — the pro-forma
+// a customer receives before delivery. Selling-side mirror of the PO document.
+export async function getSalesOrderForPrint(
+  id: string,
+): Promise<SalesOrderPrintData | null> {
+  const r = await prisma.salesOrder.findUnique({
+    where: { id },
+    include: {
+      customer: {
+        select: {
+          customerName: true,
+          code: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          country: true,
+          postalCode: true,
+          phone: true,
+          email: true,
+          gstin: true,
+        },
+      },
+      warehouse: {
+        select: {
+          warehouseName: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+        },
+      },
+      items: { include: { item: { select: { itemCode: true, itemName: true } } } },
+    },
+  });
+  if (!r) return null;
+  const c = r.customer;
+  const w = r.warehouse;
+  return {
+    name: r.name,
+    status: r.status,
+    approvalStatus: r.approvalStatus,
+    postingAt: r.postingAt.toISOString(),
+    deliveryDate: r.deliveryDate ? r.deliveryDate.toISOString() : null,
+    approvedBy: r.approvedBy,
+    totalAmount: Number(r.totalAmount),
+    discountPct: r.discountPct,
+    discountAmount: Number(r.discountAmount),
+    taxPercent: r.taxPercent,
+    taxAmount: Number(r.taxAmount),
+    grandTotal: Number(r.grandTotal),
+    remarks: r.remarks,
+    customer: {
+      name: c.customerName,
+      code: c.code,
+      address: joinAddr(
+        c.addressLine1,
+        c.addressLine2,
+        c.city,
+        c.state,
+        c.country,
+        c.postalCode,
+      ),
+      phone: c.phone,
+      email: c.email,
+      gstin: c.gstin,
+    },
+    shipFrom: {
+      name: w.warehouseName,
+      address: joinAddr(w.addressLine1, w.addressLine2, w.city, w.state, w.postalCode),
+    },
+    items: r.items.map((it) => ({
+      id: it.id,
+      itemCode: it.item.itemCode,
+      itemName: it.item.itemName,
+      qty: it.qty,
+      rate: Number(it.rate),
+      amount: Number(it.amount),
+    })),
+  };
+}
+
 export async function listSalesOrders(
   p: ListParams,
   filters: Filters = {},

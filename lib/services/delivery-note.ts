@@ -152,6 +152,79 @@ export async function getDeliveryOverview(): Promise<DeliveryOverview> {
   };
 }
 
+export type DeliveryCustomerRow = {
+  id: string;
+  name: string;
+  notes: number;
+  units: number;
+  value: number;
+  delivered: number; // count confirmed delivered
+};
+export type DeliveryWarehouseRow = {
+  id: string;
+  name: string;
+  value: number;
+  units: number;
+};
+
+// Owner drill-downs for the Delivery dashboard: shipments by customer (links to
+// each customer) and dispatched value by warehouse. Mirror of the Receipt
+// breakdowns.
+export async function getDeliveryBreakdowns(): Promise<{
+  byCustomer: DeliveryCustomerRow[];
+  byWarehouse: DeliveryWarehouseRow[];
+}> {
+  const dns = await prisma.deliveryNote.findMany({
+    where: { status: "SUBMITTED" },
+    select: {
+      customerId: true,
+      customer: { select: { customerName: true } },
+      warehouseId: true,
+      warehouse: { select: { warehouseName: true } },
+      totalAmount: true,
+      totalQty: true,
+      deliveryStatus: true,
+    },
+  });
+
+  const cust = new Map<
+    string,
+    { name: string; notes: number; units: number; value: number; delivered: number }
+  >();
+  const wh = new Map<string, { name: string; value: number; units: number }>();
+  for (const d of dns) {
+    const e =
+      cust.get(d.customerId) ??
+      { name: d.customer.customerName, notes: 0, units: 0, value: 0, delivered: 0 };
+    e.notes += 1;
+    e.units += d.totalQty;
+    e.value += Number(d.totalAmount);
+    if (d.deliveryStatus === "DELIVERED") e.delivered += 1;
+    cust.set(d.customerId, e);
+
+    const w = wh.get(d.warehouseId) ?? { name: d.warehouse.warehouseName, value: 0, units: 0 };
+    w.value += Number(d.totalAmount);
+    w.units += d.totalQty;
+    wh.set(d.warehouseId, w);
+  }
+
+  const byCustomer: DeliveryCustomerRow[] = Array.from(cust.entries())
+    .map(([id, e]) => ({
+      id,
+      name: e.name,
+      notes: e.notes,
+      units: round2(e.units),
+      value: round2(e.value),
+      delivered: e.delivered,
+    }))
+    .sort((a, b) => b.value - a.value);
+  const byWarehouse: DeliveryWarehouseRow[] = Array.from(wh.entries())
+    .map(([id, e]) => ({ id, name: e.name, value: round2(e.value), units: round2(e.units) }))
+    .sort((a, b) => b.value - a.value);
+
+  return { byCustomer, byWarehouse };
+}
+
 // ---- Delivery Challan (dispatch note) printable document ----
 
 export type DeliveryChallanData = {
