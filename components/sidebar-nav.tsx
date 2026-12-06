@@ -10,6 +10,7 @@ import {
   BookOpenCheck,
   BookmarkCheck,
   Boxes,
+  Gauge,
   Calculator,
   History,
   ChevronDown,
@@ -110,6 +111,7 @@ const NAV: NavGroup[] = [
     // traceability → locations → operations → control.
     heading: "Stock",
     items: [
+      { href: "/stock", label: "Overview", icon: Gauge },
       { href: "/stock/items", label: "Items", icon: Package },
       { href: "/stock/batches", label: "Batches", icon: Boxes },
       { href: "/stock/serials", label: "Serial Numbers", icon: Hash },
@@ -214,7 +216,10 @@ const HIDDEN_HEADINGS = new Set<string>([
 ]);
 
 function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
+  // Section-root links that are a prefix of their own siblings (the top-level
+  // Dashboard and the Stock overview) only light up on an exact match, so they
+  // don't stay highlighted across every child page.
+  if (href === "/" || href === "/stock") return pathname === href;
   return pathname === href || pathname.startsWith(href + "/");
 }
 

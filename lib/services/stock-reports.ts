@@ -17,6 +17,40 @@ export type LowStockRow = {
   defaultWarehouse: string | null;
 };
 
+export type StockHealth = {
+  physical: number; // total actual on hand across every bin
+  reserved: number; // committed to orders / production
+  held: number; // QI / blocked / damaged / scrap
+  available: number; // physical − reserved − held (never below 0)
+  ordered: number; // incoming on open POs
+  stockValue: number; // valuation across all bins
+};
+
+// One-shot inventory health roll-up for the Stock overview dashboard. Mirrors
+// the available = actual − reserved − held rule used everywhere else.
+export async function getStockHealth(): Promise<StockHealth> {
+  const a = await prisma.bin.aggregate({
+    _sum: {
+      actualQty: true,
+      reservedQty: true,
+      heldQty: true,
+      orderedQty: true,
+      stockValue: true,
+    },
+  });
+  const physical = a._sum.actualQty ?? 0;
+  const reserved = a._sum.reservedQty ?? 0;
+  const held = a._sum.heldQty ?? 0;
+  return {
+    physical,
+    reserved,
+    held,
+    available: Math.max(0, physical - reserved - held),
+    ordered: a._sum.orderedQty ?? 0,
+    stockValue: Number(a._sum.stockValue ?? 0),
+  };
+}
+
 // Items whose total on-hand has fallen below their reorder level.
 export async function getLowStockAlerts(): Promise<LowStockRow[]> {
   const items = await prisma.item.findMany({
