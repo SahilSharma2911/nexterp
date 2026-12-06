@@ -187,6 +187,8 @@ export function MaterialPlanner() {
                     <th className="p-3 font-medium">Material</th>
                     <th className="p-3 text-right font-medium">Per unit</th>
                     <th className="p-3 text-right font-medium">Required</th>
+                    <th className="p-3 text-right font-medium">Wastage</th>
+                    <th className="p-3 text-right font-medium">Total need</th>
                     <th className="p-3 text-right font-medium">Available</th>
                     <th className="p-3 text-right font-medium">Incoming</th>
                     <th className="p-3 text-right font-medium">Net short</th>
@@ -194,7 +196,10 @@ export function MaterialPlanner() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((l) => (
+                  {lines.map((l) => {
+                    const net = l.perUnit * qty;
+                    const wastage = Math.max(0, l.required - net);
+                    return (
                     <tr key={l.itemId} className="border-b last:border-0">
                       <td className="p-3">
                         <span className="font-mono text-xs">{l.itemCode}</span>
@@ -206,6 +211,12 @@ export function MaterialPlanner() {
                         {fmtQty(l.perUnit)}
                       </td>
                       <td className="p-3 text-right tabular-nums">
+                        {fmtQty(net)}
+                      </td>
+                      <td className="p-3 text-right tabular-nums text-amber-600">
+                        {wastage > 0 ? `+${fmtQty(wastage)}` : "—"}
+                      </td>
+                      <td className="p-3 text-right font-medium tabular-nums">
                         {fmtQty(l.required)} {l.uom}
                       </td>
                       <td className="p-3 text-right tabular-nums">
@@ -245,10 +256,11 @@ export function MaterialPlanner() {
                         </span>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {lines.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="p-4 text-center text-muted-foreground">
+                      <td colSpan={9} className="p-4 text-center text-muted-foreground">
                         {onlyShort ? "No shortages 🎉" : "No components."}
                       </td>
                     </tr>

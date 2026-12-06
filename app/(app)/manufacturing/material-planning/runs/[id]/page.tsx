@@ -70,6 +70,8 @@ export default async function PlanRunDetailPage({
                 <th className="p-3 font-medium">Material</th>
                 <th className="p-3 text-right font-medium">Per unit</th>
                 <th className="p-3 text-right font-medium">Required</th>
+                <th className="p-3 text-right font-medium">Wastage</th>
+                <th className="p-3 text-right font-medium">Total need</th>
                 <th className="p-3 text-right font-medium">Available</th>
                 <th className="p-3 text-right font-medium">Incoming</th>
                 <th className="p-3 text-right font-medium">Net short</th>
@@ -77,7 +79,10 @@ export default async function PlanRunDetailPage({
               </tr>
             </thead>
             <tbody>
-              {run.lines.map((l) => (
+              {run.lines.map((l) => {
+                const net = l.perUnit * run.targetQty;
+                const wastage = Math.max(0, l.required - net);
+                return (
                 <tr key={l.itemId} className="border-b last:border-0">
                   <td className="p-3">
                     <span className="font-mono text-xs">{l.itemCode}</span>
@@ -87,6 +92,12 @@ export default async function PlanRunDetailPage({
                     {fmtQty(l.perUnit)}
                   </td>
                   <td className="p-3 text-right tabular-nums">
+                    {fmtQty(net)}
+                  </td>
+                  <td className="p-3 text-right tabular-nums text-amber-600">
+                    {wastage > 0 ? `+${fmtQty(wastage)}` : "—"}
+                  </td>
+                  <td className="p-3 text-right font-medium tabular-nums">
                     {fmtQty(l.required)} {l.uom}
                   </td>
                   <td className="p-3 text-right tabular-nums">
@@ -113,7 +124,8 @@ export default async function PlanRunDetailPage({
                   </td>
                   <td className="p-3">{l.suggestedAction}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </CardContent>
