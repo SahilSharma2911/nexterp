@@ -18,6 +18,7 @@ import {
   type StockEntryListItem,
   type StockEntryPurpose,
 } from "@/features/stock-entry/schema";
+import { nextStockEntryName } from "@/lib/stock-entry-name";
 
 const VOUCHER_TYPE = "Stock Entry";
 const SORTABLE = ["name", "postingAt", "status", "valueDifference", "createdAt"] as const;
@@ -95,6 +96,8 @@ export async function listStockEntries(
       toWarehouse: r.toWarehouse?.warehouseName ?? null,
       itemCount: r._count.items,
       valueDifference: Number(r.valueDifference),
+      receiptType: r.receiptType,
+      approvalStatus: r.approvalStatus,
     })),
     total,
     page: p.page,
@@ -129,6 +132,15 @@ export async function getStockEntry(
     fromWarehouse: r.fromWarehouse?.warehouseName ?? null,
     toWarehouse: r.toWarehouse?.warehouseName ?? null,
     remarks: r.remarks,
+    receiptType: r.receiptType,
+    supplierName: r.supplierName,
+    referenceNo: r.referenceNo,
+    attachmentUrl: r.attachmentUrl,
+    approvalStatus: r.approvalStatus,
+    approvedBy: r.approvedBy,
+    approvedAt: r.approvedAt?.toISOString() ?? null,
+    rejectionReason: r.rejectionReason,
+    createdBy: r.createdBy,
     totalIncomingValue: Number(r.totalIncomingValue),
     totalOutgoingValue: Number(r.totalOutgoingValue),
     valueDifference: Number(r.valueDifference),
@@ -151,24 +163,48 @@ export async function getStockEntry(
   };
 }
 
-export async function createStockEntry(input: StockEntryFormValues) {
-  validate(input);
-  const year = new Date().getFullYear();
-  const count = await prisma.stockEntry.count();
-  const name = `SE-${year}-${String(count + 1).padStart(5, "0")}`;
+// Receipt-only details (source of the stock, supplier, bill, attachment).
+function receiptFields(input: StockEntryFormValues) {
+  const receipt = input.purpose === "MATERIAL_RECEIPT";
+  return {
+    receiptType: receipt ? input.receiptType || "OTHER" : null,
+    supplierName:
+      receipt && input.receiptType === "DIRECT_PURCHASE"
+        ? input.supplierName?.trim() || null
+        : null,
+    referenceNo: input.referenceNo?.trim() || null,
+    attachmentUrl: input.attachmentUrl || null,
+  };
+}
 
-  const row = await prisma.stockEntry.create({
-    data: {
-      name,
-      purpose: input.purpose,
-      status: "DRAFT",
-      fromWarehouseId: input.fromWarehouseId || null,
-      toWarehouseId: input.toWarehouseId || null,
-      remarks: input.remarks?.trim() || null,
-      items: { create: itemsCreate(input) },
-    },
-  });
-  return { id: row.id, name };
+export async function createStockEntry(
+  input: StockEntryFormValues,
+  createdBy?: string | null,
+) {
+  validate(input);
+  // Retry on the rare race where two entries grab the same number.
+  for (let attempt = 0; ; attempt++) {
+    const name = await nextStockEntryName(prisma);
+    try {
+      const row = await prisma.stockEntry.create({
+        data: {
+          name,
+          purpose: input.purpose,
+          status: "DRAFT",
+          fromWarehouseId: input.fromWarehouseId || null,
+          toWarehouseId: input.toWarehouseId || null,
+          remarks: input.remarks?.trim() || null,
+          ...receiptFields(input),
+          createdBy: createdBy ?? null,
+          items: { create: itemsCreate(input) },
+        },
+      });
+      return { id: row.id, name };
+    } catch (e) {
+      const dup = (e as { code?: string }).code === "P2002";
+      if (!dup || attempt >= 4) throw e;
+    }
+  }
 }
 
 export async function updateStockEntry(
@@ -190,6 +226,17 @@ export async function updateStockEntry(
         fromWarehouseId: input.fromWarehouseId || null,
         toWarehouseId: input.toWarehouseId || null,
         remarks: input.remarks?.trim() || null,
+        ...receiptFields(input),
+        // Any edit to an entry under approval (approved or rejected) sends it
+        // back for approval, so what gets posted is what was approved.
+        ...(entry.approvalStatus
+          ? {
+              approvalStatus: "PENDING",
+              rejectionReason: null,
+              approvedBy: null,
+              approvedAt: null,
+            }
+          : {}),
         items: { create: itemsCreate(input) },
       },
     });
@@ -213,6 +260,10 @@ export async function submitStockEntry(id: string) {
   if (!entry) throw new Error("Stock Entry not found");
   if (entry.status !== "DRAFT")
     throw new Error("Only draft entries can be submitted");
+  if (entry.approvalStatus === "PENDING")
+    throw new Error("This entry is awaiting approval — approve it before posting");
+  if (entry.approvalStatus === "REJECTED")
+    throw new Error("This entry was rejected — edit it (it goes back for approval) or delete it");
   const purpose = entry.purpose as StockEntryPurpose;
   const postingAt = entry.postingAt;
   const from = entry.fromWarehouseId;
@@ -503,5 +554,44 @@ export async function cancelStockEntry(id: string) {
       where: { id: entry.id },
       data: { status: "CANCELLED", cancelledAt: new Date() },
     });
+  });
+}
+
+// ---- optional approval before posting ----
+
+export async function requestStockEntryApproval(id: string) {
+  const entry = await prisma.stockEntry.findUnique({ where: { id } });
+  if (!entry) throw new Error("Stock Entry not found");
+  if (entry.status !== "DRAFT") throw new Error("Only drafts can be sent for approval");
+  if (entry.approvalStatus === "PENDING") throw new Error("Already awaiting approval");
+  await prisma.stockEntry.update({
+    where: { id },
+    data: { approvalStatus: "PENDING", rejectionReason: null, approvedBy: null, approvedAt: null },
+  });
+}
+
+export async function decideStockEntry(
+  id: string,
+  decision: { approve: boolean; reason?: string },
+  by?: string | null,
+) {
+  const entry = await prisma.stockEntry.findUnique({ where: { id } });
+  if (!entry) throw new Error("Stock Entry not found");
+  if (entry.status !== "DRAFT" || entry.approvalStatus !== "PENDING")
+    throw new Error("Only entries awaiting approval can be approved or rejected");
+  if (!decision.approve && !decision.reason?.trim())
+    throw new Error("Give a reason for rejecting");
+  if (decision.approve && by && entry.createdBy && by === entry.createdBy)
+    throw new Error("You created this entry — someone else must approve it");
+  await prisma.stockEntry.update({
+    where: { id },
+    data: decision.approve
+      ? { approvalStatus: "APPROVED", approvedBy: by ?? null, approvedAt: new Date() }
+      : {
+          approvalStatus: "REJECTED",
+          rejectionReason: decision.reason!.trim(),
+          approvedBy: by ?? null,
+          approvedAt: new Date(),
+        },
   });
 }

@@ -1,106 +1,125 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { fmtQty, fmtDateTime } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { fmtDateTime } from "@/lib/format";
+import { useItemMovements } from "./queries";
 
-export type ItemMovementRow = {
-  id: string;
-  postingAt: string;
-  warehouseId: string;
-  warehouse: string;
-  voucherType: string;
-  voucherNo: string;
-  voucherHref: string | null;
-  actualQty: number;
-  qtyAfterTransaction: number;
-  isCancelled: boolean;
-};
+// The item's full stock history — every posted purchase receipt, delivery,
+// manufacturing issue, transfer and adjustment, labelled by what it means.
+export function ItemMovements({ itemId }: { itemId: string }) {
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const { data, isLoading } = useItemMovements(itemId, page, limit);
+  const rows = data?.rows ?? [];
 
-// Per-item goods-movement log (M-3): every stock movement for this material,
-// most recent first, each linking to the source document — so you can trace
-// where it came from and how it is moving.
-export function ItemMovements({ rows }: { rows: ItemMovementRow[] }) {
   return (
-    <Card className="mt-6">
-      <CardHeader>
-        <CardTitle className="text-sm">Stock Movements</CardTitle>
+    <Card className="gap-3">
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle className="text-sm">Stock movements</CardTitle>
+        <Link
+          href={`/stock/ledger?item=${itemId}`}
+          className="text-xs text-primary hover:underline"
+        >
+          Open in Stock Ledger
+        </Link>
       </CardHeader>
-      <CardContent className="overflow-x-auto p-0">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-y text-left text-xs text-muted-foreground">
-              <th className="p-3 font-medium">Date</th>
-              <th className="p-3 font-medium">Movement</th>
-              <th className="p-3 font-medium">Source</th>
-              <th className="p-3 font-medium">Warehouse</th>
-              <th className="p-3 text-right font-medium">In / Out</th>
-              <th className="p-3 text-right font-medium">Balance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const inbound = r.actualQty >= 0;
-              return (
-                <tr
-                  key={r.id}
-                  className={cn(
-                    "border-b last:border-0",
-                    r.isCancelled && "opacity-50 line-through",
-                  )}
-                >
-                  <td className="p-3 whitespace-nowrap text-muted-foreground">
-                    {fmtDateTime(r.postingAt)}
-                  </td>
-                  <td className="p-3">{r.voucherType}</td>
-                  <td className="p-3">
-                    {r.voucherHref ? (
-                      <Link
-                        href={r.voucherHref}
-                        className="font-mono text-xs text-primary hover:underline"
-                      >
-                        {r.voucherNo}
-                      </Link>
-                    ) : (
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {r.voucherNo}
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3 text-muted-foreground">{r.warehouse}</td>
-                  <td
-                    className={cn(
-                      "p-3 text-right font-medium tabular-nums",
-                      inbound
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-red-600 dark:text-red-400",
-                    )}
-                  >
-                    <span className="inline-flex items-center justify-end gap-1">
-                      {inbound ? (
-                        <ArrowDownRight className="size-3.5" />
-                      ) : (
-                        <ArrowUpRight className="size-3.5" />
+      <CardContent className="space-y-3">
+        {isLoading ? (
+          <Skeleton className="h-48 w-full" />
+        ) : rows.length === 0 ? (
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            No stock movements yet. Quantities change only through purchase
+            receipts, stock entries, delivery notes and work orders.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Movement</TableHead>
+                  <TableHead>Document</TableHead>
+                  <TableHead>Warehouse</TableHead>
+                  <TableHead className="text-right">In</TableHead>
+                  <TableHead className="text-right">Out</TableHead>
+                  <TableHead className="text-right">Balance</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {fmtDateTime(r.postingAt)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-medium">
+                        {r.categoryLabel}
+                      </Badge>
+                      {r.party && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">{r.party}</p>
                       )}
-                      {inbound ? "+" : ""}
-                      {fmtQty(r.actualQty)}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right tabular-nums">
-                    {fmtQty(r.qtyAfterTransaction)}
-                  </td>
-                </tr>
-              );
-            })}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-6 text-center text-muted-foreground">
-                  No stock movements yet for this item.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <p className="text-xs text-muted-foreground">{r.voucherType}</p>
+                      {r.voucherHref ? (
+                        <Link
+                          href={r.voucherHref}
+                          className="font-mono text-xs text-primary hover:underline"
+                        >
+                          {r.voucherNo}
+                        </Link>
+                      ) : (
+                        <span className="font-mono text-xs">{r.voucherNo}</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/stock/warehouses/${r.warehouseId}`}
+                        className="hover:underline"
+                      >
+                        {r.warehouse}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-right font-semibold text-emerald-600 tabular-nums">
+                      {r.qty > 0 ? r.qty.toLocaleString("en-IN") : ""}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold text-rose-600 tabular-nums">
+                      {r.qty < 0 ? (-r.qty).toLocaleString("en-IN") : ""}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {r.balanceAfter.toLocaleString("en-IN")}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        {(data?.total ?? 0) > 0 && (
+          <DataTablePagination
+            page={page}
+            limit={limit}
+            total={data?.total ?? 0}
+            onPageChange={setPage}
+            onLimitChange={(l) => {
+              setLimit(l);
+              setPage(1);
+            }}
+          />
+        )}
       </CardContent>
     </Card>
   );

@@ -97,3 +97,30 @@ export function useCancelStockEntry() {
     onError: (e: Error) => toast.error(e.message),
   });
 }
+
+export function useRequestStockEntryApproval() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => seApi.requestStockEntryApproval(id),
+    onSuccess: (_d, id) => {
+      qc.invalidateQueries({ queryKey: stockEntryKeys.all });
+      qc.invalidateQueries({ queryKey: stockEntryKeys.detail(id) });
+      toast.success("Sent for approval");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useDecideStockEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; approve: boolean; reason?: string }) =>
+      seApi.decideStockEntry(v.id, { approve: v.approve, reason: v.reason }),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: stockEntryKeys.all });
+      qc.invalidateQueries({ queryKey: stockEntryKeys.detail(v.id) });
+      toast.success(v.approve ? "Approved — ready to post" : "Rejected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}

@@ -1,12 +1,21 @@
 "use client";
 
 import { Cell, Pie, PieChart } from "recharts";
+import Link from "next/link";
 import { Crown, Layers } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 
 export type Category = { name: string; value: number };
+
+/** Replaces the default "Active" insight tile with something domain-specific. */
+export type CategoryInsight = {
+  label: string;
+  value: string | number;
+  sub?: string;
+  href?: string;
+};
 
 type SliceLabel = {
   cx?: number;
@@ -72,6 +81,8 @@ export function CategoryBarChart({
   valueFormatter,
   colors,
   insights = false,
+  hrefFor,
+  secondaryInsight,
 }: {
   title: string;
   data: Category[];
@@ -83,6 +94,9 @@ export function CategoryBarChart({
    *  always appear when the card spans the page). Use when a taller
    *  neighbour would otherwise leave this card half empty. */
   insights?: boolean;
+  /** Makes each legend row (and the "Largest" tile) a link, e.g. to a filtered list. */
+  hrefFor?: (name: string) => string;
+  secondaryInsight?: CategoryInsight;
 }) {
   const palette = colors ?? CHART_PALETTE;
   const rows = data.map((d, i) => ({ ...d, fill: palette[i % palette.length] }));
@@ -166,26 +180,37 @@ export function CategoryBarChart({
               </div>
 
               <ul className="w-full min-w-0 flex-1 space-y-0.5 text-xs @md:text-[12.5px]">
-                {rows.map((d) => (
-                  <li
-                    key={d.name}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/60",
-                      d.value === 0 && "opacity-50",
-                    )}
-                  >
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: d.fill }} />
-                    <span className="min-w-0 truncate text-muted-foreground" title={d.name}>
-                      {d.name}
-                    </span>
-                    <span className="ml-auto shrink-0 pl-1 font-bold whitespace-nowrap tabular-nums">
-                      {fmt(d.value)}
-                      <span className="ml-1 font-medium text-muted-foreground">
-                        ({pct(d.value).toFixed(1)}%)
+                {rows.map((d) => {
+                  const body = (
+                    <>
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: d.fill }} />
+                      <span className="min-w-0 truncate text-muted-foreground" title={d.name}>
+                        {d.name}
                       </span>
-                    </span>
-                  </li>
-                ))}
+                      <span className="ml-auto shrink-0 pl-1 font-bold whitespace-nowrap tabular-nums">
+                        {fmt(d.value)}
+                        <span className="ml-1 font-medium text-muted-foreground">
+                          ({pct(d.value).toFixed(1)}%)
+                        </span>
+                      </span>
+                    </>
+                  );
+                  const cls = cn(
+                    "flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/60",
+                    d.value === 0 && "opacity-50",
+                  );
+                  return (
+                    <li key={d.name}>
+                      {hrefFor ? (
+                        <Link href={hrefFor(d.name)} className={cls}>
+                          {body}
+                        </Link>
+                      ) : (
+                        <div className={cls}>{body}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 
@@ -211,34 +236,73 @@ export function CategoryBarChart({
               </div>
               <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-1">
                 {top && (
+                  <InsightTile
+                    icon={<Crown className="size-3.5 text-amber-500" />}
+                    insight={{
+                      label: "Largest",
+                      value: top.name,
+                      href: hrefFor?.(top.name),
+                    }}
+                    subNode={
+                      <p className="text-xs font-semibold tabular-nums" style={{ color: top.fill }}>
+                        {fmt(top.value)} · {pct(top.value).toFixed(0)}%
+                      </p>
+                    }
+                  />
+                )}
+                {secondaryInsight ? (
+                  <InsightTile insight={secondaryInsight} />
+                ) : (
                   <div className="min-w-0 rounded-xl border bg-muted/30 p-3">
                     <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                      <Crown className="size-3.5 text-amber-500" />
-                      Largest
+                      <Layers className="size-3.5 text-primary" />
+                      Active
                     </p>
-                    <p className="mt-1 truncate text-sm font-bold">{top.name}</p>
-                    <p className="text-xs font-semibold tabular-nums" style={{ color: top.fill }}>
-                      {fmt(top.value)} · {pct(top.value).toFixed(0)}%
+                    <p className="mt-1 text-sm font-bold tabular-nums">
+                      {slices.length} of {rows.length}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground tabular-nums">
+                      avg {fmt(Math.round((total / Math.max(1, slices.length)) * 10) / 10)} each
                     </p>
                   </div>
                 )}
-                <div className="min-w-0 rounded-xl border bg-muted/30 p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                    <Layers className="size-3.5 text-primary" />
-                    Active
-                  </p>
-                  <p className="mt-1 text-sm font-bold tabular-nums">
-                    {slices.length} of {rows.length}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground tabular-nums">
-                    avg {fmt(Math.round((total / Math.max(1, slices.length)) * 10) / 10)} each
-                  </p>
-                </div>
               </div>
             </div>
           </div>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function InsightTile({
+  insight,
+  icon,
+  subNode,
+}: {
+  insight: CategoryInsight;
+  icon?: React.ReactNode;
+  subNode?: React.ReactNode;
+}) {
+  const body = (
+    <>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+        {icon ?? <Layers className="size-3.5 text-primary" />}
+        {insight.label}
+      </p>
+      <p className="mt-1 truncate text-sm font-bold tabular-nums">{insight.value}</p>
+      {subNode ??
+        (insight.sub && (
+          <p className="truncate text-xs text-muted-foreground">{insight.sub}</p>
+        ))}
+    </>
+  );
+  const cls = "block min-w-0 rounded-xl border bg-muted/30 p-3";
+  return insight.href ? (
+    <Link href={insight.href} className={cn(cls, "transition-colors hover:border-primary/30 hover:bg-muted/60")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }

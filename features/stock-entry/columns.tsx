@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
-import { PURPOSE_LABELS, type StockEntryListItem } from "./schema";
+import { APPROVAL_LABELS, entryLabel, type StockEntryListItem } from "./schema";
 
 export const columns: ColumnDef<StockEntryListItem>[] = [
   {
@@ -24,7 +24,7 @@ export const columns: ColumnDef<StockEntryListItem>[] = [
   {
     accessorKey: "purpose",
     header: "Purpose",
-    cell: ({ row }) => PURPOSE_LABELS[row.original.purpose],
+    cell: ({ row }) => entryLabel(row.original.purpose, row.original.receiptType),
   },
   {
     id: "route",
@@ -68,6 +68,15 @@ export const columns: ColumnDef<StockEntryListItem>[] = [
   {
     accessorKey: "status",
     header: "Status",
-    cell: ({ row }) => <DocStatusBadge status={row.original.status} />,
+    cell: ({ row }) => (
+      <span className="flex flex-wrap items-center gap-1.5">
+        <DocStatusBadge status={row.original.status} />
+        {row.original.status === "DRAFT" && row.original.approvalStatus && (
+          <span className="text-xs text-muted-foreground">
+            {APPROVAL_LABELS[row.original.approvalStatus]}
+          </span>
+        )}
+      </span>
+    ),
   },
 ];

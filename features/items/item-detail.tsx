@@ -17,6 +17,12 @@ import { fmtMoney } from "@/lib/format";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
 import { ItemStock } from "./item-stock";
+import { ItemInventoryPanel } from "./item-inventory-panel";
+import { ItemMovements } from "./item-movements";
+import { ItemStorage } from "./item-storage";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parseAsString, useQueryState } from "nuqs";
+import { ItemPhoto } from "./item-photo";
 import { ItemArt } from "@/components/item-art";
 import { UNCLASSIFIED_LABEL } from "./item-groups";
 import { hsnLabel } from "./hsn-codes";
@@ -38,6 +44,11 @@ export function ItemDetail({ itemId }: { itemId: string }) {
   const del = useDeleteItem();
   const gen = useGenerateVariants();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Tab lives in the URL so links can open e.g. ?tab=movements directly.
+  const [tab, setTab] = useQueryState(
+    "tab",
+    parseAsString.withDefault("overview").withOptions({ clearOnDefault: true }),
+  );
 
   if (isLoading || !it) {
     return (
@@ -98,24 +109,29 @@ export function ItemDetail({ itemId }: { itemId: string }) {
 
       <Card>
         <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-          <div className="relative flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted sm:size-44">
-            {it.imageUrl ? (
-              <Image
-                src={it.imageUrl}
-                alt={it.itemName}
-                fill
-                sizes="176px"
-                className="object-cover"
-                unoptimized
-              />
-            ) : (
-              <ItemArt
-                name={it.itemName}
-                group={it.itemGroup}
-                className="p-8"
-              />
-            )}
-          </div>
+          {canWrite ? (
+            <ItemPhoto
+              itemId={it.id}
+              imageUrl={it.imageUrl}
+              name={it.itemName}
+              group={it.itemGroup}
+            />
+          ) : (
+            <div className="relative flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted sm:size-44">
+              {it.imageUrl ? (
+                <Image
+                  src={it.imageUrl}
+                  alt={it.itemName}
+                  fill
+                  sizes="176px"
+                  className="object-cover"
+                  unoptimized
+                />
+              ) : (
+                <ItemArt name={it.itemName} group={it.itemGroup} className="p-8" />
+              )}
+            </div>
+          )}
           <div className="min-w-0">
             <p className="font-mono text-xs text-muted-foreground">
               {it.itemCode}
@@ -133,131 +149,165 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Meta label="Unit of Measure" value={it.stockUom} />
-          <Meta label="Classification" value={it.itemGroup ?? UNCLASSIFIED_LABEL} />
-          <Meta label="Brand" value={it.brand ?? "—"} />
-          <Meta label="HSN / Tax Code" value={hsnLabel(it.taxCode) || "—"} />
-          <Meta label="Storage Bin" value={it.storageLocation ?? "—"} />
-          <Meta label="Default Warehouse" value={it.defaultWarehouseName ?? "—"} />
-          <Meta label="Valuation Rate (cost)" value={fmtMoney(it.valuationRate)} />
-          <Meta label="Standard Selling Rate" value={fmtMoney(it.salesRate)} />
-          <Meta label="Reorder Level" value={it.reorderLevel || "—"} />
-          <Meta label="Maintain Stock" value={it.isStockItem ? "Yes" : "No"} />
-          <Meta label="Serial No." value={it.hasSerialNo ? "Yes" : "No"} />
-          <Meta label="Batch No." value={it.hasBatchNo ? "Yes" : "No"} />
-          {it.variantOfId && (
-            <Meta
-              label="Variant of"
-              value={
-                <Link
-                  href={`/stock/items/${it.variantOfId}`}
-                  className="text-primary hover:underline"
-                >
-                  {it.variantOfCode} — {it.variantOfName}
-                </Link>
-              }
-            />
-          )}
-          {it.description && (
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Meta label="Description" value={it.description} />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          {it.isStockItem && <TabsTrigger value="inventory">Inventory</TabsTrigger>}
+          {it.isStockItem && <TabsTrigger value="movements">Stock movements</TabsTrigger>}
+          {it.hasBatchNo && <TabsTrigger value="batches">Batches</TabsTrigger>}
+          {it.hasSerialNo && <TabsTrigger value="serials">Serial numbers</TabsTrigger>}
+          <TabsTrigger value="storage">Storage</TabsTrigger>
+        </TabsList>
 
-      {/* Every item is scannable: use the custom barcode if set, otherwise
-          encode the item code (which is always present & unique). */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <ScanLine className="size-4 text-muted-foreground" />
-            Barcode
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center gap-2">
-          <Barcode value={it.barcode || it.itemCode} height={64} />
-          <p className="text-xs text-muted-foreground">
-            Encoded from the item code ({it.barcode || it.itemCode}).
-          </p>
-        </CardContent>
-      </Card>
-
-      {it.specifications.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Specifications</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
-              <tbody>
-                {it.specifications.map((s, i) => (
-                  <tr key={i} className="border-b last:border-0">
-                    <td className="w-1/3 p-3 font-medium text-muted-foreground">
-                      {s.label}
-                    </td>
-                    <td className="p-3">{s.value || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
-      )}
-
-      {it.hasVariants && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Variant attributes</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {it.variantAttributes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No attributes defined yet — edit this item to add them.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-3">
-                {it.variantAttributes.map((a, i) => (
-                  <div key={i} className="rounded-lg border px-3 py-2 text-sm">
-                    <span className="font-medium">{a.attribute}:</span>{" "}
-                    <span className="text-muted-foreground">{a.values}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div>
-              <p className="mb-2 flex items-center gap-2 text-sm font-medium">
-                <Boxes className="size-4" />
-                Variants ({it.variants.length})
-              </p>
-              {it.variants.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  None yet. Use “Generate Variants” to create them.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {it.variants.map((v) => (
+        <TabsContent value="overview" className="space-y-6">
+          <Card>
+            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Meta label="Unit of Measure" value={it.stockUom} />
+              <Meta label="Classification" value={it.itemGroup ?? UNCLASSIFIED_LABEL} />
+              <Meta label="Brand" value={it.brand ?? "—"} />
+              <Meta label="HSN / Tax Code" value={hsnLabel(it.taxCode) || "—"} />
+              <Meta label="Storage Bin" value={it.storageLocation ?? "—"} />
+              <Meta label="Default Warehouse" value={it.defaultWarehouseName ?? "—"} />
+              <Meta label="Valuation Rate (cost)" value={fmtMoney(it.valuationRate)} />
+              <Meta label="Standard Selling Rate" value={fmtMoney(it.salesRate)} />
+              <Meta label="Reorder Level" value={it.reorderLevel || "—"} />
+              <Meta label="Maintain Stock" value={it.isStockItem ? "Yes" : "No"} />
+              <Meta label="Serial No." value={it.hasSerialNo ? "Yes" : "No"} />
+              <Meta label="Batch No." value={it.hasBatchNo ? "Yes" : "No"} />
+              {it.variantOfId && (
+                <Meta
+                  label="Variant of"
+                  value={
                     <Link
-                      key={v.id}
-                      href={`/stock/items/${v.id}`}
-                      className="rounded-md border px-3 py-1.5 font-mono text-xs text-primary hover:bg-accent"
+                      href={`/stock/items/${it.variantOfId}`}
+                      className="text-primary hover:underline"
                     >
-                      {v.itemCode}
+                      {it.variantOfCode} — {it.variantOfName}
                     </Link>
-                  ))}
+                  }
+                />
+              )}
+              {it.description && (
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <Meta label="Description" value={it.description} />
                 </div>
               )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
 
-      {it.isStockItem && <ItemStock itemId={it.id} />}
-      {it.hasBatchNo && <ItemBatches itemId={it.id} />}
-      {it.hasSerialNo && <ItemSerials itemId={it.id} />}
+          {/* Every item is scannable: use the custom barcode if set, otherwise
+              encode the item code (which is always present & unique). */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <ScanLine className="size-4 text-muted-foreground" />
+                Barcode
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center gap-2">
+              <Barcode value={it.barcode || it.itemCode} height={64} />
+              <p className="text-xs text-muted-foreground">
+                Encoded from the item code ({it.barcode || it.itemCode}).
+              </p>
+            </CardContent>
+          </Card>
+
+          {it.specifications.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Specifications</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <table className="w-full text-sm">
+                  <tbody>
+                    {it.specifications.map((s, i) => (
+                      <tr key={i} className="border-b last:border-0">
+                        <td className="w-1/3 p-3 font-medium text-muted-foreground">
+                          {s.label}
+                        </td>
+                        <td className="p-3">{s.value || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
+
+          {it.hasVariants && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Variant attributes</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {it.variantAttributes.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No attributes defined yet — edit this item to add them.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-3">
+                    {it.variantAttributes.map((a, i) => (
+                      <div key={i} className="rounded-lg border px-3 py-2 text-sm">
+                        <span className="font-medium">{a.attribute}:</span>{" "}
+                        <span className="text-muted-foreground">{a.values}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <p className="mb-2 flex items-center gap-2 text-sm font-medium">
+                    <Boxes className="size-4" />
+                    Variants ({it.variants.length})
+                  </p>
+                  {it.variants.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      None yet. Use “Generate Variants” to create them.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {it.variants.map((v) => (
+                        <Link
+                          key={v.id}
+                          href={`/stock/items/${v.id}`}
+                          className="rounded-md border px-3 py-1.5 font-mono text-xs text-primary hover:bg-accent"
+                        >
+                          {v.itemCode}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {it.isStockItem && (
+          <TabsContent value="inventory" className="space-y-6">
+            <ItemInventoryPanel itemId={it.id} uom={it.stockUom} />
+            <ItemStock itemId={it.id} />
+          </TabsContent>
+        )}
+        {it.isStockItem && (
+          <TabsContent value="movements">
+            <ItemMovements itemId={it.id} />
+          </TabsContent>
+        )}
+        {it.hasBatchNo && (
+          <TabsContent value="batches">
+            <ItemBatches itemId={it.id} />
+          </TabsContent>
+        )}
+        {it.hasSerialNo && (
+          <TabsContent value="serials">
+            <ItemSerials itemId={it.id} />
+          </TabsContent>
+        )}
+        <TabsContent value="storage">
+          <ItemStorage item={it} />
+        </TabsContent>
+      </Tabs>
 
       <ConfirmDialog
         open={confirmDelete}

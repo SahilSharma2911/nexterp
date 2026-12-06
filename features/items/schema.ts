@@ -181,10 +181,15 @@ export type ItemsTableMeta = {
 };
 
 export type ItemAnalytics = {
-  total: number;
-  stockItems: number;
-  lowStock: number; // on-hand below reorder level
+  total: number; // every item in the master, incl. disabled
+  active: number; // not disabled
+  disabled: number;
+  stockItems: number; // active + quantity tracked in inventory
+  nonStock: number; // active but not stock-tracked (services etc.)
+  inStock: number; // stock items with on-hand > 0
+  lowStock: number; // stock items with on-hand below reorder level
   stockValue: number; // total valuation across all bins
+  unclassified: number; // active items with no classification
   byGroup: { name: string; value: number }[];
 };
 

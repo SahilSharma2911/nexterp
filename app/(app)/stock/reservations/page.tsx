@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/page-header";
+import { getReservationSummary } from "@/lib/services/stock-reports";
+import { ReservationOverview } from "@/features/stock-reports/summaries";
 import { NewButton } from "@/components/new-button";
 import { ReservationsTable } from "@/features/reservations/reservations-table";
 
@@ -6,12 +8,13 @@ export const metadata = { title: "Reservations · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
-export default function ReservationsPage() {
+export default async function ReservationsPage() {
+  const summary = await getReservationSummary();
   return (
     <>
       <PageHeader
         title="Stock Reservations"
-        subtitle="Soft holds on available stock for work / sales orders"
+        subtitle="Stock held for manufacturing, dealers and independent customers"
         actions={
           <NewButton
             href="/stock/reservations/new"
@@ -20,7 +23,10 @@ export default function ReservationsPage() {
           />
         }
       />
-      <ReservationsTable />
+      <div className="space-y-4">
+        <ReservationOverview s={summary} />
+        <ReservationsTable />
+      </div>
     </>
   );
 }

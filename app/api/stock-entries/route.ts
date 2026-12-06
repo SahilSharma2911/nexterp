@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseListParams } from "@/lib/api-list";
 import { errorResponse } from "@/lib/api-server";
+import { getSession } from "@/lib/auth";
 import { stockEntryFormSchema } from "@/features/stock-entry/schema";
 import {
   createStockEntry,
@@ -21,7 +22,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const values = stockEntryFormSchema.parse(await req.json());
-    const row = await createStockEntry(values);
+    const session = await getSession();
+    const row = await createStockEntry(values, session?.name);
     return NextResponse.json(row, { status: 201 });
   } catch (e) {
     return errorResponse(e);

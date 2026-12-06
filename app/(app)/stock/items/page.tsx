@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download, Upload } from "lucide-react";
+import { Download, Printer, Upload } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,12 @@ export default function ItemsPage() {
                 <Download className="size-4" />
                 Export
               </a>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/stock/items/labels">
+                <Printer className="size-4" />
+                Print barcodes
+              </Link>
             </Button>
             <Button asChild variant="outline">
               <Link href="/stock/items/import">

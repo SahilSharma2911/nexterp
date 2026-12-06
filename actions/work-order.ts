@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { postStockLedger } from "@/lib/stock-ledger";
+import { nextStockEntryName } from "@/lib/stock-entry-name";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
@@ -66,8 +67,7 @@ export async function finishWorkOrder(input: { id: string; qty?: number }) {
   const postingAt = new Date();
 
   await prisma.$transaction(async (tx) => {
-    const count = await tx.stockEntry.count();
-    const seName = `SE-${postingAt.getFullYear()}-${String(count + 1).padStart(5, "0")}`;
+    const seName = await nextStockEntryName(tx, postingAt);
     const se = await tx.stockEntry.create({
       data: { name: seName, purpose: "MANUFACTURE", status: "SUBMITTED", submittedAt: postingAt, workOrderId: wo.id, fromWarehouseId: wo.sourceWarehouseId, toWarehouseId: wo.fgWarehouseId },
     });

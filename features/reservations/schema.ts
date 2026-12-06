@@ -1,10 +1,26 @@
 import { z } from "zod";
 
+// What the stock is held for (stored in StockReservation.referenceType). The
+// same item can be reserved for three channels: manufacturing (work orders),
+// dealers / distributors, and independent customers.
 export const RESERVATION_REFERENCE_TYPES = [
   "Work Order",
+  "Dealer Request",
   "Sales Order",
+  "Independent Customer",
   "Manual",
 ] as const;
+
+export const RESERVATION_PURPOSE_LABELS: Record<string, string> = {
+  "Work Order": "Manufacturing — work order",
+  "Dealer Request": "Dealer / distributor",
+  "Sales Order": "Sales order",
+  "Independent Customer": "Independent customer",
+  Manual: "Manual hold",
+};
+
+export const reservationPurposeLabel = (t: string | null | undefined) =>
+  RESERVATION_PURPOSE_LABELS[t?.trim() || "Manual"] ?? t ?? "Manual hold";
 
 export const RESERVATION_STATUSES = ["ACTIVE", "RELEASED", "FULFILLED"] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];

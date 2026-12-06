@@ -58,6 +58,30 @@ export function useItem(id?: string) {
   });
 }
 
+export function useItemInventory(id?: string) {
+  return useQuery({
+    queryKey: [...itemKeys.all, "inventory", id] as const,
+    queryFn: () => itemsApi.fetchItemInventory(id!),
+    enabled: !!id,
+  });
+}
+
+export function useItemMovements(id: string | undefined, page: number, limit: number) {
+  return useQuery({
+    queryKey: [...itemKeys.all, "movements", id, page, limit] as const,
+    queryFn: () => itemsApi.fetchItemMovements(id!, page, limit),
+    enabled: !!id,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useItemLabels(ids: string[]) {
+  return useQuery({
+    queryKey: [...itemKeys.all, "labels", ids.join(",")] as const,
+    queryFn: () => itemsApi.fetchItemLabels(ids),
+  });
+}
+
 export function useItemStock(id?: string) {
   return useQuery({
     queryKey: [...itemKeys.detail(id ?? ""), "stock"] as const,
@@ -136,6 +160,19 @@ export function useUpdateItem() {
       qc.invalidateQueries({ queryKey: itemKeys.all });
       qc.setQueryData(itemKeys.detail(item.id), item);
       toast.success("Item updated");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useSetItemImage(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (imageUrl: string | null) => itemsApi.setItemImage(id, imageUrl),
+    onSuccess: (item) => {
+      qc.invalidateQueries({ queryKey: itemKeys.all });
+      qc.setQueryData(itemKeys.detail(item.id), item);
+      toast.success(item.imageUrl ? "Image saved" : "Image removed");
     },
     onError: (e: Error) => toast.error(e.message),
   });

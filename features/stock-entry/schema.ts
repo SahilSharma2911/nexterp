@@ -27,6 +27,35 @@ export const PURPOSE_DESCRIPTIONS: Record<StockEntryPurpose, string> = {
   REPACK: "Consume one item and produce another (re-packing).",
 };
 
+// Where a material receipt's stock comes from. Opening stock records what
+// already existed on the go-live date; a direct purchase is a new local buy
+// made without a purchase order. Both post through the same stock engine.
+export const RECEIPT_TYPES = ["OPENING_STOCK", "DIRECT_PURCHASE", "OTHER"] as const;
+export type ReceiptType = (typeof RECEIPT_TYPES)[number];
+export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
+  OPENING_STOCK: "Opening stock",
+  DIRECT_PURCHASE: "Direct purchase (no PO)",
+  OTHER: "Other receipt",
+};
+export const RECEIPT_TYPE_DESCRIPTIONS: Record<ReceiptType, string> = {
+  OPENING_STOCK: "Stock that already existed before Seeka started using the ERP.",
+  DIRECT_PURCHASE: "Bought locally without a purchase order (nuts, bolts, consumables…).",
+  OTHER: "Any other inward — found stock, samples, returns not on a document.",
+};
+
+export const APPROVAL_LABELS: Record<string, string> = {
+  PENDING: "Awaiting approval",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
+/** Display label for an entry: receipts show their receipt type. */
+export function entryLabel(purpose: StockEntryPurpose, receiptType?: string | null) {
+  if (purpose === "MATERIAL_RECEIPT" && receiptType && receiptType in RECEIPT_TYPE_LABELS)
+    return RECEIPT_TYPE_LABELS[receiptType as ReceiptType];
+  return PURPOSE_LABELS[purpose];
+}
+
 // Which warehouse fields a purpose uses — drives the form + validation.
 export function purposeNeeds(purpose: StockEntryPurpose) {
   switch (purpose) {
@@ -61,6 +90,10 @@ export const stockEntryFormSchema = z
     fromWarehouseId: z.string().optional().nullable(),
     toWarehouseId: z.string().optional().nullable(),
     remarks: z.string().trim().optional(),
+    receiptType: z.enum(RECEIPT_TYPES).optional().nullable(),
+    supplierName: z.string().trim().optional().nullable(),
+    referenceNo: z.string().trim().optional().nullable(),
+    attachmentUrl: z.string().optional().nullable(),
     items: z.array(stockEntryItemSchema).min(1, "Add at least one item"),
   })
   .superRefine((v, ctx) => {
@@ -118,6 +151,10 @@ export const emptyStockEntry: StockEntryFormValues = {
   fromWarehouseId: null,
   toWarehouseId: null,
   remarks: "",
+  receiptType: "OPENING_STOCK",
+  supplierName: "",
+  referenceNo: "",
+  attachmentUrl: null,
   items: [{ ...emptyStockEntryItem }],
 };
 
@@ -133,6 +170,8 @@ export type StockEntryListItem = {
   toWarehouse: string | null;
   itemCount: number;
   valueDifference: number;
+  receiptType: string | null;
+  approvalStatus: string | null;
 };
 
 export type StockEntryItem = {
@@ -163,6 +202,15 @@ export type StockEntryDetail = {
   fromWarehouse: string | null;
   toWarehouse: string | null;
   remarks: string | null;
+  receiptType: string | null;
+  supplierName: string | null;
+  referenceNo: string | null;
+  attachmentUrl: string | null;
+  approvalStatus: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  rejectionReason: string | null;
+  createdBy: string | null;
   totalIncomingValue: number;
   totalOutgoingValue: number;
   valueDifference: number;

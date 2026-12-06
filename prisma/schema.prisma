@@ -155,6 +155,7 @@ model Item {
   piItems         PurchaseInvoiceItem[]     @relation("PIItem")
   supplierItems   SupplierItem[]            @relation("ItemSupplierMap")
 
+  itemRequestLines ItemRequestLine[]
   @@index([itemGroup])
   @@index([disabled])
   @@index([variantOfId])
@@ -342,6 +343,8 @@ model Warehouse {
   requisitions       PurchaseRequisition[]     @relation("ReqWh")
   bomItems           BomItem[]                 @relation("BomItemWh")
 
+  itemRequestsFrom   ItemRequest[]             @relation("IRSource")
+  itemRequestsTo     ItemRequest[]             @relation("IRTarget")
   @@index([disabled])
 }
 
@@ -551,6 +554,17 @@ model StockEntry {
   valueDifference    Decimal           @default(0) @db.Decimal(18, 2)
   remarks            String?
   workOrderId        String?           @db.Uuid
+  // Material receipts: where the stock came from — OPENING_STOCK (existed
+  // before go-live), DIRECT_PURCHASE (bought without a PO) or OTHER.
+  receiptType        String?
+  supplierName       String? // direct purchase: who it was bought from
+  referenceNo        String? // invoice / challan / bill no.
+  attachmentUrl      String? // scanned invoice / challan
+  // Optional approval before posting: null (not needed) → PENDING → APPROVED / REJECTED.
+  approvalStatus     String?
+  approvedBy         String?
+  approvedAt         DateTime?
+  rejectionReason    String?
   submittedAt        DateTime?
   cancelledAt        DateTime?
   createdAt          DateTime          @default(now())
@@ -861,6 +875,7 @@ model Customer {
   salesInvoices  SalesInvoice[]
   paymentEntries PaymentEntry[]
 
+  itemRequests   ItemRequest[]
   @@index([disabled])
   @@index([approvalStatus])
 }
@@ -1917,6 +1932,7 @@ model Dealer {
   allocationRequests AllocationRequest[]
   warehouses         Warehouse[]
   customers          Customer[]
+  itemRequests       ItemRequest[]
 }
 
 // DMS · Allocation — a dealer's demand for vehicles, fulfilled by the FIFO
@@ -2461,4 +2477,83 @@ model MaterialPlanRunLine {
   suggestedAction  String
 
   @@index([runId])
+}
+
+// ─── Item Request management ────────────────────────────────────────────────
+// One central queue for every demand on stock: manufacturing (BOM / work
+// orders), dealers & distributors, and independent customers. A request is
+// checked against available stock, approved (fully / partly) or rejected,
+// the approved qty is reserved, and fulfilment moves the stock.
+
+enum ItemRequestChannel {
+  MANUFACTURING
+  DEALER
+  DISTRIBUTOR
+  INDEPENDENT_CUSTOMER
+  INTERNAL
+}
+
+enum ItemRequestStatus {
+  PENDING
+  APPROVED
+  PARTIALLY_APPROVED
+  REJECTED
+  FULFILLED
+  CANCELLED
+}
+
+enum ItemRequestPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model ItemRequest {
+  id                String              @id @default(uuid()) @db.Uuid
+  name              String              @unique // IR-2026-00001
+  channel           ItemRequestChannel
+  status            ItemRequestStatus   @default(PENDING)
+  priority          ItemRequestPriority @default(NORMAL)
+  requiredBy        DateTime?
+  sourceWarehouseId String              @db.Uuid // stock is reserved / issued from here
+  targetWarehouseId String?             @db.Uuid // dealer warehouse for dealer transfers
+  dealerId          String?             @db.Uuid
+  customerId        String?             @db.Uuid
+  referenceNo       String? // work order / sales order / dealer PO no.
+  purpose           String?
+  remarks           String?
+  requestedBy       String?
+  decidedBy         String?
+  decidedAt         DateTime?
+  rejectionReason   String?
+  fulfilledAt       DateTime?
+  fulfilmentEntryNo String? // stock entry that moved the stock
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  sourceWarehouse Warehouse         @relation("IRSource", fields: [sourceWarehouseId], references: [id])
+  targetWarehouse Warehouse?        @relation("IRTarget", fields: [targetWarehouseId], references: [id])
+  dealer          Dealer?           @relation(fields: [dealerId], references: [id])
+  customer        Customer?         @relation(fields: [customerId], references: [id])
+  lines           ItemRequestLine[]
+
+  @@index([status, priority])
+  @@index([channel])
+}
+
+model ItemRequestLine {
+  id            String  @id @default(uuid()) @db.Uuid
+  requestId     String  @db.Uuid
+  itemId        String  @db.Uuid
+  requestedQty  Float
+  approvedQty   Float   @default(0)
+  fulfilledQty  Float   @default(0)
+  reservationId String? @db.Uuid // StockReservation holding the approved qty
+
+  request ItemRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  item    Item        @relation(fields: [itemId], references: [id])
+
+  @@index([requestId])
+  @@index([itemId])
 }

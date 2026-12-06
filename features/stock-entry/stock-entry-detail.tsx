@@ -22,10 +22,14 @@ import { PageHeader } from "@/components/page-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { useCanWrite } from "@/components/session-context";
 import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
-import { PURPOSE_LABELS } from "./schema";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { APPROVAL_LABELS, entryLabel } from "./schema";
 import {
   useCancelStockEntry,
+  useDecideStockEntry,
   useDeleteStockEntry,
+  useRequestStockEntryApproval,
   useStockEntry,
   useSubmitStockEntry,
 } from "./queries";
@@ -46,7 +50,11 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
   const submit = useSubmitStockEntry();
   const cancel = useCancelStockEntry();
   const del = useDeleteStockEntry();
+  const requestApproval = useRequestStockEntryApproval();
+  const decide = useDecideStockEntry();
   const [confirm, setConfirm] = useState<null | "cancel" | "delete">(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
 
   if (isLoading || !e) {
     return (
@@ -60,16 +68,34 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
 
   const isDraft = e.status === "DRAFT";
   const isSubmitted = e.status === "SUBMITTED";
+  const awaiting = isDraft && e.approvalStatus === "PENDING";
+  const rejected = isDraft && e.approvalStatus === "REJECTED";
+  // Posting is blocked while an approval is pending or after a rejection.
+  const canPost = isDraft && !awaiting && !rejected;
   const showFinished = e.items.some((it) => it.isFinishedItem);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={e.name}
-        subtitle={PURPOSE_LABELS[e.purpose]}
+        subtitle={entryLabel(e.purpose, e.receiptType)}
         actions={
           <div className="flex items-center gap-2">
             <DocStatusBadge status={e.status} />
+            {e.approvalStatus && (
+              <Badge
+                variant="outline"
+                className={
+                  e.approvalStatus === "APPROVED"
+                    ? "border-emerald-300 text-emerald-700"
+                    : e.approvalStatus === "REJECTED"
+                      ? "border-rose-300 text-rose-700"
+                      : "border-amber-300 text-amber-700"
+                }
+              >
+                {APPROVAL_LABELS[e.approvalStatus] ?? e.approvalStatus}
+              </Badge>
+            )}
             {canWrite && isDraft && (
               <>
                 <Button asChild variant="outline">
@@ -86,12 +112,36 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
                   <Trash2 className="size-4" />
                   Delete
                 </Button>
-                <Button
-                  disabled={submit.isPending}
-                  onClick={() => submit.mutate(e.id)}
-                >
-                  {submit.isPending ? "Submitting…" : "Submit"}
-                </Button>
+                {isDraft && !e.approvalStatus && (
+                  <Button
+                    variant="outline"
+                    disabled={requestApproval.isPending}
+                    onClick={() => requestApproval.mutate(e.id)}
+                  >
+                    Send for approval
+                  </Button>
+                )}
+                {awaiting && (
+                  <>
+                    <Button variant="outline" onClick={() => setRejecting(true)}>
+                      Reject
+                    </Button>
+                    <Button
+                      disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: e.id, approve: true })}
+                    >
+                      Approve
+                    </Button>
+                  </>
+                )}
+                {canPost && (
+                  <Button
+                    disabled={submit.isPending}
+                    onClick={() => submit.mutate(e.id)}
+                  >
+                    {submit.isPending ? "Posting…" : "Submit & post"}
+                  </Button>
+                )}
               </>
             )}
             {canWrite && isSubmitted && (
@@ -105,6 +155,39 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
           </div>
         }
       />
+
+      {rejecting && awaiting && (
+        <Card>
+          <CardContent className="space-y-2">
+            <p className="text-sm font-medium">Reason for rejecting</p>
+            <Textarea rows={2} value={reason} onChange={(ev) => setReason(ev.target.value)} />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setRejecting(false)}>
+                Back
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={!reason.trim() || decide.isPending}
+                onClick={() =>
+                  decide.mutate(
+                    { id: e.id, approve: false, reason },
+                    { onSuccess: () => setRejecting(false) },
+                  )
+                }
+              >
+                Reject entry
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {rejected && (
+        <p className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:bg-rose-500/10 dark:text-rose-300">
+          This entry was rejected. Edit it to fix and it goes back for approval,
+          or delete it.
+        </p>
+      )}
 
       <Card>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -133,6 +216,31 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
             }
           />
           <Meta label="Posted" value={fmtDateTime(e.postingAt)} />
+          <Meta label="Created by" value={e.createdBy ?? "—"} />
+          {e.receiptType && <Meta label="Stock source" value={entryLabel(e.purpose, e.receiptType)} />}
+          {e.supplierName && <Meta label="Bought from" value={e.supplierName} />}
+          {e.referenceNo && <Meta label="Reference / bill no." value={e.referenceNo} />}
+          {e.attachmentUrl && (
+            <Meta
+              label="Attachment"
+              value={
+                <a href={e.attachmentUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                  View document
+                </a>
+              }
+            />
+          )}
+          {e.approvedAt && (
+            <Meta
+              label={e.approvalStatus === "REJECTED" ? "Rejected by" : "Approved by"}
+              value={`${e.approvedBy ?? "—"} · ${fmtDateTime(e.approvedAt)}`}
+            />
+          )}
+          {e.rejectionReason && (
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Meta label="Rejection reason" value={e.rejectionReason} />
+            </div>
+          )}
           <Meta label="Net Value" value={fmtMoney(e.valueDifference)} />
           {e.remarks && (
             <div className="sm:col-span-2 lg:col-span-4">

@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useItemOptions } from "@/features/items/queries";
+import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import {
   createStockEntry,
@@ -60,7 +60,36 @@ const schema = z
 
 type Values = z.infer<typeof schema>;
 
-export function DealerAllocationForm() {
+// Free stock of one item in the chosen source warehouse, shown under its line.
+function SourceAvailability({
+  itemId,
+  warehouseId,
+}: {
+  itemId: string;
+  warehouseId: string;
+}) {
+  const { data: rows } = useItemStock(itemId || undefined);
+  if (!itemId || !warehouseId || !rows) return null;
+  const row = rows.find((r) => r.warehouseId === warehouseId);
+  const available = row?.available ?? 0;
+  return (
+    <p
+      className={
+        "mt-1 text-xs " + (available > 0 ? "text-muted-foreground" : "text-rose-600")
+      }
+    >
+      Available here: {available.toLocaleString("en-IN")}
+      {row && row.reserved > 0 && ` (on hand ${row.onHand}, reserved ${row.reserved})`}
+    </p>
+  );
+}
+
+export function DealerAllocationForm({
+  initialItemIds = [],
+}: {
+  /** Pre-filled lines, e.g. items ticked on the Items list. */
+  initialItemIds?: string[];
+} = {}) {
   const router = useRouter();
   const { data: items = [] } = useItemOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
@@ -73,11 +102,17 @@ export function DealerAllocationForm() {
       dealerWarehouseId: "",
       counterpartyWarehouseId: "",
       remarks: "",
-      items: [{ itemId: "", qty: 1 }],
+      items: initialItemIds.length
+        ? initialItemIds.map((itemId) => ({ itemId, qty: 1 }))
+        : [{ itemId: "", qty: 1 }],
     },
   });
   const lines = useFieldArray({ control: form.control, name: "items" });
   const direction = form.watch("direction");
+  const sourceWarehouseId = form.watch(
+    direction === "allocate" ? "counterpartyWarehouseId" : "dealerWarehouseId",
+  );
+  const lineItems = form.watch("items");
 
   const run = useMutation({
     mutationFn: async (v: Values) => {
@@ -233,6 +268,10 @@ export function DealerAllocationForm() {
                           searchPlaceholder="Search items…"
                         />
                       </FormControl>
+                      <SourceAvailability
+                        itemId={lineItems?.[i]?.itemId ?? ""}
+                        warehouseId={sourceWarehouseId}
+                      />
                       <FormMessage />
                     </FormItem>
                   )}

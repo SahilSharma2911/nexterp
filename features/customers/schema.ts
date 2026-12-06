@@ -2,9 +2,12 @@ import { z } from "zod";
 import { GSTIN_RE, PAN_RE } from "@/lib/tax-id";
 import { phoneField, emailField, pincodeField } from "@/lib/validators";
 
+// Dealer / Distributor = the dealer channel (82 dealers & distributors);
+// everything else is an independent (direct) customer.
 export const CUSTOMER_CLASSIFICATIONS = [
   "Dealer",
   "Distributor",
+  "Independent",
   "Fleet",
   "Institutional",
 ] as const;
