@@ -81,7 +81,9 @@ export default async function BuildRequestsPage() {
                   </td>
                   <td className="p-3">
                     <Button asChild size="sm" variant="outline">
-                      <Link href="/manufacturing/production-plans/new">
+                      <Link
+                        href={`/manufacturing/production-plans/new?qty=${r.shortfall}`}
+                      >
                         <Factory className="size-4" />
                         Plan build
                       </Link>

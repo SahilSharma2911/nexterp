@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { MapPin, PackageCheck } from "lucide-react";
+import { Factory, MapPin, PackageCheck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,18 @@ export default async function FinishedGoodsPage() {
                   Out of stock — build to order
                 </p>
               )}
+
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="mt-3 w-full"
+              >
+                <Link href={`/manufacturing/production-plans/new?item=${p.itemId}`}>
+                  <Factory className="size-4" />
+                  Plan build
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         ))}

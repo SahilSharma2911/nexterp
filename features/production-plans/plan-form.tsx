@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
@@ -28,6 +28,7 @@ import { usePlan, useCreatePlan, useUpdatePlan } from "./queries";
 
 export function PlanForm({ planId }: { planId?: string }) {
   const router = useRouter();
+  const sp = useSearchParams();
   const isEdit = !!planId;
   const { data: existing } = usePlan(planId);
   const { data: itemOptions = [] } = useItemOptions();
@@ -58,6 +59,28 @@ export function PlanForm({ planId }: { planId?: string }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
+
+  // Prefill the first line when arriving from a "Plan build" link
+  // (Finished Goods → ?item=…, Build Requests → ?qty=…).
+  useEffect(() => {
+    if (isEdit) return;
+    const item = sp.get("item");
+    const qty = sp.get("qty");
+    if (!item && !qty) return;
+    form.reset({
+      fromDate: "",
+      toDate: "",
+      remarks: "",
+      items: [
+        {
+          ...emptyPlanLine,
+          itemId: item ?? "",
+          qty: qty ? Number(qty) || 1 : 1,
+        },
+      ],
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit]);
 
   const pending = create.isPending || update.isPending;
 

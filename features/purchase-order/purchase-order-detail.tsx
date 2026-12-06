@@ -209,12 +209,12 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
           <Meta
             label="Requirement"
             value={
-              po.requisitionName ? (
+              po.requisitionId ? (
                 <Link
                   href={`/buying/purchase-requisition/${po.requisitionId}`}
                   className="text-primary hover:underline"
                 >
-                  {po.requisitionName}
+                  {po.requisitionName ?? "Material Purchase Request"}
                   {po.requisitionBom ? ` · ${po.requisitionBom}` : ""}
                 </Link>
               ) : (

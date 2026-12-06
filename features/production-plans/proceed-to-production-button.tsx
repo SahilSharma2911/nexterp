@@ -6,13 +6,17 @@ import { Factory } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
+import { useCanWrite } from "@/components/session-context";
 
 // "Proceed to production" from a saved material plan — the sufficient-stock
 // branch of the planning flow. Creates a Production Plan for the finished item +
 // target qty and opens it (generate Work Orders from there).
 export function ProceedToProductionButton({ runId }: { runId: string }) {
   const router = useRouter();
+  const canWrite = useCanWrite("manufacturing");
   const [pending, setPending] = useState(false);
+
+  if (!canWrite) return null;
 
   async function run() {
     setPending(true);

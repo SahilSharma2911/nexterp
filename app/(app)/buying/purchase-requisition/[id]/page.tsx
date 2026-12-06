@@ -18,6 +18,12 @@ const STATUS_STYLE: Record<string, string> = {
   ORDERED: "border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-400",
   CANCELLED: "border-muted bg-muted text-muted-foreground",
 };
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: "Pending",
+  PARTIALLY_ORDERED: "Partly ordered",
+  ORDERED: "Ordered",
+  CANCELLED: "Cancelled",
+};
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -47,7 +53,7 @@ export default async function RequisitionDetailPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className={STATUS_STYLE[r.status]}>
-              {r.status}
+              {STATUS_LABEL[r.status] ?? r.status}
             </Badge>
             <Button asChild variant="outline">
               <Link href={`/buying/purchase-requisition/${r.id}/print`}>
