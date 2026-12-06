@@ -187,6 +187,25 @@ async function nextPlanName(): Promise<string> {
   return `${prefix}${String(seq + 1).padStart(4, "0")}`;
 }
 
+// "Proceed to production" from a material-plan run: start a Production Plan for
+// the planned finished item + target qty, so the sufficient-stock branch of the
+// planning flow has a one-click path to production (mirrors Raise-Requisition).
+export async function createProductionPlanFromRun(runId: string) {
+  const run = await prisma.materialPlanRun.findUnique({ where: { id: runId } });
+  if (!run) throw new Error("Plan run not found");
+  const bom = await prisma.bom.findUnique({
+    where: { id: run.bomId },
+    select: { itemId: true },
+  });
+  if (!bom) throw new Error("BOM not found for this plan");
+  return createProductionPlan({
+    fromDate: null,
+    toDate: null,
+    remarks: `From material plan for ${run.bomName} (${run.finishedItemCode})`,
+    items: [{ itemId: bom.itemId, bomId: run.bomId, qty: run.targetQty }],
+  });
+}
+
 export async function createProductionPlan(values: PlanFormValues) {
   if (!values.items.length) throw new Error("Add at least one line");
   const header = toHeader(values);

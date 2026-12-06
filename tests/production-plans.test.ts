@@ -11,7 +11,9 @@ import {
   generateWorkOrders,
   cancelProductionPlan,
   deleteProductionPlan,
+  createProductionPlanFromRun,
 } from "@/lib/services/production-plans";
+import { saveMaterialPlanRun } from "@/lib/services/material-planning";
 import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
 
 async function approvedBom(suffix: string) {
@@ -34,6 +36,23 @@ async function approvedBom(suffix: string) {
 
 describe("production plans", () => {
   beforeEach(resetDb);
+
+  it("'proceed to production' from a material plan run creates a matching plan", async () => {
+    const wh = await makeWarehouse("Plant-PR");
+    const { bomId, fg } = await approvedBom("FROMRUN");
+    const { id: runId } = await saveMaterialPlanRun({
+      bomId,
+      targetQty: 25,
+      warehouseId: wh.id,
+    });
+
+    const { id } = await createProductionPlanFromRun(runId);
+    const plan = await getProductionPlan(id);
+    expect(plan!.items).toHaveLength(1);
+    expect(plan!.items[0].itemId).toBe(fg.id);
+    expect(plan!.items[0].bomId).toBe(bomId);
+    expect(plan!.items[0].qty).toBe(25);
+  });
 
   it("auto-resolves the approved BOM and aggregates requirements", async () => {
     const wh = await makeWarehouse("Plant");
