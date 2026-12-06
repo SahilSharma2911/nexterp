@@ -176,6 +176,7 @@ export function ItemForm({
         canConsume: existing.canConsume,
         canBeBomComponent: existing.canBeBomComponent,
         canBeBomOutput: existing.canBeBomOutput,
+        canBeSparePart: existing.canBeSparePart,
         brand: existing.brand ?? "",
         barcode: existing.barcode ?? "",
         taxCode: existing.taxCode ?? "",

@@ -114,6 +114,9 @@ model Item {
   canConsume        Boolean              @default(true)
   canBeBomComponent Boolean              @default(true)
   canBeBomOutput    Boolean              @default(true)
+  // Client rule: almost any item can be sold/allocated as a spare part, so
+  // default ON. Drives spare-part allocation to dealers/independent customers.
+  canBeSparePart    Boolean              @default(true)
 
   // Variants (ERPNext: Item Variants). A template item defines variant
   // attributes; concrete variants point back via variantOfId.
