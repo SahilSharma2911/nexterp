@@ -8,6 +8,7 @@ import {
   confirmDeliveryReceipt,
   flagDeliveryException,
   getDeliveryOverview,
+  getDeliveryNoteForPrint,
 } from "@/lib/services/delivery-note";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
@@ -129,5 +130,22 @@ describe("delivery note dispatch lifecycle (P6)", () => {
     ov = await getDeliveryOverview();
     expect(ov.inTransit).toBe(0);
     expect(ov.delivered).toBe(1);
+  });
+
+  it("builds the Delivery Challan document with transport + per-unit serials", async () => {
+    const { id } = await makeNote("CHL"); // qty 2 @150, VIN-123/MOT-9/BAT-7, BlueDart
+    const dn = await getDeliveryNoteForPrint(id);
+    expect(dn).not.toBeNull();
+    expect(dn!.transporter).toBe("BlueDart");
+    expect(dn!.vehicleNo).toBe("MH-01-AB-1234");
+    expect(dn!.destination).toBe("Pune");
+    expect(dn!.totalQty).toBe(2);
+    expect(dn!.items).toHaveLength(1);
+    expect(dn!.items[0].vin).toBe("VIN-123");
+    expect(dn!.items[0].motorSerial).toBe("MOT-9");
+    expect(dn!.customer.name).toContain("Cust-CHL");
+    expect(
+      await getDeliveryNoteForPrint("00000000-0000-0000-0000-000000000000"),
+    ).toBeNull();
   });
 });

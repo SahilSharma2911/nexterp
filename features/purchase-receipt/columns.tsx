@@ -23,6 +23,13 @@ export const columns: ColumnDef<PurchaseReceiptListItem>[] = [
   { accessorKey: "supplier", header: "Supplier" },
   { accessorKey: "warehouse", header: "Warehouse" },
   {
+    accessorKey: "itemCount",
+    header: "Items",
+    cell: ({ row }) => (
+      <span className="tabular-nums">{row.original.itemCount}</span>
+    ),
+  },
+  {
     accessorKey: "totalQty",
     header: sortableHeader<PurchaseReceiptListItem>("totalQty", "Qty"),
     cell: ({ row }) => (

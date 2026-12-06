@@ -9,6 +9,7 @@ import {
   FileText,
   Pencil,
   PackageCheck,
+  Printer,
   Send,
   Trash2,
   Truck,
@@ -140,6 +141,12 @@ export function DeliveryNoteDetail({ noteId }: { noteId: string }) {
                 {DELIVERY_STATUS_LABELS[ds]}
               </span>
             )}
+            <Button asChild variant="outline">
+              <Link href={`/selling/delivery-note/${dn.id}/print`}>
+                <Printer className="size-4" />
+                Delivery Challan
+              </Link>
+            </Button>
 
             {canWrite && isDraft && (
               <>

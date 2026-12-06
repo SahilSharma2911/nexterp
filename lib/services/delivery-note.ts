@@ -152,6 +152,134 @@ export async function getDeliveryOverview(): Promise<DeliveryOverview> {
   };
 }
 
+// ---- Delivery Challan (dispatch note) printable document ----
+
+export type DeliveryChallanData = {
+  name: string;
+  deliveryStatus: string;
+  postingAt: string;
+  soName: string | null;
+  remarks: string | null;
+  totalQty: number;
+  totalAmount: number;
+  transporter: string | null;
+  vehicleNo: string | null;
+  driverName: string | null;
+  destination: string | null;
+  receivedBy: string | null;
+  customer: {
+    name: string;
+    code: string | null;
+    address: string;
+    phone: string | null;
+    email: string | null;
+    gstin: string | null;
+  };
+  shipFrom: { name: string; address: string };
+  items: {
+    id: string;
+    itemCode: string;
+    itemName: string;
+    qty: number;
+    uom: string;
+    amount: number;
+    vin: string | null;
+    motorSerial: string | null;
+    batterySerial: string | null;
+  }[];
+};
+
+const joinAddr = (...p: (string | null | undefined)[]) =>
+  p.map((x) => x?.trim()).filter(Boolean).join(", ");
+
+// Enriched Delivery Note data for the printable Delivery Challan — the document
+// that travels with the goods to the customer (consignee, ship-from, transport
+// details and per-unit VIN / motor / battery serials). Selling-side mirror of
+// the Goods Receipt Note.
+export async function getDeliveryNoteForPrint(
+  id: string,
+): Promise<DeliveryChallanData | null> {
+  const r = await prisma.deliveryNote.findUnique({
+    where: { id },
+    include: {
+      customer: {
+        select: {
+          customerName: true,
+          code: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          country: true,
+          postalCode: true,
+          phone: true,
+          email: true,
+          gstin: true,
+        },
+      },
+      warehouse: {
+        select: {
+          warehouseName: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+        },
+      },
+      salesOrder: { select: { name: true } },
+      items: { include: { item: { select: { itemCode: true, itemName: true } } } },
+    },
+  });
+  if (!r) return null;
+  const c = r.customer;
+  const w = r.warehouse;
+  return {
+    name: r.name,
+    deliveryStatus: r.deliveryStatus,
+    postingAt: r.postingAt.toISOString(),
+    soName: r.salesOrder?.name ?? null,
+    remarks: r.remarks,
+    totalQty: r.totalQty,
+    totalAmount: Number(r.totalAmount),
+    transporter: r.transporter,
+    vehicleNo: r.vehicleNo,
+    driverName: r.driverName,
+    destination: r.destination,
+    receivedBy: r.receivedBy,
+    customer: {
+      name: c.customerName,
+      code: c.code,
+      address: joinAddr(
+        c.addressLine1,
+        c.addressLine2,
+        c.city,
+        c.state,
+        c.country,
+        c.postalCode,
+      ),
+      phone: c.phone,
+      email: c.email,
+      gstin: c.gstin,
+    },
+    shipFrom: {
+      name: w.warehouseName,
+      address: joinAddr(w.addressLine1, w.addressLine2, w.city, w.state, w.postalCode),
+    },
+    items: r.items.map((it) => ({
+      id: it.id,
+      itemCode: it.item.itemCode,
+      itemName: it.item.itemName,
+      qty: it.qty,
+      uom: it.uom,
+      amount: Number(it.amount),
+      vin: it.vin,
+      motorSerial: it.motorSerial,
+      batterySerial: it.batterySerial,
+    })),
+  };
+}
+
 export async function listDeliveryNotes(
   p: ListParams,
   filters: Filters = {},
