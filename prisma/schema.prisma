@@ -340,6 +340,7 @@ model Warehouse {
   purchaseOrders     PurchaseOrder[]           @relation("POWh")
   salesOrders        SalesOrder[]              @relation("SOWh")
   requisitions       PurchaseRequisition[]     @relation("ReqWh")
+  bomItems           BomItem[]                 @relation("BomItemWh")
 
   @@index([disabled])
 }
@@ -601,6 +602,8 @@ model Bom {
   approvedAt     DateTime?
   rejectedReason String?
   totalCost      Decimal           @default(0) @db.Decimal(18, 2)
+  effectiveFrom  DateTime? // BOM valid from this date
+  effectiveUntil DateTime? // optional expiry
   remarks        String?
   submittedAt    DateTime?
   createdAt      DateTime          @default(now())
@@ -626,9 +629,12 @@ model BomItem {
   scrapFactor Float   @default(0) // expected scrap/yield loss, fraction (0.1 = 10%)
   rate        Decimal @default(0) @db.Decimal(18, 6)
   amount      Decimal @default(0) @db.Decimal(18, 2)
+  warehouseId String? @db.Uuid // preferred issuing warehouse for this component
+  remarks     String?
 
   bom          Bom              @relation(fields: [bomId], references: [id], onDelete: Cascade)
   item         Item             @relation("BomComponent", fields: [itemId], references: [id])
+  warehouse    Warehouse?       @relation("BomItemWh", fields: [warehouseId], references: [id])
   alternatives BomAlternative[]
 
   @@index([bomId])

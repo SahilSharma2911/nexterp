@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useItemOptions } from "@/features/items/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
 import {
   bomFormSchema,
   emptyBom,
@@ -40,10 +41,12 @@ function AltRow({
   form,
   index,
   itemOptions,
+  warehouseOptions,
 }: {
   form: ReturnType<typeof useForm<BomFormValues>>;
   index: number;
   itemOptions: ItemOpt[];
+  warehouseOptions: { id: string; warehouseName: string }[];
 }) {
   const key = `items.${index}.alternativeItemIds` as const;
   const ids: string[] = form.watch(key) ?? [];
@@ -59,7 +62,42 @@ function AltRow({
     .map((o) => ({ value: o.id, label: `${o.itemCode} — ${o.itemName}` }));
   return (
     <tr className="border-b bg-muted/20 last:border-0">
-      <td colSpan={5} className="px-3 pb-3">
+      <td colSpan={5} className="space-y-2 px-3 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">Issue from:</span>
+          <FormField
+            control={form.control}
+            name={`items.${index}.warehouseId`}
+            render={({ field }) => (
+              <Combobox
+                className="h-7 w-52"
+                options={[
+                  { value: "", label: "Default warehouse" },
+                  ...warehouseOptions.map((w) => ({
+                    value: w.id,
+                    label: w.warehouseName,
+                  })),
+                ]}
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                placeholder="Preferred warehouse"
+                searchPlaceholder="Search…"
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name={`items.${index}.remarks`}
+            render={({ field }) => (
+              <Input
+                className="h-7 w-64"
+                placeholder="Component remarks (optional)"
+                {...field}
+                value={field.value ?? ""}
+              />
+            )}
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Alternatives:</span>
           {ids.length === 0 && (
@@ -105,6 +143,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
   const isEdit = !!bomId;
   const { data: existing } = useBom(bomId);
   const { data: itemOptions = [] } = useItemOptions();
+  const { data: warehouseOptions = [] } = useWarehouseOptions();
   const create = useCreateBom();
   const update = useUpdateBom();
 
@@ -122,12 +161,16 @@ export function BomForm({ bomId }: { bomId?: string }) {
       form.reset({
         itemId: existing.itemId,
         quantity: existing.quantity,
+        effectiveFrom: existing.effectiveFrom?.slice(0, 10) ?? "",
+        effectiveUntil: existing.effectiveUntil?.slice(0, 10) ?? "",
         remarks: existing.remarks ?? "",
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
           scrapPct: it.scrapPct,
           rate: it.rate,
+          warehouseId: it.warehouseId ?? "",
+          remarks: it.remarks ?? "",
           alternativeItemIds: it.alternatives.map((a) => a.itemId),
         })),
       });
@@ -197,6 +240,32 @@ export function BomForm({ bomId }: { bomId?: string }) {
                         )
                       }
                     />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="effectiveFrom"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Effective From</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="effectiveUntil"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Effective Until</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} value={field.value ?? ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -377,7 +446,12 @@ export function BomForm({ bomId }: { bomId?: string }) {
                         </Button>
                       </td>
                     </tr>
-                    <AltRow form={form} index={i} itemOptions={itemOptions} />
+                    <AltRow
+                      form={form}
+                      index={i}
+                      itemOptions={itemOptions}
+                      warehouseOptions={warehouseOptions}
+                    />
                     </Fragment>
                   ))}
                 </tbody>

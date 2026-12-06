@@ -13,6 +13,10 @@ import type { BulkBomRow, BulkBomResult } from "@/features/bom/bulk-schema";
 const SORTABLE = ["name", "quantity", "totalCost", "createdAt"] as const;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+// Human label for an item's operational role (RAW_MATERIAL → "Raw Material").
+const catLabel = (t: string | null) =>
+  t ? t.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : null;
+
 // ---- Owner BOM dashboard (manufacturing/bom page) ----
 
 export type BomDashboard = {
@@ -217,6 +221,8 @@ function buildItemsCreate(
     scrapFactor: Math.max(0, (items[i]?.scrapPct ?? 0) / 100),
     rate: r.rate,
     amount: r.amount,
+    warehouseId: items[i]?.warehouseId || null,
+    remarks: items[i]?.remarks?.trim() || null,
     alternatives: {
       create: Array.from(
         new Set(
@@ -320,7 +326,8 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       item: { select: { itemCode: true, itemName: true, stockUom: true } },
       items: {
         include: {
-          item: { select: { itemCode: true, itemName: true } },
+          item: { select: { itemCode: true, itemName: true, operationalType: true } },
+          warehouse: { select: { warehouseName: true } },
           alternatives: {
             include: { item: { select: { itemCode: true, itemName: true } } },
           },
@@ -365,17 +372,23 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     isDefault: b.isDefault,
     isActive: b.isActive,
     totalCost: Number(b.totalCost),
+    effectiveFrom: b.effectiveFrom ? b.effectiveFrom.toISOString() : null,
+    effectiveUntil: b.effectiveUntil ? b.effectiveUntil.toISOString() : null,
     remarks: b.remarks,
     items: b.items.map((i) => ({
       id: i.id,
       itemId: i.itemId,
       itemCode: i.item.itemCode,
       itemName: i.item.itemName,
+      category: catLabel(i.item.operationalType),
       qty: i.qty,
       uom: i.uom,
       scrapPct: Math.round((i.scrapFactor ?? 0) * 100 * 1e6) / 1e6,
       rate: Number(i.rate),
       amount: Number(i.amount),
+      warehouseId: i.warehouseId,
+      warehouseName: i.warehouse?.warehouseName ?? null,
+      remarks: i.remarks,
       alternatives: i.alternatives.map((a) => ({
         itemId: a.itemId,
         itemCode: a.item.itemCode,
@@ -426,6 +439,8 @@ export async function createBom(input: BomFormValues) {
       quantity: Number(input.quantity),
       uom: item.stockUom,
       version: count + 1,
+      effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : null,
+      effectiveUntil: input.effectiveUntil ? new Date(input.effectiveUntil) : null,
       remarks: input.remarks?.trim() || null,
       status: "DRAFT",
       items: { create: buildItemsCreate(rows, input.items) },
@@ -450,6 +465,8 @@ export async function updateBom(id: string, input: BomFormValues) {
       data: {
         itemId: input.itemId,
         quantity: Number(input.quantity),
+        effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : null,
+        effectiveUntil: input.effectiveUntil ? new Date(input.effectiveUntil) : null,
         remarks: input.remarks?.trim() || null,
         items: { create: buildItemsCreate(rows, input.items) },
       },
@@ -586,14 +603,19 @@ export async function reviseBom(id: string): Promise<{ id: string; name: string 
       version,
       status: "DRAFT",
       approvalStatus: "DRAFT",
+      effectiveFrom: src.effectiveFrom,
+      effectiveUntil: src.effectiveUntil,
       remarks: src.remarks,
       items: {
         create: src.items.map((i) => ({
           itemId: i.itemId,
           qty: i.qty,
           uom: i.uom,
+          scrapFactor: i.scrapFactor,
           rate: i.rate,
           amount: i.amount,
+          warehouseId: i.warehouseId,
+          remarks: i.remarks,
           alternatives: {
             create: i.alternatives.map((a) => ({ itemId: a.itemId })),
           },

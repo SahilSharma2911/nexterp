@@ -219,7 +219,27 @@ export function BomDetail({ bomId }: { bomId: string }) {
           <Meta label="Quantity" value={`${fmtQty(b.quantity)} ${b.uom}`} />
           <Meta label="Version" value={`v${b.version}`} />
           <Meta label="Total Cost" value={fmtMoney(b.totalCost)} />
-          <Meta label="Active" value={b.isActive ? "Yes" : "No"} />
+          <Meta label="Active" value={b.isActive ? "Yes" : "No (Inactive)"} />
+          {b.effectiveFrom && (
+            <Meta
+              label="Effective From"
+              value={new Date(b.effectiveFrom).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            />
+          )}
+          {b.effectiveUntil && (
+            <Meta
+              label="Effective Until"
+              value={new Date(b.effectiveUntil).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            />
+          )}
           {b.approvedBy && (
             <Meta
               label="Approved by"
@@ -247,9 +267,11 @@ export function BomDetail({ bomId }: { bomId: string }) {
             <thead>
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
+                <th className="p-3 font-medium">Category</th>
                 <th className="p-3 text-right font-medium">Qty</th>
                 <th className="p-3 text-right font-medium">Scrap %</th>
                 <th className="p-3 text-right font-medium">Rate</th>
+                <th className="p-3 font-medium">Issue from</th>
                 <th className="p-3 text-right font-medium">Amount</th>
               </tr>
             </thead>
@@ -280,7 +302,13 @@ export function BomDetail({ bomId }: { bomId: string }) {
                         {it.alternatives.map((a) => a.itemCode).join(", ")}
                       </div>
                     )}
+                    {it.remarks && (
+                      <div className="mt-0.5 text-xs text-muted-foreground italic">
+                        {it.remarks}
+                      </div>
+                    )}
                   </td>
+                  <td className="p-3 text-muted-foreground">{it.category ?? "—"}</td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtQty(it.qty)} {it.uom}
                   </td>
@@ -289,6 +317,9 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtRate(it.rate)}
+                  </td>
+                  <td className="p-3 text-muted-foreground">
+                    {it.warehouseName ?? "Default"}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtMoney(it.amount)}

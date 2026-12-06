@@ -6,6 +6,9 @@ export const bomComponentSchema = z.object({
   // Expected scrap/yield loss as a percentage (10 = 10%). Stored as a fraction.
   scrapPct: z.number().min(0).max(100).optional(),
   rate: z.number().min(0, "Rate must be ≥ 0"),
+  // Preferred warehouse to issue this component from (optional).
+  warehouseId: z.string().optional(),
+  remarks: z.string().trim().optional(),
   // Approved substitute item ids for this component.
   alternativeItemIds: z.array(z.string()).optional(),
 });
@@ -14,6 +17,9 @@ export const bomFormSchema = z
   .object({
     itemId: z.string().min(1, "Select the finished item"),
     quantity: z.number().positive("Quantity must be > 0"),
+    // Validity window (optional) — when this BOM version is effective.
+    effectiveFrom: z.string().optional(),
+    effectiveUntil: z.string().optional(),
     remarks: z.string().trim().optional(),
     items: z.array(bomComponentSchema).min(1, "Add at least one component"),
   })
@@ -36,12 +42,16 @@ export const emptyBomComponent = {
   qty: 1,
   scrapPct: 0,
   rate: 0,
+  warehouseId: "",
+  remarks: "",
   alternativeItemIds: [] as string[],
 };
 
 export const emptyBom: BomFormValues = {
   itemId: "",
   quantity: 1,
+  effectiveFrom: "",
+  effectiveUntil: "",
   remarks: "",
   items: [{ ...emptyBomComponent }],
 };
@@ -57,7 +67,7 @@ export const BOM_APPROVAL_STATUSES = [
 export type BomApprovalStatus = (typeof BOM_APPROVAL_STATUSES)[number];
 export const BOM_APPROVAL_LABELS: Record<BomApprovalStatus, string> = {
   DRAFT: "Draft",
-  PENDING: "Pending approval",
+  PENDING: "Under Review",
   APPROVED: "Approved",
   REJECTED: "Rejected",
 };
@@ -88,11 +98,15 @@ export type BomComponent = {
   itemId: string;
   itemCode: string;
   itemName: string;
+  category: string | null; // item operational role (e.g. Component, Spare part)
   qty: number;
   uom: string;
   scrapPct: number;
   rate: number;
   amount: number;
+  warehouseId: string | null;
+  warehouseName: string | null;
+  remarks: string | null;
   alternatives: BomComponentAlt[];
   // If this component is itself a manufactured item with an approved BOM.
   subBomId: string | null;
@@ -125,6 +139,8 @@ export type BomDetail = {
   isDefault: boolean;
   isActive: boolean;
   totalCost: number;
+  effectiveFrom: string | null;
+  effectiveUntil: string | null;
   remarks: string | null;
   items: BomComponent[];
   explosionItems: BomExplosion[];
