@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Plus, Trash2, ScanLine, Camera } from "lucide-react";
+import { BarcodeCameraScanner } from "@/components/barcode-scanner";
+import { fetchItemByBarcode } from "@/features/items/api";
 import {
   Form,
   FormControl,
@@ -66,6 +69,54 @@ export function PurchaseReceiptForm({
     control: form.control,
     name: "items",
   });
+
+  // Scan-to-receive: scan/type a barcode or item code → look it up and either
+  // bump the matching line's accepted qty or add a new line. Lets the warehouse
+  // team receive by scanning each unit (flow-chart step 5).
+  const [scanCode, setScanCode] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+
+  async function scanAdd(raw?: string) {
+    const c = (raw ?? scanCode).trim();
+    if (!c || scanBusy) return;
+    setScanBusy(true);
+    try {
+      const item = await fetchItemByBarcode(c);
+      if (!item) {
+        toast.error(`No item found for "${c}"`);
+        return;
+      }
+      const items = form.getValues("items");
+      const idx = items.findIndex((it) => it.itemId === item.id);
+      if (idx >= 0) {
+        const next = (Number(form.getValues(`items.${idx}.qty`)) || 0) + 1;
+        form.setValue(`items.${idx}.qty`, next, { shouldDirty: true });
+        toast.success(`${item.itemName}: accepted qty → ${next}`);
+      } else if (items.length === 1 && !items[0].itemId) {
+        // fill the initial blank row instead of adding a second
+        form.setValue("items.0.itemId", item.id, { shouldDirty: true });
+        form.setValue("items.0.qty", 1);
+        form.setValue("items.0.rate", item.valuationRate);
+        form.setValue("items.0.uom", item.stockUom);
+        toast.success(`Added ${item.itemName}`);
+      } else {
+        append({
+          ...emptyPrItem,
+          itemId: item.id,
+          qty: 1,
+          rate: item.valuationRate,
+          uom: item.stockUom,
+        });
+        toast.success(`Added ${item.itemName}`);
+      }
+      setScanCode("");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Scan lookup failed");
+    } finally {
+      setScanBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (isEdit && existing) {
@@ -254,18 +305,65 @@ export function PurchaseReceiptForm({
         </Card>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">Items</h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => append({ ...emptyPrItem })}
-            >
-              <Plus className="size-4" />
-              Add row
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-medium">
+              <ScanLine className="size-4 text-muted-foreground" />
+              Items
+            </h2>
+            <div className="flex items-center gap-2">
+              <Input
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    scanAdd();
+                  }
+                }}
+                placeholder="Scan / type barcode to receive…"
+                className="h-9 w-56 font-mono"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={scanBusy || !scanCode.trim()}
+                onClick={() => scanAdd()}
+              >
+                {scanBusy ? "…" : "Scan in"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-9"
+                title="Scan with camera"
+                onClick={() => setScanOpen(true)}
+              >
+                <Camera className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => append({ ...emptyPrItem })}
+              >
+                <Plus className="size-4" />
+                Add row
+              </Button>
+            </div>
           </div>
+
+          {scanOpen && (
+            <BarcodeCameraScanner
+              title="Scan an item barcode"
+              onClose={() => setScanOpen(false)}
+              onDetected={(c) => {
+                setScanOpen(false);
+                scanAdd(c);
+              }}
+            />
+          )}
 
           <Card>
             <CardContent className="overflow-x-auto p-0">

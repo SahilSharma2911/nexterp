@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CopyPlus,
   Pencil,
+  Printer,
   Send,
   Trash2,
   Truck,
@@ -109,6 +110,13 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               {PO_APPROVAL_LABELS[ap]}
             </span>
             <OrderStatusBadge status={po.status} />
+
+            <Button asChild variant="outline">
+              <Link href={`/buying/purchase-order/${po.id}/print`}>
+                <Printer className="size-4" />
+                PDF
+              </Link>
+            </Button>
 
             {canWrite && isDraftLike && (
               <>

@@ -119,6 +119,190 @@ export async function listPurchaseOrders(
   };
 }
 
+export type PoPrintData = {
+  name: string;
+  status: string;
+  approvalStatus: string;
+  postingAt: string;
+  requiredBy: string | null;
+  approvedBy: string | null;
+  version: number;
+  totalAmount: number;
+  taxPercent: number | null;
+  taxAmount: number;
+  grandTotal: number;
+  remarks: string | null;
+  supplier: {
+    name: string;
+    code: string | null;
+    address: string;
+    phone: string | null;
+    email: string | null;
+    gstin: string | null;
+    paymentTerms: string | null;
+    deliveryTerms: string | null;
+  };
+  shipTo: { name: string; address: string; phone: string | null; email: string | null };
+  items: {
+    id: string;
+    itemCode: string;
+    itemName: string;
+    description: string | null;
+    qty: number;
+    rate: number;
+    amount: number;
+  }[];
+};
+
+const joinAddr = (...p: (string | null | undefined)[]) =>
+  p.map((x) => x?.trim()).filter(Boolean).join(", ");
+
+// Enriched Purchase Order data for the printable PO document: full vendor &
+// ship-to addresses, terms and line descriptions (not in the lean detail view).
+export async function getPurchaseOrderForPrint(
+  id: string,
+): Promise<PoPrintData | null> {
+  const r = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: {
+      supplier: {
+        select: {
+          supplierName: true,
+          code: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          country: true,
+          postalCode: true,
+          phone: true,
+          email: true,
+          gstin: true,
+          paymentTerms: true,
+          deliveryTerms: true,
+        },
+      },
+      warehouse: {
+        select: {
+          warehouseName: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+          phone: true,
+          email: true,
+        },
+      },
+      items: {
+        include: {
+          item: { select: { itemCode: true, itemName: true, description: true } },
+        },
+      },
+    },
+  });
+  if (!r) return null;
+  const s = r.supplier;
+  const w = r.warehouse;
+  return {
+    name: r.name,
+    status: r.status,
+    approvalStatus: r.approvalStatus,
+    postingAt: r.postingAt.toISOString(),
+    requiredBy: r.requiredBy ? r.requiredBy.toISOString() : null,
+    approvedBy: r.approvedBy,
+    version: r.version,
+    totalAmount: Number(r.totalAmount),
+    taxPercent: r.taxPercent != null ? Number(r.taxPercent) : null,
+    taxAmount: Number(r.taxAmount),
+    grandTotal: Number(r.grandTotal),
+    remarks: r.remarks,
+    supplier: {
+      name: s.supplierName,
+      code: s.code,
+      address: joinAddr(s.addressLine1, s.addressLine2, s.city, s.state, s.country, s.postalCode),
+      phone: s.phone,
+      email: s.email,
+      gstin: s.gstin,
+      paymentTerms: s.paymentTerms,
+      deliveryTerms: s.deliveryTerms,
+    },
+    shipTo: {
+      name: w.warehouseName,
+      address: joinAddr(w.addressLine1, w.addressLine2, w.city, w.state, w.postalCode),
+      phone: w.phone,
+      email: w.email,
+    },
+    items: r.items.map((it) => ({
+      id: it.id,
+      itemCode: it.item.itemCode,
+      itemName: it.item.itemName,
+      description: it.item.description,
+      qty: it.qty,
+      rate: Number(it.rate),
+      amount: Number(it.amount),
+    })),
+  };
+}
+
+export type PurchaseOverview = {
+  totalValue: number;
+  totalCount: number;
+  receivedValue: number;
+  pendingValue: number;
+  pendingApprovals: number;
+  overdue: number;
+  partiallyReceived: number;
+  completed: number;
+};
+
+// Purchase Overview KPIs for the Purchase Orders page (the 8-card dashboard).
+export async function getPurchaseOverview(): Promise<PurchaseOverview> {
+  const now = new Date();
+  const [pos, recvAgg] = await Promise.all([
+    prisma.purchaseOrder.findMany({
+      where: { status: { not: "CANCELLED" } },
+      select: {
+        status: true,
+        approvalStatus: true,
+        grandTotal: true,
+        requiredBy: true,
+        items: { select: { qty: true, receivedQty: true } },
+      },
+    }),
+    prisma.purchaseReceipt.aggregate({
+      _sum: { totalAmount: true },
+      where: { status: "SUBMITTED" },
+    }),
+  ]);
+
+  let totalValue = 0,
+    pendingApprovals = 0,
+    overdue = 0,
+    partiallyReceived = 0,
+    completed = 0;
+  for (const p of pos) {
+    totalValue += Number(p.grandTotal);
+    if (p.approvalStatus === "PENDING") pendingApprovals += 1;
+    if (p.status === "COMPLETED") completed += 1;
+    if (p.status === "TO_FULFILL" && p.requiredBy && p.requiredBy < now) overdue += 1;
+    if (p.status === "TO_FULFILL" && p.items.some((i) => i.receivedQty > 1e-6))
+      partiallyReceived += 1;
+  }
+  const receivedValue = round2(Number(recvAgg._sum.totalAmount ?? 0));
+
+  return {
+    totalValue: round2(totalValue),
+    totalCount: pos.length,
+    receivedValue,
+    pendingValue: round2(Math.max(0, totalValue - receivedValue)),
+    pendingApprovals,
+    overdue,
+    partiallyReceived,
+    completed,
+  };
+}
+
 export async function getPurchaseOrder(
   id: string,
 ): Promise<PurchaseOrderDetail | null> {
