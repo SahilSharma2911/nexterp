@@ -1,3 +1,4 @@
+import { IndianRupee, ClipboardList, HandCoins, CreditCard, Users } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { CustomersTable } from "@/features/customers/customers-table";
@@ -22,11 +23,18 @@ export default async function CustomersPage() {
       />
       <TradeInsights
         kpis={[
-          { label: "Sales this month", value: fmtMoney(a.kpis.monthSales) },
+          {
+            label: "Sales this month",
+            value: fmtMoney(a.kpis.monthSales),
+            icon: IndianRupee,
+            color: "blue",
+          },
           {
             label: "Open sales orders",
-            value: String(a.kpis.openSoCount),
+            value: a.kpis.openSoCount,
             sub: fmtMoney(a.kpis.openSoValue),
+            icon: ClipboardList,
+            color: "violet",
           },
           {
             label: "Receivables",
@@ -35,21 +43,25 @@ export default async function CustomersPage() {
               a.kpis.receivablesOverdue > 0
                 ? `${fmtMoney(a.kpis.receivablesOverdue)} overdue`
                 : "nothing overdue",
-            tone: a.kpis.receivablesOverdue > 0 ? "text-red-600" : undefined,
+            icon: HandCoins,
+            tone: a.kpis.receivablesOverdue > 0 ? "negative" : "default",
           },
           {
             label: "Over credit limit",
-            value: String(a.credit.overLimit),
+            value: a.credit.overLimit,
             sub:
               a.credit.backorderUnits > 0
                 ? `${a.credit.backorderUnits} units backordered`
                 : "no backorders",
-            tone: a.credit.overLimit > 0 ? "text-red-600" : undefined,
+            icon: CreditCard,
+            tone: a.credit.overLimit > 0 ? "negative" : "default",
           },
           {
             label: "Customers",
-            value: String(a.kpis.customersTotal),
+            value: a.kpis.customersTotal,
             sub: `${a.kpis.customersApproved} approved · ${a.kpis.pendingApprovals} pending`,
+            icon: Users,
+            color: "teal",
           },
         ]}
         trendTitle="Sales · last 6 months"

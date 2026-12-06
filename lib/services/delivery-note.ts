@@ -97,6 +97,61 @@ function header(input: DeliveryNoteFormValues) {
   };
 }
 
+export type DeliveryOverview = {
+  dispatchedValue: number;
+  noteCount: number;
+  draftCount: number;
+  unitsShipped: number;
+  inTransit: number;
+  delivered: number;
+  exceptions: number;
+  margin: number; // selling value − COGS on posted notes
+};
+
+// Dispatch & Delivery control KPIs for the Delivery Notes page — the selling-
+// side mirror of the Goods Receiving overview.
+export async function getDeliveryOverview(): Promise<DeliveryOverview> {
+  const [posted, draftCount] = await Promise.all([
+    prisma.deliveryNote.findMany({
+      where: { status: "SUBMITTED" },
+      select: {
+        totalAmount: true,
+        totalCogs: true,
+        totalQty: true,
+        deliveryStatus: true,
+      },
+    }),
+    prisma.deliveryNote.count({ where: { status: "DRAFT" } }),
+  ]);
+
+  let dispatchedValue = 0,
+    cogs = 0,
+    unitsShipped = 0,
+    inTransit = 0,
+    delivered = 0,
+    exceptions = 0;
+  for (const d of posted) {
+    dispatchedValue += Number(d.totalAmount);
+    cogs += Number(d.totalCogs);
+    unitsShipped += d.totalQty;
+    if (d.deliveryStatus === "DISPATCHED" || d.deliveryStatus === "IN_TRANSIT")
+      inTransit += 1;
+    if (d.deliveryStatus === "DELIVERED") delivered += 1;
+    if (d.deliveryStatus === "EXCEPTION") exceptions += 1;
+  }
+
+  return {
+    dispatchedValue: round2(dispatchedValue),
+    noteCount: posted.length,
+    draftCount,
+    unitsShipped: round2(unitsShipped),
+    inTransit,
+    delivered,
+    exceptions,
+    margin: round2(dispatchedValue - cogs),
+  };
+}
+
 export async function listDeliveryNotes(
   p: ListParams,
   filters: Filters = {},

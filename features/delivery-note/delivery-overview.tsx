@@ -1,0 +1,81 @@
+"use client";
+
+import {
+  IndianRupee,
+  FileText,
+  Package,
+  Truck,
+  CheckCircle2,
+  AlertTriangle,
+  TrendingUp,
+} from "lucide-react";
+import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { fmtMoney, fmtQty } from "@/lib/format";
+import type { DeliveryOverview as DeliveryOverviewData } from "@/lib/services/delivery-note";
+
+// "Dispatch & Delivery Control" — the KPI row on the Delivery Notes page, the
+// selling-side mirror of the Goods Receiving overview. Built on StatCards.
+export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
+  const items: StatItem[] = [
+    {
+      label: "Dispatched Value",
+      value: fmtMoney(data.dispatchedValue),
+      sub: `${data.noteCount} posted${
+        data.draftCount > 0 ? ` · ${data.draftCount} draft` : ""
+      }`,
+      icon: IndianRupee,
+      color: "blue",
+    },
+    {
+      label: "Delivery Notes",
+      value: data.noteCount,
+      sub: "Posted shipments",
+      icon: FileText,
+      color: "violet",
+    },
+    {
+      label: "Units Shipped",
+      value: fmtQty(data.unitsShipped),
+      sub: "Total quantity dispatched",
+      icon: Package,
+      color: "teal",
+    },
+    {
+      label: "In Transit",
+      value: data.inTransit,
+      sub: "Dispatched, not yet delivered",
+      icon: Truck,
+      tone: data.inTransit > 0 ? "warning" : "default",
+    },
+    {
+      label: "Delivered",
+      value: data.delivered,
+      sub: "Receipt confirmed",
+      icon: CheckCircle2,
+      tone: "positive",
+    },
+    {
+      label: "Exceptions",
+      value: data.exceptions,
+      sub: "Flagged on delivery",
+      icon: AlertTriangle,
+      tone: data.exceptions > 0 ? "negative" : "default",
+    },
+    {
+      label: "Gross Margin",
+      value: fmtMoney(data.margin),
+      sub: "Selling value − COGS",
+      icon: TrendingUp,
+      tone: data.margin >= 0 ? "positive" : "negative",
+    },
+  ];
+
+  return (
+    <section className="mb-6 space-y-3">
+      <h2 className="text-sm font-semibold text-muted-foreground">
+        Dispatch &amp; Delivery Control
+      </h2>
+      <StatCards items={items} />
+    </section>
+  );
+}

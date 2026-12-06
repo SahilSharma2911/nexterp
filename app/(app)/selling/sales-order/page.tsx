@@ -1,14 +1,18 @@
 import { PageHeader } from "@/components/page-header";
 import { SalesOrdersTable } from "@/features/sales-order/sales-orders-table";
+import { SalesOverview } from "@/features/sales-order/sales-overview";
+import { getSalesOverview } from "@/lib/services/sales-order";
 
 export const metadata = { title: "Sales Orders · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
-export default function SalesOrderListPage() {
+export default async function SalesOrderListPage() {
+  const overview = await getSalesOverview();
   return (
     <>
       <PageHeader title="Sales Orders" subtitle="Orders from customers" />
+      <SalesOverview data={overview} />
       <SalesOrdersTable />
     </>
   );

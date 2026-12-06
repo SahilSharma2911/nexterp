@@ -87,6 +87,66 @@ async function creditSnapshot(customerId: string, excludeSoId?: string) {
   return { creditLimit, outstanding };
 }
 
+export type SalesOverview = {
+  totalValue: number;
+  totalCount: number;
+  deliveredValue: number;
+  pendingValue: number;
+  pendingApprovals: number;
+  overdue: number;
+  partiallyDelivered: number;
+  completed: number;
+};
+
+// Sales Overview KPIs for the Sales Orders page (the 8-card dashboard) — the
+// selling-side mirror of the Purchase Overview.
+export async function getSalesOverview(): Promise<SalesOverview> {
+  const now = new Date();
+  const [sos, delivAgg] = await Promise.all([
+    prisma.salesOrder.findMany({
+      where: { status: { not: "CANCELLED" } },
+      select: {
+        status: true,
+        approvalStatus: true,
+        grandTotal: true,
+        deliveryDate: true,
+        items: { select: { deliveredQty: true } },
+      },
+    }),
+    prisma.deliveryNote.aggregate({
+      _sum: { totalAmount: true },
+      where: { status: "SUBMITTED" },
+    }),
+  ]);
+
+  let totalValue = 0,
+    pendingApprovals = 0,
+    overdue = 0,
+    partiallyDelivered = 0,
+    completed = 0;
+  for (const s of sos) {
+    totalValue += Number(s.grandTotal);
+    if (s.approvalStatus === "PENDING") pendingApprovals += 1;
+    if (s.status === "COMPLETED") completed += 1;
+    if (s.status === "TO_FULFILL" && s.deliveryDate && s.deliveryDate < now)
+      overdue += 1;
+    if (s.status === "TO_FULFILL" && s.items.some((i) => i.deliveredQty > 1e-6))
+      partiallyDelivered += 1;
+  }
+  const deliveredValue = round2(Number(delivAgg._sum.totalAmount ?? 0));
+
+  return {
+    totalValue: round2(totalValue),
+    totalCount: sos.length,
+    deliveredValue,
+    pendingValue: round2(Math.max(0, totalValue - deliveredValue)),
+    pendingApprovals,
+    overdue,
+    partiallyDelivered,
+    completed,
+  };
+}
+
 export async function listSalesOrders(
   p: ListParams,
   filters: Filters = {},

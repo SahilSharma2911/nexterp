@@ -1,3 +1,4 @@
+import { IndianRupee, ClipboardList, Wallet, Truck, Building2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { SuppliersTable } from "@/features/suppliers/suppliers-table";
@@ -24,11 +25,18 @@ export default async function SuppliersPage() {
       <SupplierScanPanel />
       <TradeInsights
         kpis={[
-          { label: "Purchases this month", value: fmtMoney(a.kpis.monthPurchases) },
+          {
+            label: "Purchases this month",
+            value: fmtMoney(a.kpis.monthPurchases),
+            icon: IndianRupee,
+            color: "blue",
+          },
           {
             label: "Open purchase orders",
-            value: String(a.kpis.openPoCount),
+            value: a.kpis.openPoCount,
             sub: fmtMoney(a.kpis.openPoValue),
+            icon: ClipboardList,
+            color: "violet",
           },
           {
             label: "Payables",
@@ -37,7 +45,8 @@ export default async function SuppliersPage() {
               a.kpis.payablesOverdue > 0
                 ? `${fmtMoney(a.kpis.payablesOverdue)} overdue`
                 : "nothing overdue",
-            tone: a.kpis.payablesOverdue > 0 ? "text-red-600" : undefined,
+            icon: Wallet,
+            tone: a.kpis.payablesOverdue > 0 ? "negative" : "default",
           },
           {
             label: "On-time delivery",
@@ -46,11 +55,18 @@ export default async function SuppliersPage() {
               a.quality.rejectionRate == null
                 ? "no QC yet"
                 : `${a.quality.rejectionRate}% rejected`,
+            icon: Truck,
+            tone:
+              a.quality.onTimePct != null && a.quality.onTimePct >= 90
+                ? "positive"
+                : "default",
           },
           {
             label: "Suppliers",
-            value: String(a.kpis.suppliersTotal),
+            value: a.kpis.suppliersTotal,
             sub: `${a.kpis.suppliersApproved} approved · ${a.kpis.pendingApprovals} pending`,
+            icon: Building2,
+            color: "teal",
           },
         ]}
         trendTitle="Purchases · last 6 months"

@@ -5,6 +5,7 @@ import {
   submitSalesOrder,
   approveSalesOrder,
   rejectSalesOrder,
+  getSalesOverview,
 } from "@/lib/services/sales-order";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
@@ -114,5 +115,35 @@ describe("sales order (P5: discount, credit, approval, backorder)", () => {
     expect(so!.approvalStatus).toBe("REJECTED");
     expect(so!.rejectedReason).toBe("Pricing");
     await expect(approveSalesOrder(id, {})).rejects.toThrow(/pending/i);
+  });
+
+  it("sales overview summarises value, approvals and open orders", async () => {
+    const c = await customer("Ovw", null);
+    const wh = await makeWarehouse("WH-OVW");
+    const it = await makeItem("SO-OVW", 100);
+    await stockIn(it.id, wh.id, 100, 100);
+    const { id } = await createSalesOrder({
+      customerId: c.id,
+      warehouseId: wh.id,
+      deliveryDate: null,
+      discountPct: null,
+      taxPercent: null,
+      items: [{ itemId: it.id, qty: 10, rate: 100 }], // 1000
+    });
+
+    let ov = await getSalesOverview();
+    expect(ov.totalValue).toBe(1000);
+    expect(ov.totalCount).toBe(1);
+    expect(ov.pendingApprovals).toBe(0); // still DRAFT
+
+    await submitSalesOrder(id);
+    ov = await getSalesOverview();
+    expect(ov.pendingApprovals).toBe(1);
+
+    await approveSalesOrder(id, { approver: "mgr@seeka.test" });
+    ov = await getSalesOverview();
+    expect(ov.pendingApprovals).toBe(0);
+    expect(ov.deliveredValue).toBe(0); // nothing shipped yet
+    expect(ov.pendingValue).toBe(1000);
   });
 });

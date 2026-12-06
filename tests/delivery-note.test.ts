@@ -7,6 +7,7 @@ import {
   setDeliveryInTransit,
   confirmDeliveryReceipt,
   flagDeliveryException,
+  getDeliveryOverview,
 } from "@/lib/services/delivery-note";
 import { prisma } from "@/lib/prisma";
 import { resetDb, makeItem, makeWarehouse, stockIn } from "./helpers";
@@ -106,5 +107,27 @@ describe("delivery note dispatch lifecycle (P6)", () => {
     await expect(flagDeliveryException(id, "late")).rejects.toThrow(
       /already confirmed/i,
     );
+  });
+
+  it("delivery overview rolls up dispatched value, status and margin", async () => {
+    const { id } = await makeNote("OVW"); // 2 units @150 sell, cost 100 each
+    await submitDeliveryNote(id);
+
+    let ov = await getDeliveryOverview();
+    expect(ov.noteCount).toBe(1);
+    expect(ov.dispatchedValue).toBe(300); // 2 × 150
+    expect(ov.unitsShipped).toBe(2);
+    expect(ov.margin).toBe(100); // 300 sell − 200 cogs
+    expect(ov.inTransit).toBe(0);
+    expect(ov.delivered).toBe(0);
+
+    await dispatchDeliveryNote(id, {});
+    ov = await getDeliveryOverview();
+    expect(ov.inTransit).toBe(1);
+
+    await confirmDeliveryReceipt(id, "store@seeka.test");
+    ov = await getDeliveryOverview();
+    expect(ov.inTransit).toBe(0);
+    expect(ov.delivered).toBe(1);
   });
 });

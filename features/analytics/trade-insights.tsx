@@ -8,13 +8,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Tone = "good" | "warn" | "bad" | "info";
 
 export type TradeInsightsProps = {
-  kpis: { label: string; value: string; sub?: string; tone?: string }[];
+  kpis: StatItem[];
   trendTitle: string;
   trend: { month: string; value: number }[];
   topTitle: string;
@@ -58,17 +59,7 @@ export function TradeInsights({
   return (
     <div className="mb-6 space-y-4">
       {/* KPIs */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {kpis.map((k) => (
-          <div key={k.label} className="rounded-lg border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{k.label}</p>
-            <p className={cn("mt-1 text-xl font-semibold tabular-nums", k.tone)}>
-              {k.value}
-            </p>
-            {k.sub && <p className="mt-0.5 text-xs text-muted-foreground">{k.sub}</p>}
-          </div>
-        ))}
-      </div>
+      <StatCards items={kpis} className="lg:grid-cols-5" />
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Trend */}
