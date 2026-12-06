@@ -222,8 +222,18 @@ export function MaterialPlanner() {
                       <td className="p-3 text-right font-medium tabular-nums">
                         {fmtQty(l.required)} {l.uom}
                       </td>
-                      <td className="p-3 text-right tabular-nums">
+                      <td
+                        className="p-3 text-right tabular-nums"
+                        title={`Usable on-hand ${fmtQty(l.eligibleOnHand)}${
+                          l.held > 0 ? ` (${fmtQty(l.held)} held)` : ""
+                        } − ${fmtQty(l.reserved)} reserved = ${fmtQty(l.available)} committable`}
+                      >
                         {fmtQty(l.available)}
+                        {l.reserved > 0 && (
+                          <span className="block text-[10px] font-normal text-amber-600">
+                            −{fmtQty(l.reserved)} reserved
+                          </span>
+                        )}
                       </td>
                       <td className="p-3 text-right tabular-nums text-muted-foreground">
                         {l.expectedReceipts > 0 ? fmtQty(l.expectedReceipts) : "—"}
