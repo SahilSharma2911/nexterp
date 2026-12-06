@@ -13,6 +13,15 @@ export type PurchaseOrdersQuery = ListQuery & {
   report?: string;
 };
 
+export async function fetchPurchaseOrderByBarcode(code: string) {
+  const { data } = await api.get<{
+    id: string;
+    name: string;
+    status: string;
+  } | null>("/purchase-orders/by-barcode", { params: { code } });
+  return data;
+}
+
 export async function fetchPurchaseOrders(params: PurchaseOrdersQuery) {
   const { data } = await api.get<ListResponse<PurchaseOrderListItem>>(
     "/purchase-orders",

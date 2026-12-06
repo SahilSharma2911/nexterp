@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/page-header";
 import { PurchaseOrdersTable } from "@/features/purchase-order/purchase-orders-table";
 import { PurchaseOverview } from "@/features/purchase-order/purchase-overview";
 import { PurchaseBreakdowns } from "@/features/purchase-order/purchase-breakdowns";
+import { PoScanPanel } from "@/features/purchase-order/po-scan-panel";
 import {
   getPurchaseOverview,
   getPurchaseBreakdowns,
@@ -19,6 +20,7 @@ export default async function PurchaseOrderListPage() {
   return (
     <>
       <PageHeader title="Purchase Orders" subtitle="Order goods from suppliers" />
+      <PoScanPanel />
       <PurchaseOverview data={overview} />
       <PurchaseBreakdowns
         bySupplier={breakdowns.bySupplier}

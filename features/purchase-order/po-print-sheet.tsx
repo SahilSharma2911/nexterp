@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
+import { Barcode } from "@/components/barcode";
 import { COMPANY } from "@/lib/company";
 import type { PoPrintData } from "@/lib/services/purchase-order";
 
@@ -90,6 +91,9 @@ export function PoPrintSheet({ id, po }: { id: string; po: PoPrintData }) {
                 </tr>
               </tbody>
             </table>
+            <div className="mt-2 flex justify-end">
+              <Barcode value={po.name} height={34} />
+            </div>
           </div>
         </div>
 

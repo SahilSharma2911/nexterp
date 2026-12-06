@@ -9,6 +9,7 @@ import {
   closePurchaseOrder,
   getPurchaseOverview,
   getPurchaseBreakdowns,
+  purchaseOrderByBarcode,
   PO_FINANCE_THRESHOLD,
 } from "@/lib/services/purchase-order";
 import { prisma } from "@/lib/prisma";
@@ -58,6 +59,12 @@ describe("purchase order (P3: tax, approval, revision, tracking)", () => {
     expect(sup.open).toBe(1);
     expect(sup.totalValue).toBe(1000);
     expect(bd.byWarehouse).toHaveLength(0); // nothing received yet
+
+    // scan-to-track by PO number
+    const po = await getPurchaseOrder(id);
+    const found = await purchaseOrderByBarcode(po!.name);
+    expect(found?.id).toBe(id);
+    expect(await purchaseOrderByBarcode("PO-NOPE")).toBeNull();
   });
 
   it("creates with tax computed into grand total, DRAFT approval", async () => {

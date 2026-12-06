@@ -245,6 +245,17 @@ export async function getPurchaseOrderForPrint(
   };
 }
 
+// Scan-to-track: match a scanned/typed value against the PO number (the barcode
+// on the PO document encodes its number).
+export async function purchaseOrderByBarcode(code: string) {
+  const c = code.trim();
+  if (!c) return null;
+  return prisma.purchaseOrder.findFirst({
+    where: { name: { equals: c, mode: "insensitive" } },
+    select: { id: true, name: true, status: true },
+  });
+}
+
 export type PurchaseOverview = {
   totalValue: number;
   totalCount: number;
