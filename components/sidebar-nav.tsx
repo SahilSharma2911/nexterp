@@ -134,6 +134,7 @@ const NAV: NavGroup[] = [
     heading: "Stock Trade",
     items: [
       { href: "/buying/suppliers", label: "Suppliers", icon: Truck, area: "buying" },
+      { href: "/buying/purchase-requisition", label: "Purchase Requisition", icon: ClipboardList, area: "buying" },
       { href: "/buying/purchase-order", label: "Purchase Order", icon: ShoppingCart, area: "buying" },
       { href: "/buying/purchase-receipt", label: "Purchase Receipt", icon: PackageCheck, area: "buying" },
       { href: "/selling/customers", label: "Customers", icon: Users, area: "selling" },

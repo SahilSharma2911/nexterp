@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { fmtDateTime, fmtMoney, fmtQty } from "@/lib/format";
-import { DraftPosButton } from "./draft-pos-button";
+import { RaiseRequisitionButton } from "@/features/purchase-requisition/raise-requisition-button";
 
 export const metadata = { title: "Saved Plan · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export default async function PlanRunDetailPage({
       <PageHeader
         title={`${run.bomName} · ${fmtQty(run.targetQty)} unit(s)`}
         subtitle={`Snapshot saved ${fmtDateTime(run.createdAt)}${run.runBy ? ` by ${run.runBy}` : ""}${run.warehouseName ? ` · ${run.warehouseName}` : " · all warehouses"}`}
-        actions={run.anyNetShortage ? <DraftPosButton runId={run.id} /> : null}
+        actions={run.anyNetShortage ? <RaiseRequisitionButton runId={run.id} /> : null}
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">

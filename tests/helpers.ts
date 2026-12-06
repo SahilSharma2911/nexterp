@@ -25,6 +25,7 @@ export async function resetDb() {
   await prisma.gLEntry.deleteMany();
   await prisma.stockEntry.deleteMany(); // cascades StockEntryDetail (FK to item)
   await prisma.purchaseReceipt.deleteMany(); // cascades PR items (FK to item)
+  await prisma.purchaseRequisition.deleteMany(); // cascades requisition items (FK to item)
   await prisma.paymentEntry.deleteMany(); // FK to supplier/customer/account
   await prisma.purchaseInvoice.deleteMany(); // FK to supplier
   await prisma.salesInvoice.deleteMany(); // FK to customer

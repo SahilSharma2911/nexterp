@@ -149,6 +149,7 @@ model Item {
   prItems         PurchaseReceiptItem[]     @relation("PRItem")
   dnItems         DeliveryNoteItem[]        @relation("DNItem")
   poItems         PurchaseOrderItem[]       @relation("POItem")
+  reqItems        PurchaseRequisitionItem[] @relation("ReqItem")
   soItems         SalesOrderItem[]          @relation("SOItem")
   siItems         SalesInvoiceItem[]        @relation("SIItem")
   piItems         PurchaseInvoiceItem[]     @relation("PIItem")
@@ -338,6 +339,7 @@ model Warehouse {
   deliveryNotes      DeliveryNote[]            @relation("DNWh")
   purchaseOrders     PurchaseOrder[]           @relation("POWh")
   salesOrders        SalesOrder[]              @relation("SOWh")
+  requisitions       PurchaseRequisition[]     @relation("ReqWh")
 
   @@index([disabled])
 }
@@ -357,6 +359,13 @@ enum StockEntryPurpose {
 enum DocStatus {
   DRAFT
   SUBMITTED
+  CANCELLED
+}
+
+enum RequisitionStatus {
+  PENDING // raised, with Purchasing, not yet ordered
+  PARTIALLY_ORDERED // some lines turned into POs
+  ORDERED // all lines ordered
   CANCELLED
 }
 
@@ -961,6 +970,47 @@ model SupplierItem {
  */
 
 // ERPNext: Purchase Receipt — receives goods into a warehouse (stock in).
+// Material Purchase Request raised by Material Planning and handed to Purchasing.
+// Purchasing reviews it, confirms suppliers, and converts it into Purchase
+// Orders — Material Planning never creates a PO directly.
+model PurchaseRequisition {
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String            @unique // MR-YYYY-#####
+  status           RequisitionStatus @default(PENDING)
+  warehouseId      String?           @db.Uuid // destination warehouse (from the plan)
+  planRunId        String?           @db.Uuid // source material-plan run (scalar, no FK)
+  bomName          String? // snapshot: "for manufacturing X"
+  finishedItemCode String?
+  targetQty        Float? // units of the finished product being built
+  requiredBy       DateTime?
+  remarks          String?
+  createdBy        String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  warehouse Warehouse?                @relation("ReqWh", fields: [warehouseId], references: [id])
+  items     PurchaseRequisitionItem[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PurchaseRequisitionItem {
+  id            String  @id @default(uuid()) @db.Uuid
+  requisitionId String  @db.Uuid
+  itemId        String  @db.Uuid
+  qty           Float
+  orderedQty    Float   @default(0) // how much has been turned into POs
+  uom           String  @default("Nos")
+  estRate       Decimal @default(0) @db.Decimal(18, 6) // suggested rate (planning)
+
+  requisition PurchaseRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  item        Item                @relation("ReqItem", fields: [itemId], references: [id])
+
+  @@index([requisitionId])
+  @@index([itemId])
+}
+
 model PurchaseReceipt {
   id                    String    @id @default(uuid()) @db.Uuid
   name                  String    @unique
