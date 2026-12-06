@@ -73,7 +73,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const del = useDeletePurchaseOrder();
   const canWrite = useCanWrite("buying");
   const [confirm, setConfirm] = useState<
-    null | "cancel" | "delete" | "reject" | "close"
+    null | "cancel" | "delete" | "reject" | "close" | "approve"
   >(null);
   const [reason, setReason] = useState("");
 
@@ -146,7 +146,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                <Button disabled={approve.isPending} onClick={() => approve.mutate(po.id)}>
+                <Button disabled={approve.isPending} onClick={() => setConfirm("approve")}>
                   <CheckCircle2 className="size-4" />
                   {approve.isPending ? "Approving…" : "Approve & open"}
                 </Button>
@@ -335,7 +335,9 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   ? `Reject ${po.name}?`
                   : confirm === "close"
                     ? `Close ${po.name}?`
-                    : `Cancel ${po.name}?`}
+                    : confirm === "approve"
+                      ? `Approve ${po.name}?`
+                      : `Cancel ${po.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "delete"
@@ -344,7 +346,9 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   ? "Sends the order back to draft for the buyer to amend."
                   : confirm === "close"
                     ? "Marks the order complete and stops expecting the remaining quantity."
-                    : "This releases the ordered quantities. Received goods must be reversed first."}
+                    : confirm === "approve"
+                      ? "Opens the order for receiving and reserves the ordered quantities."
+                      : "This releases the ordered quantities. Received goods must be reversed first."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {confirm === "reject" && (
@@ -362,7 +366,8 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                 del.isPending ||
                 cancel.isPending ||
                 reject.isPending ||
-                close.isPending
+                close.isPending ||
+                approve.isPending
               }
               onClick={(ev) => {
                 ev.preventDefault();
@@ -380,6 +385,8 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   );
                 } else if (confirm === "close") {
                   close.mutate(po.id, { onSuccess: () => setConfirm(null) });
+                } else if (confirm === "approve") {
+                  approve.mutate(po.id, { onSuccess: () => setConfirm(null) });
                 } else {
                   cancel.mutate(po.id, { onSuccess: () => setConfirm(null) });
                 }
@@ -391,7 +398,9 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   ? "Reject"
                   : confirm === "close"
                     ? "Close Order"
-                    : "Cancel Order"}
+                    : confirm === "approve"
+                      ? "Approve & open"
+                      : "Cancel Order"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

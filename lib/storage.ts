@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+} from "@aws-sdk/client-s3";
 
 // Pluggable image storage. Uses AWS S3 when configured (production); otherwise
 // falls back to writing under public/uploads so `next dev` works with no AWS
@@ -88,4 +92,41 @@ export async function putFile(buf: Buffer, fileName: string): Promise<string> {
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, buf);
   return `/${key}`;
+}
+
+const CONTENT_TYPE: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+// Read a stored object back (for an auth-gated download proxy). Works for both
+// the S3 driver and the local dev filesystem, so a private bucket doesn't need
+// public read. `key` is the storage key, e.g. "documents/2026/uuid.pdf".
+export async function getFile(
+  key: string,
+): Promise<{ body: Buffer; contentType: string }> {
+  const ext = (key.split(".").pop() || "").toLowerCase();
+  const contentType = CONTENT_TYPE[ext] ?? "application/octet-stream";
+
+  if (s3Configured) {
+    const res = await s3().send(
+      new GetObjectCommand({ Bucket: BUCKET, Key: key }),
+    );
+    const bytes = await res.Body!.transformToByteArray();
+    return {
+      body: Buffer.from(bytes),
+      contentType: res.ContentType ?? contentType,
+    };
+  }
+
+  const abs = path.join(process.cwd(), "public", key);
+  return { body: await readFile(abs), contentType };
 }

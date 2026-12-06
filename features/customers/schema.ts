@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GSTIN_RE, PAN_RE } from "@/lib/tax-id";
+import { phoneField, emailField, pincodeField } from "@/lib/validators";
 
 export const CUSTOMER_CLASSIFICATIONS = [
   "Dealer",
@@ -48,14 +49,14 @@ export const customerFormSchema = z.object({
   pan: panField,
   currency: optStr,
   contactPerson: optStr,
-  phone: optStr,
-  email: z.string().trim().email("Invalid email").optional().or(z.literal("")),
+  phone: phoneField,
+  email: emailField,
   addressLine1: optStr,
   addressLine2: optStr,
   city: optStr,
   state: optStr,
   country: optStr,
-  postalCode: optStr,
+  postalCode: pincodeField,
   priceList: optStr,
   discountPct: z.number().min(0).max(100).optional().nullable(),
   paymentTerms: optStr,

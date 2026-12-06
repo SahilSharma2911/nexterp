@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneField, emailField, pincodeField } from "@/lib/validators";
 
 // Location / stock type (what's stored here).
 export const WAREHOUSE_TYPES = [
@@ -31,9 +32,9 @@ export const warehouseFormSchema = z.object({
   city: z.string().trim().optional(),
   state: z.string().trim().optional(),
   country: z.string().trim().optional(),
-  postalCode: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
-  email: z.string().trim().optional(),
+  postalCode: pincodeField,
+  phone: phoneField,
+  email: emailField,
   contactPerson: z.string().trim().optional(),
   disabled: z.boolean(),
 });

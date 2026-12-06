@@ -15,7 +15,7 @@ const AREA_LABELS: Record<string, string> = {
   manufacturing: "Manufacturing",
   buying: "Buying",
   selling: "Selling",
-  accounts: "Accounts",
+  accounts: "Finance / Accounts",
   dms: "Dealership",
 };
 

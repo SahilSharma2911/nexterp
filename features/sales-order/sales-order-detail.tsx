@@ -66,9 +66,9 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
   const reject = useRejectSalesOrder();
   const cancel = useCancelSalesOrder();
   const del = useDeleteSalesOrder();
-  const [confirm, setConfirm] = useState<null | "cancel" | "delete" | "reject">(
-    null,
-  );
+  const [confirm, setConfirm] = useState<
+    null | "cancel" | "delete" | "reject" | "approve"
+  >(null);
   const [reason, setReason] = useState("");
 
   if (isLoading || !so) {
@@ -141,9 +141,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                 </Button>
                 <Button
                   disabled={approve.isPending}
-                  onClick={() =>
-                    approve.mutate({ id: so.id, override: so.creditExceeded })
-                  }
+                  onClick={() => setConfirm("approve")}
                 >
                   <CheckCircle2 className="size-4" />
                   {approve.isPending
@@ -310,14 +308,20 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                 ? `Delete ${so.name}?`
                 : confirm === "reject"
                   ? `Reject ${so.name}?`
-                  : `Cancel ${so.name}?`}
+                  : confirm === "approve"
+                    ? `Approve ${so.name}?`
+                    : `Cancel ${so.name}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm === "delete"
                 ? "This permanently deletes the draft order."
                 : confirm === "reject"
                   ? "Sends the order back to draft for the salesperson to amend."
-                  : "This releases the reserved quantities. Delivered goods must be reversed first."}
+                  : confirm === "approve"
+                    ? so.creditExceeded
+                      ? "This order is over the customer's credit limit — approving applies a Finance override and reserves stock."
+                      : "Reserves stock for this order and opens it for delivery."
+                    : "This releases the reserved quantities. Delivered goods must be reversed first."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {confirm === "reject" && (
@@ -331,7 +335,12 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
           <AlertDialogFooter>
             <AlertDialogCancel>Back</AlertDialogCancel>
             <AlertDialogAction
-              disabled={del.isPending || cancel.isPending || reject.isPending}
+              disabled={
+                del.isPending ||
+                cancel.isPending ||
+                reject.isPending ||
+                approve.isPending
+              }
               onClick={(ev) => {
                 ev.preventDefault();
                 if (confirm === "delete") {
@@ -346,6 +355,11 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                     { id: so.id, reason },
                     { onSuccess: () => setConfirm(null) },
                   );
+                } else if (confirm === "approve") {
+                  approve.mutate(
+                    { id: so.id, override: so.creditExceeded },
+                    { onSuccess: () => setConfirm(null) },
+                  );
                 } else {
                   cancel.mutate(so.id, { onSuccess: () => setConfirm(null) });
                 }
@@ -355,7 +369,11 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                 ? "Delete"
                 : confirm === "reject"
                   ? "Reject"
-                  : "Cancel Order"}
+                  : confirm === "approve"
+                    ? so.creditExceeded
+                      ? "Approve (override)"
+                      : "Approve & reserve"
+                    : "Cancel Order"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

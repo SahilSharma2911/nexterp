@@ -7,12 +7,13 @@ import { toast } from "sonner";
 import {
   BadgeCheck,
   CheckCircle2,
+  Download,
   FileText,
   Landmark,
   Loader2,
   Pencil,
+  Plus,
   Trash2,
-  Upload,
   X,
   XCircle,
 } from "lucide-react";
@@ -38,6 +39,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useCanWrite, useSession } from "@/components/session-context";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Barcode } from "@/components/barcode";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
@@ -71,6 +74,20 @@ const APPROVAL_STYLE: Record<PartyApprovalStatus, string> = {
   REJECTED: "bg-red-500/15 text-red-600 dark:text-red-400",
   SUSPENDED: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
 };
+
+// Build an auth-gated download link from a stored file URL (works for both the
+// private S3 bucket and the local dev filesystem). Extracts the storage key
+// (path after the host) and routes it through the download proxy.
+function downloadHref(fileUrl: string, fileName: string) {
+  let key = fileUrl;
+  try {
+    key = new URL(fileUrl, "http://x").pathname;
+  } catch {
+    /* already a path */
+  }
+  key = key.replace(/^\/+/, "");
+  return `/api/files/download?key=${encodeURIComponent(key)}&name=${encodeURIComponent(fileName)}`;
+}
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -143,7 +160,6 @@ function DocumentsCard({ supplierId }: { supplierId: string }) {
               }}
             />
             <Button
-              variant="outline"
               size="sm"
               disabled={uploading || add.isPending}
               onClick={() => inputRef.current?.click()}
@@ -151,9 +167,9 @@ function DocumentsCard({ supplierId }: { supplierId: string }) {
               {uploading || add.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                <Upload className="size-4" />
+                <Plus className="size-4" />
               )}
-              Upload
+              Add document
             </Button>
           </div>
         )}
@@ -176,10 +192,18 @@ function DocumentsCard({ supplierId }: { supplierId: string }) {
                   <FileText className="size-4 shrink-0" />
                   <span className="truncate">{d.fileName}</span>
                 </a>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span className="text-xs text-muted-foreground">
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className="mr-1 text-xs text-muted-foreground">
                     {d.docType}
                   </span>
+                  <Button asChild variant="ghost" size="icon" className="size-7">
+                    <a
+                      href={downloadHref(d.fileUrl, d.fileName)}
+                      title="Download"
+                    >
+                      <Download className="size-4" />
+                    </a>
+                  </Button>
                   {canWrite && (
                     <Button
                       variant="ghost"
@@ -189,6 +213,7 @@ function DocumentsCard({ supplierId }: { supplierId: string }) {
                       onClick={() =>
                         remove.mutate({ id: supplierId, docId: d.id })
                       }
+                      title="Remove"
                     >
                       <X className="size-4" />
                     </Button>
@@ -356,6 +381,9 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
   const setBank = useSetSupplierBank();
   const del = useDeleteSupplier();
   const [confirm, setConfirm] = useState<null | "delete" | "reject">(null);
+  const [act, setAct] = useState<null | "approve" | "suspend" | "reactivate">(
+    null,
+  );
   const [reason, setReason] = useState("");
 
   if (isLoading || !s) {
@@ -409,10 +437,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                <Button
-                  disabled={approve.isPending}
-                  onClick={() => approve.mutate(s.id)}
-                >
+                <Button disabled={approve.isPending} onClick={() => setAct("approve")}>
                   <CheckCircle2 className="size-4" />
                   Approve
                 </Button>
@@ -422,7 +447,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
               <Button
                 variant="outline"
                 disabled={suspend.isPending}
-                onClick={() => suspend.mutate(s.id)}
+                onClick={() => setAct("suspend")}
               >
                 Suspend
               </Button>
@@ -430,7 +455,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
             {canWrite && ap === "SUSPENDED" && (
               <Button
                 disabled={reactivate.isPending}
-                onClick={() => reactivate.mutate(s.id)}
+                onClick={() => setAct("reactivate")}
               >
                 Reactivate
               </Button>
@@ -473,6 +498,20 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
           <Meta label="Group" value={s.supplierGroup} />
           <Meta label="GSTIN" value={s.gstin} />
           <Meta label="PAN" value={s.pan} />
+          <div className="sm:col-span-2 lg:col-span-4">
+            <p className="text-xs text-muted-foreground">Barcode</p>
+            {s.barcode || s.code ? (
+              <Barcode
+                value={s.barcode || s.code!}
+                height={44}
+                className="mt-1"
+              />
+            ) : (
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                No barcode yet — it's generated from the supplier code once saved.
+              </p>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -566,6 +605,34 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
       <PaymentHistoryCard supplierId={s.id} />
 
       <DocumentsCard supplierId={s.id} />
+
+      <ConfirmDialog
+        open={act !== null}
+        onOpenChange={(o) => !o && setAct(null)}
+        title={
+          act === "approve"
+            ? `Approve ${s.supplierName}?`
+            : act === "suspend"
+              ? `Suspend ${s.supplierName}?`
+              : `Reactivate ${s.supplierName}?`
+        }
+        description={
+          act === "approve"
+            ? "They'll become selectable on new purchase orders."
+            : act === "suspend"
+              ? "They won't be usable on new orders until reactivated."
+              : "They'll be usable on new orders again."
+        }
+        confirmLabel={
+          act === "approve" ? "Approve" : act === "suspend" ? "Suspend" : "Reactivate"
+        }
+        destructive={act === "suspend"}
+        onConfirm={async () => {
+          if (act === "approve") await approve.mutateAsync(s.id);
+          else if (act === "suspend") await suspend.mutateAsync(s.id);
+          else if (act === "reactivate") await reactivate.mutateAsync(s.id);
+        }}
+      />
 
       <AlertDialog
         open={confirm !== null}

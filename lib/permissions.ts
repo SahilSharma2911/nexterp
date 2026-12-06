@@ -28,7 +28,7 @@ export const ROLES: { value: Role; label: string; hint: string }[] = [
   { value: "STOCK", label: "Stock", hint: "Stock & manufacturing" },
   { value: "BUYING", label: "Buying", hint: "Purchasing" },
   { value: "SELLING", label: "Selling", hint: "Sales" },
-  { value: "ACCOUNTS", label: "Accounts", hint: "Invoices, payments, ledgers" },
+  { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Payments, invoices, ledgers & financial data" },
   { value: "VIEWER", label: "Viewer", hint: "Read-only everywhere" },
 ];
 

@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Upload, FileText, X, Loader2 } from "lucide-react";
+import { Plus, FileText, X, Loader2 } from "lucide-react";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -78,6 +79,7 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
         supplierName: existing.supplierName,
         supplierGroup: existing.supplierGroup ?? "",
         category: existing.category ?? "",
+        barcode: existing.barcode ?? "",
         gstin: existing.gstin ?? "",
         pan: existing.pan ?? "",
         contactPerson: existing.contactPerson ?? "",
@@ -182,6 +184,28 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
             />
             <FormField
               control={form.control}
+              name="barcode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Barcode (optional)</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Leave blank — uses the supplier code"
+                      {...field}
+                      value={field.value ?? ""}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Leave blank and a scannable barcode is auto-generated from the
+                    supplier code. Enter a value only to override with the
+                    supplier&apos;s own barcode.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="gstin"
               render={({ field }) => (
                 <FormItem>
@@ -234,7 +258,15 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                 <FormItem>
                   <FormLabel>Phone</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <Input
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="10-digit mobile"
+                      {...field}
+                      onChange={(e) =>
+                        field.onChange(e.target.value.replace(/\D/g, "").slice(0, 10))
+                      }
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -325,7 +357,15 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                 <FormItem>
                   <FormLabel>Postal code</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <Input
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="6-digit PIN"
+                      {...field}
+                      onChange={(e) =>
+                        field.onChange(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -534,9 +574,9 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                   {uploading ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
-                    <Upload className="size-4" />
+                    <Plus className="size-4" />
                   )}
-                  Upload
+                  Add document
                 </Button>
               </div>
 

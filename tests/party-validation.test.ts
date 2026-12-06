@@ -25,6 +25,21 @@ describe("supplier/customer validation (P1-9)", () => {
     expect(ok({ pan: "BAD" })).toBe(false);
   });
 
+  it("validates phone, email and PIN code", () => {
+    const ok = (o: Record<string, unknown>) =>
+      supplierFormSchema.safeParse({ ...emptySupplier, supplierName: "X", ...o })
+        .success;
+    expect(ok({ phone: "9876543210" })).toBe(true);
+    expect(ok({ phone: "98765432109999" })).toBe(false); // too many digits
+    expect(ok({ phone: "12345" })).toBe(false); // too few
+    expect(ok({ phone: "+91 98765 43210" })).toBe(true); // +91 prefix ok
+    expect(ok({ email: "a@b.com" })).toBe(true);
+    expect(ok({ email: "12345" })).toBe(false); // numbers aren't an email
+    expect(ok({ email: "no-at-sign" })).toBe(false);
+    expect(ok({ postalCode: "411001" })).toBe(true);
+    expect(ok({ postalCode: "4110" })).toBe(false); // not 6 digits
+  });
+
   it("rejects a duplicate supplier GSTIN", async () => {
     await createSupplier({ ...emptySupplier, supplierName: "S1", gstin: GSTIN });
     await expect(

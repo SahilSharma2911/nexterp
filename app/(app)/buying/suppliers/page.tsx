@@ -1,7 +1,8 @@
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { SuppliersTable } from "@/features/suppliers/suppliers-table";
-import { ModuleAnalytics } from "@/features/analytics/module-analytics";
+import { SupplierScanPanel } from "@/features/suppliers/supplier-scan-panel";
+import { TradeInsights } from "@/features/analytics/trade-insights";
 import { getBuyingAnalytics } from "@/lib/services/trade-analytics";
 import { fmtMoney } from "@/lib/format";
 
@@ -17,30 +18,50 @@ export default async function SuppliersPage() {
         title="Suppliers"
         subtitle="Vendors you buy from"
         actions={
-          <NewButton
-            href="/buying/suppliers/new"
-            label="New Supplier"
-            area="buying"
-          />
+          <NewButton href="/buying/suppliers/new" label="New Supplier" area="buying" />
         }
       />
-      <ModuleAnalytics
-        barTitle="Top suppliers by spend"
-        bars={a.topSuppliers}
+      <SupplierScanPanel />
+      <TradeInsights
         kpis={[
-          { label: "Purchases this month", value: fmtMoney(a.monthPurchases) },
+          { label: "Purchases this month", value: fmtMoney(a.kpis.monthPurchases) },
           {
             label: "Open purchase orders",
-            value: String(a.openPoCount),
-            sub: fmtMoney(a.openPoValue),
+            value: String(a.kpis.openPoCount),
+            sub: fmtMoney(a.kpis.openPoValue),
           },
-          { label: "Payables", value: fmtMoney(a.payables), sub: "owed to suppliers" },
+          {
+            label: "Payables",
+            value: fmtMoney(a.kpis.payables),
+            sub:
+              a.kpis.payablesOverdue > 0
+                ? `${fmtMoney(a.kpis.payablesOverdue)} overdue`
+                : "nothing overdue",
+            tone: a.kpis.payablesOverdue > 0 ? "text-red-600" : undefined,
+          },
+          {
+            label: "On-time delivery",
+            value: a.quality.onTimePct == null ? "—" : `${a.quality.onTimePct}%`,
+            sub:
+              a.quality.rejectionRate == null
+                ? "no QC yet"
+                : `${a.quality.rejectionRate}% rejected`,
+          },
           {
             label: "Suppliers",
-            value: String(a.suppliersTotal),
-            sub: `${a.suppliersApproved} approved · ${a.pendingApprovals} pending`,
+            value: String(a.kpis.suppliersTotal),
+            sub: `${a.kpis.suppliersApproved} approved · ${a.kpis.pendingApprovals} pending`,
           },
         ]}
+        trendTitle="Purchases · last 6 months"
+        trend={a.monthly}
+        topTitle="Top suppliers by spend (share of total)"
+        top={a.topSuppliers}
+        breakdowns={[
+          { title: "Suppliers", items: a.supplierStatus },
+          { title: "Purchase orders", items: a.poStatus },
+        ]}
+        insights={a.insights}
       />
       <SuppliersTable />
     </>

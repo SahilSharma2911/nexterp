@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { CustomersTable } from "@/features/customers/customers-table";
-import { ModuleAnalytics } from "@/features/analytics/module-analytics";
+import { TradeInsights } from "@/features/analytics/trade-insights";
 import { getSellingAnalytics } from "@/lib/services/trade-analytics";
 import { fmtMoney } from "@/lib/format";
 
@@ -17,34 +17,50 @@ export default async function CustomersPage() {
         title="Customers"
         subtitle="Parties you sell to"
         actions={
-          <NewButton
-            href="/selling/customers/new"
-            label="New Customer"
-            area="selling"
-          />
+          <NewButton href="/selling/customers/new" label="New Customer" area="selling" />
         }
       />
-      <ModuleAnalytics
-        barTitle="Top customers by revenue"
-        bars={a.topCustomers}
+      <TradeInsights
         kpis={[
-          { label: "Sales this month", value: fmtMoney(a.monthSales) },
+          { label: "Sales this month", value: fmtMoney(a.kpis.monthSales) },
           {
             label: "Open sales orders",
-            value: String(a.openSoCount),
-            sub: fmtMoney(a.openSoValue),
+            value: String(a.kpis.openSoCount),
+            sub: fmtMoney(a.kpis.openSoValue),
           },
           {
             label: "Receivables",
-            value: fmtMoney(a.receivables),
-            sub: "owed by customers",
+            value: fmtMoney(a.kpis.receivables),
+            sub:
+              a.kpis.receivablesOverdue > 0
+                ? `${fmtMoney(a.kpis.receivablesOverdue)} overdue`
+                : "nothing overdue",
+            tone: a.kpis.receivablesOverdue > 0 ? "text-red-600" : undefined,
+          },
+          {
+            label: "Over credit limit",
+            value: String(a.credit.overLimit),
+            sub:
+              a.credit.backorderUnits > 0
+                ? `${a.credit.backorderUnits} units backordered`
+                : "no backorders",
+            tone: a.credit.overLimit > 0 ? "text-red-600" : undefined,
           },
           {
             label: "Customers",
-            value: String(a.customersTotal),
-            sub: `${a.customersApproved} approved · ${a.pendingApprovals} pending`,
+            value: String(a.kpis.customersTotal),
+            sub: `${a.kpis.customersApproved} approved · ${a.kpis.pendingApprovals} pending`,
           },
         ]}
+        trendTitle="Sales · last 6 months"
+        trend={a.monthly}
+        topTitle="Top customers by revenue (share of total)"
+        top={a.topCustomers}
+        breakdowns={[
+          { title: "Customers", items: a.customerStatus },
+          { title: "Sales orders", items: a.soStatus },
+        ]}
+        insights={a.insights}
       />
       <CustomersTable />
     </>

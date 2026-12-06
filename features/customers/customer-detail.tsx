@@ -36,6 +36,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useCanWrite } from "@/components/session-context";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { fmtMoney } from "@/lib/format";
@@ -203,6 +204,9 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   const reactivate = useReactivateCustomer();
   const del = useDeleteCustomer();
   const [confirm, setConfirm] = useState<null | "delete" | "reject">(null);
+  const [act, setAct] = useState<null | "approve" | "suspend" | "reactivate">(
+    null,
+  );
   const [reason, setReason] = useState("");
 
   if (isLoading || !c) {
@@ -256,10 +260,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                <Button
-                  disabled={approve.isPending}
-                  onClick={() => approve.mutate(c.id)}
-                >
+                <Button disabled={approve.isPending} onClick={() => setAct("approve")}>
                   <CheckCircle2 className="size-4" />
                   Approve
                 </Button>
@@ -269,7 +270,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
               <Button
                 variant="outline"
                 disabled={suspend.isPending}
-                onClick={() => suspend.mutate(c.id)}
+                onClick={() => setAct("suspend")}
               >
                 Suspend
               </Button>
@@ -277,7 +278,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             {canWrite && ap === "SUSPENDED" && (
               <Button
                 disabled={reactivate.isPending}
-                onClick={() => reactivate.mutate(c.id)}
+                onClick={() => setAct("reactivate")}
               >
                 Reactivate
               </Button>
@@ -373,6 +374,34 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       </Card>
 
       <DocumentsCard customerId={c.id} />
+
+      <ConfirmDialog
+        open={act !== null}
+        onOpenChange={(o) => !o && setAct(null)}
+        title={
+          act === "approve"
+            ? `Approve ${c.customerName}?`
+            : act === "suspend"
+              ? `Suspend ${c.customerName}?`
+              : `Reactivate ${c.customerName}?`
+        }
+        description={
+          act === "approve"
+            ? "They'll become selectable on new sales orders."
+            : act === "suspend"
+              ? "They won't be usable on new orders until reactivated."
+              : "They'll be usable on new orders again."
+        }
+        confirmLabel={
+          act === "approve" ? "Approve" : act === "suspend" ? "Suspend" : "Reactivate"
+        }
+        destructive={act === "suspend"}
+        onConfirm={async () => {
+          if (act === "approve") await approve.mutateAsync(c.id);
+          else if (act === "suspend") await suspend.mutateAsync(c.id);
+          else if (act === "reactivate") await reactivate.mutateAsync(c.id);
+        }}
+      />
 
       <AlertDialog
         open={confirm !== null}

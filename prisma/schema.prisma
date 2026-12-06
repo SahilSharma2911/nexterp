@@ -877,6 +877,7 @@ model Supplier {
   supplierName   String              @unique
   supplierGroup  String? // legacy free-text group (kept)
   category       String? // battery, motor, controller, chassis, tyres, electronics, packaging, services
+  barcode        String? // scannable supplier code (optional)
   gstin          String?
   pan            String?
   contactPerson  String?

@@ -264,7 +264,15 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                 <FormItem>
                   <FormLabel>Phone</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <Input
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="10-digit mobile"
+                      {...field}
+                      onChange={(e) =>
+                        field.onChange(e.target.value.replace(/\D/g, "").slice(0, 10))
+                      }
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -355,7 +363,15 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                 <FormItem>
                   <FormLabel>Postal code</FormLabel>
                   <FormControl>
-                    <Input {...field} />
+                    <Input
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="6-digit PIN"
+                      {...field}
+                      onChange={(e) =>
+                        field.onChange(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

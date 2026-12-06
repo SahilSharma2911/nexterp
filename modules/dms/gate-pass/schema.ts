@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneField } from "@/lib/validators";
 import type { PdiItemStatus } from "@/modules/dms/pdi/schema";
 
 // A gate-pass condition check reuses the PDI item status: PASS = OK,
@@ -45,7 +46,7 @@ export const gatePassDetailsSchema = z.object({
   transporter: z.string().trim().optional().nullable(),
   vehicleNo: z.string().trim().optional().nullable(),
   driverName: z.string().trim().optional().nullable(),
-  driverPhone: z.string().trim().optional().nullable(),
+  driverPhone: phoneField.nullable(),
   origin: z.string().trim().optional().nullable(),
   destination: z.string().trim().optional().nullable(),
   eta: z.string().optional().nullable(),

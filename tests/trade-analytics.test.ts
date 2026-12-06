@@ -39,11 +39,13 @@ describe("per-module trade analytics", () => {
     await approvePurchaseOrder(po.id, "mgr@seeka.test");
 
     const a = await getBuyingAnalytics();
-    expect(a.suppliersTotal).toBe(1);
-    expect(a.suppliersApproved).toBe(1);
-    expect(a.openPoCount).toBe(1);
-    expect(a.openPoValue).toBe(200);
-    expect(a.topSuppliers[0]).toMatchObject({ name: "Acme Supply", value: 200 });
+    expect(a.kpis.suppliersTotal).toBe(1);
+    expect(a.kpis.suppliersApproved).toBe(1);
+    expect(a.kpis.openPoCount).toBe(1);
+    expect(a.kpis.openPoValue).toBe(200);
+    expect(a.topSuppliers[0]).toMatchObject({ name: "Acme Supply", value: 200, pct: 100 });
+    expect(a.monthly).toHaveLength(6);
+    expect(a.insights.length).toBeGreaterThan(0);
   });
 
   it("selling analytics: customers + counts", async () => {
@@ -52,8 +54,9 @@ describe("per-module trade analytics", () => {
     await approveCustomer(c2.id);
 
     const a = await getSellingAnalytics();
-    expect(a.customersTotal).toBe(2);
-    expect(a.customersApproved).toBe(1);
-    expect(a.openSoCount).toBe(0);
+    expect(a.kpis.customersTotal).toBe(2);
+    expect(a.kpis.customersApproved).toBe(1);
+    expect(a.kpis.openSoCount).toBe(0);
+    expect(a.customerStatus.find((s) => s.label === "Approved")?.value).toBe(1);
   });
 });

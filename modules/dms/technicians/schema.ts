@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { phoneField } from "@/lib/validators";
 import type { JobStatus } from "@/modules/dms/job-cards/schema";
 
 export const technicianFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   skills: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
+  phone: phoneField,
   isHVCertified: z.boolean(),
   active: z.boolean(),
 });

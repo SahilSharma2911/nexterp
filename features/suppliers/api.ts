@@ -59,6 +59,15 @@ export type SupplierPaymentRow = {
   remarks: string | null;
 };
 
+export async function fetchSupplierByBarcode(code: string) {
+  const { data } = await api.get<{
+    id: string;
+    code: string | null;
+    supplierName: string;
+  } | null>("/suppliers/by-barcode", { params: { code } });
+  return data;
+}
+
 export async function fetchSupplierTransactions(id: string) {
   const { data } = await api.get<{
     purchaseOrders: SupplierPoRow[];

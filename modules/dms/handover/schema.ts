@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneField } from "@/lib/validators";
 
 export const HANDOVER_STATUSES = ["PENDING", "COMPLETED", "CANCELLED"] as const;
 export type HandoverStatus = (typeof HANDOVER_STATUSES)[number];
@@ -55,14 +56,14 @@ export const HANDOVER_TEMPLATE: { category: string; items: string[] }[] = [
 export const createHandoverSchema = z.object({
   customerId: z.string().optional().nullable(),
   customerName: z.string().trim().optional().nullable(),
-  customerPhone: z.string().trim().optional().nullable(),
+  customerPhone: phoneField.nullable(),
 });
 export type CreateHandoverValues = z.infer<typeof createHandoverSchema>;
 
 export const handoverDetailsSchema = z.object({
   customerId: z.string().optional().nullable(),
   customerName: z.string().trim().optional().nullable(),
-  customerPhone: z.string().trim().optional().nullable(),
+  customerPhone: phoneField.nullable(),
   paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
   paymentMode: z.string().trim().optional().nullable(),
   amountReceived: z.number().min(0).optional().nullable(),

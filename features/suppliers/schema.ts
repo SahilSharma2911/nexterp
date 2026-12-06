@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GSTIN_RE, PAN_RE } from "@/lib/tax-id";
+import { phoneField, emailField, pincodeField } from "@/lib/validators";
 
 export const SUPPLIER_CATEGORIES = [
   "Battery",
@@ -57,17 +58,18 @@ export const supplierFormSchema = z.object({
   supplierName: z.string().trim().min(1, "Supplier Name is required"),
   supplierGroup: optStr,
   category: optStr,
+  barcode: optStr,
   gstin: gstinField,
   pan: panField,
   contactPerson: optStr,
-  phone: optStr,
-  email: z.string().trim().email("Invalid email").optional().or(z.literal("")),
+  phone: phoneField,
+  email: emailField,
   addressLine1: optStr,
   addressLine2: optStr,
   city: optStr,
   state: optStr,
   country: optStr,
-  postalCode: optStr,
+  postalCode: pincodeField,
   paymentTerms: optStr,
   creditDays: z.number().int().nonnegative().optional().nullable(),
   creditLimit: z.number().nonnegative().optional().nullable(),
@@ -97,6 +99,7 @@ export const emptySupplier: SupplierFormValues = {
   supplierName: "",
   supplierGroup: "",
   category: "",
+  barcode: "",
   gstin: "",
   pan: "",
   contactPerson: "",
@@ -144,6 +147,7 @@ export type Supplier = {
 
 // Full detail shape.
 export type SupplierDetail = Supplier & {
+  barcode: string | null;
   gstin: string | null;
   pan: string | null;
   contactPerson: string | null;

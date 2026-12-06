@@ -32,6 +32,7 @@ type DetailRow = Prisma.SupplierGetPayload<{ include: { documents: true } }>;
 function toDetail(r: DetailRow): SupplierDetail {
   return {
     ...toItem(r),
+    barcode: r.barcode,
     gstin: r.gstin,
     pan: r.pan,
     contactPerson: r.contactPerson,
@@ -74,6 +75,7 @@ function toData(v: SupplierFormValues) {
     supplierName: v.supplierName.trim(),
     supplierGroup: s(v.supplierGroup),
     category: s(v.category),
+    barcode: s(v.barcode),
     gstin: s(v.gstin),
     pan: s(v.pan),
     contactPerson: s(v.contactPerson),
@@ -174,6 +176,20 @@ export async function supplierOptions() {
     select: { id: true, supplierName: true },
   });
   return rows;
+}
+
+// Scan-to-find: match a scanned/typed value against the supplier's own barcode
+// or its generated code (the barcode on the detail page encodes the code).
+export async function supplierByBarcode(code: string) {
+  const c = code.trim();
+  if (!c) return null;
+  const r = await prisma.supplier.findFirst({
+    where: {
+      OR: [{ barcode: c }, { code: { equals: c, mode: "insensitive" } }],
+    },
+    select: { id: true, code: true, supplierName: true },
+  });
+  return r;
 }
 
 export async function getSupplierById(

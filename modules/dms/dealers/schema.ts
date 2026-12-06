@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneField, emailField, pincodeField } from "@/lib/validators";
 import type { VehicleStatus } from "@/modules/dms/vehicles/schema";
 import type { AllocationStatus } from "@/modules/dms/allocation/schema";
 
@@ -8,15 +9,15 @@ export const dealerFormSchema = z.object({
   logoUrl: z.string().optional().nullable(),
   legalName: z.string().trim().optional(),
   contactPerson: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
-  email: z.string().trim().optional(),
+  phone: phoneField,
+  email: emailField,
   gstin: z.string().trim().optional(),
   addressLine1: z.string().trim().optional(),
   addressLine2: z.string().trim().optional(),
   city: z.string().trim().optional(),
   state: z.string().trim().optional(),
   country: z.string().trim().optional(),
-  postalCode: z.string().trim().optional(),
+  postalCode: pincodeField,
   disabled: z.boolean(),
 });
 
