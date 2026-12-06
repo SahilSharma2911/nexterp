@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { NewButton } from "@/components/new-button";
 import { PurchaseReceiptsTable } from "@/features/purchase-receipt/purchase-receipts-table";
 import { ReceiptOverview } from "@/features/purchase-receipt/receipt-overview";
 import { ReceiptBreakdowns } from "@/features/purchase-receipt/receipt-breakdowns";
@@ -21,6 +22,13 @@ export default async function PurchaseReceiptListPage() {
       <PageHeader
         title="Purchase Receipts"
         subtitle="Goods receiving & inventory control"
+        actions={
+          <NewButton
+            href="/buying/purchase-receipt/new"
+            label="New Purchase Receipt"
+            area="buying"
+          />
+        }
       />
       <ReceiptOverview data={overview} />
       <ReceiptBreakdowns

@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { NewButton } from "@/components/new-button";
 import { PurchaseOrdersTable } from "@/features/purchase-order/purchase-orders-table";
 import { PurchaseOverview } from "@/features/purchase-order/purchase-overview";
 import { PurchaseBreakdowns } from "@/features/purchase-order/purchase-breakdowns";
@@ -19,7 +20,17 @@ export default async function PurchaseOrderListPage() {
   ]);
   return (
     <>
-      <PageHeader title="Purchase Orders" subtitle="Order goods from suppliers" />
+      <PageHeader
+        title="Purchase Orders"
+        subtitle="Order goods from suppliers"
+        actions={
+          <NewButton
+            href="/buying/purchase-order/new"
+            label="New Purchase Order"
+            area="buying"
+          />
+        }
+      />
       <PoScanPanel />
       <PurchaseOverview data={overview} />
       <PurchaseBreakdowns
