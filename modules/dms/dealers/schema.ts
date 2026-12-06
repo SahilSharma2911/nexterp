@@ -3,8 +3,16 @@ import { phoneField, emailField, pincodeField } from "@/lib/validators";
 import type { VehicleStatus } from "@/modules/dms/vehicles/schema";
 import type { AllocationStatus } from "@/modules/dms/allocation/schema";
 
+export const PARTY_TYPES = ["DEALER", "DISTRIBUTOR"] as const;
+export type PartyType = (typeof PARTY_TYPES)[number];
+export const PARTY_TYPE_LABELS: Record<PartyType, string> = {
+  DEALER: "Dealer",
+  DISTRIBUTOR: "Distributor",
+};
+
 export const dealerFormSchema = z.object({
   code: z.string().trim().min(1, "Dealer code is required"),
+  partyType: z.enum(PARTY_TYPES),
   name: z.string().trim().min(1, "Name is required"),
   logoUrl: z.string().optional().nullable(),
   legalName: z.string().trim().optional(),
@@ -25,6 +33,7 @@ export type DealerFormValues = z.infer<typeof dealerFormSchema>;
 
 export const emptyDealer: DealerFormValues = {
   code: "",
+  partyType: "DEALER",
   name: "",
   logoUrl: null,
   legalName: "",
@@ -44,6 +53,7 @@ export const emptyDealer: DealerFormValues = {
 export type Dealer = {
   id: string;
   code: string;
+  partyType: PartyType;
   name: string;
   logoUrl: string | null;
   legalName: string | null;

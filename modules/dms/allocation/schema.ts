@@ -57,6 +57,7 @@ export type AllocationRequestRow = {
   name: string;
   dealerId: string;
   dealer: string;
+  dealerType: "DEALER" | "DISTRIBUTOR";
   model: string;
   variant: string | null;
   qty: number;
@@ -64,6 +65,7 @@ export type AllocationRequestRow = {
   priority: number;
   status: AllocationStatus;
   note: string | null;
+  sentToProduction: boolean;
   createdAt: string;
 };
 

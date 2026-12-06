@@ -55,7 +55,7 @@ function toRow(r: {
   id: string;
   name: string;
   dealerId: string;
-  dealer: { name: string };
+  dealer: { name: string; partyType: AllocationRequestRow["dealerType"] };
   model: string;
   variant: string | null;
   qty: number;
@@ -63,6 +63,7 @@ function toRow(r: {
   priority: number;
   status: AllocationRequestRow["status"];
   note: string | null;
+  sentToProduction: boolean;
   createdAt: Date;
 }): AllocationRequestRow {
   return {
@@ -70,6 +71,7 @@ function toRow(r: {
     name: r.name,
     dealerId: r.dealerId,
     dealer: r.dealer.name,
+    dealerType: r.dealer.partyType,
     model: r.model,
     variant: r.variant,
     qty: r.qty,
@@ -77,6 +79,7 @@ function toRow(r: {
     priority: r.priority,
     status: r.status,
     note: r.note,
+    sentToProduction: r.sentToProduction,
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -93,9 +96,61 @@ export async function listAllocationRequests(filters: {
           }
         : {},
     orderBy: [{ status: "asc" }, { priority: "asc" }, { createdAt: "asc" }],
-    include: { dealer: { select: { name: true } } },
+    include: { dealer: { select: { name: true, partyType: true } } },
   });
   return rows.map(toRow);
+}
+
+// Hand a request's shortfall to the production team (make-to-order). Only
+// meaningful while the request still has an unmet balance.
+export async function sendRequestToProduction(id: string): Promise<void> {
+  const r = await prisma.allocationRequest.findUnique({ where: { id } });
+  if (!r) throw new Error("Request not found");
+  if (r.status === "CANCELLED" || r.status === "FULFILLED")
+    throw new Error("Request is already closed");
+  if (r.qty - r.qtyAllocated <= 0)
+    throw new Error("Nothing short — request is already covered by stock");
+  await prisma.allocationRequest.update({
+    where: { id },
+    data: { sentToProduction: true, sentToProductionAt: new Date() },
+  });
+}
+
+export type BuildRequestRow = {
+  id: string;
+  name: string;
+  dealer: string;
+  dealerType: AllocationRequestRow["dealerType"];
+  model: string;
+  variant: string | null;
+  qty: number;
+  qtyAllocated: number;
+  shortfall: number;
+  priority: number;
+  sentAt: string | null;
+};
+
+// The production team's inbox: dealer/distributor requests whose shortfall was
+// handed to production and still needs building.
+export async function listBuildRequests(): Promise<BuildRequestRow[]> {
+  const rows = await prisma.allocationRequest.findMany({
+    where: { sentToProduction: true, status: { in: ["PENDING", "PARTIAL"] } },
+    orderBy: [{ priority: "asc" }, { sentToProductionAt: "asc" }],
+    include: { dealer: { select: { name: true, partyType: true } } },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    dealer: r.dealer.name,
+    dealerType: r.dealer.partyType,
+    model: r.model,
+    variant: r.variant,
+    qty: r.qty,
+    qtyAllocated: r.qtyAllocated,
+    shortfall: Math.max(0, r.qty - r.qtyAllocated),
+    priority: r.priority,
+    sentAt: r.sentToProductionAt ? r.sentToProductionAt.toISOString() : null,
+  }));
 }
 
 export async function createAllocationRequest(

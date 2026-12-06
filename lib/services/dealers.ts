@@ -46,6 +46,7 @@ function toItem(r: Row): Dealer {
   return {
     id: r.id,
     code: r.code,
+    partyType: r.partyType,
     name: r.name,
     logoUrl: r.logoUrl,
     legalName: r.legalName,
@@ -67,6 +68,7 @@ function toItem(r: Row): Dealer {
 function toData(v: DealerFormValues) {
   return {
     code: v.code.trim(),
+    partyType: v.partyType,
     name: v.name.trim(),
     logoUrl: v.logoUrl?.trim() || null,
     legalName: v.legalName?.trim() || null,
@@ -311,6 +313,7 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
   return {
     id: d.id,
     code: d.code,
+    partyType: d.partyType,
     name: d.name,
     logoUrl: d.logoUrl,
     legalName: d.legalName,

@@ -79,6 +79,18 @@ export function useCancelRequest() {
   });
 }
 
+export function useSendToProduction() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (id: string) => a.sendRequestToProduction(id),
+    onSuccess: () => {
+      invalidate();
+      toast.success("Shortfall sent to Production");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useDeleteRequest() {
   const invalidate = useInvalidateAll();
   return useMutation({

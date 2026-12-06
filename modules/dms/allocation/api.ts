@@ -28,6 +28,10 @@ export async function cancelRequest(id: string) {
   await api.post(`/allocation/requests/${id}/cancel`);
 }
 
+export async function sendRequestToProduction(id: string) {
+  await api.post(`/allocation/requests/${id}/send-to-production`);
+}
+
 export async function deleteRequest(id: string) {
   await api.delete(`/allocation/requests/${id}`);
 }

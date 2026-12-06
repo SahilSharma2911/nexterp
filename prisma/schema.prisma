@@ -1876,9 +1876,15 @@ enum HandoverPaymentStatus {
 
 // DMS vertical — dealership in the OEM network. A specialization of the generic
 // "party" concept, kept inside the module (the core has no Dealer notion).
+enum PartyType {
+  DEALER
+  DISTRIBUTOR
+}
+
 model Dealer {
-  id            String   @id @default(uuid()) @db.Uuid
-  code          String   @unique // network dealer code
+  id            String    @id @default(uuid()) @db.Uuid
+  code          String    @unique // network dealer code
+  partyType     PartyType @default(DEALER) // dealer or distributor
   name          String
   logoUrl       String? // dealer logo
   legalName     String?
@@ -1915,6 +1921,8 @@ model AllocationRequest {
   priority     Int              @default(2) // 1 high · 2 normal · 3 low
   status       AllocationStatus @default(PENDING)
   note         String?
+  sentToProduction   Boolean   @default(false) // shortfall handed to the production team
+  sentToProductionAt DateTime?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 

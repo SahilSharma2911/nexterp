@@ -23,6 +23,7 @@ import {
   LayoutDashboard,
   Package,
   PackageCheck,
+  PackagePlus,
   PanelLeft,
   PanelLeftClose,
   ReceiptText,
@@ -128,6 +129,7 @@ const NAV: NavGroup[] = [
       { href: "/manufacturing/material-planning", label: "Material Planning", icon: ClipboardList },
       { href: "/manufacturing/production-plans", label: "Production Plans", icon: CalendarRange },
       { href: "/manufacturing/work-order", label: "Work Order", icon: Factory },
+      { href: "/manufacturing/build-requests", label: "Build Requests", icon: PackagePlus },
     ],
   },
   {

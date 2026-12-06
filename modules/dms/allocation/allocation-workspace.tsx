@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  Factory,
   Plus,
   Settings2,
   Sparkles,
@@ -52,6 +53,7 @@ import {
   useCommitAllocation,
   useCreateRequest,
   useDeleteRequest,
+  useSendToProduction,
   useUpdateRule,
 } from "./queries";
 
@@ -146,6 +148,7 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
   const { data, isLoading } = useAllocationRequests();
   const cancel = useCancelRequest();
   const del = useDeleteRequest();
+  const sendProd = useSendToProduction();
 
   return (
     <Card>
@@ -193,6 +196,14 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
                         >
                           {r.dealer}
                         </Link>
+                        <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                          {r.dealerType === "DISTRIBUTOR" ? "Distributor" : "Dealer"}
+                        </span>
+                        {r.sentToProduction && (
+                          <span className="ml-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
+                            → Production
+                          </span>
+                        )}
                       </td>
                       <td className="p-3">
                         {r.model}
@@ -221,6 +232,20 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
                       </td>
                       {canWrite && (
                         <td className="p-2 text-right">
+                          {open &&
+                            r.qtyAllocated < r.qty &&
+                            !r.sentToProduction && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-7"
+                                title="Send shortfall to Production"
+                                disabled={sendProd.isPending}
+                                onClick={() => sendProd.mutate(r.id)}
+                              >
+                                <Factory className="size-3.5" />
+                              </Button>
+                            )}
                           {open ? (
                             <Button
                               variant="ghost"
