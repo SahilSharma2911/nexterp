@@ -18,7 +18,10 @@ export function MaterialPlanner() {
   const { data: boms = [] } = useBomOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   const [bomId, setBomId] = useState("");
-  const [qty, setQty] = useState(1);
+  // Keep the raw input string so the field can be cleared/retyped; the numeric
+  // quantity used for the plan is derived (clamped to a whole number ≥ 1).
+  const [qtyInput, setQtyInput] = useState("1");
+  const qty = Math.max(1, Math.floor(Number(qtyInput) || 1));
   const [warehouseId, setWarehouseId] = useState("");
   const [onlyShort, setOnlyShort] = useState(false);
 
@@ -82,8 +85,9 @@ export function MaterialPlanner() {
               min="1"
               step="1"
               className="mt-1"
-              value={qty}
-              onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+              value={qtyInput}
+              onChange={(e) => setQtyInput(e.target.value)}
+              onBlur={() => setQtyInput(String(qty))}
             />
           </div>
           <div>
