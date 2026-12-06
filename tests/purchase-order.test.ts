@@ -7,6 +7,8 @@ import {
   rejectPurchaseOrder,
   revisePurchaseOrder,
   closePurchaseOrder,
+  getPurchaseOverview,
+  getPurchaseBreakdowns,
   PO_FINANCE_THRESHOLD,
 } from "@/lib/services/purchase-order";
 import { prisma } from "@/lib/prisma";
@@ -30,6 +32,33 @@ function orderedQty(itemId: string, warehouseId: string) {
 
 describe("purchase order (P3: tax, approval, revision, tracking)", () => {
   beforeEach(resetDb);
+
+  it("overview + breakdowns summarise value, suppliers and overdue", async () => {
+    const { wh, supplier, i1 } = await setup("OVW");
+    const { id } = await createPurchaseOrder({
+      supplierId: supplier.id,
+      warehouseId: wh.id,
+      requiredBy: null,
+      requirementSource: "Manual",
+      taxPercent: null,
+      items: [{ itemId: i1.id, qty: 10, rate: 100 }], // 1000
+    });
+    await submitPurchaseOrder(id);
+    await approvePurchaseOrder(id, "mgr@seeka.test");
+
+    const ov = await getPurchaseOverview();
+    expect(ov.totalValue).toBe(1000);
+    expect(ov.totalCount).toBe(1);
+    expect(ov.receivedValue).toBe(0);
+    expect(ov.pendingValue).toBe(1000);
+
+    const bd = await getPurchaseBreakdowns();
+    const sup = bd.bySupplier.find((s) => s.id === supplier.id)!;
+    expect(sup.orders).toBe(1);
+    expect(sup.open).toBe(1);
+    expect(sup.totalValue).toBe(1000);
+    expect(bd.byWarehouse).toHaveLength(0); // nothing received yet
+  });
 
   it("creates with tax computed into grand total, DRAFT approval", async () => {
     const { wh, supplier, i1 } = await setup("TAX");

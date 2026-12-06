@@ -303,6 +303,122 @@ export async function getPurchaseOverview(): Promise<PurchaseOverview> {
   };
 }
 
+export type SupplierBreakdownRow = {
+  id: string;
+  name: string;
+  orders: number;
+  open: number;
+  totalValue: number;
+  received: number;
+  pending: number;
+};
+export type WarehouseBreakdownRow = {
+  id: string;
+  name: string;
+  totalValue: number;
+  pos: { id: string | null; name: string; value: number; qty: number }[];
+};
+
+// Owner drill-downs for the Purchase dashboard: value by supplier (links to each
+// supplier's entities) and, per warehouse, which POs' goods were received there.
+export async function getPurchaseBreakdowns(): Promise<{
+  bySupplier: SupplierBreakdownRow[];
+  byWarehouse: WarehouseBreakdownRow[];
+}> {
+  const [pos, receipts] = await Promise.all([
+    prisma.purchaseOrder.findMany({
+      where: { status: { not: "CANCELLED" } },
+      select: {
+        supplierId: true,
+        supplier: { select: { supplierName: true } },
+        status: true,
+        grandTotal: true,
+      },
+    }),
+    prisma.purchaseReceipt.findMany({
+      where: { status: "SUBMITTED" },
+      select: {
+        supplierId: true,
+        warehouseId: true,
+        warehouse: { select: { warehouseName: true } },
+        totalAmount: true,
+        purchaseOrderId: true,
+        purchaseOrder: { select: { name: true } },
+        items: { select: { qty: true } },
+      },
+    }),
+  ]);
+
+  // ---- by supplier ----
+  const sup = new Map<
+    string,
+    { name: string; orders: number; open: number; totalValue: number; received: number }
+  >();
+  for (const p of pos) {
+    const e =
+      sup.get(p.supplierId) ??
+      { name: p.supplier.supplierName, orders: 0, open: 0, totalValue: 0, received: 0 };
+    e.orders += 1;
+    if (p.status === "TO_FULFILL") e.open += 1;
+    e.totalValue += Number(p.grandTotal);
+    sup.set(p.supplierId, e);
+  }
+  for (const r of receipts) {
+    const e = sup.get(r.supplierId);
+    if (e) e.received += Number(r.totalAmount);
+  }
+  const bySupplier: SupplierBreakdownRow[] = Array.from(sup.entries())
+    .map(([id, e]) => ({
+      id,
+      name: e.name,
+      orders: e.orders,
+      open: e.open,
+      totalValue: round2(e.totalValue),
+      received: round2(e.received),
+      pending: round2(Math.max(0, e.totalValue - e.received)),
+    }))
+    .sort((a, b) => b.totalValue - a.totalValue);
+
+  // ---- by warehouse (which PO's goods sit where) ----
+  const wh = new Map<
+    string,
+    { name: string; pos: Map<string, { name: string; value: number; qty: number }> }
+  >();
+  for (const r of receipts) {
+    const e = wh.get(r.warehouseId) ?? { name: r.warehouse.warehouseName, pos: new Map() };
+    const key = r.purchaseOrderId ?? "standalone";
+    const po = e.pos.get(key) ?? {
+      name: r.purchaseOrder?.name ?? "Standalone receipt",
+      value: 0,
+      qty: 0,
+    };
+    po.value += Number(r.totalAmount);
+    po.qty += r.items.reduce((s, i) => s + i.qty, 0);
+    e.pos.set(key, po);
+    wh.set(r.warehouseId, e);
+  }
+  const byWarehouse: WarehouseBreakdownRow[] = Array.from(wh.entries())
+    .map(([id, e]) => {
+      const poList = Array.from(e.pos.entries())
+        .map(([poId, v]) => ({
+          id: poId === "standalone" ? null : poId,
+          name: v.name,
+          value: round2(v.value),
+          qty: round2(v.qty),
+        }))
+        .sort((a, b) => b.value - a.value);
+      return {
+        id,
+        name: e.name,
+        totalValue: round2(poList.reduce((s, p) => s + p.value, 0)),
+        pos: poList,
+      };
+    })
+    .sort((a, b) => b.totalValue - a.totalValue);
+
+  return { bySupplier, byWarehouse };
+}
+
 export async function getPurchaseOrder(
   id: string,
 ): Promise<PurchaseOrderDetail | null> {
