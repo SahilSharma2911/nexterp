@@ -1,16 +1,31 @@
 import { PageHeader } from "@/components/page-header";
 import { PurchaseReceiptsTable } from "@/features/purchase-receipt/purchase-receipts-table";
+import { ReceiptOverview } from "@/features/purchase-receipt/receipt-overview";
+import { ReceiptBreakdowns } from "@/features/purchase-receipt/receipt-breakdowns";
+import {
+  getReceiptOverview,
+  getReceiptBreakdowns,
+} from "@/lib/services/purchase-receipt";
 
 export const metadata = { title: "Purchase Receipts · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
-export default function PurchaseReceiptListPage() {
+export default async function PurchaseReceiptListPage() {
+  const [overview, breakdowns] = await Promise.all([
+    getReceiptOverview(),
+    getReceiptBreakdowns(),
+  ]);
   return (
     <>
       <PageHeader
         title="Purchase Receipts"
-        subtitle="Receive goods into stock"
+        subtitle="Goods receiving & inventory control"
+      />
+      <ReceiptOverview data={overview} />
+      <ReceiptBreakdowns
+        bySupplier={breakdowns.bySupplier}
+        byWarehouse={breakdowns.byWarehouse}
       />
       <PurchaseReceiptsTable />
     </>

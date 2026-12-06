@@ -4,6 +4,8 @@ import {
   submitPurchaseReceipt,
   getPurchaseReceipt,
   returnPurchaseReceiptItems,
+  getReceiptOverview,
+  getReceiptBreakdowns,
 } from "@/lib/services/purchase-receipt";
 import { getSupplierPerformance } from "@/lib/services/supplier-items";
 import { prisma } from "@/lib/prisma";
@@ -98,5 +100,43 @@ describe("purchase receipt QC (P4)", () => {
     await expect(
       returnPurchaseReceiptItems(id, [{ itemId: item.id, qty: 100 }]),
     ).rejects.toThrow(/returnable/i);
+  });
+
+  it("goods-receiving dashboard rolls up accepted/rejected/quarantine + storage", async () => {
+    const { main, quar, supplier, item } = await setup("DASH");
+    const { id } = await createPurchaseReceipt({
+      supplierId: supplier.id,
+      warehouseId: main.id,
+      quarantineWarehouseId: quar.id,
+      purchaseOrderId: null,
+      items: [
+        {
+          itemId: item.id,
+          qty: 8,
+          rejectedQty: 1,
+          quarantineQty: 2,
+          damagedQty: 1,
+          rate: 100,
+        },
+      ],
+    });
+    await submitPurchaseReceipt(id);
+
+    const ov = await getReceiptOverview();
+    expect(ov.receiptCount).toBe(1);
+    expect(ov.acceptedQty).toBe(8);
+    expect(ov.rejectedQty).toBe(1);
+    expect(ov.quarantineQty).toBe(2);
+    expect(ov.damagedQty).toBe(1);
+    expect(ov.rejectionRate).toBe(11); // 1 / (8 + 1) → 11%
+
+    const bd = await getReceiptBreakdowns();
+    const sup = bd.bySupplier.find((s) => s.id === supplier.id)!;
+    expect(sup.accepted).toBe(8);
+    expect(sup.rejected).toBe(1);
+    expect(sup.quarantine).toBe(2);
+    expect(sup.shortQty).toBe(0); // no open PO
+    const wh = bd.byWarehouse.find((w) => w.id === main.id)!;
+    expect(wh.acceptedQty).toBe(8);
   });
 });

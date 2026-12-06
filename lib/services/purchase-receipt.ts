@@ -27,6 +27,186 @@ const SORTABLE = ["name", "postingAt", "totalQty", "totalAmount", "createdAt"] a
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
+// ---- Goods Receiving & Inventory Control dashboard (PR page) ----
+
+export type ReceiptOverview = {
+  receivedValue: number;
+  receiptCount: number;
+  draftCount: number;
+  acceptedQty: number;
+  rejectedQty: number;
+  quarantineQty: number;
+  damagedQty: number;
+  rejectionRate: number | null;
+  traceabilityPct: number | null; // batch/serial captured on tracked items
+};
+
+export type ReceiptSupplierRow = {
+  id: string;
+  name: string;
+  receipts: number;
+  accepted: number;
+  rejected: number;
+  quarantine: number;
+  rejectionRate: number | null;
+  shortQty: number; // ordered − received on open POs (incomplete deliveries)
+};
+
+export type ReceiptWarehouseRow = {
+  id: string;
+  name: string;
+  value: number;
+  acceptedQty: number;
+};
+
+export async function getReceiptOverview(): Promise<ReceiptOverview> {
+  const [submitted, draftCount] = await Promise.all([
+    prisma.purchaseReceipt.findMany({
+      where: { status: "SUBMITTED" },
+      select: {
+        totalAmount: true,
+        items: {
+          select: {
+            qty: true,
+            rejectedQty: true,
+            quarantineQty: true,
+            damagedQty: true,
+            batchNo: true,
+            serials: true,
+            item: { select: { hasBatchNo: true, hasSerialNo: true } },
+          },
+        },
+      },
+    }),
+    prisma.purchaseReceipt.count({ where: { status: "DRAFT" } }),
+  ]);
+
+  let receivedValue = 0,
+    accepted = 0,
+    rejected = 0,
+    quarantine = 0,
+    damaged = 0,
+    tracked = 0,
+    traceable = 0;
+  for (const r of submitted) {
+    receivedValue += Number(r.totalAmount);
+    for (const it of r.items) {
+      accepted += it.qty;
+      rejected += it.rejectedQty;
+      quarantine += it.quarantineQty;
+      damaged += it.damagedQty;
+      const b = it.item.hasBatchNo;
+      const s = it.item.hasSerialNo;
+      if (b || s) {
+        tracked += 1;
+        const ok = (!b || !!it.batchNo?.trim()) && (!s || !!it.serials?.trim());
+        if (ok) traceable += 1;
+      }
+    }
+  }
+  const inspected = accepted + rejected;
+  return {
+    receivedValue: round2(receivedValue),
+    receiptCount: submitted.length,
+    draftCount,
+    acceptedQty: round2(accepted),
+    rejectedQty: round2(rejected),
+    quarantineQty: round2(quarantine),
+    damagedQty: round2(damaged),
+    rejectionRate: inspected > 0 ? Math.round((rejected / inspected) * 100) : null,
+    traceabilityPct: tracked > 0 ? Math.round((traceable / tracked) * 100) : null,
+  };
+}
+
+export async function getReceiptBreakdowns(): Promise<{
+  bySupplier: ReceiptSupplierRow[];
+  byWarehouse: ReceiptWarehouseRow[];
+}> {
+  const [receipts, openPos] = await Promise.all([
+    prisma.purchaseReceipt.findMany({
+      where: { status: "SUBMITTED" },
+      select: {
+        supplierId: true,
+        supplier: { select: { supplierName: true } },
+        warehouseId: true,
+        warehouse: { select: { warehouseName: true } },
+        totalAmount: true,
+        items: { select: { qty: true, rejectedQty: true, quarantineQty: true } },
+      },
+    }),
+    prisma.purchaseOrder.findMany({
+      where: { status: "TO_FULFILL" },
+      select: { supplierId: true, items: { select: { qty: true, receivedQty: true } } },
+    }),
+  ]);
+
+  // short (incomplete) deliveries per supplier, from open POs
+  const shortBySup = new Map<string, number>();
+  for (const p of openPos) {
+    const short = p.items.reduce((s, i) => s + Math.max(0, i.qty - i.receivedQty), 0);
+    if (short > 0)
+      shortBySup.set(p.supplierId, (shortBySup.get(p.supplierId) ?? 0) + short);
+  }
+
+  const sup = new Map<
+    string,
+    {
+      name: string;
+      receipts: number;
+      accepted: number;
+      rejected: number;
+      quarantine: number;
+    }
+  >();
+  const wh = new Map<string, { name: string; value: number; acceptedQty: number }>();
+  for (const r of receipts) {
+    const e =
+      sup.get(r.supplierId) ??
+      { name: r.supplier.supplierName, receipts: 0, accepted: 0, rejected: 0, quarantine: 0 };
+    e.receipts += 1;
+    for (const it of r.items) {
+      e.accepted += it.qty;
+      e.rejected += it.rejectedQty;
+      e.quarantine += it.quarantineQty;
+    }
+    sup.set(r.supplierId, e);
+
+    const w =
+      wh.get(r.warehouseId) ??
+      { name: r.warehouse.warehouseName, value: 0, acceptedQty: 0 };
+    w.value += Number(r.totalAmount);
+    w.acceptedQty += r.items.reduce((s, i) => s + i.qty, 0);
+    wh.set(r.warehouseId, w);
+  }
+
+  const bySupplier: ReceiptSupplierRow[] = Array.from(sup.entries())
+    .map(([id, e]) => {
+      const inspected = e.accepted + e.rejected;
+      return {
+        id,
+        name: e.name,
+        receipts: e.receipts,
+        accepted: round2(e.accepted),
+        rejected: round2(e.rejected),
+        quarantine: round2(e.quarantine),
+        rejectionRate: inspected > 0 ? Math.round((e.rejected / inspected) * 100) : null,
+        shortQty: round2(shortBySup.get(id) ?? 0),
+      };
+    })
+    .sort((a, b) => b.accepted - a.accepted);
+
+  const byWarehouse: ReceiptWarehouseRow[] = Array.from(wh.entries())
+    .map(([id, e]) => ({
+      id,
+      name: e.name,
+      value: round2(e.value),
+      acceptedQty: round2(e.acceptedQty),
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  return { bySupplier, byWarehouse };
+}
+
 // Fraction of the ordered qty a receipt may exceed the open PO qty by. 0 = no
 // over-receipt. Make this a per-item/warehouse policy in a later phase.
 const OVER_RECEIPT_TOLERANCE = 0;
