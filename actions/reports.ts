@@ -72,7 +72,11 @@ export async function getStockBalance() {
       warehouse: r.warehouse.warehouseName,
       actualQty: r.actualQty,
       reservedQty: r.reservedQty,
-      availableQty: r.actualQty - r.reservedQty,
+      heldQty: r.heldQty,
+      // Available excludes BOTH reserved (committed to orders/production) and
+      // held (QI / blocked / damaged / scrap) — matches item-stock, the
+      // inventory panel and the reservation engine so figures agree everywhere.
+      availableQty: r.actualQty - r.reservedQty - r.heldQty,
       orderedQty: r.orderedQty,
       projectedQty: r.projectedQty,
       valuationRate: Number(r.valuationRate),

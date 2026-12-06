@@ -9,6 +9,7 @@ import {
   Clock,
   Hourglass,
   Lock,
+  Package,
   PackageX,
   Receipt,
   Scale,
@@ -22,6 +23,7 @@ import {
   Wallet,
   Warehouse,
 } from "lucide-react";
+import Link from "next/link";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney } from "@/lib/format";
@@ -31,6 +33,7 @@ import type {
   ReconciliationSummary,
   ReservationSummary,
   StockEntrySummary,
+  StockHealth,
 } from "@/lib/services/stock-reports";
 import { reservationPurposeLabel } from "@/features/reservations/schema";
 
@@ -88,6 +91,7 @@ type BalanceRow = {
   itemId: string;
   actualQty: number;
   reservedQty: number;
+  heldQty: number;
   orderedQty: number;
   stockValue: number;
   ageDays: number | null;
@@ -96,6 +100,7 @@ type BalanceRow = {
 export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
   let physical = 0,
     reserved = 0,
+    held = 0,
     incoming = 0,
     value = 0,
     aged = 0,
@@ -103,6 +108,7 @@ export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
   for (const r of rows) {
     physical += r.actualQty;
     reserved += r.reservedQty;
+    held += r.heldQty;
     incoming += r.orderedQty;
     value += r.stockValue;
     if ((r.ageDays ?? 0) > 90 && r.actualQty > 0) {
@@ -110,7 +116,7 @@ export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
       agedValue += r.stockValue;
     }
   }
-  const available = Math.max(0, physical - reserved);
+  const available = Math.max(0, physical - reserved - held);
   const items = new Set(rows.filter((r) => r.actualQty > 0).map((r) => r.itemId)).size;
   const top: StatItem[] = [
     {
@@ -401,6 +407,175 @@ export function ReconciliationOverview({ s }: { s: ReconciliationSummary }) {
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+// Landing hub for the whole Stock section: live inventory health at the top,
+// a "needs attention" queue, and quick links into every report. One screen the
+// owner can open to answer "what have I got, what's free, what needs action".
+const STOCK_REPORTS: { href: string; label: string; icon: React.ElementType }[] = [
+  { href: "/stock/items", label: "Items", icon: Package },
+  { href: "/stock/balance", label: "Stock Balance", icon: Scale },
+  { href: "/stock/ledger", label: "Stock Ledger", icon: Receipt },
+  { href: "/stock/reservations", label: "Reservations", icon: Lock },
+  { href: "/stock/low-stock", label: "Low Stock", icon: AlertTriangle },
+  { href: "/stock/reconciliation", label: "Reconciliation", icon: CheckCircle2 },
+  { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowDownToLine },
+  { href: "/stock/item-requests", label: "Item Requests", icon: FileClock },
+];
+
+export function StockOverview({
+  health,
+  items,
+  entry,
+  ledger,
+  lowStock,
+}: {
+  health: StockHealth;
+  items: { total: number; stockItems: number; inStock: number; lowStock: number };
+  entry: StockEntrySummary;
+  ledger: LedgerSummary;
+  lowStock: LowStockRow[];
+}) {
+  const pending = entry.drafts + entry.awaitingApproval;
+  const top: StatItem[] = [
+    {
+      label: "Total stock value",
+      value: compactMoney(health.stockValue),
+      icon: Wallet,
+      sub: `${items.inStock} of ${items.stockItems} stock items on hand`,
+    },
+    {
+      label: "Physical stock",
+      value: n(health.physical),
+      icon: Boxes,
+      sub: "units on hand, all warehouses",
+    },
+    {
+      label: "Available",
+      value: n(health.available),
+      icon: CheckCircle2,
+      tone: "positive",
+      sub: "free to allocate (− reserved − held)",
+    },
+    {
+      label: "Reserved / Held",
+      value: `${n(health.reserved)} / ${n(health.held)}`,
+      icon: Lock,
+      href: "/stock/reservations",
+      sub: "committed to orders · QI/blocked",
+    },
+  ];
+  const bottom: StatItem[] = [
+    {
+      label: "Low stock",
+      value: n(items.lowStock),
+      icon: AlertTriangle,
+      tone: items.lowStock ? "warning" : "positive",
+      href: "/stock/low-stock",
+      sub: items.lowStock ? "items below reorder level" : "all items above reorder",
+    },
+    {
+      label: "Incoming",
+      value: n(health.ordered),
+      icon: ShoppingCart,
+      href: "/buying/purchase-order",
+      sub: "ordered from suppliers, not received",
+    },
+    {
+      label: "Pending stock entries",
+      value: n(pending),
+      icon: FileClock,
+      tone: pending ? "warning" : "positive",
+      href: "/stock/stock-entry",
+      sub: `${entry.drafts} draft · ${entry.awaitingApproval} awaiting approval`,
+    },
+    {
+      label: "This month movement",
+      value: `+${n(ledger.stockIn)} / −${n(ledger.stockOut)}`,
+      icon: TrendingUp,
+      href: "/stock/ledger",
+      sub: "units in / out",
+    },
+  ];
+  return (
+    <div className="space-y-4">
+      <StatCards items={top} />
+      <StatCards items={bottom} />
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-base">Needs attention</CardTitle>
+            <Link
+              href="/stock/low-stock"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              View all
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {lowStock.length === 0 ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Every tracked item is above its reorder level.
+              </p>
+            ) : (
+              <ul className="divide-y text-sm">
+                {lowStock.map((r) => (
+                  <li key={r.itemId} className="flex items-center justify-between py-2">
+                    <Link
+                      href={`/stock/items/${r.itemId}`}
+                      className="min-w-0 flex-1 truncate hover:underline"
+                    >
+                      <span className="font-mono text-xs text-primary">{r.itemCode}</span>
+                      <span className="ml-2 text-muted-foreground">{r.itemName}</span>
+                    </Link>
+                    <span className="ml-3 shrink-0 tabular-nums">
+                      <span className="text-muted-foreground">{n(r.onHand)}</span>
+                      <span className="mx-1 text-muted-foreground">/</span>
+                      <span>{n(r.reorderLevel)}</span>
+                      <span
+                        className={
+                          r.uncovered > 0
+                            ? "ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+                            : "ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                        }
+                      >
+                        {r.uncovered > 0 ? `order ${n(r.uncovered)}` : "on PO"}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Reports & registers</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+              {STOCK_REPORTS.map((r) => {
+                const Icon = r.icon;
+                return (
+                  <Link
+                    key={r.href}
+                    href={r.href}
+                    className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors hover:bg-muted"
+                  >
+                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{r.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
