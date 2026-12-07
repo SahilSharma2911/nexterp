@@ -31,6 +31,7 @@ export function DealerAnalytics() {
       label: "Dealers",
       value: data.total,
       icon: Building2,
+      href: "/dms/dealers",
       sub: `${data.active} active · ${data.total - data.active} disabled`,
     },
     {
@@ -38,12 +39,14 @@ export function DealerAnalytics() {
       value: data.delivered,
       icon: PackageCheck,
       tone: "positive",
+      href: "/dms/dealers",
       sub: `${compactMoney(data.deliveredValue)} sold through network`,
     },
     {
       label: "In pipeline",
       value: data.pipeline,
       icon: Truck,
+      href: "/dms/dealers",
       sub: "allocated · in transit · at dealer",
     },
     {
@@ -51,6 +54,7 @@ export function DealerAnalytics() {
       value: data.openDemand,
       icon: ClipboardList,
       tone: data.openDemand > 0 ? "warning" : undefined,
+      href: "/dms/dealers",
       sub: "units requested, not yet allocated",
     },
   ];

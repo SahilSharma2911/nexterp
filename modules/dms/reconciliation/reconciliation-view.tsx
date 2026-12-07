@@ -68,18 +68,20 @@ export function ReconciliationView() {
   }
 
   const stats: StatItem[] = [
-    { label: "Approved value", value: compactMoney(data.totalApproved), icon: Landmark },
-    { label: "Reimbursed", value: compactMoney(data.totalReimbursed), icon: Banknote, tone: "positive" },
+    { label: "Approved value", value: compactMoney(data.totalApproved), icon: Landmark, href: "/dms/warranty-claims?status=APPROVED" },
+    { label: "Reimbursed", value: compactMoney(data.totalReimbursed), icon: Banknote, tone: "positive", href: "/dms/warranty-claims?status=SETTLED" },
     {
       label: "Outstanding",
       value: compactMoney(data.totalOutstanding),
       icon: CircleDollarSign,
+      href: "/dms/warranty-claims?status=APPROVED",
       tone: data.totalOutstanding > 0 ? "warning" : undefined,
     },
     {
       label: "Discrepancies",
       value: data.discrepancies,
       icon: AlertTriangle,
+      href: "/dms/warranty-claims/reconciliation",
       tone: data.discrepancies > 0 ? "warning" : undefined,
       sub: `${data.unmatchedNotes} unmatched note(s)`,
     },

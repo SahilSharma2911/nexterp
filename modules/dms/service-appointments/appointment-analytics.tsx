@@ -14,12 +14,14 @@ export function AppointmentAnalytics() {
       value: data.booked,
       icon: CalendarClock,
       tone: "warning",
+      href: "/dms/service-appointments?status=BOOKED",
       sub: "awaiting work",
     },
     {
       label: "HV jobs booked",
       value: data.hv,
       icon: Zap,
+      href: "/dms/service-appointments?status=BOOKED",
       sub: "need HV bay + certified tech",
     },
     {
@@ -27,9 +29,10 @@ export function AppointmentAnalytics() {
       value: data.converted,
       icon: Play,
       tone: "positive",
+      href: "/dms/service-appointments?status=CONVERTED",
       sub: "turned into job cards",
     },
-    { label: "Cancelled", value: data.cancelled, icon: X },
+    { label: "Cancelled", value: data.cancelled, icon: X, href: "/dms/service-appointments?status=CANCELLED" },
   ];
 
   return (

@@ -38,6 +38,7 @@ export function TechnicianAnalytics() {
       value: data.total,
       icon: Users,
       sub: `${data.active} active`,
+      href: "/dms/technicians",
     },
     {
       label: "HV certified",
@@ -45,6 +46,7 @@ export function TechnicianAnalytics() {
       icon: ShieldCheck,
       tone: "positive",
       sub: "cleared for high-voltage work",
+      href: "/dms/technicians",
     },
     {
       label: "Open jobs",
@@ -52,6 +54,7 @@ export function TechnicianAnalytics() {
       icon: Wrench,
       tone: data.openJobs > 0 ? "warning" : undefined,
       sub: `avg ${data.avgJobsPerTech} jobs/tech`,
+      href: "/dms/job-cards",
     },
     {
       label: "Utilization",

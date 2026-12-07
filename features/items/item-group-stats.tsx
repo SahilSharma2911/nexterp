@@ -15,15 +15,32 @@ export function ItemGroupStats({ group }: { group: string }) {
   const { data, isLoading } = useItemGroupStats(group);
 
   const items: StatItem[] | undefined = data && [
-    { label: "Items", value: data.total, icon: Boxes },
-    { label: "In stock", value: data.inStock, icon: PackageCheck, tone: "positive" },
+    {
+      label: "Items",
+      value: data.total,
+      icon: Boxes,
+      href: `/stock/items?group=${encodeURIComponent(group)}#items-list`,
+    },
+    {
+      label: "In stock",
+      value: data.inStock,
+      icon: PackageCheck,
+      tone: "positive",
+      href: `/stock/items?group=${encodeURIComponent(group)}#items-list`,
+    },
     {
       label: "Low stock",
       value: data.lowStock,
       icon: AlertTriangle,
       tone: data.lowStock > 0 ? "warning" : undefined,
+      href: "/stock/low-stock",
     },
-    { label: "Stock value", value: compactMoney(data.stockValue), icon: IndianRupee },
+    {
+      label: "Stock value",
+      value: compactMoney(data.stockValue),
+      icon: IndianRupee,
+      href: `/stock/items?group=${encodeURIComponent(group)}#items-list`,
+    },
   ];
 
   return <StatCards items={items} loading={isLoading} />;

@@ -25,6 +25,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       }`,
       icon: IndianRupee,
       color: "blue",
+      href: "/selling/delivery-note?status=SUBMITTED",
     },
     {
       label: "Delivery Notes",
@@ -32,6 +33,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       sub: "Posted shipments",
       icon: FileText,
       color: "violet",
+      href: "/selling/delivery-note?status=SUBMITTED",
     },
     {
       label: "Units Shipped",
@@ -39,6 +41,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       sub: "Total quantity dispatched",
       icon: Package,
       color: "teal",
+      href: "/selling/delivery-note?status=SUBMITTED",
     },
     {
       label: "In Transit",
@@ -46,6 +49,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       sub: "Dispatched, not yet delivered",
       icon: Truck,
       tone: data.inTransit > 0 ? "warning" : "default",
+      href: "/selling/delivery-note?deliveryStatus=IN_TRANSIT",
     },
     {
       label: "Delivered",
@@ -53,6 +57,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       sub: "Receipt confirmed",
       icon: CheckCircle2,
       tone: "positive",
+      href: "/selling/delivery-note?deliveryStatus=DELIVERED",
     },
     {
       label: "Exceptions",
@@ -60,6 +65,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       sub: "Flagged on delivery",
       icon: AlertTriangle,
       tone: data.exceptions > 0 ? "negative" : "default",
+      href: "/selling/delivery-note?deliveryStatus=EXCEPTION",
     },
     {
       label: "Gross Margin",
@@ -67,6 +73,7 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
       sub: "Selling value − COGS",
       icon: TrendingUp,
       tone: data.margin >= 0 ? "positive" : "negative",
+      href: "/selling/delivery-note",
     },
   ];
 

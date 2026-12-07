@@ -33,13 +33,14 @@ export function WarrantyInsights() {
   }
 
   const stats: StatItem[] = [
-    { label: "Total claims", value: data.totalClaims, icon: FileWarning },
+    { label: "Total claims", value: data.totalClaims, icon: FileWarning, href: "/dms/warranty-claims" },
     {
       label: "Rejection rate",
       value: `${data.rejectionRate}%`,
       icon: Percent,
       tone: data.rejectionRate > 20 ? "warning" : undefined,
       sub: `${data.approvalRate}% approved`,
+      href: "/dms/warranty-claims?status=REJECTED",
     },
     { label: "Avg claim value", value: compactMoney(data.avgClaimValue), icon: TrendingUp },
     {

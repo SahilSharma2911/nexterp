@@ -24,6 +24,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Value of orders created",
       icon: IndianRupee,
       color: "blue",
+      href: "/buying/purchase-order",
     },
     {
       label: "Total Purchase Orders",
@@ -31,6 +32,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Orders created",
       icon: ShoppingCart,
       color: "violet",
+      href: "/buying/purchase-order",
     },
     {
       label: "Received Value",
@@ -38,6 +40,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Value of accepted receipts",
       icon: PackageCheck,
       tone: "positive",
+      href: "/buying/purchase-order?status=COMPLETED",
     },
     {
       label: "Pending Value",
@@ -45,6 +48,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Remaining order commitment",
       icon: Clock,
       tone: "warning",
+      href: "/buying/purchase-order?status=TO_FULFILL",
     },
     {
       label: "Pending Approvals",
@@ -52,6 +56,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Awaiting approval",
       icon: Stamp,
       tone: data.pendingApprovals > 0 ? "warning" : "default",
+      href: "/buying/purchase-order",
     },
     {
       label: "Overdue Orders",
@@ -59,6 +64,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Delivery date passed",
       icon: AlertTriangle,
       tone: data.overdue > 0 ? "negative" : "default",
+      href: "/buying/purchase-order?report=delayed",
     },
     {
       label: "Partially Received",
@@ -66,6 +72,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Balance pending",
       icon: PackageOpen,
       color: "teal",
+      href: "/buying/purchase-order?status=TO_FULFILL",
     },
     {
       label: "Completed Orders",
@@ -73,6 +80,7 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
       sub: "Receipt completed",
       icon: CheckCircle2,
       tone: "positive",
+      href: "/buying/purchase-order?status=COMPLETED",
     },
   ];
 

@@ -14,13 +14,14 @@ export function BatchAnalytics() {
   const { data, isLoading } = useBatchAnalytics();
 
   const items: StatItem[] | undefined = data && [
-    { label: "Batches", value: data.total, icon: Layers },
+    { label: "Batches", value: data.total, icon: Layers, href: "/stock/batches" },
     {
       label: "Expiring soon",
       value: data.expiring,
       icon: AlertTriangle,
       tone: data.expiring > 0 ? "warning" : undefined,
       sub: "within 90 days",
+      href: "/stock/batches?expiry=expiring",
     },
     {
       label: "Expired",
@@ -28,12 +29,14 @@ export function BatchAnalytics() {
       icon: CircleX,
       tone: data.expired > 0 ? "negative" : "positive",
       sub: "past shelf life",
+      href: "/stock/batches?expiry=expired",
     },
     {
       label: "Units tracked",
       value: fmtQty(data.totalQty),
       icon: Boxes,
       sub: "across all batches",
+      href: "/stock/batches",
     },
   ];
 

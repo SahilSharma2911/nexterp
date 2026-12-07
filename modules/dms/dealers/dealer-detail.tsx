@@ -77,12 +77,14 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
       label: "Vehicles assigned",
       value: d.assigned,
       icon: Car,
+      href: `/dms/vehicles?dealer=${d.id}`,
     },
     {
       label: "Delivered",
       value: d.delivered,
       icon: PackageCheck,
       tone: "positive",
+      href: `/dms/vehicles?dealer=${d.id}`,
       sub: `${compactMoney(d.deliveredValue)} sold`,
     },
     {

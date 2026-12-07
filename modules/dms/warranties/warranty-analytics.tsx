@@ -19,19 +19,27 @@ export function WarrantyAnalytics() {
   const { data, isLoading } = useWarrantyAnalytics();
 
   const items: StatItem[] | undefined = data && [
-    { label: "Active covers", value: data.activeCovers, icon: ShieldCheck, tone: "positive" },
+    {
+      label: "Active covers",
+      value: data.activeCovers,
+      icon: ShieldCheck,
+      tone: "positive",
+      href: "/dms/warranties?status=ACTIVE",
+    },
     {
       label: "Expiring ≤ 90 days",
       value: data.expiringSoon,
       icon: CalendarClock,
       tone: data.expiringSoon > 0 ? "warning" : undefined,
+      href: "/dms/warranties?status=ACTIVE",
     },
-    { label: "Vehicles covered", value: data.vehiclesCovered, icon: Car },
+    { label: "Vehicles covered", value: data.vehiclesCovered, icon: Car, href: "/dms/warranties" },
     {
       label: "Auto-registered",
       value: data.autoRegistered,
       icon: Zap,
       sub: "activated at sale",
+      href: "/dms/warranties",
     },
   ];
 

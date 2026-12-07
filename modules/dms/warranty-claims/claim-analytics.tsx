@@ -22,19 +22,28 @@ export function ClaimAnalytics() {
       icon: FileWarning,
       tone: "warning",
       sub: "draft + submitted",
+      href: "/dms/warranty-claims",
     },
-    { label: "Approved", value: data.approved, icon: BadgeCheck, tone: "positive" },
+    {
+      label: "Approved",
+      value: data.approved,
+      icon: BadgeCheck,
+      tone: "positive",
+      href: "/dms/warranty-claims?status=APPROVED",
+    },
     {
       label: "Claimed value",
       value: compactMoney(data.claimedValue),
       icon: CircleDollarSign,
       sub: "active claims",
+      href: "/dms/warranty-claims",
     },
     {
       label: "Approved by OEM",
       value: compactMoney(data.approvedValue),
       icon: Landmark,
       tone: "positive",
+      href: "/dms/warranty-claims?status=APPROVED",
     },
   ];
 

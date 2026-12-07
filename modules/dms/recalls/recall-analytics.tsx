@@ -9,13 +9,14 @@ export function RecallAnalytics() {
   const { data, isLoading } = useRecallAnalytics();
 
   const items: StatItem[] | undefined = data && [
-    { label: "Open campaigns", value: data.openCampaigns, icon: Megaphone, tone: data.openCampaigns > 0 ? "warning" : undefined },
-    { label: "Affected vehicles", value: data.affectedVehicles, icon: Car },
-    { label: "Pending", value: data.pending, icon: Wrench, tone: data.pending > 0 ? "warning" : undefined },
+    { label: "Open campaigns", value: data.openCampaigns, icon: Megaphone, href: "/dms/recalls?status=OPEN", tone: data.openCampaigns > 0 ? "warning" : undefined },
+    { label: "Affected vehicles", value: data.affectedVehicles, icon: Car, href: "/dms/recalls" },
+    { label: "Pending", value: data.pending, icon: Wrench, href: "/dms/recalls", tone: data.pending > 0 ? "warning" : undefined },
     {
       label: "Repaired",
       value: `${data.repaired} (${data.completionPct}%)`,
       icon: CheckCircle2,
+      href: "/dms/recalls",
       tone: "positive",
     },
   ];

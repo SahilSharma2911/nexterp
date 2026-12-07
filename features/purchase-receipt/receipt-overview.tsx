@@ -28,6 +28,7 @@ export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
       }`,
       icon: IndianRupee,
       color: "blue",
+      href: "/buying/purchase-receipt?status=SUBMITTED",
     },
     {
       label: "Accepted (available)",
@@ -35,6 +36,7 @@ export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
       sub: "Stocked for production",
       icon: PackageCheck,
       tone: "positive",
+      href: "/buying/purchase-receipt?status=SUBMITTED",
     },
     {
       label: "Rejected",
@@ -42,6 +44,7 @@ export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
       sub: "Failed QC — not stocked",
       icon: XCircle,
       tone: data.rejectedQty > 0 ? "negative" : "default",
+      href: "/buying/purchase-receipt?status=SUBMITTED",
     },
     {
       label: "Awaiting Inspection",
@@ -49,6 +52,7 @@ export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
       sub: "Held in quarantine",
       icon: ShieldAlert,
       tone: data.quarantineQty > 0 ? "warning" : "default",
+      href: "/buying/purchase-receipt?status=SUBMITTED",
     },
     {
       label: "Damaged",
@@ -56,6 +60,7 @@ export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
       sub: "Reported on arrival",
       icon: PackageX,
       tone: data.damagedQty > 0 ? "warning" : "default",
+      href: "/buying/purchase-receipt?status=SUBMITTED",
     },
     {
       label: "Rejection Rate",

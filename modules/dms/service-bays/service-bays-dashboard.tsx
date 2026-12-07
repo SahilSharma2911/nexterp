@@ -48,6 +48,7 @@ export function ServiceBaysDashboard() {
       value: data.bays,
       icon: LayoutGrid,
       sub: `${data.activeBays} active`,
+      href: "/dms/service-bays",
     },
     {
       label: "HV equipped",
@@ -55,6 +56,7 @@ export function ServiceBaysDashboard() {
       icon: Zap,
       tone: "positive",
       sub: "cleared for high-voltage",
+      href: "/dms/service-bays",
     },
     {
       label: "Today's bookings",
@@ -62,12 +64,14 @@ export function ServiceBaysDashboard() {
       icon: CalendarDays,
       tone: data.todayCount > 0 ? "warning" : undefined,
       sub: `${data.upcomingCount} upcoming`,
+      href: "/dms/service-bays",
     },
     {
       label: "Bay utilization",
       value: `${data.utilization}%`,
       icon: Gauge,
       sub: "active bays in use today",
+      href: "/dms/service-bays",
     },
   ];
 

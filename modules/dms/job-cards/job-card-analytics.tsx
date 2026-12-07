@@ -42,6 +42,7 @@ export function JobCardAnalytics() {
       value: data.open,
       icon: Wrench,
       tone: "warning",
+      href: "/dms/job-cards",
       sub: `${compactMoney(data.openValue)} work-in-progress`,
     },
     {
@@ -49,12 +50,14 @@ export function JobCardAnalytics() {
       value: data.completed,
       icon: CheckCircle2,
       tone: "positive",
+      href: "/dms/job-cards",
       sub: `${compactMoney(data.revenue)} billed`,
     },
     {
       label: "Avg turnaround",
       value: fmtTurnaround(data.avgTurnaroundHours),
       icon: Clock,
+      href: "/dms/job-cards",
       sub: "open → completed",
     },
     {
@@ -62,6 +65,7 @@ export function JobCardAnalytics() {
       value: data.qcPending,
       icon: ClipboardCheck,
       tone: data.qcPending > 0 ? "warning" : "positive",
+      href: "/dms/job-cards",
       sub: "open jobs without sign-off",
     },
   ];

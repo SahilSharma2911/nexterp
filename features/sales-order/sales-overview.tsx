@@ -24,6 +24,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Value of orders created",
       icon: IndianRupee,
       color: "blue",
+      href: "/selling/sales-order",
     },
     {
       label: "Total Sales Orders",
@@ -31,6 +32,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Orders created",
       icon: ClipboardList,
       color: "violet",
+      href: "/selling/sales-order",
     },
     {
       label: "Delivered Value",
@@ -38,6 +40,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Value of goods shipped",
       icon: Truck,
       tone: "positive",
+      href: "/selling/sales-order?status=COMPLETED",
     },
     {
       label: "Pending Value",
@@ -45,6 +48,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Remaining to deliver",
       icon: Clock,
       tone: "warning",
+      href: "/selling/sales-order?status=TO_FULFILL",
     },
     {
       label: "Pending Approvals",
@@ -52,6 +56,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Awaiting approval",
       icon: Stamp,
       tone: data.pendingApprovals > 0 ? "warning" : "default",
+      href: "/selling/sales-order",
     },
     {
       label: "Overdue Orders",
@@ -59,6 +64,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Delivery date passed",
       icon: AlertTriangle,
       tone: data.overdue > 0 ? "negative" : "default",
+      href: "/selling/sales-order?status=TO_FULFILL",
     },
     {
       label: "Partially Delivered",
@@ -66,6 +72,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Balance pending",
       icon: PackageOpen,
       color: "teal",
+      href: "/selling/sales-order?report=backordered",
     },
     {
       label: "Completed Orders",
@@ -73,6 +80,7 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
       sub: "Fully delivered",
       icon: CheckCircle2,
       tone: "positive",
+      href: "/selling/sales-order?status=COMPLETED",
     },
   ];
 

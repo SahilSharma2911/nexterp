@@ -111,6 +111,7 @@ export function ItemRequestsView() {
       value: a.pending,
       icon: ClipboardList,
       tone: a.pending ? "warning" : "positive",
+      href: "/stock/item-requests?status=PENDING",
       sub: "waiting for a decision",
     },
     {
@@ -118,12 +119,14 @@ export function ItemRequestsView() {
       value: a.urgentPending,
       icon: AlertTriangle,
       tone: a.urgentPending ? "negative" : "positive",
+      href: "/stock/item-requests?status=PENDING",
       sub: "pending, top of the queue",
     },
     {
       label: "Approved, to dispatch",
       value: a.awaitingFulfilment,
       icon: PackageCheck,
+      href: "/stock/item-requests?status=APPROVED",
       sub: "stock reserved, not yet moved",
     },
     {

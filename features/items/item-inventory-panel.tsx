@@ -81,6 +81,7 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
       icon: CheckCircle2,
       tone: s.available > 0 ? "positive" : "negative",
       sub: "physical − reserved − held",
+      href: "/stock/balance",
     },
     {
       label: "Reserved",

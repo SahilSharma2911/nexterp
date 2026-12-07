@@ -39,12 +39,13 @@ export function VehicleAnalytics() {
   const { data, isLoading } = useVehicleAnalytics();
 
   const items: StatItem[] | undefined = data && [
-    { label: "Total units", value: data.total, icon: Car },
+    { label: "Total units", value: data.total, icon: Car, href: "/dms/vehicles" },
     {
       label: "At warehouse",
       value: data.inStock,
       icon: Warehouse,
       sub: `${data.inPipeline} in transit to dealers`,
+      href: "/dms/vehicles?status=IN_STOCK",
     },
     {
       label: "Delivered",
@@ -52,12 +53,14 @@ export function VehicleAnalytics() {
       icon: PackageCheck,
       tone: "positive",
       sub: `${compactMoney(data.deliveredValue)} sold`,
+      href: "/dms/vehicles?status=DELIVERED",
     },
     {
       label: "Inventory value",
       value: compactMoney(data.inventoryValue),
       icon: Truck,
       sub: "cost of unsold stock",
+      href: "/dms/vehicles",
     },
   ];
 

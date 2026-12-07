@@ -22,13 +22,21 @@ export function SubsidyClaimAnalytics() {
       icon: BadgeIndianRupee,
       tone: "warning",
       sub: "draft + submitted",
+      href: "/dms/subsidy-claims",
     },
-    { label: "Approved", value: data.approved, icon: BadgeCheck, tone: "positive" },
+    {
+      label: "Approved",
+      value: data.approved,
+      icon: BadgeCheck,
+      tone: "positive",
+      href: "/dms/subsidy-claims?status=APPROVED",
+    },
     {
       label: "Claimed value",
       value: compactMoney(data.claimedValue),
       icon: Banknote,
       sub: "active claims",
+      href: "/dms/subsidy-claims",
     },
     {
       label: "Disbursed",
@@ -36,6 +44,7 @@ export function SubsidyClaimAnalytics() {
       icon: HandCoins,
       tone: "positive",
       sub: `${data.disbursed} paid out`,
+      href: "/dms/subsidy-claims?status=DISBURSED",
     },
   ];
 

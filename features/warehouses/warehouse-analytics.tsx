@@ -16,23 +16,26 @@ export function WarehouseAnalytics() {
   const { data, isLoading } = useWarehouseAnalytics();
 
   const items: StatItem[] | undefined = data && [
-    { label: "Warehouses", value: data.total, icon: Warehouse },
+    { label: "Warehouses", value: data.total, icon: Warehouse, href: "/stock/warehouses" },
     {
       label: "Items stocked",
       value: data.itemsStocked,
       icon: Boxes,
       sub: "with on-hand quantity",
+      href: "/stock/warehouses",
     },
     {
       label: "Total stock value",
       value: compactMoney(data.stockValue),
       icon: Wallet,
       sub: "across all warehouses",
+      href: "/stock/warehouses",
     },
     {
       label: "Avg per warehouse",
       value: data.total ? compactMoney(data.stockValue / data.total) : "—",
       icon: Wallet,
+      href: "/stock/warehouses",
     },
   ];
 

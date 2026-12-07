@@ -24,6 +24,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
       sub: "Product recipes on file",
       icon: Layers,
       color: "blue",
+      href: "/manufacturing/bom",
     },
     {
       label: "Approved BOMs",
@@ -31,6 +32,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
       sub: "Production-ready",
       icon: CheckCircle2,
       tone: "positive",
+      href: "/manufacturing/bom",
     },
     {
       label: "Draft / Pending",
@@ -38,6 +40,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
       sub: "Awaiting approval",
       icon: FileClock,
       tone: data.draftPendingBoms > 0 ? "warning" : "default",
+      href: "/manufacturing/bom",
     },
     {
       label: "Average BOM Cost",
@@ -45,6 +48,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
       sub: "Material cost per product",
       icon: IndianRupee,
       color: "violet",
+      href: "/manufacturing/bom",
     },
     {
       label: "Planned Material Cost",
@@ -52,6 +56,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
       sub: "Est. cost of planned production",
       icon: Factory,
       color: "teal",
+      href: "/manufacturing/material-planning",
     },
     {
       label: "BOM Cost Variance",
@@ -62,6 +67,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
       sub: "Component rates vs costed rates",
       icon: TrendingUp,
       tone: data.costVariance > 0 ? "negative" : "positive",
+      href: "/manufacturing/bom",
     },
     {
       label: "Material Shortage",
@@ -73,6 +79,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
           : "All components in stock",
       icon: PackageX,
       tone: data.shortageComponents > 0 ? "negative" : "positive",
+      href: "/manufacturing/material-planning",
     },
     {
       label: "BOM Utilization",
@@ -84,6 +91,7 @@ export function BomDashboard({ data }: { data: BomDashboardData }) {
         data.bomUtilizationPct != null && data.bomUtilizationPct < 50
           ? "warning"
           : "default",
+      href: "/manufacturing/work-order",
     },
   ];
 
