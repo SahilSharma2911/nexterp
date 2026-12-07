@@ -97,7 +97,7 @@ export function TradeInsights({
           ...k,
           icon: k.icon ? KPI_ICON[k.icon] : undefined,
         }))}
-        className="lg:grid-cols-3 xl:grid-cols-5"
+        className="sm:grid-cols-2 lg:grid-cols-3"
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
