@@ -37,6 +37,7 @@ export const itemFormSchema = z.object({
   canBeBomComponent: z.boolean(),
   canBeBomOutput: z.boolean(),
   canBeSparePart: z.boolean(),
+  canBeAccessory: z.boolean(),
   brand: z.string().trim().optional(),
   barcode: z.string().trim().optional(),
   taxCode: z.string().trim().optional(),
@@ -85,6 +86,7 @@ export const emptyItem: ItemFormValues = {
   canBeBomComponent: true,
   canBeBomOutput: true,
   canBeSparePart: true,
+  canBeAccessory: false,
   brand: "",
   barcode: "",
   taxCode: "",
@@ -126,6 +128,7 @@ export type Item = {
   canBeBomComponent: boolean;
   canBeBomOutput: boolean;
   canBeSparePart: boolean;
+  canBeAccessory: boolean;
   brand: string | null;
   barcode: string | null;
   taxCode: string | null;

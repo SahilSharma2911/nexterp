@@ -44,5 +44,6 @@ export const ALLOWED_USE_FLAGS = [
   { key: "canBeBomComponent", label: "BOM component" },
   { key: "canBeBomOutput", label: "BOM output" },
   { key: "canBeSparePart", label: "Spare part" },
+  { key: "canBeAccessory", label: "Accessory" },
 ] as const;
 export type AllowedUseKey = (typeof ALLOWED_USE_FLAGS)[number]["key"];
