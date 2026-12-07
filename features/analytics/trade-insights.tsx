@@ -2,10 +2,6 @@
 
 import {
   TrendingUp,
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  XCircle,
   IndianRupee,
   ClipboardList,
   HandCoins,
@@ -19,8 +15,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { fmtMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-type Tone = "good" | "warn" | "bad" | "info";
 
 // Icon components can't cross the server→client boundary, so pages pass a KPI
 // icon by name and it's resolved to a component here (client side).
@@ -54,15 +48,8 @@ export type TradeInsightsProps = {
   topTitle: string;
   top: { name: string; value: number; pct: number }[];
   breakdowns: { title: string; items: { label: string; value: number; tone?: string }[] }[];
-  insights: { text: string; tone: Tone }[];
 };
 
-const TONE_TEXT: Record<string, string> = {
-  good: "text-emerald-600",
-  warn: "text-amber-600",
-  bad: "text-red-600",
-  info: "text-sky-600",
-};
 const TONE_DOT: Record<string, string> = {
   good: "bg-emerald-500",
   warn: "bg-amber-500",
@@ -70,13 +57,6 @@ const TONE_DOT: Record<string, string> = {
   info: "bg-sky-500",
   undefined: "bg-muted-foreground/40",
 };
-const INSIGHT_ICON = {
-  good: CheckCircle2,
-  warn: AlertTriangle,
-  bad: XCircle,
-  info: Info,
-} as const;
-
 export function TradeInsights({
   kpis,
   trendTitle,
@@ -84,7 +64,6 @@ export function TradeInsights({
   topTitle,
   top,
   breakdowns,
-  insights,
 }: TradeInsightsProps) {
   const trendMax = Math.max(1, ...trend.map((t) => t.value));
   const topMax = Math.max(1, ...top.map((t) => t.value));
@@ -100,53 +79,33 @@ export function TradeInsights({
         className="sm:grid-cols-2 lg:grid-cols-3"
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Trend */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <TrendingUp className="size-4" /> {trendTitle}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-end justify-between gap-2 pt-1">
-              {trend.map((m) => (
-                <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] tabular-nums text-muted-foreground">
-                    {m.value >= 1000 ? `${Math.round(m.value / 1000)}k` : m.value || ""}
-                  </span>
-                  <div className="flex h-28 w-full items-end justify-center">
-                    <div
-                      className="w-2/3 rounded-t bg-primary/80"
-                      style={{ height: `${Math.max(2, (m.value / trendMax) * 100)}%` }}
-                      title={fmtMoney(m.value)}
-                    />
-                  </div>
-                  <span className="text-xs text-muted-foreground">{m.month}</span>
+      {/* Trend */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <TrendingUp className="size-4" /> {trendTitle}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-end justify-between gap-2 pt-1">
+            {trend.map((m) => (
+              <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
+                <span className="text-[10px] tabular-nums text-muted-foreground">
+                  {m.value >= 1000 ? `${Math.round(m.value / 1000)}k` : m.value || ""}
+                </span>
+                <div className="flex h-28 w-full items-end justify-center">
+                  <div
+                    className="w-2/3 rounded-t bg-primary/80"
+                    style={{ height: `${Math.max(2, (m.value / trendMax) * 100)}%` }}
+                    title={fmtMoney(m.value)}
+                  />
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Insights */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Insights</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {insights.map((it, i) => {
-              const Icon = INSIGHT_ICON[it.tone];
-              return (
-                <div key={i} className="flex items-start gap-2 text-sm">
-                  <Icon className={cn("mt-0.5 size-4 shrink-0", TONE_TEXT[it.tone])} />
-                  <span>{it.text}</span>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      </div>
+                <span className="text-xs text-muted-foreground">{m.month}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Top-N share */}

@@ -79,7 +79,6 @@ export default async function SuppliersPage() {
           { title: "Suppliers", items: a.supplierStatus },
           { title: "Purchase orders", items: a.poStatus },
         ]}
-        insights={a.insights}
       />
       <SuppliersTable />
     </>

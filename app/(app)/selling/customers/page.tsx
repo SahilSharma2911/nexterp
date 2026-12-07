@@ -76,7 +76,6 @@ export default async function CustomersPage() {
           { title: "Customers", items: a.customerStatus },
           { title: "Sales orders", items: a.soStatus },
         ]}
-        insights={a.insights}
       />
       <CustomersTable />
     </>
