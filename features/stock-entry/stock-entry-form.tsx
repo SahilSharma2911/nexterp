@@ -49,7 +49,13 @@ import {
   useUpdateStockEntry,
 } from "./queries";
 
-export function StockEntryForm({ entryId }: { entryId?: string }) {
+export function StockEntryForm({
+  entryId,
+  initialItemId,
+}: {
+  entryId?: string;
+  initialItemId?: string;
+}) {
   const router = useRouter();
   const isEdit = !!entryId;
   const { data: existing } = useStockEntry(entryId);
@@ -60,7 +66,15 @@ export function StockEntryForm({ entryId }: { entryId?: string }) {
 
   const form = useForm<StockEntryFormValues>({
     resolver: zodResolver(stockEntryFormSchema),
-    defaultValues: emptyStockEntry,
+    // A ?itemId= deep-link (e.g. "Add stock" from an item) pre-selects that
+    // item on the first line of a fresh receipt.
+    defaultValues:
+      !isEdit && initialItemId
+        ? {
+            ...emptyStockEntry,
+            items: [{ ...emptyStockEntryItem, itemId: initialItemId }],
+          }
+        : emptyStockEntry,
   });
   const { fields, append, remove } = useFieldArray({
     control: form.control,

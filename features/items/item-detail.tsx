@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Boxes, Pencil, Printer, ScanLine, Sparkles, Trash2 } from "lucide-react";
+import { Boxes, PackagePlus, Pencil, Printer, ScanLine, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +78,14 @@ export function ItemDetail({ itemId }: { itemId: string }) {
             </Button>
             {canWrite && (
               <>
+                {it.isStockItem && !it.hasVariants && (
+                  <Button asChild>
+                    <Link href={`/stock/stock-entry/new?itemId=${it.id}`}>
+                      <PackagePlus className="size-4" />
+                      Add stock
+                    </Link>
+                  </Button>
+                )}
                 {it.hasVariants && (
                   <Button
                     variant="outline"
