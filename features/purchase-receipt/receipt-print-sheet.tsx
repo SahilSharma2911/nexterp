@@ -53,7 +53,7 @@ export function ReceiptPrintSheet({ id, grn }: { id: string; grn: GrnPrintData }
 
       <div className="mx-auto max-w-3xl rounded-lg border bg-white p-10 text-sm text-black shadow-sm print:max-w-none print:border-0 print:p-0 print:shadow-none">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#2f4b8f]">
-          GOODS RECEIPT NOTE
+          {grn.poName ? "GOODS RECEIPT NOTE" : "DIRECT PURCHASE RECEIPT"}
         </h1>
 
         {/* Company (receiver) + meta */}
@@ -77,8 +77,10 @@ export function ReceiptPrintSheet({ id, grn }: { id: string; grn: GrnPrintData }
                   <td className="text-right">{dateStr(grn.postingAt)}</td>
                 </tr>
                 <tr>
-                  <td className="pr-3 font-semibold text-gray-600">Against PO</td>
-                  <td className="text-right">{grn.poName || "—"}</td>
+                  <td className="pr-3 font-semibold text-gray-600">
+                    {grn.poName ? "Against PO" : "Type"}
+                  </td>
+                  <td className="text-right">{grn.poName || "Direct purchase"}</td>
                 </tr>
                 <tr>
                   <td className="pr-3 font-semibold text-gray-600">Status</td>

@@ -94,7 +94,7 @@ export function PurchaseReceiptDetail({ receiptId }: { receiptId: string }) {
             <Button asChild variant="outline">
               <Link href={`/buying/purchase-receipt/${pr.id}/print`}>
                 <Printer className="size-4" />
-                Goods Receipt Note
+                {pr.purchaseOrderId ? "Goods Receipt Note" : "Direct Purchase Receipt"}
               </Link>
             </Button>
             {canWrite && isDraft && (
