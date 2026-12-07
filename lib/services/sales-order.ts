@@ -576,13 +576,14 @@ export async function approveSalesOrder(
     });
     if (!so) throw new Error("Sales Order not found");
     for (const it of so.items) {
-      // Snapshot shortage before reserving (available = on-hand − reserved).
+      // Snapshot shortage before reserving
+      // (available = on-hand − reserved − held).
       const bin = await tx.bin.findUnique({
         where: {
           itemId_warehouseId: { itemId: it.itemId, warehouseId: so.warehouseId },
         },
       });
-      const available = bin ? bin.actualQty - bin.reservedQty : 0;
+      const available = bin ? bin.actualQty - bin.reservedQty - bin.heldQty : 0;
       const backorder = Math.max(0, round2(it.qty - Math.max(0, available)));
       await tx.salesOrderItem.update({
         where: { id: it.id },

@@ -116,6 +116,8 @@ const NAV: NavGroup[] = [
       { href: "/stock/batches", label: "Batches", icon: Boxes },
       { href: "/stock/serials", label: "Serial Numbers", icon: Hash },
       { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
+      { href: "/stock/racks", label: "Racks", icon: Layers },
+      { href: "/stock/bins", label: "Storage Bins", icon: LayoutGrid },
       { href: "/stock/item-requests", label: "Item Requests", icon: ClipboardList },
       { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
       { href: "/stock/reservations", label: "Reservations", icon: BookmarkCheck },

@@ -93,14 +93,17 @@ export async function getBomDashboard(): Promise<BomDashboard> {
       ? prisma.bin.groupBy({
           by: ["itemId"],
           where: { itemId: { in: compIds } },
-          _sum: { actualQty: true, reservedQty: true },
+          _sum: { actualQty: true, reservedQty: true, heldQty: true },
         })
-      : Promise.resolve([] as { itemId: string; _sum: { actualQty: number | null; reservedQty: number | null } }[]),
+      : Promise.resolve([] as { itemId: string; _sum: { actualQty: number | null; reservedQty: number | null; heldQty: number | null } }[]),
   ]);
   const rateById = new Map(items.map((i) => [i.id, Number(i.valuationRate)]));
   const nameById = new Map(items.map((i) => [i.id, i.itemName]));
   const availById = new Map(
-    bins.map((b) => [b.itemId, (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0)]),
+    bins.map((b) => [
+      b.itemId,
+      (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0) - (b._sum.heldQty ?? 0),
+    ]),
   );
 
   // cost variance: current component rate vs the rate stored on the BOM line.

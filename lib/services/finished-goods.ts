@@ -46,7 +46,7 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
     prisma.bin.groupBy({
       by: ["itemId", "warehouseId"],
       where: { itemId: { in: fgIds } },
-      _sum: { actualQty: true, reservedQty: true },
+      _sum: { actualQty: true, reservedQty: true, heldQty: true },
     }),
   ]);
 
@@ -62,7 +62,8 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
   // per-item warehouse availability (only locations with free stock)
   const byItem = new Map<string, { warehouseId: string; name: string; available: number }[]>();
   for (const b of bins) {
-    const available = (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0);
+    const available =
+      (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0) - (b._sum.heldQty ?? 0);
     if (available <= 0) continue;
     const list = byItem.get(b.itemId) ?? [];
     list.push({

@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const itemId = sp.get("itemId");
   const warehouseId = sp.get("warehouseId");
   if (!itemId || !warehouseId) {
-    return NextResponse.json({ onHand: 0, reserved: 0, available: 0 });
+    return NextResponse.json({ onHand: 0, reserved: 0, held: 0, available: 0 });
   }
   return NextResponse.json(await availableQty(itemId, warehouseId));
 }
