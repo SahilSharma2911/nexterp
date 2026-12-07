@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fmtDateTime, fmtQty } from "@/lib/format";
 import { listRequisitions } from "@/lib/services/purchase-requisition";
+import { RequisitionAnalytics } from "@/features/purchase-requisition/requisition-analytics";
 
 export const metadata = { title: "Purchase Requisitions · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -23,15 +24,23 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default async function PurchaseRequisitionsPage() {
   const reqs = await listRequisitions();
-  const open = reqs.filter(
-    (r) => r.status === "PENDING" || r.status === "PARTIALLY_ORDERED",
-  ).length;
+  const count = (s: string) => reqs.filter((r) => r.status === s).length;
+  const pending = count("PENDING");
+  const partlyOrdered = count("PARTIALLY_ORDERED");
+  const open = pending + partlyOrdered;
 
   return (
     <>
       <PageHeader
         title="Purchase Requisitions"
         subtitle="Material purchase requests raised by Material Planning — review, confirm suppliers, then generate POs"
+      />
+
+      <RequisitionAnalytics
+        total={reqs.length}
+        pending={pending}
+        partlyOrdered={partlyOrdered}
+        ordered={count("ORDERED")}
       />
 
       {open > 0 && (
