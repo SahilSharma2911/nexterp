@@ -60,6 +60,7 @@ export function ItemRequestDetail({ id }: { id: string }) {
   const approved = r.status === "APPROVED" || r.status === "PARTIALLY_APPROVED";
   const open = pending || approved;
   const isDealer = r.channel === "DEALER" || r.channel === "DISTRIBUTOR";
+  const isSale = r.channel === "INDEPENDENT_CUSTOMER";
   // Default suggestion: as much as available, capped at what was asked.
   const suggest = (l: (typeof r.lines)[number]) =>
     approveQty[l.id] ?? Math.min(l.requestedQty, l.available);
@@ -247,8 +248,10 @@ export function ItemRequestDetail({ id }: { id: string }) {
             <div className="flex flex-wrap items-center justify-end gap-3">
               <p className="text-sm text-muted-foreground">
                 {isDealer
-                  ? `Transfers the approved qty into ${r.targetWarehouse ?? "the dealer warehouse"}.`
-                  : "Issues the approved qty out of the source warehouse."}
+                  ? `Transfers the approved qty into ${r.targetWarehouse ?? "the dealer warehouse"} (stock transfer, not a sale).`
+                  : isSale
+                    ? "Raises a Delivery Note and dispatches the approved qty as a sale."
+                    : "Issues the approved qty out of the source warehouse for consumption."}
               </p>
               <Button disabled={fulfil.isPending} onClick={() => fulfil.mutate()}>
                 <PackageCheck className="size-4" />

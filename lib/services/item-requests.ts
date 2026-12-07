@@ -6,6 +6,10 @@ import {
   releaseReservation,
 } from "@/lib/services/reservations";
 import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
+import {
+  createDeliveryNote,
+  submitDeliveryNote,
+} from "@/lib/services/delivery-note";
 import type {
   ItemRequest,
   ItemRequestAnalytics,
@@ -298,8 +302,11 @@ export async function cancelItemRequest(id: string): Promise<ItemRequest> {
   return toRequest(updated);
 }
 
-// Move the approved stock: a transfer into the dealer's warehouse for dealer /
-// distributor requests, otherwise a material issue out of the source warehouse.
+// Move the approved stock, picking the deduction document by purpose so a
+// commercial sale is never booked as production consumption (and vice-versa):
+//   • Manufacturing / Internal   → Material Issue  (stock consumed)
+//   • Dealer / Distributor       → Stock Transfer  (consignment into dealer wh)
+//   • Independent Customer       → Delivery Note   (commercial sale)
 export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   const r = await prisma.itemRequest.findUnique({ where: { id }, include });
   if (!r) throw new Error("Item request not found");
@@ -307,8 +314,21 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
     throw new Error("Only approved requests can be fulfilled");
   const lines = r.lines.filter((l) => l.approvedQty > 0);
   const isDealer = r.channel === "DEALER" || r.channel === "DISTRIBUTOR";
+  const isSale = r.channel === "INDEPENDENT_CUSTOMER";
   if (isDealer && !r.targetWarehouseId)
     throw new Error("Set the dealer warehouse to transfer into before fulfilling");
+  if (isSale && !r.customerId)
+    throw new Error("Set the customer before fulfilling an independent-customer sale");
+
+  // Selling price per item for the Delivery Note lines (independent sale only).
+  const rateByItem = new Map<string, number>();
+  if (isSale) {
+    const priced = await prisma.item.findMany({
+      where: { id: { in: lines.map((l) => l.itemId) } },
+      select: { id: true, salesRate: true },
+    });
+    for (const it of priced) rateByItem.set(it.id, Number(it.salesRate));
+  }
 
   // Claim it so a double click can't post the stock twice.
   const claim = await prisma.itemRequest.updateMany({
@@ -331,29 +351,55 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   }
   let entryName: string;
   let draftId: string | null = null;
+  let draftKind: "stockEntry" | "deliveryNote" = "stockEntry";
   try {
-    const entry = await createStockEntry({
-      purpose: isDealer ? "MATERIAL_TRANSFER" : "MATERIAL_ISSUE",
-      fromWarehouseId: r.sourceWarehouseId,
-      toWarehouseId: isDealer ? r.targetWarehouseId : null,
-      remarks: `Item request ${r.name}${partyOf(r) ? ` — ${partyOf(r)}` : ""}`,
-      items: lines.map((l) => ({
-        itemId: l.itemId,
-        qty: l.approvedQty,
-        basicRate: 0,
-        isFinishedItem: false,
-        note: r.name,
-        batchNo: "",
-        batchExpiry: "",
-        serials: "",
-      })),
-    });
-    draftId = entry.id;
-    await submitStockEntry(entry.id);
-    entryName = entry.name;
+    if (isSale) {
+      // Commercial sale to an independent customer → Delivery Note, which
+      // deducts stock as a sale (voucherType "Delivery Note") — deliberately a
+      // different transaction type from manufacturing's Material Issue.
+      const dn = await createDeliveryNote({
+        customerId: r.customerId!,
+        warehouseId: r.sourceWarehouseId,
+        salesOrderId: null,
+        remarks: `Item request ${r.name}`,
+        items: lines.map((l) => ({
+          itemId: l.itemId,
+          qty: l.approvedQty,
+          rate: rateByItem.get(l.itemId) ?? 0,
+        })),
+      });
+      draftId = dn.id;
+      draftKind = "deliveryNote";
+      await submitDeliveryNote(dn.id);
+      entryName = dn.name;
+    } else {
+      const entry = await createStockEntry({
+        purpose: isDealer ? "MATERIAL_TRANSFER" : "MATERIAL_ISSUE",
+        fromWarehouseId: r.sourceWarehouseId,
+        toWarehouseId: isDealer ? r.targetWarehouseId : null,
+        remarks: `Item request ${r.name}${partyOf(r) ? ` — ${partyOf(r)}` : ""}`,
+        items: lines.map((l) => ({
+          itemId: l.itemId,
+          qty: l.approvedQty,
+          basicRate: 0,
+          isFinishedItem: false,
+          note: r.name,
+          batchNo: "",
+          batchExpiry: "",
+          serials: "",
+        })),
+      });
+      draftId = entry.id;
+      await submitStockEntry(entry.id);
+      entryName = entry.name;
+    }
   } catch (e) {
     // Don't leave a stray draft behind.
-    if (draftId) await prisma.stockEntry.delete({ where: { id: draftId } }).catch(() => {});
+    if (draftId) {
+      if (draftKind === "deliveryNote")
+        await prisma.deliveryNote.delete({ where: { id: draftId } }).catch(() => {});
+      else await prisma.stockEntry.delete({ where: { id: draftId } }).catch(() => {});
+    }
     // Put the holds back. If the stock has gone meanwhile, the line can no
     // longer be held — reset it so the request is re-approved, not silently
     // shown as reserved.
