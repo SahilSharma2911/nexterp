@@ -107,6 +107,7 @@ model Item {
   // control which modules may select the item; lifecycleStatus gates usability.
   operationalType   ItemOperationalType?
   manufacturer      String?
+  modelNo           String? // manufacturer model number (e.g. HM-1200)
   lifecycleStatus   ItemLifecycle        @default(ACTIVE)
   canPurchase       Boolean              @default(true)
   canManufacture    Boolean              @default(true)
@@ -132,6 +133,7 @@ model Item {
   storageBin       StorageBin? @relation(fields: [storageBinId], references: [id])
   defaultWarehouse Warehouse?  @relation("ItemDefaultWarehouse", fields: [defaultWarehouseId], references: [id])
 
+  createdBy String? // employee who registered the item
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -160,6 +160,7 @@ function toItem(r: ItemRow): Item {
     itemGroup: r.itemGroup,
     operationalType: r.operationalType,
     manufacturer: r.manufacturer,
+    modelNo: r.modelNo,
     lifecycleStatus: r.lifecycleStatus,
     canPurchase: r.canPurchase,
     canManufacture: r.canManufacture,
@@ -192,6 +193,8 @@ function toItem(r: ItemRow): Item {
     reorderLevel: r.reorderLevel,
     imageUrl: r.imageUrl,
     disabled: r.disabled,
+    createdBy: r.createdBy,
+    createdAt: r.createdAt.toISOString(),
     hasVariants: r.hasVariants,
     variantOfId: r.variantOfId,
     variantOfCode: r.variantOf?.itemCode ?? null,
@@ -227,6 +230,7 @@ function toScalarData(v: ItemFormValues) {
     itemGroup: v.itemGroup?.trim() || null,
     operationalType: v.operationalType ?? null,
     manufacturer: v.manufacturer?.trim() || null,
+    modelNo: v.modelNo?.trim() || null,
     lifecycleStatus: v.lifecycleStatus,
     canPurchase: v.canPurchase,
     canManufacture: v.canManufacture,
@@ -406,7 +410,10 @@ async function nextItemCode(): Promise<string> {
   throw new Error("Could not allocate an item code");
 }
 
-export async function createItem(values: ItemFormValues): Promise<Item> {
+export async function createItem(
+  values: ItemFormValues,
+  by?: string | null,
+): Promise<Item> {
   let code = values.itemCode.trim();
   if (!code) {
     code = await nextItemCode();
@@ -418,6 +425,7 @@ export async function createItem(values: ItemFormValues): Promise<Item> {
     data: {
       ...toScalarData(values),
       itemCode: code,
+      createdBy: by ?? null,
       specifications: { create: specCreate(values) },
       variantAttributes: { create: variantAttrCreate(values) },
       itemUoms: { create: uomCreate(values) },

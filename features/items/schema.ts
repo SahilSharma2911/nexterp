@@ -28,6 +28,7 @@ export const itemFormSchema = z.object({
   itemGroup: z.string().trim().optional(),
   operationalType: z.enum(OPERATIONAL_TYPES).optional().nullable(),
   manufacturer: z.string().trim().optional(),
+  modelNo: z.string().trim().optional(),
   lifecycleStatus: z.enum(ITEM_LIFECYCLES),
   canPurchase: z.boolean(),
   canManufacture: z.boolean(),
@@ -75,6 +76,7 @@ export const emptyItem: ItemFormValues = {
   itemGroup: "",
   operationalType: null,
   manufacturer: "",
+  modelNo: "",
   lifecycleStatus: "ACTIVE",
   canPurchase: true,
   canManufacture: true,
@@ -115,6 +117,7 @@ export type Item = {
   itemGroup: string | null;
   operationalType: string | null;
   manufacturer: string | null;
+  modelNo: string | null;
   lifecycleStatus: string;
   canPurchase: boolean;
   canManufacture: boolean;
@@ -139,6 +142,8 @@ export type Item = {
   reorderLevel: number;
   imageUrl: string | null;
   disabled: boolean;
+  createdBy: string | null;
+  createdAt: string;
   hasVariants: boolean;
   variantOfId: string | null;
   variantOfCode: string | null;

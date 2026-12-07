@@ -13,7 +13,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
-import { fmtMoney } from "@/lib/format";
+import { fmtMoney, fmtDateTime } from "@/lib/format";
+import { ITEM_LIFECYCLE_LABELS, type ItemLifecycle } from "./governance";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
 import { ItemStock } from "./item-stock";
@@ -165,6 +166,17 @@ export function ItemDetail({ itemId }: { itemId: string }) {
               <Meta label="Unit of Measure" value={it.stockUom} />
               <Meta label="Classification" value={it.itemGroup ?? UNCLASSIFIED_LABEL} />
               <Meta label="Brand" value={it.brand ?? "—"} />
+              <Meta label="Manufacturer" value={it.manufacturer ?? "—"} />
+              <Meta label="Model Number" value={it.modelNo ?? "—"} />
+              <Meta
+                label="Status"
+                value={
+                  it.disabled
+                    ? "Disabled"
+                    : (ITEM_LIFECYCLE_LABELS[it.lifecycleStatus as ItemLifecycle] ??
+                      it.lifecycleStatus)
+                }
+              />
               <Meta label="HSN / Tax Code" value={hsnLabel(it.taxCode) || "—"} />
               <Meta label="Storage Bin" value={it.storageLocation ?? "—"} />
               <Meta label="Default Warehouse" value={it.defaultWarehouseName ?? "—"} />
@@ -192,6 +204,10 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                   <Meta label="Description" value={it.description} />
                 </div>
               )}
+              <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+                <span>Created {fmtDateTime(it.createdAt)}</span>
+                {it.createdBy && <span>by {it.createdBy}</span>}
+              </div>
             </CardContent>
           </Card>
 

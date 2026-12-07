@@ -168,6 +168,7 @@ export function ItemForm({
           (existing.operationalType as ItemFormValues["operationalType"]) ??
           null,
         manufacturer: existing.manufacturer ?? "",
+        modelNo: existing.modelNo ?? "",
         lifecycleStatus:
           existing.lifecycleStatus as ItemFormValues["lifecycleStatus"],
         canPurchase: existing.canPurchase,
@@ -373,6 +374,20 @@ export function ItemForm({
                   <FormControl>
                     <Input placeholder="Optional" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="modelNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Model Number</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. HM-1200" {...field} />
+                  </FormControl>
+                  <FormDescription>Manufacturer&apos;s model number.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
