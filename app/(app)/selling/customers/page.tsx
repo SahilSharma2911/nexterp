@@ -27,6 +27,7 @@ export default async function CustomersPage() {
             value: fmtMoney(a.kpis.monthSales),
             icon: "rupee",
             color: "blue",
+            href: "/selling/sales-order",
           },
           {
             label: "Open sales orders",
@@ -34,6 +35,7 @@ export default async function CustomersPage() {
             sub: fmtMoney(a.kpis.openSoValue),
             icon: "orders",
             color: "violet",
+            href: "/selling/sales-order?status=TO_FULFILL",
           },
           {
             label: "Receivables",
@@ -44,6 +46,7 @@ export default async function CustomersPage() {
                 : "nothing overdue",
             icon: "receivables",
             tone: a.kpis.receivablesOverdue > 0 ? "negative" : "default",
+            href: "/accounts/sales-invoice",
           },
           {
             label: "Over credit limit",
@@ -54,6 +57,7 @@ export default async function CustomersPage() {
                 : "no backorders",
             icon: "credit",
             tone: a.credit.overLimit > 0 ? "negative" : "default",
+            href: "/selling/sales-order?report=backordered",
           },
           {
             label: "Customers",
@@ -61,6 +65,7 @@ export default async function CustomersPage() {
             sub: `${a.kpis.customersApproved} approved · ${a.kpis.pendingApprovals} pending`,
             icon: "parties",
             color: "teal",
+            href: "/selling/customers",
           },
         ]}
         trendTitle="Sales · last 6 months"

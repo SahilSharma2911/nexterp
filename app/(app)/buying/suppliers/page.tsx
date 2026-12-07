@@ -29,6 +29,7 @@ export default async function SuppliersPage() {
             value: fmtMoney(a.kpis.monthPurchases),
             icon: "rupee",
             color: "blue",
+            href: "/buying/purchase-order",
           },
           {
             label: "Open purchase orders",
@@ -36,6 +37,7 @@ export default async function SuppliersPage() {
             sub: fmtMoney(a.kpis.openPoValue),
             icon: "orders",
             color: "violet",
+            href: "/buying/purchase-order?status=TO_FULFILL",
           },
           {
             label: "Payables",
@@ -46,6 +48,7 @@ export default async function SuppliersPage() {
                 : "nothing overdue",
             icon: "payables",
             tone: a.kpis.payablesOverdue > 0 ? "negative" : "default",
+            href: "/accounts/purchase-invoice",
           },
           {
             label: "On-time delivery",
@@ -59,6 +62,7 @@ export default async function SuppliersPage() {
               a.quality.onTimePct != null && a.quality.onTimePct >= 90
                 ? "positive"
                 : "default",
+            href: "/buying/purchase-receipt",
           },
           {
             label: "Suppliers",
@@ -66,6 +70,7 @@ export default async function SuppliersPage() {
             sub: `${a.kpis.suppliersApproved} approved · ${a.kpis.pendingApprovals} pending`,
             icon: "building",
             color: "teal",
+            href: "/buying/suppliers",
           },
         ]}
         trendTitle="Purchases · last 6 months"
