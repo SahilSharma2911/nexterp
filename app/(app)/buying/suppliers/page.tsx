@@ -1,7 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { SuppliersTable } from "@/features/suppliers/suppliers-table";
-import { SupplierScanPanel } from "@/features/suppliers/supplier-scan-panel";
 import { TradeInsights } from "@/features/analytics/trade-insights";
 import { getBuyingAnalytics } from "@/lib/services/trade-analytics";
 import { fmtMoney } from "@/lib/format";
@@ -21,7 +20,6 @@ export default async function SuppliersPage() {
           <NewButton href="/buying/suppliers/new" label="New Supplier" area="buying" />
         }
       />
-      <SupplierScanPanel />
       <TradeInsights
         kpis={[
           {

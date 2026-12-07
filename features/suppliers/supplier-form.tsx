@@ -9,7 +9,6 @@ import { Plus, FileText, X, Loader2 } from "lucide-react";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -79,7 +78,6 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
         supplierName: existing.supplierName,
         supplierGroup: existing.supplierGroup ?? "",
         category: existing.category ?? "",
-        barcode: existing.barcode ?? "",
         gstin: existing.gstin ?? "",
         pan: existing.pan ?? "",
         contactPerson: existing.contactPerson ?? "",
@@ -178,28 +176,6 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                   <FormControl>
                     <Input placeholder="Local / Import…" {...field} />
                   </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="barcode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Barcode (optional)</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Leave blank — uses the supplier code"
-                      {...field}
-                      value={field.value ?? ""}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Leave blank and a scannable barcode is auto-generated from the
-                    supplier code. Enter a value only to override with the
-                    supplier&apos;s own barcode.
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

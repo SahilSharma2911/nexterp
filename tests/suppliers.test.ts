@@ -141,22 +141,6 @@ describe("suppliers (P1 master + approval)", () => {
     expect(d!.bankVerified).toBe(true);
   });
 
-  it("scan-to-find matches a supplier by code or barcode", async () => {
-    const { supplierByBarcode } = await import("@/lib/services/suppliers");
-    const s = await createSupplier({
-      supplierName: "Scan Co",
-      ...base,
-      gstin: "",
-      pan: "",
-      barcode: "SUPBAR-123",
-    });
-    const byCode = await supplierByBarcode(s.code!);
-    expect(byCode?.id).toBe(s.id);
-    const byBarcode = await supplierByBarcode("SUPBAR-123");
-    expect(byBarcode?.id).toBe(s.id);
-    expect(await supplierByBarcode("nope-xyz")).toBeNull();
-  });
-
   it("documents can be added and removed", async () => {
     const s = await createSupplier({ supplierName: "Docs", ...base });
     await addSupplierDocument(s.id, {

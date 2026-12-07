@@ -40,7 +40,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useCanWrite, useSession } from "@/components/session-context";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Barcode } from "@/components/barcode";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
@@ -498,20 +497,6 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
           <Meta label="Group" value={s.supplierGroup} />
           <Meta label="GSTIN" value={s.gstin} />
           <Meta label="PAN" value={s.pan} />
-          <div className="sm:col-span-2 lg:col-span-4">
-            <p className="text-xs text-muted-foreground">Barcode</p>
-            {s.barcode || s.code ? (
-              <Barcode
-                value={s.barcode || s.code!}
-                height={44}
-                className="mt-1"
-              />
-            ) : (
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                No barcode yet — it's generated from the supplier code once saved.
-              </p>
-            )}
-          </div>
         </CardContent>
       </Card>
 

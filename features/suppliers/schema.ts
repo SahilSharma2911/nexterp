@@ -58,7 +58,6 @@ export const supplierFormSchema = z.object({
   supplierName: z.string().trim().min(1, "Supplier Name is required"),
   supplierGroup: optStr,
   category: optStr,
-  barcode: optStr,
   gstin: gstinField,
   pan: panField,
   contactPerson: optStr,
@@ -99,7 +98,6 @@ export const emptySupplier: SupplierFormValues = {
   supplierName: "",
   supplierGroup: "",
   category: "",
-  barcode: "",
   gstin: "",
   pan: "",
   contactPerson: "",
@@ -147,7 +145,6 @@ export type Supplier = {
 
 // Full detail shape.
 export type SupplierDetail = Supplier & {
-  barcode: string | null;
   gstin: string | null;
   pan: string | null;
   contactPerson: string | null;
