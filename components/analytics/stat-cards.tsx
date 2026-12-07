@@ -80,9 +80,12 @@ function StatBody({ item, index }: { item: StatItem; index: number }) {
         </p>
         <p
           className={cn(
-            "truncate text-[22px] leading-tight font-bold tabular-nums",
+            // Never clip a KPI figure — a cut-off "₹10,33,99…" is useless. Let
+            // long values wrap in full instead of truncating.
+            "text-[22px] leading-tight font-bold tabular-nums break-words",
             valueClass(item.tone),
           )}
+          title={typeof item.value === "string" ? item.value : undefined}
         >
           {item.value}
         </p>
