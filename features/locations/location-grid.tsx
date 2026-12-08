@@ -2,16 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Container, Plus, Rows3, Search, Warehouse } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Container, Rows3, Search, Warehouse } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import type { LocationWarehouse } from "@/lib/services/locations";
 
 export function LocationGrid({ data }: { data: LocationWarehouse[] }) {
-  const canWrite = useCanWrite("stock");
   const [q, setQ] = useState("");
 
   const filtered = useMemo(() => {
@@ -47,14 +44,6 @@ export function LocationGrid({ data }: { data: LocationWarehouse[] }) {
             className="pl-8"
           />
         </div>
-        {canWrite && (
-          <Button asChild>
-            <Link href="/stock/warehouses/new">
-              <Plus className="size-4" />
-              New Warehouse
-            </Link>
-          </Button>
-        )}
       </div>
 
       {filtered.length === 0 ? (

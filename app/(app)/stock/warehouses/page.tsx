@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { NewButton } from "@/components/new-button";
 import { getLocationTree } from "@/lib/services/locations";
 import { WarehouseAnalytics } from "@/features/warehouses/warehouse-analytics";
 import { LocationGrid } from "@/features/locations/location-grid";
@@ -14,6 +15,9 @@ export default async function WarehousesPage() {
       <PageHeader
         title="Warehouses"
         subtitle="Warehouses, racks & bins in one place"
+        actions={
+          <NewButton href="/stock/warehouses/new" label="New Warehouse" area="stock" />
+        }
       />
       <div className="space-y-6">
         <WarehouseAnalytics />
