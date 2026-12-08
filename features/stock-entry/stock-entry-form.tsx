@@ -10,6 +10,7 @@ import { ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useItemOptions } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { useSupplierOptions } from "@/features/suppliers/queries";
 import { FileAttach } from "@/components/file-attach";
 import { cn } from "@/lib/utils";
 import {
@@ -62,6 +64,7 @@ export function StockEntryForm({
   const { data: existing } = useStockEntry(entryId);
   const { data: itemOptions = [] } = useItemOptions();
   const { data: warehouseOptions = [] } = useWarehouseOptions();
+  const { data: supplierOptions = [] } = useSupplierOptions();
   const create = useCreateStockEntry();
   const update = useUpdateStockEntry();
 
@@ -92,6 +95,7 @@ export function StockEntryForm({
         receiptType:
           (existing.receiptType as StockEntryFormValues["receiptType"]) ?? "OTHER",
         supplierName: existing.supplierName ?? "",
+        supplierId: existing.supplierId ?? "",
         referenceNo: existing.referenceNo ?? "",
         attachmentUrl: existing.attachmentUrl,
         items: existing.items.map((it) => ({
@@ -110,6 +114,7 @@ export function StockEntryForm({
   }, [isEdit, existing]);
 
   const purpose = form.watch("purpose");
+  const receiptType = form.watch("receiptType");
   const needs = purposeNeeds(purpose);
   const watchedItems = form.watch("items");
   const isBatchRow = (i: number) =>
@@ -266,7 +271,7 @@ export function StockEntryForm({
                 render={({ field }) => (
                   <FormItem className="sm:col-span-2 lg:col-span-4">
                     <FormLabel>Where is this stock coming from?</FormLabel>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3 sm:grid-cols-3">
                       {RECEIPT_TYPE_OPTIONS.map((t) => (
                         <label
                           key={t}
@@ -292,10 +297,11 @@ export function StockEntryForm({
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                       <div className="min-w-0">
-                        <p className="font-medium">Supplier purchase — with or without a PO?</p>
+                        <p className="font-medium">Receiving against a purchase order?</p>
                         <p className="text-amber-700/90 dark:text-amber-200/80">
-                          Use Purchase Receipt so the supplier &amp; bill stay linked. This
-                          screen is only for opening stock &amp; non-supplier inward.
+                          Do it in Buying so it matches the PO &amp; runs QC. For a quick
+                          no-PO buy, pick <span className="font-medium">Direct purchase</span>{" "}
+                          above and choose the supplier.
                         </p>
                       </div>
                       <Button
@@ -310,6 +316,39 @@ export function StockEntryForm({
                         </Link>
                       </Button>
                     </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {purpose === "MATERIAL_RECEIPT" && receiptType === "DIRECT_PURCHASE" && (
+              <FormField
+                control={form.control}
+                name="supplierId"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2">
+                    <FormLabel>Supplier</FormLabel>
+                    <Select
+                      value={field.value ?? ""}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select the supplier…" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {supplierOptions.map((s) => (
+                          <SelectItem key={s.id} value={s.id}>
+                            {s.supplierName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      Pick the registered supplier so the purchase stays linked to them.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

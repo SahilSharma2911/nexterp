@@ -565,7 +565,8 @@ model StockEntry {
   // Material receipts: where the stock came from — OPENING_STOCK (existed
   // before go-live), DIRECT_PURCHASE (bought without a PO) or OTHER.
   receiptType        String?
-  supplierName       String? // direct purchase: who it was bought from
+  supplierName       String? // direct purchase: free-text fallback (legacy)
+  supplierId         String?           @db.Uuid // direct purchase: linked registered supplier
   referenceNo        String? // invoice / challan / bill no.
   attachmentUrl      String? // scanned invoice / challan
   // Optional approval before posting: null (not needed) → PENDING → APPROVED / REJECTED.
@@ -581,6 +582,7 @@ model StockEntry {
 
   fromWarehouse Warehouse?         @relation("SEFrom", fields: [fromWarehouseId], references: [id])
   toWarehouse   Warehouse?         @relation("SETo", fields: [toWarehouseId], references: [id])
+  supplier      Supplier?          @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   workOrder     WorkOrder?         @relation(fields: [workOrderId], references: [id])
   items         StockEntryDetail[]
 
@@ -951,6 +953,7 @@ model Supplier {
   documents        SupplierDocument[]
   suppliedItems    SupplierItem[]
   purchaseReceipts PurchaseReceipt[]
+  stockEntries     StockEntry[]
   purchaseOrders   PurchaseOrder[]
   purchaseInvoices PurchaseInvoice[]
   paymentEntries   PaymentEntry[]

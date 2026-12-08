@@ -113,6 +113,7 @@ export async function getStockEntry(
     include: {
       fromWarehouse: { select: { warehouseName: true } },
       toWarehouse: { select: { warehouseName: true } },
+      supplier: { select: { supplierName: true } },
       items: {
         include: {
           item: { select: { itemCode: true, itemName: true, stockUom: true } },
@@ -133,7 +134,8 @@ export async function getStockEntry(
     toWarehouse: r.toWarehouse?.warehouseName ?? null,
     remarks: r.remarks,
     receiptType: r.receiptType,
-    supplierName: r.supplierName,
+    supplierName: r.supplier?.supplierName ?? r.supplierName,
+    supplierId: r.supplierId,
     referenceNo: r.referenceNo,
     attachmentUrl: r.attachmentUrl,
     approvalStatus: r.approvalStatus,
@@ -168,9 +170,9 @@ function receiptFields(input: StockEntryFormValues) {
   const receipt = input.purpose === "MATERIAL_RECEIPT";
   return {
     receiptType: receipt ? input.receiptType || "OTHER" : null,
-    supplierName:
+    supplierId:
       receipt && input.receiptType === "DIRECT_PURCHASE"
-        ? input.supplierName?.trim() || null
+        ? input.supplierId?.trim() || null
         : null,
     referenceNo: input.referenceNo?.trim() || null,
     attachmentUrl: input.attachmentUrl || null,

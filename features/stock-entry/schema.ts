@@ -32,10 +32,9 @@ export const PURPOSE_DESCRIPTIONS: Record<StockEntryPurpose, string> = {
 // made without a purchase order. Both post through the same stock engine.
 export const RECEIPT_TYPES = ["OPENING_STOCK", "DIRECT_PURCHASE", "OTHER"] as const;
 export type ReceiptType = (typeof RECEIPT_TYPES)[number];
-// What a user may actually pick here. Supplier buys — PO or not — go through
-// Buying › Purchase Receipt (linked to the supplier), so DIRECT_PURCHASE is no
-// longer offered; it stays in the enum above only so older entries still label.
-export const RECEIPT_TYPE_OPTIONS = ["OPENING_STOCK", "OTHER"] as const;
+// What a user may pick here. A direct purchase links a registered supplier (so
+// the supplier isn't lost); PO-based receipts still belong in Buying.
+export const RECEIPT_TYPE_OPTIONS = ["OPENING_STOCK", "DIRECT_PURCHASE", "OTHER"] as const;
 export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
   OPENING_STOCK: "Opening stock",
   DIRECT_PURCHASE: "Direct purchase (no PO)",
@@ -43,7 +42,7 @@ export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
 };
 export const RECEIPT_TYPE_DESCRIPTIONS: Record<ReceiptType, string> = {
   OPENING_STOCK: "Stock that already existed before Seeka started using the ERP.",
-  DIRECT_PURCHASE: "Bought locally without a purchase order (nuts, bolts, consumables…).",
+  DIRECT_PURCHASE: "Bought from a supplier without a PO — pick the supplier so it stays linked.",
   OTHER: "Any other inward — found stock, samples, returns not on a document.",
 };
 
@@ -96,6 +95,7 @@ export const stockEntryFormSchema = z
     remarks: z.string().trim().optional(),
     receiptType: z.enum(RECEIPT_TYPES).optional().nullable(),
     supplierName: z.string().trim().optional().nullable(),
+    supplierId: z.string().trim().optional().nullable(),
     referenceNo: z.string().trim().optional().nullable(),
     attachmentUrl: z.string().optional().nullable(),
     items: z.array(stockEntryItemSchema).min(1, "Add at least one item"),
@@ -157,6 +157,7 @@ export const emptyStockEntry: StockEntryFormValues = {
   remarks: "",
   receiptType: "OPENING_STOCK",
   supplierName: "",
+  supplierId: "",
   referenceNo: "",
   attachmentUrl: null,
   items: [{ ...emptyStockEntryItem }],
@@ -208,6 +209,7 @@ export type StockEntryDetail = {
   remarks: string | null;
   receiptType: string | null;
   supplierName: string | null;
+  supplierId: string | null;
   referenceNo: string | null;
   attachmentUrl: string | null;
   approvalStatus: string | null;
