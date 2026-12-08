@@ -39,6 +39,8 @@ import {
   RECEIPT_TYPE_OPTIONS,
   RECEIPT_TYPE_LABELS,
   RECEIPT_TYPE_DESCRIPTIONS,
+  TAX_TREATMENTS,
+  TAX_TREATMENT_LABELS,
   STOCK_ENTRY_PURPOSES,
   emptyStockEntry,
   emptyStockEntryItem,
@@ -116,6 +118,8 @@ export function StockEntryForm({
           (existing.receiptType as StockEntryFormValues["receiptType"]) ?? "OTHER",
         supplierName: existing.supplierName ?? "",
         supplierId: existing.supplierId ?? "",
+        taxTreatment: existing.taxTreatment ?? "UNREGISTERED",
+        taxRate: existing.taxRate ?? null,
         referenceNo: existing.referenceNo ?? "",
         attachmentUrl: existing.attachmentUrl,
         items: existing.items.map((it) => ({
@@ -135,6 +139,7 @@ export function StockEntryForm({
 
   const purpose = form.watch("purpose");
   const receiptType = form.watch("receiptType");
+  const taxTreatment = form.watch("taxTreatment");
   const needs = purposeNeeds(purpose);
   // Virtual sources/destinations that belong in another module: picking one
   // doesn't post a stock entry — it redirects (Purchase Receipt for a PO buy;
@@ -379,36 +384,91 @@ export function StockEntryForm({
             )}
 
             {purpose === "MATERIAL_RECEIPT" && !poReceipt && receiptType === "DIRECT_PURCHASE" && (
-              <FormField
-                control={form.control}
-                name="supplierId"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>Supplier</FormLabel>
-                    <Select
-                      value={field.value ?? ""}
-                      onValueChange={field.onChange}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select the supplier…" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {supplierOptions.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.supplierName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      Pick the registered supplier so the purchase stays linked to them.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+              <>
+                <FormField
+                  control={form.control}
+                  name="supplierId"
+                  render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <FormLabel>Supplier</FormLabel>
+                      <Select
+                        value={field.value ?? ""}
+                        onValueChange={field.onChange}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select the supplier…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {supplierOptions.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.supplierName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        Pick the registered supplier so the purchase stays linked to them.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="taxTreatment"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Tax treatment</FormLabel>
+                      <Select value={field.value ?? ""} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select…" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {TAX_TREATMENTS.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              {TAX_TREATMENT_LABELS[t]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        How this purchase is taxed — don&apos;t assume tax-free.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                {taxTreatment === "TAXABLE" && (
+                  <FormField
+                    control={form.control}
+                    name="taxRate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>GST rate (%)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={100}
+                            placeholder="e.g. 18"
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.value === "" ? null : Number(e.target.value),
+                              )
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 )}
-              />
+              </>
             )}
 
             {purpose === "MATERIAL_ISSUE" && (

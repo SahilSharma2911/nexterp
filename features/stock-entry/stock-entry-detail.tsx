@@ -24,7 +24,7 @@ import { useCanWrite } from "@/components/session-context";
 import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { APPROVAL_LABELS, entryLabel } from "./schema";
+import { APPROVAL_LABELS, TAX_TREATMENT_LABELS, entryLabel } from "./schema";
 import {
   useCancelStockEntry,
   useDecideStockEntry,
@@ -219,6 +219,17 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
           <Meta label="Created by" value={e.createdBy ?? "—"} />
           {e.receiptType && <Meta label="Stock source" value={entryLabel(e.purpose, e.receiptType)} />}
           {e.supplierName && <Meta label="Bought from" value={e.supplierName} />}
+          {e.taxTreatment && (
+            <Meta
+              label="Tax treatment"
+              value={
+                (TAX_TREATMENT_LABELS[e.taxTreatment] ?? e.taxTreatment) +
+                (e.taxTreatment === "TAXABLE" && e.taxRate != null
+                  ? ` · ${e.taxRate}% GST`
+                  : "")
+              }
+            />
+          )}
           {e.referenceNo && <Meta label="Reference / bill no." value={e.referenceNo} />}
           {e.attachmentUrl && (
             <Meta

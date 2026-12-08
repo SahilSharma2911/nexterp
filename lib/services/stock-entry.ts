@@ -136,6 +136,8 @@ export async function getStockEntry(
     receiptType: r.receiptType,
     supplierName: r.supplier?.supplierName ?? r.supplierName,
     supplierId: r.supplierId,
+    taxTreatment: r.taxTreatment,
+    taxRate: r.taxRate,
     referenceNo: r.referenceNo,
     attachmentUrl: r.attachmentUrl,
     approvalStatus: r.approvalStatus,
@@ -173,6 +175,16 @@ function receiptFields(input: StockEntryFormValues) {
     supplierId:
       receipt && input.receiptType === "DIRECT_PURCHASE"
         ? input.supplierId?.trim() || null
+        : null,
+    taxTreatment:
+      receipt && input.receiptType === "DIRECT_PURCHASE"
+        ? input.taxTreatment || null
+        : null,
+    taxRate:
+      receipt &&
+      input.receiptType === "DIRECT_PURCHASE" &&
+      input.taxTreatment === "TAXABLE"
+        ? (input.taxRate ?? null)
         : null,
     referenceNo: input.referenceNo?.trim() || null,
     attachmentUrl: input.attachmentUrl || null,

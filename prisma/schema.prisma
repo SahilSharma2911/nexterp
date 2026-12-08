@@ -567,6 +567,8 @@ model StockEntry {
   receiptType        String?
   supplierName       String? // direct purchase: free-text fallback (legacy)
   supplierId         String?           @db.Uuid // direct purchase: linked registered supplier
+  taxTreatment       String? // direct purchase: TAXABLE | UNREGISTERED | EXEMPT
+  taxRate            Float? // GST % when taxTreatment = TAXABLE
   referenceNo        String? // invoice / challan / bill no.
   attachmentUrl      String? // scanned invoice / challan
   // Optional approval before posting: null (not needed) → PENDING → APPROVED / REJECTED.

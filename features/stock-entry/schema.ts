@@ -49,6 +49,15 @@ export const RECEIPT_TYPE_DESCRIPTIONS: Record<ReceiptType, string> = {
   OTHER: "Any other inward — found stock, samples, returns not on a document.",
 };
 
+// Tax treatment on a direct purchase — so a no-GST buy is recorded as a
+// deliberate choice, not an assumption.
+export const TAX_TREATMENTS = ["TAXABLE", "UNREGISTERED", "EXEMPT"] as const;
+export const TAX_TREATMENT_LABELS: Record<string, string> = {
+  TAXABLE: "GST (taxable)",
+  UNREGISTERED: "Unregistered — no GST",
+  EXEMPT: "Exempt / nil-rated",
+};
+
 export const APPROVAL_LABELS: Record<string, string> = {
   PENDING: "Awaiting approval",
   APPROVED: "Approved",
@@ -99,6 +108,8 @@ export const stockEntryFormSchema = z
     receiptType: z.enum(RECEIPT_TYPES).optional().nullable(),
     supplierName: z.string().trim().optional().nullable(),
     supplierId: z.string().trim().optional().nullable(),
+    taxTreatment: z.string().optional().nullable(),
+    taxRate: z.number().min(0).max(100).optional().nullable(),
     referenceNo: z.string().trim().optional().nullable(),
     attachmentUrl: z.string().optional().nullable(),
     items: z.array(stockEntryItemSchema).min(1, "Add at least one item"),
@@ -161,6 +172,8 @@ export const emptyStockEntry: StockEntryFormValues = {
   receiptType: "OPENING_STOCK",
   supplierName: "",
   supplierId: "",
+  taxTreatment: "UNREGISTERED",
+  taxRate: null,
   referenceNo: "",
   attachmentUrl: null,
   items: [{ ...emptyStockEntryItem }],
@@ -213,6 +226,8 @@ export type StockEntryDetail = {
   receiptType: string | null;
   supplierName: string | null;
   supplierId: string | null;
+  taxTreatment: string | null;
+  taxRate: number | null;
   referenceNo: string | null;
   attachmentUrl: string | null;
   approvalStatus: string | null;
