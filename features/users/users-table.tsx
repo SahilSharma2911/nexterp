@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useListParams } from "@/hooks/use-list-params";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { columns } from "./columns";
 import { useUsers } from "./queries";
@@ -60,12 +58,6 @@ export function UsersTable() {
             className="pl-8"
           />
         </div>
-        <Button asChild>
-          <Link href="/settings/users/new">
-            <Plus className="size-4" />
-            New User
-          </Link>
-        </Button>
       </div>
 
       <DataTable

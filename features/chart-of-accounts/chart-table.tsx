@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Plus, Search, Sparkles } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
 import { useCanWrite } from "@/components/session-context";
 import { useListParams } from "@/hooks/use-list-params";
 import { DataTable } from "@/components/data-table/data-table";
@@ -65,25 +64,15 @@ export function ChartTable() {
             className="pl-8"
           />
         </div>
-        {canWrite && (
-          <div className="flex items-center gap-2">
-            {isEmpty && (
-              <Button
-                variant="outline"
-                disabled={seed.isPending}
-                onClick={() => seed.mutate()}
-              >
-                <Sparkles className="size-4" />
-                {seed.isPending ? "Adding…" : "Seed standard chart"}
-              </Button>
-            )}
-            <Button asChild>
-              <Link href="/accounts/chart/new">
-                <Plus className="size-4" />
-                New Account
-              </Link>
-            </Button>
-          </div>
+        {canWrite && isEmpty && (
+          <Button
+            variant="outline"
+            disabled={seed.isPending}
+            onClick={() => seed.mutate()}
+          >
+            <Sparkles className="size-4" />
+            {seed.isPending ? "Adding…" : "Seed standard chart"}
+          </Button>
         )}
       </div>
 

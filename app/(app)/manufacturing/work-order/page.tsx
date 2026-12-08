@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { NewButton } from "@/components/new-button";
 import { WorkOrdersTable } from "@/features/work-order/work-orders-table";
 import { WorkOrderAnalytics } from "@/features/work-order/work-order-analytics";
 import { workOrderStats } from "@/lib/services/work-order";
@@ -14,6 +15,13 @@ export default async function WorkOrderListPage() {
       <PageHeader
         title="Work Orders"
         subtitle="Manufacture finished goods from a BOM"
+        actions={
+          <NewButton
+            href="/manufacturing/work-order/new"
+            label="New Work Order"
+            area="manufacturing"
+          />
+        }
       />
       <WorkOrderAnalytics stats={stats} />
       <WorkOrdersTable />

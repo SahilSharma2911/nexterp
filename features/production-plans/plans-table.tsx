@@ -1,20 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useListParams } from "@/hooks/use-list-params";
-import { useCanWrite } from "@/components/session-context";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { columns } from "./columns";
 import { usePlans } from "./queries";
 import type { PlansTableMeta } from "./schema";
 
 export function PlansTable() {
-  const canWrite = useCanWrite("manufacturing");
   const [params, setParams] = useListParams();
   const [search, setSearch] = useState(params.q);
 
@@ -62,14 +58,6 @@ export function PlansTable() {
             className="pl-8"
           />
         </div>
-        {canWrite && (
-          <Button asChild>
-            <Link href="/manufacturing/production-plans/new">
-              <Plus className="size-4" />
-              New Plan
-            </Link>
-          </Button>
-        )}
       </div>
 
       <DataTable

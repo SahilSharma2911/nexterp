@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Upload } from "lucide-react";
+import { Search, Upload } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useListParams } from "@/hooks/use-list-params";
 import { useCanWrite } from "@/components/session-context";
@@ -103,12 +103,6 @@ export function BomsTable() {
               <Link href="/manufacturing/bom/bulk">
                 <Upload className="size-4" />
                 Bulk upload
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/manufacturing/bom/new">
-                <Plus className="size-4" />
-                New BOM
               </Link>
             </Button>
           </div>

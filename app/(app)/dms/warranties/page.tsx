@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
+import { NewButton } from "@/components/new-button";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { WarrantiesTable } from "@/modules/dms/warranties/warranties-table";
@@ -16,12 +17,19 @@ export default function WarrantiesPage() {
         title="Warranties"
         subtitle="Coverage registered at sale · claims & eligibility"
         actions={
-          <Button asChild variant="outline">
-            <Link href="/dms/warranties/analytics">
-              <BarChart3 className="size-4" />
-              Analytics
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/dms/warranties/analytics">
+                <BarChart3 className="size-4" />
+                Analytics
+              </Link>
+            </Button>
+            <NewButton
+              href="/dms/warranties/new"
+              label="New Warranty"
+              area="dms"
+            />
+          </div>
         }
       />
       <div className="space-y-6">
