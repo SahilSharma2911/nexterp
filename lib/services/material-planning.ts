@@ -267,6 +267,27 @@ export async function saveMaterialPlanRun(input: {
   return { id: run.id };
 }
 
+export type MaterialPlanningStats = {
+  totalPlans: number;
+  bomsPlanned: number;
+  canBuild: number; // no shortage at all
+  coveredByIncoming: number; // short, but incoming POs cover it
+  mustProcure: number; // net shortage — must buy
+  valueToProcure: number; // ₹ of net shortage across plans
+};
+
+// Roll up saved plan runs into headline KPIs for the Material Planning pages.
+export function summarisePlanRuns(runs: PlanRunSummary[]): MaterialPlanningStats {
+  return {
+    totalPlans: runs.length,
+    bomsPlanned: new Set(runs.map((r) => r.bomId)).size,
+    canBuild: runs.filter((r) => !r.anyShortage).length,
+    coveredByIncoming: runs.filter((r) => r.anyShortage && !r.anyNetShortage).length,
+    mustProcure: runs.filter((r) => r.anyNetShortage).length,
+    valueToProcure: runs.reduce((s, r) => s + r.totalNetShortageValue, 0),
+  };
+}
+
 export async function listMaterialPlanRuns(
   limit = 100,
 ): Promise<PlanRunSummary[]> {

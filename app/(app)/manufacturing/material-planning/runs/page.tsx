@@ -1,21 +1,27 @@
 import Link from "next/link";
-import { listMaterialPlanRuns } from "@/lib/services/material-planning";
+import {
+  listMaterialPlanRuns,
+  summarisePlanRuns,
+} from "@/lib/services/material-planning";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { fmtDateTime, fmtMoney, fmtQty } from "@/lib/format";
+import { MaterialPlanningAnalytics } from "@/features/material-planning/planning-analytics";
 
 export const metadata = { title: "Saved Plans · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
 export default async function PlanRunsPage() {
   const runs = await listMaterialPlanRuns();
+  const stats = summarisePlanRuns(runs);
   return (
     <>
       <PageHeader
         title="Saved Material Plans"
         subtitle="Point-in-time snapshots of material-planning runs"
       />
+      <MaterialPlanningAnalytics {...stats} />
       <Card>
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
