@@ -1,0 +1,30 @@
+import { PageHeader } from "@/components/page-header";
+import { DealerDashboard } from "@/features/dashboards/dealer-dashboard";
+import { dealerAnalytics } from "@/lib/services/dealers";
+
+export const metadata = { title: "Dealer & Aftersales · Seeka Motor" };
+export const dynamic = "force-dynamic";
+
+export default async function DealerDashboardPage() {
+  const a = await dealerAnalytics();
+  return (
+    <>
+      <PageHeader
+        title="Dealer & Aftersales"
+        subtitle="Dealer network, where your sales are, and top performers"
+      />
+      <DealerDashboard
+        d={{
+          total: a.total,
+          active: a.active,
+          vehiclesAssigned: a.vehiclesAssigned,
+          delivered: a.delivered,
+          deliveredValue: a.deliveredValue,
+          openDemand: a.openDemand,
+          byRegion: a.byRegion,
+          topByValue: a.topByValue,
+        }}
+      />
+    </>
+  );
+}
