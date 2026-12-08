@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import {
   PURPOSE_LABELS,
   PURPOSE_DESCRIPTIONS,
-  RECEIPT_TYPES,
+  RECEIPT_TYPE_OPTIONS,
   RECEIPT_TYPE_LABELS,
   RECEIPT_TYPE_DESCRIPTIONS,
   STOCK_ENTRY_PURPOSES,
@@ -109,7 +109,6 @@ export function StockEntryForm({
   }, [isEdit, existing]);
 
   const purpose = form.watch("purpose");
-  const receiptType = form.watch("receiptType");
   const needs = purposeNeeds(purpose);
   const watchedItems = form.watch("items");
   const isBatchRow = (i: number) =>
@@ -266,8 +265,8 @@ export function StockEntryForm({
                 render={({ field }) => (
                   <FormItem className="sm:col-span-2 lg:col-span-4">
                     <FormLabel>Where is this stock coming from?</FormLabel>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {RECEIPT_TYPES.map((t) => (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {RECEIPT_TYPE_OPTIONS.map((t) => (
                         <label
                           key={t}
                           className={cn(
@@ -290,26 +289,13 @@ export function StockEntryForm({
                         </label>
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      Goods bought against a purchase order are received through
-                      Buying › Purchase Receipt, not here.
+                    <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                      Buying from a supplier — <span className="font-medium">with or
+                      without a purchase order</span> — belongs in{" "}
+                      <span className="font-medium">Buying › Purchase Receipt</span>, so
+                      it stays linked to the supplier and its bill. Use this screen only
+                      for opening stock and non-supplier inward.
                     </p>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-
-            {purpose === "MATERIAL_RECEIPT" && receiptType === "DIRECT_PURCHASE" && (
-              <FormField
-                control={form.control}
-                name="supplierName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Bought from</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Shop / supplier name" {...field} value={field.value ?? ""} />
-                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

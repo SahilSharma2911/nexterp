@@ -11,7 +11,7 @@ export default async function NewPurchaseReceiptPage(props: {
     <>
       <PageHeader
         title="New Purchase Receipt"
-        subtitle="Receive goods, then submit to post the stock ledger"
+        subtitle="Receive supplier goods — with or without a PO — then submit to post the stock ledger"
       />
       <PurchaseReceiptForm poId={po} />
     </>

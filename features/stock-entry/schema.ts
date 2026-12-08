@@ -32,6 +32,10 @@ export const PURPOSE_DESCRIPTIONS: Record<StockEntryPurpose, string> = {
 // made without a purchase order. Both post through the same stock engine.
 export const RECEIPT_TYPES = ["OPENING_STOCK", "DIRECT_PURCHASE", "OTHER"] as const;
 export type ReceiptType = (typeof RECEIPT_TYPES)[number];
+// What a user may actually pick here. Supplier buys — PO or not — go through
+// Buying › Purchase Receipt (linked to the supplier), so DIRECT_PURCHASE is no
+// longer offered; it stays in the enum above only so older entries still label.
+export const RECEIPT_TYPE_OPTIONS = ["OPENING_STOCK", "OTHER"] as const;
 export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
   OPENING_STOCK: "Opening stock",
   DIRECT_PURCHASE: "Direct purchase (no PO)",
