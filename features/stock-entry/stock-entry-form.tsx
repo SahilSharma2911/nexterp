@@ -52,6 +52,26 @@ import {
   useUpdateStockEntry,
 } from "./queries";
 
+// The three outward destinations (manager's model). "internal" stays on this
+// form; the others belong in another module and redirect.
+const ISSUE_DESTS = [
+  {
+    key: "sale" as const,
+    label: "Sale — dealer / distributor / customer",
+    desc: "Recorded as a Delivery Note so the customer & sale stay linked.",
+  },
+  {
+    key: "manufacturing" as const,
+    label: "Manufacturing consumption",
+    desc: "Consumed to build a product — raise a Work Order (ties to the BOM & finished goods).",
+  },
+  {
+    key: "internal" as const,
+    label: "Internal use / scrap / write-off",
+    desc: "Consumed internally, damaged, or adjusted out — recorded here.",
+  },
+];
+
 export function StockEntryForm({
   entryId,
   initialItemId,
@@ -116,11 +136,16 @@ export function StockEntryForm({
   const purpose = form.watch("purpose");
   const receiptType = form.watch("receiptType");
   const needs = purposeNeeds(purpose);
-  // "Registered supplier (with PO)" is a virtual receipt source: picking it
-  // doesn't post a stock entry — it redirects to Buying › Purchase Receipt, so
-  // the rest of this form is hidden.
+  // Virtual sources/destinations that belong in another module: picking one
+  // doesn't post a stock entry — it redirects (Purchase Receipt for a PO buy;
+  // Delivery Note for a sale; Work Order for manufacturing) and hides this form.
   const [poReceipt, setPoReceipt] = useState(false);
-  const hideForPo = purpose === "MATERIAL_RECEIPT" && poReceipt;
+  const [issueDest, setIssueDest] = useState<"internal" | "sale" | "manufacturing">(
+    "internal",
+  );
+  const hideForm =
+    (purpose === "MATERIAL_RECEIPT" && poReceipt) ||
+    (purpose === "MATERIAL_ISSUE" && issueDest !== "internal");
   const watchedItems = form.watch("items");
   const isBatchRow = (i: number) =>
     purpose === "MATERIAL_RECEIPT" &&
@@ -387,29 +412,62 @@ export function StockEntryForm({
             )}
 
             {purpose === "MATERIAL_ISSUE" && (
-              <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                <div className="min-w-0">
-                  <p className="font-medium">Selling or dispatching to a customer / dealer?</p>
-                  <p className="text-amber-700/90 dark:text-amber-200/80">
-                    Use a Delivery Note so the customer &amp; sale stay linked. This
-                    screen is only for internal consumption, scrap or write-off.
-                  </p>
+              <div className="sm:col-span-2 lg:col-span-4 space-y-2">
+                <p className="text-sm font-medium">Where is this stock going?</p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {ISSUE_DESTS.map((d) => (
+                    <label
+                      key={d.key}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                        issueDest === d.key ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        className="mt-1"
+                        checked={issueDest === d.key}
+                        onChange={() => setIssueDest(d.key)}
+                      />
+                      <span className="space-y-0.5">
+                        <span className="block text-sm font-medium">{d.label}</span>
+                        <span className="block text-xs text-muted-foreground">{d.desc}</span>
+                      </span>
+                    </label>
+                  ))}
                 </div>
-                <Button
-                  asChild
-                  size="sm"
-                  variant="outline"
-                  className="h-7 shrink-0 border-amber-500/40 bg-white/70 text-amber-900 hover:bg-white dark:bg-transparent dark:text-amber-200"
-                >
-                  <Link href="/selling/delivery-note/new">
-                    Dispatch via Delivery Note
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </Button>
+                {issueDest !== "internal" && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {issueDest === "sale"
+                          ? "This is a sale"
+                          : "This is manufacturing consumption"}
+                      </p>
+                      <p className="text-amber-700/90 dark:text-amber-200/80">
+                        {issueDest === "sale"
+                          ? "Sales to dealers or customers go out as a Delivery Note so stock leaves as a sale, not an internal issue."
+                          : "Materials consumed to build a product are issued against a Work Order so they tie to the BOM & finished-goods receipt."}
+                      </p>
+                    </div>
+                    <Button asChild size="sm" className="shrink-0">
+                      <Link
+                        href={
+                          issueDest === "sale"
+                            ? "/selling/delivery-note/new"
+                            : "/manufacturing/work-order/new"
+                        }
+                      >
+                        {issueDest === "sale" ? "Go to Delivery Note" : "Go to Work Orders"}
+                        <ArrowRight className="size-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
 
-            {!hideForPo && (
+            {!hideForm && (
               <>
                 <FormField
                   control={form.control}
@@ -441,7 +499,7 @@ export function StockEntryForm({
           </CardContent>
         </Card>
 
-        {!hideForPo && (
+        {!hideForm && (
           <div className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">Items</h2>
@@ -669,7 +727,7 @@ export function StockEntryForm({
           </div>
         )}
 
-        {!hideForPo && (
+        {!hideForm && (
         <div className="flex justify-end gap-2">
           <Button
             type="button"
