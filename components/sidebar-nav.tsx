@@ -103,15 +103,17 @@ type NavGroup = { heading: string; items: NavItem[] };
 
 const NAV: NavGroup[] = [
   {
-    heading: "Overview",
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }],
+    heading: "Dashboards",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge },
+    ],
   },
   {
     // One Stock section, ordered along the manager's flow: masters →
     // traceability → locations → operations → control.
     heading: "Stock",
     items: [
-      { href: "/stock", label: "Overview", icon: Gauge },
       { href: "/stock/items", label: "Items", icon: Package },
       { href: "/stock/batches", label: "Batches", icon: Boxes },
       { href: "/stock/serials", label: "Serial Numbers", icon: Hash },
