@@ -2,17 +2,25 @@ import { z } from "zod";
 
 export const SERIAL_STATUSES = [
   "IN_STOCK",
+  "RESERVED",
   "DELIVERED",
-  "SCRAPPED",
   "INSTALLED",
+  "RETURNED",
+  "QUARANTINED",
+  "DAMAGED",
+  "SCRAPPED",
 ] as const;
 export type SerialStatus = (typeof SERIAL_STATUSES)[number];
 
 export const SERIAL_STATUS_LABELS: Record<SerialStatus, string> = {
   IN_STOCK: "In stock",
+  RESERVED: "Reserved",
   DELIVERED: "Delivered",
-  SCRAPPED: "Scrapped",
   INSTALLED: "Installed",
+  RETURNED: "Returned",
+  QUARANTINED: "Quarantine / inspection",
+  DAMAGED: "Damaged",
+  SCRAPPED: "Scrapped",
 };
 
 export const serialFormSchema = z.object({

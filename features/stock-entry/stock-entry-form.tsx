@@ -160,6 +160,22 @@ export function StockEntryForm({
     !!itemOptions.find((o) => o.id === watchedItems?.[i]?.itemId)?.hasSerialNo;
   const pending = create.isPending || update.isPending;
 
+  // Auto-mint internal Unit IDs for a serialized row when the supplier gives no
+  // serials — fills the textarea with qty sequential IDs for review before save.
+  async function genSerials(i: number) {
+    const itemId = form.getValues(`items.${i}.itemId`);
+    const qty = Math.round(Number(form.getValues(`items.${i}.qty`)) || 0);
+    if (!itemId || qty <= 0) return;
+    try {
+      const res = await fetch(`/api/items/${itemId}/next-serials?count=${qty}`);
+      if (!res.ok) return;
+      const { serials } = (await res.json()) as { serials: string[] };
+      form.setValue(`items.${i}.serials`, serials.join("\n"), { shouldDirty: true });
+    } catch {
+      /* ignore — user can still type serials manually */
+    }
+  }
+
   function onSubmit(values: StockEntryFormValues) {
     if (isEdit && entryId) {
       update.mutate(
@@ -744,21 +760,35 @@ export function StockEntryForm({
                           </div>
                         )}
                         {isSerialRow(i) && (
-                          <FormField
-                            control={form.control}
-                            name={`items.${i}.serials`}
-                            render={({ field }) => (
-                              <FormControl>
-                                <Textarea
-                                  rows={3}
-                                  placeholder="Serial numbers — one per line"
-                                  className="mt-1.5 font-mono text-xs"
-                                  {...field}
-                                  value={field.value ?? ""}
-                                />
-                              </FormControl>
-                            )}
-                          />
+                          <div className="mt-1.5 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs text-muted-foreground">
+                                Serial numbers — one per line
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => genSerials(i)}
+                                className="text-xs font-medium text-primary hover:underline"
+                              >
+                                Auto-generate IDs
+                              </button>
+                            </div>
+                            <FormField
+                              control={form.control}
+                              name={`items.${i}.serials`}
+                              render={({ field }) => (
+                                <FormControl>
+                                  <Textarea
+                                    rows={3}
+                                    placeholder="Paste supplier serials, or Auto-generate IDs"
+                                    className="font-mono text-xs"
+                                    {...field}
+                                    value={field.value ?? ""}
+                                  />
+                                </FormControl>
+                              )}
+                            />
+                          </div>
                         )}
                       </td>
                       <td className="p-2 text-right align-middle">

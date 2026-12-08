@@ -175,3 +175,38 @@ export async function updateSerial(
 export async function deleteSerial(id: string): Promise<void> {
   await prisma.serialNo.delete({ where: { id } });
 }
+
+// Auto-generate internal Unit IDs for an item when the supplier provides no
+// serials — sequential, prefixed by the item code (e.g. MOTOR-X-000001), and
+// guaranteed not to collide with serials already registered for the item.
+export async function nextSerialNos(
+  itemId: string,
+  count: number,
+): Promise<string[]> {
+  const n = Math.max(0, Math.min(Math.round(count), 1000));
+  if (n === 0) return [];
+  const item = await prisma.item.findUnique({
+    where: { id: itemId },
+    select: { itemCode: true },
+  });
+  const prefix = item?.itemCode?.trim() || "ITEM";
+  const taken = new Set(
+    (
+      await prisma.serialNo.findMany({
+        where: { itemId },
+        select: { serialNo: true },
+      })
+    ).map((s) => s.serialNo),
+  );
+  const out: string[] = [];
+  let seq = taken.size;
+  while (out.length < n) {
+    seq += 1;
+    const id = `${prefix}-${String(seq).padStart(6, "0")}`;
+    if (!taken.has(id)) {
+      taken.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}

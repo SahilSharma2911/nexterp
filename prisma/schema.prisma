@@ -208,9 +208,13 @@ model Batch {
 
 enum SerialStatus {
   IN_STOCK
+  RESERVED // held for a specific order / work order
   DELIVERED
-  SCRAPPED
   INSTALLED // consumed into a finished unit (see SerialGenealogy)
+  RETURNED // came back from a dealer / customer, awaiting disposition
+  QUARANTINED // under inspection — not available
+  DAMAGED // defective — not available
+  SCRAPPED
 }
 
 // Component-serial → finished-unit (VIN) genealogy (PRD §13.3). Each row links
