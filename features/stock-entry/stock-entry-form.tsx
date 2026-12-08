@@ -316,6 +316,29 @@ export function StockEntryForm({
               />
             )}
 
+            {purpose === "MATERIAL_ISSUE" && (
+              <div className="sm:col-span-2 lg:col-span-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                <div className="min-w-0">
+                  <p className="font-medium">Selling or dispatching to a customer / dealer?</p>
+                  <p className="text-amber-700/90 dark:text-amber-200/80">
+                    Use a Delivery Note so the customer &amp; sale stay linked. This
+                    screen is only for internal consumption, scrap or write-off.
+                  </p>
+                </div>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="h-7 shrink-0 border-amber-500/40 bg-white/70 text-amber-900 hover:bg-white dark:bg-transparent dark:text-amber-200"
+                >
+                  <Link href="/selling/delivery-note/new">
+                    Dispatch via Delivery Note
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            )}
+
             <FormField
               control={form.control}
               name="referenceNo"
