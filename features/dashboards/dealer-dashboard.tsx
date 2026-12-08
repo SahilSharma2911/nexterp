@@ -1,6 +1,15 @@
 "use client";
 
-import { Building2, CheckCircle2, MapPin, Truck, Wallet } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  MapPin,
+  ShieldCheck,
+  Truck,
+  Wallet,
+  Wrench,
+} from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
@@ -15,9 +24,49 @@ export type DealerDashboardData = {
   openDemand: number;
   byRegion: { name: string; value: number }[];
   topByValue: { name: string; value: number }[];
+  aftersales: {
+    openJobs: number;
+    qcPending: number;
+    activeWarranties: number;
+    expiringWarranties: number;
+    openRecalls: number;
+    affectedVehicles: number;
+  };
 };
 
 export function DealerDashboard({ d }: { d: DealerDashboardData }) {
+  const aftersales: StatItem[] = [
+    {
+      label: "Open job cards",
+      value: d.aftersales.openJobs,
+      icon: Wrench,
+      tone: d.aftersales.openJobs > 0 ? "warning" : "default",
+      href: "/dms/job-cards",
+      sub: `${d.aftersales.qcPending} awaiting QC`,
+    },
+    {
+      label: "Active warranties",
+      value: d.aftersales.activeWarranties,
+      icon: ShieldCheck,
+      tone: "positive",
+      href: "/dms/warranties",
+      sub: `${d.aftersales.expiringWarranties} expiring ≤ 90 days`,
+    },
+    {
+      label: "Open recalls",
+      value: d.aftersales.openRecalls,
+      icon: AlertTriangle,
+      tone: d.aftersales.openRecalls > 0 ? "negative" : "default",
+      href: "/dms/recalls",
+      sub: `${d.aftersales.affectedVehicles} vehicles affected`,
+    },
+    {
+      label: "Delivered value",
+      value: fmtMoney(d.deliveredValue),
+      icon: Wallet,
+      sub: "sold through the network",
+    },
+  ];
   const kpis: StatItem[] = [
     {
       label: "Dealers & distributors",
@@ -56,6 +105,13 @@ export function DealerDashboard({ d }: { d: DealerDashboardData }) {
   return (
     <div className="space-y-4">
       <StatCards items={kpis} count={4} />
+
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Aftersales
+        </p>
+        <StatCards items={aftersales} count={4} />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {/* India map — dealers by state */}
