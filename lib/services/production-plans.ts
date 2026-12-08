@@ -12,6 +12,26 @@ import type {
 const SORTABLE = ["name", "createdAt"] as const;
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
+export type ProductionPlanStats = {
+  total: number;
+  draft: number;
+  released: number; // SUBMITTED
+  convertedToWo: number; // has at least one line turned into a work order
+};
+
+// Headline KPIs across all production plans (list is paginated).
+export async function productionPlanStats(): Promise<ProductionPlanStats> {
+  const plans = await prisma.productionPlan.findMany({
+    select: { status: true, items: { select: { workOrderId: true } } },
+  });
+  return {
+    total: plans.length,
+    draft: plans.filter((p) => p.status === "DRAFT").length,
+    released: plans.filter((p) => p.status === "SUBMITTED").length,
+    convertedToWo: plans.filter((p) => p.items.some((i) => i.workOrderId)).length,
+  };
+}
+
 export async function listProductionPlans(
   p: ListParams,
 ): Promise<ListResponse<PlanListItem>> {

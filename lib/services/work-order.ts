@@ -18,6 +18,36 @@ const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
 type Filters = { status?: string };
 
+export type WorkOrderStats = {
+  total: number;
+  notStarted: number;
+  inProcess: number;
+  completed: number;
+  producedQty: number;
+  rejectedQty: number;
+};
+
+// Headline production KPIs across all work orders (list is paginated, so this
+// aggregates separately).
+export async function workOrderStats(): Promise<WorkOrderStats> {
+  const [grp, agg] = await Promise.all([
+    prisma.workOrder.groupBy({ by: ["status"], _count: true }),
+    prisma.workOrder.aggregate({
+      _count: true,
+      _sum: { producedQty: true, rejectedQty: true },
+    }),
+  ]);
+  const by = (s: string) => grp.find((g) => g.status === s)?._count ?? 0;
+  return {
+    total: agg._count,
+    notStarted: by("NOT_STARTED"),
+    inProcess: by("IN_PROCESS"),
+    completed: by("COMPLETED"),
+    producedQty: agg._sum.producedQty ?? 0,
+    rejectedQty: agg._sum.rejectedQty ?? 0,
+  };
+}
+
 export async function listWorkOrders(
   p: ListParams,
   filters: Filters = {},

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getFinishedGoods } from "@/lib/services/finished-goods";
+import { FinishedGoodsAnalytics } from "@/features/finished-goods/finished-goods-analytics";
 
 export const metadata = { title: "Finished Goods · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,10 @@ export const dynamic = "force-dynamic";
 export default async function FinishedGoodsPage() {
   const products = await getFinishedGoods();
   const inStock = products.filter((p) => p.totalAvailable > 0).length;
+  const retailValue = products.reduce(
+    (s, p) => s + p.totalAvailable * p.salesRate,
+    0,
+  );
 
   return (
     <>
@@ -23,13 +28,12 @@ export default async function FinishedGoodsPage() {
         subtitle="Manufactured products and where they are available for sale"
       />
 
-      {products.length > 0 && (
-        <p className="mb-4 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">{products.length}</span>{" "}
-          product{products.length === 1 ? "" : "s"} ·{" "}
-          <span className="font-semibold text-emerald-600">{inStock}</span> in stock
-        </p>
-      )}
+      <FinishedGoodsAnalytics
+        total={products.length}
+        inStock={inStock}
+        outOfStock={products.length - inStock}
+        retailValue={retailValue}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => (

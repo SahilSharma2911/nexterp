@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { fmtDateTime, fmtQty } from "@/lib/format";
 import { listBuildRequests } from "@/lib/services/allocation";
 import { PRIORITY_LABELS } from "@/modules/dms/allocation/schema";
+import { BuildRequestAnalytics } from "@/features/build-requests/build-request-analytics";
 
 export const metadata = { title: "Build Requests · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function BuildRequestsPage() {
   const rows = await listBuildRequests();
   const totalShort = rows.reduce((s, r) => s + r.shortfall, 0);
+  const sentToProduction = rows.filter((r) => r.sentAt).length;
 
   return (
     <>
@@ -24,13 +26,12 @@ export default async function BuildRequestsPage() {
         subtitle="Dealer & distributor demand handed to Production to manufacture"
       />
 
-      {rows.length > 0 && (
-        <p className="mb-4 rounded-md border border-blue-500/30 bg-blue-500/10 px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
-          <span className="font-semibold">{rows.length}</span> build request
-          {rows.length === 1 ? "" : "s"} from the network ·{" "}
-          <span className="font-semibold">{fmtQty(totalShort)}</span> unit(s) to produce.
-        </p>
-      )}
+      <BuildRequestAnalytics
+        total={rows.length}
+        unitsToBuild={totalShort}
+        sentToProduction={sentToProduction}
+        awaiting={rows.length - sentToProduction}
+      />
 
       <Card>
         <CardContent className="overflow-x-auto p-0">
