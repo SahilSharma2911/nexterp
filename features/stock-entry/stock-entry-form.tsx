@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -116,6 +116,11 @@ export function StockEntryForm({
   const purpose = form.watch("purpose");
   const receiptType = form.watch("receiptType");
   const needs = purposeNeeds(purpose);
+  // "Registered supplier (with PO)" is a virtual receipt source: picking it
+  // doesn't post a stock entry — it redirects to Buying › Purchase Receipt, so
+  // the rest of this form is hidden.
+  const [poReceipt, setPoReceipt] = useState(false);
+  const hideForPo = purpose === "MATERIAL_RECEIPT" && poReceipt;
   const watchedItems = form.watch("items");
   const isBatchRow = (i: number) =>
     purpose === "MATERIAL_RECEIPT" &&
@@ -272,19 +277,45 @@ export function StockEntryForm({
                   <FormItem className="sm:col-span-2 lg:col-span-4">
                     <FormLabel>Where is this stock coming from?</FormLabel>
                     <div className="grid gap-3 sm:grid-cols-3">
+                      {/* Virtual source: registered supplier WITH a PO — received
+                          in Buying, not here, so this tile redirects. */}
+                      <label
+                        className={cn(
+                          "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                          poReceipt ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          className="mt-1"
+                          checked={poReceipt}
+                          onChange={() => setPoReceipt(true)}
+                        />
+                        <span className="space-y-0.5">
+                          <span className="block text-sm font-medium">Registered supplier (has a PO)</span>
+                          <span className="block text-xs text-muted-foreground">
+                            Received against a purchase order — recorded in Buying.
+                          </span>
+                        </span>
+                      </label>
                       {RECEIPT_TYPE_OPTIONS.map((t) => (
                         <label
                           key={t}
                           className={cn(
                             "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
-                            field.value === t ? "border-primary bg-primary/5" : "hover:bg-muted/40",
+                            !poReceipt && field.value === t
+                              ? "border-primary bg-primary/5"
+                              : "hover:bg-muted/40",
                           )}
                         >
                           <input
                             type="radio"
                             className="mt-1"
-                            checked={field.value === t}
-                            onChange={() => field.onChange(t)}
+                            checked={!poReceipt && field.value === t}
+                            onChange={() => {
+                              setPoReceipt(false);
+                              field.onChange(t);
+                            }}
                           />
                           <span className="space-y-0.5">
                             <span className="block text-sm font-medium">{RECEIPT_TYPE_LABELS[t]}</span>
@@ -295,34 +326,34 @@ export function StockEntryForm({
                         </label>
                       ))}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                      <div className="min-w-0">
-                        <p className="font-medium">Receiving against a purchase order?</p>
-                        <p className="text-amber-700/90 dark:text-amber-200/80">
-                          Do it in Buying so it matches the PO &amp; runs QC. For a quick
-                          no-PO buy, pick <span className="font-medium">Direct purchase</span>{" "}
-                          above and choose the supplier.
-                        </p>
+                    {poReceipt && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                        <div className="min-w-0">
+                          <p className="font-medium">This is a purchase-order receipt</p>
+                          <p className="text-amber-700/90 dark:text-amber-200/80">
+                            Goods against a PO are received in Buying so they match the
+                            order and run quality inspection — not created here.
+                          </p>
+                        </div>
+                        <Button
+                          asChild
+                          size="sm"
+                          className="shrink-0"
+                        >
+                          <Link href="/buying/purchase-receipt/new">
+                            Go to Purchase Receipt
+                            <ArrowRight className="size-3.5" />
+                          </Link>
+                        </Button>
                       </div>
-                      <Button
-                        asChild
-                        size="sm"
-                        variant="outline"
-                        className="h-7 shrink-0 border-amber-500/40 bg-white/70 text-amber-900 hover:bg-white dark:bg-transparent dark:text-amber-200"
-                      >
-                        <Link href="/buying/purchase-receipt/new">
-                          Receive via Purchase Receipt
-                          <ArrowRight className="size-3.5" />
-                        </Link>
-                      </Button>
-                    </div>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
               />
             )}
 
-            {purpose === "MATERIAL_RECEIPT" && receiptType === "DIRECT_PURCHASE" && (
+            {purpose === "MATERIAL_RECEIPT" && !poReceipt && receiptType === "DIRECT_PURCHASE" && (
               <FormField
                 control={form.control}
                 name="supplierId"
@@ -378,35 +409,40 @@ export function StockEntryForm({
               </div>
             )}
 
-            <FormField
-              control={form.control}
-              name="referenceNo"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Reference / bill no.</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Invoice, challan, WO no.…" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!hideForPo && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="referenceNo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reference / bill no.</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Invoice, challan, WO no.…" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-            <FormField
-              control={form.control}
-              name="attachmentUrl"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2">
-                  <FormLabel>Attachment</FormLabel>
-                  <FileAttach value={field.value} onChange={field.onChange} />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                <FormField
+                  control={form.control}
+                  name="attachmentUrl"
+                  render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <FormLabel>Attachment</FormLabel>
+                      <FileAttach value={field.value} onChange={field.onChange} />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            )}
           </CardContent>
         </Card>
 
-        <div className="space-y-2">
+        {!hideForPo && (
+          <div className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">Items</h2>
             <Button
@@ -630,8 +666,10 @@ export function StockEntryForm({
               {form.formState.errors.items.message}
             </p>
           )}
-        </div>
+          </div>
+        )}
 
+        {!hideForPo && (
         <div className="flex justify-end gap-2">
           <Button
             type="button"
@@ -648,6 +686,7 @@ export function StockEntryForm({
                 : "Create draft"}
           </Button>
         </div>
+        )}
       </form>
     </Form>
   );

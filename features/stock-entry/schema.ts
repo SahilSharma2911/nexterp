@@ -32,16 +32,19 @@ export const PURPOSE_DESCRIPTIONS: Record<StockEntryPurpose, string> = {
 // made without a purchase order. Both post through the same stock engine.
 export const RECEIPT_TYPES = ["OPENING_STOCK", "DIRECT_PURCHASE", "OTHER"] as const;
 export type ReceiptType = (typeof RECEIPT_TYPES)[number];
-// What a user may pick here. A direct purchase links a registered supplier (so
-// the supplier isn't lost); PO-based receipts still belong in Buying.
-export const RECEIPT_TYPE_OPTIONS = ["OPENING_STOCK", "DIRECT_PURCHASE", "OTHER"] as const;
+// What a user may pick here. Opening stock and other misc inward are merged into
+// one "Opening / other" tile; direct purchase links a registered supplier. The
+// third source — a registered supplier WITH a PO — is offered as a tile that
+// redirects to Buying › Purchase Receipt (not a stored receipt type).
+export const RECEIPT_TYPE_OPTIONS = ["OPENING_STOCK", "DIRECT_PURCHASE"] as const;
 export const RECEIPT_TYPE_LABELS: Record<ReceiptType, string> = {
-  OPENING_STOCK: "Opening stock",
+  OPENING_STOCK: "Opening / other inward",
   DIRECT_PURCHASE: "Direct purchase (no PO)",
   OTHER: "Other receipt",
 };
 export const RECEIPT_TYPE_DESCRIPTIONS: Record<ReceiptType, string> = {
-  OPENING_STOCK: "Stock that already existed before Seeka started using the ERP.",
+  OPENING_STOCK:
+    "Go-live opening balances, or any non-supplier inward (found stock, samples, returns).",
   DIRECT_PURCHASE: "Bought from a supplier without a PO — pick the supplier so it stays linked.",
   OTHER: "Any other inward — found stock, samples, returns not on a document.",
 };
