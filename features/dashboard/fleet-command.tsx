@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight,
   BadgeCheck,
   BatteryCharging,
   Car,
@@ -19,15 +18,13 @@ import {
   Truck,
   Warehouse,
   Wrench,
-  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
-import { VehicleArt, VehicleThumb } from "@/components/vehicle-art";
-import { IndiaNetworkMap } from "@/components/india-network-map";
+import { VehicleThumb } from "@/components/vehicle-art";
 import { RadialGauge } from "@/components/analytics/radial-gauge";
 import { useJobCardAnalytics } from "@/modules/dms/job-cards/queries";
 import { useAppointmentAnalytics } from "@/modules/dms/service-appointments/queries";
@@ -88,100 +85,29 @@ function PanelTitle({
   );
 }
 
-// Faint skyline + turbines behind the hero cutouts.
-function Skyline() {
-  const blocks = [
-    [0, 46, 22], [26, 30, 18], [48, 54, 26], [78, 38, 16], [98, 62, 24],
-    [126, 26, 20], [150, 48, 18], [172, 70, 28], [204, 34, 16], [224, 52, 22],
-    [250, 40, 18], [272, 58, 24], [300, 30, 18], [322, 66, 26], [352, 44, 20],
-  ];
-  return (
-    <svg viewBox="0 0 380 90" className="absolute inset-x-0 bottom-0 h-24 w-full" preserveAspectRatio="xMidYMax slice" aria-hidden>
-      <g className="fill-blue-200/35 dark:fill-blue-300/[0.05]">
-        {blocks.map(([x, h, w]) => (
-          <rect key={x} x={x} y={90 - h} width={w} height={h} rx="1.5" />
-        ))}
-      </g>
-      <g className="stroke-blue-300/60 dark:stroke-blue-300/10" strokeWidth="1.2" fill="none">
-        <path d="M60 90V40M60 40l-9 -6M60 40l10 -3M60 40l-1 11" />
-        <path d="M290 90V36M290 36l-9 -6M290 36l10 -3M290 36l-1 11" />
-      </g>
-      <rect x="0" y="86" width="380" height="4" className="fill-blue-200/70 dark:fill-blue-300/10" />
-    </svg>
-  );
-}
 
 function FleetHero({ onRefresh, refreshing }: { onRefresh: () => void; refreshing: boolean }) {
   const user = useSession();
+  const first = user.name?.trim().split(" ")[0] || "there";
   return (
-    <section className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-blue-50 via-white to-indigo-50 dark:from-blue-950/40 dark:via-card dark:to-indigo-950/30">
-      <Skyline />
-      <div className="relative grid items-end gap-4 p-6 md:grid-cols-[1.1fr_1fr] md:p-8">
-        <div className="pb-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white/80 px-3 py-1 text-[10.5px] font-bold tracking-[0.14em] text-primary uppercase dark:border-blue-400/30 dark:bg-white/5">
-            <Zap className="size-3 fill-current" />
-            Fleet command
-          </span>
-          <h1 className="mt-3 text-[28px] leading-tight font-extrabold tracking-tight md:text-[32px]">
-            Welcome back, {user.name.split(" ")[0]}.{" "}
-            <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent dark:from-blue-400 dark:to-indigo-300">
-              Your network, live.
-            </span>
-          </h1>
-          <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Every vehicle from warehouse to customer delivery, across all your
-            dealerships, in one view.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button asChild size="sm" className="rounded-lg shadow-[0_8px_20px_-8px_rgb(37_99_235/0.8)]">
-              <Link href="/dms/vehicles">
-                Open fleet <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" className="rounded-lg bg-white/70 dark:bg-white/5" onClick={onRefresh} disabled={refreshing}>
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
-          </div>
-        </div>
-        <div className="relative hidden h-40 md:block" aria-hidden>
-          <VehicleArt kind="cargo" color="orange" className="absolute bottom-2 left-0 w-[38%] drop-shadow-xl" />
-          <VehicleArt kind="scooter" color="mint" className="absolute bottom-0 left-[36%] w-[25%] drop-shadow-xl" />
-          <VehicleArt kind="car" color="cobalt" className="absolute right-0 bottom-0 w-[42%] drop-shadow-xl" />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function NetworkMapCard() {
-  const { data, isLoading } = useDealerAnalytics();
-  const locations = data?.locations ?? [];
-  return (
-    <Card className="gap-3">
-      <PanelTitle title="Dealer network" href="/dms/dealers" icon={MapPin} />
-      <CardContent>
-        {isLoading ? (
-          <Skeleton className="h-[300px] w-full" />
-        ) : locations.length === 0 ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">No active dealers yet.</p>
-        ) : (
-          <>
-            <div className="rounded-xl bg-gradient-to-b from-sky-50/80 to-blue-50/40 p-2 dark:from-slate-900/60 dark:to-slate-900/20">
-              <IndiaNetworkMap dealers={locations} className="mx-auto h-[280px]" />
-            </div>
-            <div className="mt-3 flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">
-                <b className="text-foreground">{data?.active}</b> active dealers
-              </span>
-              <span className="text-muted-foreground">
-                <b className="text-foreground">{data?.vehiclesAssigned}</b> vehicles assigned
-              </span>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <div className="mb-6 flex items-end justify-between gap-4">
+      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+        Welcome back, {first}.{" "}
+        <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent dark:from-blue-400 dark:to-indigo-300">
+          Your network, live.
+        </span>
+      </h1>
+      <Button
+        variant="outline"
+        size="sm"
+        className="shrink-0"
+        onClick={onRefresh}
+        disabled={refreshing}
+      >
+        <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+        Refresh
+      </Button>
+    </div>
   );
 }
 
@@ -567,7 +493,7 @@ export function FleetCommand() {
     <>
       <FleetHero onRefresh={refresh} refreshing={refreshing} />
       <StatCards items={tiles} loading={veh.isLoading} count={5} className="lg:grid-cols-5" />
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {d ? (
           <CategoryBarChart
             title="Vehicle distribution by status"
@@ -578,7 +504,6 @@ export function FleetCommand() {
         ) : (
           <Skeleton className="h-[360px] w-full rounded-xl" />
         )}
-        <NetworkMapCard />
         {d ? (
           <RecentMovements items={d.recentActivity} />
         ) : (
