@@ -108,6 +108,7 @@ const NAV: NavGroup[] = [
       { href: "/", label: "Dashboard", icon: LayoutDashboard },
       { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge },
       { href: "/dashboards/manufacturing", label: "Manufacturing", icon: Factory },
+      { href: "/dashboards/vehicles", label: "Vehicle Lifecycle", icon: Car },
       { href: "/dashboards/network", label: "Dealer & Aftersales", icon: Building2 },
     ],
   },
