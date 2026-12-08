@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -289,13 +290,20 @@ export function StockEntryForm({
                         </label>
                       ))}
                     </div>
-                    <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                      Buying from a supplier — <span className="font-medium">with or
-                      without a purchase order</span> — belongs in{" "}
-                      <span className="font-medium">Buying › Purchase Receipt</span>, so
-                      it stays linked to the supplier and its bill. Use this screen only
-                      for opening stock and non-supplier inward.
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                      <span>Buying from a supplier?</span>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="h-7 border-amber-500/40 bg-white/70 text-amber-900 hover:bg-white dark:bg-transparent dark:text-amber-200"
+                      >
+                        <Link href="/buying/purchase-receipt/new">
+                          Receive via Purchase Receipt
+                          <ArrowRight className="size-3.5" />
+                        </Link>
+                      </Button>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
