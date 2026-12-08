@@ -116,7 +116,6 @@ export function StockEntryForm({
         remarks: existing.remarks ?? "",
         receiptType:
           (existing.receiptType as StockEntryFormValues["receiptType"]) ?? "OTHER",
-        supplierName: existing.supplierName ?? "",
         supplierId: existing.supplierId ?? "",
         taxTreatment: existing.taxTreatment ?? "UNREGISTERED",
         taxRate: existing.taxRate ?? null,
@@ -335,7 +334,10 @@ export function StockEntryForm({
                           type="radio"
                           className="mt-1"
                           checked={poReceipt}
-                          onChange={() => setPoReceipt(true)}
+                          onChange={() => {
+                            setPoReceipt(true);
+                            field.onChange(null);
+                          }}
                         />
                         <span className="space-y-0.5">
                           <span className="block text-sm font-medium">Registered supplier (has a PO)</span>
