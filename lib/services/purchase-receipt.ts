@@ -650,15 +650,19 @@ export async function submitPurchaseReceipt(id: string) {
           expiryDate: it.batchExpiry ?? null,
         });
       }
+      const f = factorOf.get(it.id) ?? 1;
       if (serialTracked.has(it.itemId) && it.serials) {
         await receiveSerials(tx, {
           itemId: it.itemId,
           warehouseId: pr.warehouseId,
           qty: it.qty,
           serials: parseSerials(it.serials),
+          supplierId: pr.supplierId,
+          inVoucherType: "Purchase Receipt",
+          inVoucherNo: pr.name,
+          unitCost: f !== 1 ? Number(it.rate) / f : Number(it.rate),
         });
       }
-      const f = factorOf.get(it.id) ?? 1;
       // qty → stock units; rate (per receipt-UOM) → per stock unit, so the posted
       // value (stockQty × stockRate) equals the line amount (qty × rate).
       const stockRate = f !== 1 ? Number(it.rate) / f : Number(it.rate);

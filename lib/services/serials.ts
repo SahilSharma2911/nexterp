@@ -15,12 +15,16 @@ type Row = Prisma.SerialNoGetPayload<{
   include: {
     item: { select: { itemCode: true; itemName: true } };
     warehouse: { select: { warehouseName: true } };
+    supplier: { select: { supplierName: true } };
+    storageBin: { select: { code: true } };
   };
 }>;
 
 const INCLUDE = {
   item: { select: { itemCode: true, itemName: true } },
   warehouse: { select: { warehouseName: true } },
+  supplier: { select: { supplierName: true } },
+  storageBin: { select: { code: true } },
 } as const;
 
 function toListItem(r: Row): SerialListItem {
@@ -38,7 +42,16 @@ function toListItem(r: Row): SerialListItem {
 }
 
 function toDetail(r: Row): Serial {
-  return { ...toListItem(r), notes: r.notes, createdAt: r.createdAt.toISOString() };
+  return {
+    ...toListItem(r),
+    notes: r.notes,
+    supplierName: r.supplier?.supplierName ?? null,
+    inVoucherType: r.inVoucherType,
+    inVoucherNo: r.inVoucherNo,
+    unitCost: r.unitCost,
+    storageBin: r.storageBin?.code ?? null,
+    createdAt: r.createdAt.toISOString(),
+  };
 }
 
 function toData(v: SerialFormValues) {

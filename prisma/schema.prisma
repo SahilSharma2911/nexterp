@@ -244,14 +244,22 @@ model SerialNo {
   barcode        String?
   status         SerialStatus @default(IN_STOCK)
   notes          String?
+  // Provenance stamped when the unit is received (who/where/how much it came in).
+  supplierId     String?      @db.Uuid // supplier this unit came from
+  inVoucherType  String? // receipt that created it: "Purchase Receipt" | "Stock Entry"
+  inVoucherNo    String?
+  unitCost       Float? // landed cost of this single unit at receipt
+  storageBinId   String?      @db.Uuid // physical rack/bin location
   // Set when the unit is issued/delivered, so a cancel can restore it.
   outVoucherType String?
   outVoucherNo   String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  item      Item       @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  warehouse Warehouse? @relation(fields: [warehouseId], references: [id])
+  item       Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouse  Warehouse?  @relation(fields: [warehouseId], references: [id])
+  supplier   Supplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  storageBin StorageBin? @relation(fields: [storageBinId], references: [id], onDelete: SetNull)
 
   @@unique([itemId, serialNo])
   @@index([itemId])
@@ -542,6 +550,7 @@ model StorageBin {
   warehouse    Warehouse             @relation(fields: [warehouseId], references: [id])
   items        Item[]
   receiptItems PurchaseReceiptItem[]
+  serials      SerialNo[]
 
   @@unique([rackId, code])
   @@index([rackId])
@@ -956,6 +965,7 @@ model Supplier {
   suppliedItems    SupplierItem[]
   purchaseReceipts PurchaseReceipt[]
   stockEntries     StockEntry[]
+  serials          SerialNo[]
   purchaseOrders   PurchaseOrder[]
   purchaseInvoices PurchaseInvoice[]
   paymentEntries   PaymentEntry[]

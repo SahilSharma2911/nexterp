@@ -26,6 +26,11 @@ export async function receiveSerials(
     warehouseId: string | null;
     qty: number;
     serials: string[];
+    // Provenance stamped onto each unit (optional — capture is best-effort).
+    supplierId?: string | null;
+    inVoucherType?: string | null;
+    inVoucherNo?: string | null;
+    unitCost?: number | null;
   },
 ): Promise<void> {
   if (p.serials.length === 0) return; // capture is optional
@@ -43,7 +48,7 @@ export async function receiveSerials(
     );
   const item = await tx.item.findUnique({
     where: { id: p.itemId },
-    select: { itemCode: true },
+    select: { itemCode: true, storageBinId: true },
   });
   await tx.serialNo.createMany({
     data: p.serials.map((serialNo) => ({
@@ -52,6 +57,12 @@ export async function receiveSerials(
       barcode: entityBarcode(item?.itemCode ?? "ITEM", serialNo),
       warehouseId: p.warehouseId,
       status: "IN_STOCK" as const,
+      supplierId: p.supplierId ?? null,
+      inVoucherType: p.inVoucherType ?? null,
+      inVoucherNo: p.inVoucherNo ?? null,
+      unitCost: p.unitCost ?? null,
+      // Default the unit's physical location to the item's assigned bin.
+      storageBinId: item?.storageBinId ?? null,
     })),
   });
 }

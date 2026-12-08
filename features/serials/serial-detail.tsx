@@ -6,12 +6,17 @@ import { useRouter } from "next/navigation";
 import {
   Boxes,
   Hash,
+  IndianRupee,
+  MapPin,
   Pencil,
+  Receipt,
   ScanLine,
   Trash2,
+  Truck,
   Warehouse,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { fmtMoney } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -98,6 +103,22 @@ export function SerialDetail({ serialId }: { serialId: string }) {
               label="Warehouse"
               value={s.warehouseName ?? dash}
             />
+            {s.storageBin && (
+              <Field icon={MapPin} label="Location (rack / bin)" value={s.storageBin} />
+            )}
+            {s.supplierName && (
+              <Field icon={Truck} label="Supplier" value={s.supplierName} />
+            )}
+            {s.inVoucherNo && (
+              <Field
+                icon={Receipt}
+                label="Received via"
+                value={`${s.inVoucherType ?? "Receipt"} · ${s.inVoucherNo}`}
+              />
+            )}
+            {s.unitCost != null && (
+              <Field icon={IndianRupee} label="Unit cost" value={fmtMoney(s.unitCost)} />
+            )}
             {s.notes && (
               <Field
                 icon={Pencil}

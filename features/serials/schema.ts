@@ -49,6 +49,11 @@ export type SerialListItem = {
 
 export type Serial = SerialListItem & {
   notes: string | null;
+  supplierName: string | null;
+  inVoucherType: string | null;
+  inVoucherNo: string | null;
+  unitCost: number | null;
+  storageBin: string | null;
   createdAt: string;
 };
 

@@ -381,6 +381,10 @@ export async function submitStockEntry(id: string) {
             warehouseId: to!,
             qty: r.qty,
             serials: parseSerials(r.serials),
+            supplierId: entry.supplierId,
+            inVoucherType: "Stock Entry",
+            inVoucherNo: entry.name,
+            unitCost: Number(r.basicRate),
           });
         }
       }
