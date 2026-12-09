@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, ClipboardList, ScanLine, ShieldCheck, ShieldQuestion } from "lucide-react";
+import { BarChart3, ClipboardList, Factory, ScanLine, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { NewButton } from "@/components/new-button";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,12 @@ export default function WarrantiesPage() {
               <Link href="/dms/warranties/eligibility">
                 <ShieldQuestion className="size-4" />
                 Eligibility
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/dms/warranties/oem-mapping">
+                <Factory className="size-4" />
+                OEM Mapping
               </Link>
             </Button>
             <Button asChild variant="outline">

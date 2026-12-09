@@ -974,6 +974,8 @@ model Supplier {
   purchaseOrders   PurchaseOrder[]
   purchaseInvoices PurchaseInvoice[]
   paymentEntries   PaymentEntry[]
+  oemClaims        OemClaim[]
+  oemMappings      OemComponentMapping[]
 
   @@index([disabled])
   @@index([approvalStatus])
@@ -2373,6 +2375,7 @@ model WarrantyClaim {
   parts       ClaimPart[]
   labour      ClaimLabour[]
   docs        ClaimDocument[]
+  oemClaims   OemClaim[]
 
   @@index([status])
   @@index([warrantyId])
@@ -2433,6 +2436,75 @@ model ClaimDocument {
   claim WarrantyClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
 
   @@index([claimId])
+}
+
+// PRD Phase 4 — which OEM/supplier is responsible for each component's
+// warranty. Used to route a claim to the right party.
+model OemComponentMapping {
+  id         String            @id @default(uuid()) @db.Uuid
+  component  WarrantyComponent  @unique
+  supplierId String             @db.Uuid
+  notes      String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+}
+
+enum OemClaimStatus {
+  DRAFT
+  READY
+  SUBMITTED
+  ACKNOWLEDGED
+  UNDER_REVIEW
+  INFO_REQUIRED
+  INSPECTION
+  APPROVED
+  PARTIAL
+  REJECTED
+  REIMB_PENDING
+  REIMBURSED
+  CLOSED
+  WITHDRAWN
+}
+
+// An external submission of a warranty claim to a responsible OEM/supplier.
+// Internal (Sika) approval and OEM approval are tracked separately.
+model OemClaim {
+  id             String         @id @default(uuid()) @db.Uuid
+  name           String         @unique // OCLM-2026-00001
+  claimId        String         @db.Uuid
+  supplierId     String         @db.Uuid
+  oemClaimNo     String? // reference assigned by the OEM
+  status         OemClaimStatus @default(DRAFT)
+  submittedValue Decimal        @default(0) @db.Decimal(18, 2)
+  approvedValue  Decimal        @default(0) @db.Decimal(18, 2)
+  rejectedValue  Decimal        @default(0) @db.Decimal(18, 2)
+  reimbursedValue Decimal       @default(0) @db.Decimal(18, 2)
+  submittedAt    DateTime?
+  decisionAt     DateTime?
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  claim        WarrantyClaim      @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  supplier     Supplier           @relation(fields: [supplierId], references: [id])
+  comms        OemCommunication[]
+
+  @@index([claimId])
+  @@index([status])
+}
+
+model OemCommunication {
+  id         String   @id @default(uuid()) @db.Uuid
+  oemClaimId String   @db.Uuid
+  author     String? // "OEM" / "Sika" / user name
+  body       String
+  at         DateTime @default(now())
+
+  oemClaim OemClaim @relation(fields: [oemClaimId], references: [id], onDelete: Cascade)
+
+  @@index([oemClaimId])
 }
 
 enum WarrantyComponent {
