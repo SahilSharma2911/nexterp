@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -46,8 +46,12 @@ export function VehicleForm({
 }) {
   const router = useRouter();
   const isEdit = !!vehicleId;
-  // When launched from a catalog model ("Add unit"), the item is fixed.
+  // When launched from a catalog model ("Add unit"), the item is fixed and the
+  // form is a VIN-only quick-add — everything else is optional, fill-later.
   const lockedToItem = !isEdit && !!presetItemId;
+  const [showDetails, setShowDetails] = useState(false);
+  // Show the full field set unless we're in quick-add mode and not expanded.
+  const detail = !lockedToItem || showDetails;
   const { data: existing, isLoading } = useVehicle(vehicleId);
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: dealerOptions = [] } = useDealerOptions();
@@ -221,35 +225,57 @@ export function VehicleForm({
                 )}
               />
             )}
-            <FormField
-              control={form.control}
-              name="variant"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Variant</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Long Range" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="color"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Color</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Pearl White" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {detail && (
+              <FormField
+                control={form.control}
+                name="variant"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Variant</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Long Range" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {detail && (
+              <FormField
+                control={form.control}
+                name="color"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Color</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Pearl White" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
           </CardContent>
         </Card>
 
+        {lockedToItem && !showDetails && (
+          <button
+            type="button"
+            onClick={() => setShowDetails(true)}
+            className="flex w-full items-center justify-between rounded-lg border border-dashed px-4 py-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted/40"
+          >
+            <span>
+              <span className="font-medium">Add details</span>
+              <span className="ml-2 text-xs text-muted-foreground">
+                optional — serials, battery health, colour, location, dealer,
+                pricing. You can also fill these later from the vehicle.
+              </span>
+            </span>
+            <Plus className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        )}
+
+        {detail && (
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">EV powertrain</CardTitle>
@@ -317,7 +343,9 @@ export function VehicleForm({
             />
           </CardContent>
         </Card>
+        )}
 
+        {detail && (
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Commercial</CardTitle>
@@ -439,14 +467,9 @@ export function VehicleForm({
             />
           </CardContent>
         </Card>
+        )}
 
-        {lockedToItem ? (
-          <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-            Model specs (tyre size, charger type, warranty pack…) come from the
-            catalog item — no need to re-enter them per unit. Capture only this
-            unit&apos;s details above (VIN, serials, battery health, colour).
-          </p>
-        ) : (
+        {!lockedToItem ? (
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm">Specifications</CardTitle>
@@ -507,14 +530,25 @@ export function VehicleForm({
             )}
           </CardContent>
         </Card>
-        )}
+        ) : detail ? (
+          <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
+            Model specs (tyre size, charger type, warranty pack…) come from the
+            catalog item — no need to re-enter them per unit.
+          </p>
+        ) : null}
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : isEdit ? "Save changes" : "Add vehicle"}
+            {pending
+              ? "Saving…"
+              : isEdit
+                ? "Save changes"
+                : lockedToItem
+                  ? "Add unit"
+                  : "Add vehicle"}
           </Button>
         </div>
       </form>
