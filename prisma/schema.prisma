@@ -2350,7 +2350,10 @@ model WarrantyClaim {
   evidence            String[]    @default([]) // photo / video evidence URLs
   documents           String[]    @default([]) // documents submitted to the OEM
   status              ClaimStatus @default(DRAFT)
-  claimAmount         Decimal     @default(0) @db.Decimal(18, 2)
+  claimType           String? // Warranty / Extended / Goodwill / Component Replacement
+  rootCause           String? // configurable root-cause category
+  additionalCharges   Decimal     @default(0) @db.Decimal(18, 2)
+  claimAmount         Decimal     @default(0) @db.Decimal(18, 2) // parts + labour + additional
   approvedAmount      Decimal     @default(0) @db.Decimal(18, 2)
   reimbursedAmount    Decimal     @default(0) @db.Decimal(18, 2) // paid by OEM
   oemRef              String?
@@ -2364,12 +2367,72 @@ model WarrantyClaim {
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
-  warranty    Warranty     @relation(fields: [warrantyId], references: [id])
+  warranty    Warranty        @relation(fields: [warrantyId], references: [id])
   events      ClaimEvent[]
   creditNotes CreditNote[]
+  parts       ClaimPart[]
+  labour      ClaimLabour[]
+  docs        ClaimDocument[]
 
   @@index([status])
   @@index([warrantyId])
+}
+
+// PRD Phase 3 — structured parts / labour line items + a document checklist.
+model ClaimPart {
+  id             String   @id @default(uuid()) @db.Uuid
+  claimId        String   @db.Uuid
+  itemId         String?  @db.Uuid // ERP item ref (optional)
+  partNumber     String?
+  partName       String
+  qty            Float    @default(1)
+  unitPrice      Decimal  @default(0) @db.Decimal(18, 2)
+  amount         Decimal  @default(0) @db.Decimal(18, 2)
+  serialNo       String?
+  replacementRef String? // new component reference, where applicable
+
+  claim WarrantyClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+model ClaimLabour {
+  id          String  @id @default(uuid()) @db.Uuid
+  claimId     String  @db.Uuid
+  labourCode  String?
+  description String
+  hours       Float   @default(0)
+  rate        Decimal @default(0) @db.Decimal(18, 2)
+  amount      Decimal @default(0) @db.Decimal(18, 2)
+
+  claim WarrantyClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+enum ClaimDocStatus {
+  REQUIRED
+  PENDING
+  UPLOADED
+  VERIFIED
+  REJECTED
+  RESUBMIT
+}
+
+model ClaimDocument {
+  id         String         @id @default(uuid()) @db.Uuid
+  claimId    String         @db.Uuid
+  docType    String
+  fileUrl    String?
+  status     ClaimDocStatus @default(REQUIRED)
+  uploadedBy String?
+  comments   String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  claim WarrantyClaim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
 }
 
 enum WarrantyComponent {
