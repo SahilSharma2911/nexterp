@@ -2,18 +2,14 @@ import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { DeliveryNotesTable } from "@/features/delivery-note/delivery-notes-table";
 import { DeliveryOverview } from "@/features/delivery-note/delivery-overview";
-import { DeliveryBreakdowns } from "@/features/delivery-note/delivery-breakdowns";
-import { getDeliveryOverview, getDeliveryBreakdowns } from "@/lib/services/delivery-note";
+import { getDeliveryOverview } from "@/lib/services/delivery-note";
 
 export const metadata = { title: "Delivery Notes · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
 export default async function DeliveryNoteListPage() {
-  const [overview, breakdowns] = await Promise.all([
-    getDeliveryOverview(),
-    getDeliveryBreakdowns(),
-  ]);
+  const overview = await getDeliveryOverview();
   return (
     <>
       <PageHeader
@@ -27,11 +23,7 @@ export default async function DeliveryNoteListPage() {
           />
         }
       />
-      <DeliveryOverview data={overview} />
-      <DeliveryBreakdowns
-        byCustomer={breakdowns.byCustomer}
-        byWarehouse={breakdowns.byWarehouse}
-      />
+      <DeliveryOverview data={overview} compact />
       <DeliveryNotesTable />
     </>
   );

@@ -15,7 +15,14 @@ import type { DeliveryOverview as DeliveryOverviewData } from "@/lib/services/de
 
 // "Dispatch & Delivery Control" — the KPI row on the Delivery Notes page, the
 // selling-side mirror of the Goods Receiving overview. Built on StatCards.
-export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
+// `compact` keeps the four headline numbers for the list page.
+export function DeliveryOverview({
+  data,
+  compact = false,
+}: {
+  data: DeliveryOverviewData;
+  compact?: boolean;
+}) {
   const items: StatItem[] = [
     {
       label: "Dispatched Value",
@@ -77,12 +84,15 @@ export function DeliveryOverview({ data }: { data: DeliveryOverviewData }) {
     },
   ];
 
+  // Headline four for the list page: value dispatched, volume, in-flight, done.
+  const shown = compact ? [items[0], items[2], items[3], items[4]] : items;
+
   return (
     <section className="mb-6 space-y-3">
       <h2 className="text-sm font-semibold text-muted-foreground">
         Dispatch &amp; Delivery Control
       </h2>
-      <StatCards items={items} />
+      <StatCards items={shown} />
     </section>
   );
 }

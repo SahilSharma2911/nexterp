@@ -1,9 +1,13 @@
 import { PageHeader } from "@/components/page-header";
 import { InventoryTrade } from "@/features/dashboards/inventory-trade";
 import { PurchaseBreakdowns } from "@/features/purchase-order/purchase-breakdowns";
+import { SalesBreakdowns } from "@/features/sales-order/sales-breakdowns";
+import { DeliveryBreakdowns } from "@/features/delivery-note/delivery-breakdowns";
 import { StockOverview } from "@/features/stock-reports/summaries";
 import { itemAnalytics } from "@/lib/services/items";
 import { getPurchaseBreakdowns } from "@/lib/services/purchase-order";
+import { getSalesBreakdowns } from "@/lib/services/sales-order";
+import { getDeliveryBreakdowns } from "@/lib/services/delivery-note";
 import {
   getLedgerSummary,
   getLowStockAlerts,
@@ -27,7 +31,9 @@ export default async function InventoryDashboardPage() {
     lowStock,
     buying,
     selling,
-    breakdowns,
+    poBreakdowns,
+    soBreakdowns,
+    deliveryBreakdowns,
   ] = await Promise.all([
     getStockHealth(),
     itemAnalytics(),
@@ -37,6 +43,8 @@ export default async function InventoryDashboardPage() {
     getBuyingAnalytics(),
     getSellingAnalytics(),
     getPurchaseBreakdowns(),
+    getSalesBreakdowns(),
+    getDeliveryBreakdowns(),
   ]);
 
   return (
@@ -87,13 +95,23 @@ export default async function InventoryDashboardPage() {
             topSuppliers: buying.topSuppliers.map((s) => ({ name: s.name, value: s.value })),
             poStatus: buying.poStatus.map((s) => ({ name: s.label, value: s.value })),
             supplierStatus: buying.supplierStatus.map((s) => ({ name: s.label, value: s.value })),
+            topCustomers: selling.topCustomers.map((c) => ({ name: c.name, value: c.value })),
+            soStatus: selling.soStatus.map((s) => ({ name: s.label, value: s.value })),
+            customerStatus: selling.customerStatus.map((s) => ({ name: s.label, value: s.value })),
           }}
         />
 
         <PurchaseBreakdowns
-          bySupplier={breakdowns.bySupplier}
-          byWarehouse={breakdowns.byWarehouse}
+          bySupplier={poBreakdowns.bySupplier}
+          byWarehouse={poBreakdowns.byWarehouse}
         />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <SalesBreakdowns byCustomer={soBreakdowns.byCustomer} />
+          <DeliveryBreakdowns
+            byCustomer={deliveryBreakdowns.byCustomer}
+            byWarehouse={deliveryBreakdowns.byWarehouse}
+          />
+        </div>
       </div>
     </>
   );

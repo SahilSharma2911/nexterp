@@ -42,6 +42,9 @@ export type InventoryTradeData = {
   topSuppliers: Point[];
   poStatus: Point[];
   supplierStatus: Point[];
+  topCustomers: Point[];
+  soStatus: Point[];
+  customerStatus: Point[];
 };
 
 // Stock Trade on the Inventory & Supply dashboard: what's being bought in
@@ -103,7 +106,7 @@ export function InventoryTrade({ d }: { d: InventoryTradeData }) {
         />
       </div>
 
-      {/* Top suppliers + status mix */}
+      {/* Buying — top suppliers + status mix */}
       <div className="grid gap-4 lg:grid-cols-3">
         <CategoryBarChart
           title="Top suppliers by spend"
@@ -120,6 +123,26 @@ export function InventoryTrade({ d }: { d: InventoryTradeData }) {
           title="Suppliers by status"
           data={d.supplierStatus}
           emptyMessage="No suppliers yet."
+        />
+      </div>
+
+      {/* Selling — top customers + status mix */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <CategoryBarChart
+          title="Top customers by revenue"
+          data={d.topCustomers}
+          emptyMessage="No sales yet."
+          valueFormatter={compactMoney}
+        />
+        <CategoryBarChart
+          title="Sales orders by status"
+          data={d.soStatus}
+          emptyMessage="No sales orders yet."
+        />
+        <CategoryBarChart
+          title="Customers by status"
+          data={d.customerStatus}
+          emptyMessage="No customers yet."
         />
       </div>
     </div>

@@ -15,8 +15,16 @@ import { fmtMoney } from "@/lib/format";
 import type { SalesOverview as SalesOverviewData } from "@/lib/services/sales-order";
 
 // Sales Overview KPI row at the top of the Sales Orders page — the selling-side
-// mirror of the Purchase Overview, built on the shared StatCards tile.
-export function SalesOverview({ data }: { data: SalesOverviewData }) {
+// mirror of the Purchase Overview, built on the shared StatCards tile. `compact`
+// keeps the four headline numbers for the list page; the full grid is reserved
+// for a dashboard.
+export function SalesOverview({
+  data,
+  compact = false,
+}: {
+  data: SalesOverviewData;
+  compact?: boolean;
+}) {
   const items: StatItem[] = [
     {
       label: "Total Sales Value",
@@ -84,10 +92,14 @@ export function SalesOverview({ data }: { data: SalesOverviewData }) {
     },
   ];
 
+  // Headline four for the list page: value created, still to deliver, already
+  // delivered, and at-risk (overdue).
+  const shown = compact ? [items[0], items[3], items[2], items[5]] : items;
+
   return (
     <section className="mb-6 space-y-3">
       <h2 className="text-sm font-semibold text-muted-foreground">Sales Overview</h2>
-      <StatCards items={items} />
+      <StatCards items={shown} />
     </section>
   );
 }
