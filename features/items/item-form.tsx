@@ -501,7 +501,7 @@ export function ItemForm({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Classification &amp; governance</CardTitle>
+            <CardTitle className="text-sm">Item type &amp; governance</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -532,7 +532,9 @@ export function ItemForm({
                       </SelectContent>
                     </Select>
                     <FormDescription>
-                      What it is — raw material, component, finished good…
+                      Its production role — drives manufacturing &amp; finished
+                      goods. Leave <em>Unset</em> for plain dealership stock;
+                      this is separate from the sales Classification above.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

@@ -27,7 +27,7 @@ export const ITEM_CLASSIFICATIONS: {
   {
     value: GENERAL_GROUP,
     label: "General",
-    description: "Any other stock item — raw materials, parts, finished goods.",
+    description: "Any stock that isn't sold as a spare or accessory.",
   },
 ];
 
