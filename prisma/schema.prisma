@@ -1491,6 +1491,7 @@ model Vehicle {
   id               String        @id @default(uuid()) @db.Uuid
   vin              String        @unique // chassis / VIN
   itemId           String?       @db.Uuid // catalog Item (model) this vehicle is a unit of — links DMS to stock
+  stockPosted      Boolean       @default(false) // true while this unit is counted in the item's stock balance
   model            String
   variant          String?
   color            String?

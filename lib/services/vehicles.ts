@@ -1,5 +1,6 @@
 import type { Prisma, VehicleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { postStockLedger } from "@/lib/stock-ledger";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { warrantyExpiry } from "@/lib/services/warranty-eligibility";
 import { COMPONENT_LABELS } from "@/modules/dms/warranties/schema";
@@ -95,6 +96,63 @@ function toData(v: VehicleFormValues) {
   };
 }
 
+// A vehicle counts in its model item's stock while it is linked to an item,
+// sits in a warehouse, and hasn't been delivered to a customer. This posts the
+// +1 (into stock) / -1 (out on delivery) movements so the item's on-hand qty
+// and value track vehicles automatically. Idempotent via Vehicle.stockPosted,
+// so each unit posts in once and out once (legacy units never mis-decrement).
+type StockState = {
+  itemId: string | null;
+  warehouseId: string | null;
+  status: VehicleStatus;
+  purchaseRate: number;
+  stockPosted: boolean;
+};
+
+async function syncVehicleStock(
+  tx: Prisma.TransactionClient,
+  vehicleId: string,
+  vin: string,
+  before: StockState | null,
+  after: StockState,
+): Promise<boolean> {
+  const onBooks = (s: StockState) =>
+    !!s.itemId && !!s.warehouseId && s.status !== "DELIVERED";
+  const wasPosted = before?.stockPosted ?? false;
+  const shouldBeIn = onBooks(after);
+  const voucher = { voucherType: "Vehicle", voucherNo: vin, postingAt: new Date() };
+
+  // Leaving the books (delivered / unlinked): reverse the earlier +1.
+  if (wasPosted && (!shouldBeIn || before!.itemId !== after.itemId || before!.warehouseId !== after.warehouseId)) {
+    if (before?.itemId && before?.warehouseId) {
+      await postStockLedger(tx, {
+        itemId: before.itemId,
+        warehouseId: before.warehouseId,
+        actualQty: -1,
+        allowNegative: true,
+        ...voucher,
+      });
+    }
+  }
+  // Entering the books (received / linked): post +1 at the unit's cost.
+  const needsIn = shouldBeIn && (!wasPosted || before!.itemId !== after.itemId || before!.warehouseId !== after.warehouseId);
+  if (needsIn) {
+    await postStockLedger(tx, {
+      itemId: after.itemId!,
+      warehouseId: after.warehouseId!,
+      actualQty: 1,
+      incomingRate: after.purchaseRate,
+      ...voucher,
+    });
+  }
+
+  const nowPosted = shouldBeIn;
+  if (nowPosted !== wasPosted) {
+    await tx.vehicle.update({ where: { id: vehicleId }, data: { stockPosted: nowPosted } });
+  }
+  return nowPosted;
+}
+
 export async function listVehicles(
   p: ListParams,
   filters: { status?: string; dealerId?: string; itemId?: string },
@@ -183,9 +241,20 @@ export async function createVehicle(
   const vin = values.vin.trim();
   const dupe = await prisma.vehicle.findUnique({ where: { vin } });
   if (dupe) throw new Error(`A vehicle with VIN "${vin}" already exists`);
-  const r = await prisma.vehicle.create({
-    data: { ...toData(values), specifications: { create: specCreate(values) } },
-    include: WITH_DEALER,
+  const data = toData(values);
+  const r = await prisma.$transaction(async (tx) => {
+    const created = await tx.vehicle.create({
+      data: { ...data, specifications: { create: specCreate(values) } },
+      include: WITH_DEALER,
+    });
+    await syncVehicleStock(tx, created.id, created.vin, null, {
+      itemId: data.itemId,
+      warehouseId: data.warehouseId,
+      status: data.status,
+      purchaseRate: data.purchaseRate,
+      stockPosted: false,
+    });
+    return created;
   });
   const wh = await warehouseNames([r.warehouseId]);
   return toItem(r, wh);
@@ -202,16 +271,34 @@ export async function updateVehicle(
     const dupe = await prisma.vehicle.findUnique({ where: { vin } });
     if (dupe) throw new Error(`A vehicle with VIN "${vin}" already exists`);
   }
+  const data = toData(values);
   const r = await prisma.$transaction(async (tx) => {
     await tx.vehicleSpecification.deleteMany({ where: { vehicleId: id } });
-    return tx.vehicle.update({
+    const updated = await tx.vehicle.update({
       where: { id },
-      data: {
-        ...toData(values),
-        specifications: { create: specCreate(values) },
-      },
+      data: { ...data, specifications: { create: specCreate(values) } },
       include: WITH_DEALER,
     });
+    await syncVehicleStock(
+      tx,
+      id,
+      updated.vin,
+      {
+        itemId: existing.itemId,
+        warehouseId: existing.warehouseId,
+        status: existing.status,
+        purchaseRate: Number(existing.purchaseRate),
+        stockPosted: existing.stockPosted,
+      },
+      {
+        itemId: data.itemId,
+        warehouseId: data.warehouseId,
+        status: data.status,
+        purchaseRate: data.purchaseRate,
+        stockPosted: existing.stockPosted,
+      },
+    );
+    return updated;
   });
   const wh = await warehouseNames([r.warehouseId]);
   return toItem(r, wh);

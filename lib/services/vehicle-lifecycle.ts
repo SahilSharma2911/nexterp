@@ -215,7 +215,13 @@ export async function deliverVehicle(
   await prisma.$transaction(async (tx) => {
     const veh = await tx.vehicle.findUnique({
       where: { id },
-      select: { vin: true, sellingRate: true },
+      select: {
+        vin: true,
+        sellingRate: true,
+        itemId: true,
+        warehouseId: true,
+        stockPosted: true,
+      },
     });
     const price = Number(veh?.sellingRate ?? 0);
 
@@ -233,6 +239,21 @@ export async function deliverVehicle(
         accessories: { create: accessories },
       },
     });
+
+    // The vehicle itself leaves company stock at delivery — reverse the +1 that
+    // was posted when it entered stock, so the model item's value drops by one.
+    if (veh?.stockPosted && veh.itemId && veh.warehouseId) {
+      await postStockLedger(tx, {
+        itemId: veh.itemId,
+        warehouseId: veh.warehouseId,
+        actualQty: -1,
+        allowNegative: true,
+        voucherType: "Vehicle",
+        voucherNo: veh.vin,
+        postingAt: new Date(),
+      });
+      await tx.vehicle.update({ where: { id }, data: { stockPosted: false } });
+    }
 
     // Issue the accessories from the vehicle's warehouse (core stock ledger).
     if (accessories.length && v.warehouseId) {
