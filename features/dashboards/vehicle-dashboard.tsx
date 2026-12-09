@@ -1,10 +1,12 @@
 "use client";
 
-import { BatteryCharging, Car, CheckCircle2, MapPin, Truck } from "lucide-react";
+import Link from "next/link";
+import { BatteryCharging, Car, CheckCircle2, Hourglass, MapPin, Truck, Wallet } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
 import { TrendChart } from "@/components/analytics/trend-chart";
+import { RadialGauge } from "@/components/analytics/radial-gauge";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 export type VehicleDashboardData = {
@@ -13,7 +15,15 @@ export type VehicleDashboardData = {
   inPipeline: number;
   delivered: number;
   deliveredValue: number;
+  inventoryValue: number;
   avgSoH: number | null;
+  aging: {
+    oldestDays: number;
+    avgAgeDays: number;
+    agingThreshold: number;
+    agingCount: number;
+    queue: { id: string; vin: string; model: string; daysInStock: number }[];
+  };
   byStage: { name: string; value: number }[];
   deliveries: { name: string; value: number }[];
   vehiclesByState: { name: string; value: number }[];
@@ -46,11 +56,10 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
       sub: `${fmtMoney(d.deliveredValue)} sold`,
     },
     {
-      label: "Avg battery SoH",
-      value: d.avgSoH == null ? "—" : `${d.avgSoH.toFixed(0)}%`,
-      icon: BatteryCharging,
-      tone: d.avgSoH != null && d.avgSoH < 80 ? "warning" : "positive",
-      sub: "fleet state of health",
+      label: "Inventory value",
+      value: fmtMoney(d.inventoryValue),
+      icon: Wallet,
+      sub: "cost of unsold stock",
     },
   ];
 
@@ -89,6 +98,79 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
       </Card>
 
         <TrendChart title="Deliveries · last 6 months" data={d.deliveries} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Fleet battery health */}
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <BatteryCharging className="size-4 text-emerald-500" /> Fleet battery health
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex min-h-[200px] items-center justify-center">
+            <RadialGauge value={d.avgSoH} caption="average battery State of Health" />
+          </CardContent>
+        </Card>
+
+        {/* Stock aging (FIFO) */}
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Hourglass className="size-4" /> Stock aging (FIFO)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg border p-2">
+                <p className="text-lg font-bold tabular-nums">{d.aging.oldestDays}d</p>
+                <p className="text-[11px] text-muted-foreground">Oldest in stock</p>
+              </div>
+              <div className="rounded-lg border p-2">
+                <p className="text-lg font-bold tabular-nums">{d.aging.avgAgeDays}d</p>
+                <p className="text-[11px] text-muted-foreground">Avg age</p>
+              </div>
+              <div className="rounded-lg border p-2">
+                <p
+                  className={
+                    "text-lg font-bold tabular-nums" +
+                    (d.aging.agingCount > 0 ? " text-amber-600" : "")
+                  }
+                >
+                  {d.aging.agingCount}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  &gt; {d.aging.agingThreshold}d
+                </p>
+              </div>
+            </div>
+            {d.aging.queue.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No vehicles in stock.</p>
+            ) : (
+              <ul className="divide-y text-sm">
+                {d.aging.queue.slice(0, 5).map((v) => (
+                  <li key={v.id} className="flex items-center justify-between py-1.5">
+                    <Link
+                      href={`/dms/vehicles/${v.id}`}
+                      className="min-w-0 flex-1 truncate hover:underline"
+                    >
+                      <span className="font-mono text-xs text-primary">{v.vin}</span>
+                      <span className="ml-2 text-muted-foreground">{v.model}</span>
+                    </Link>
+                    <span
+                      className={
+                        "ml-3 shrink-0 tabular-nums" +
+                        (v.daysInStock > d.aging.agingThreshold ? " text-amber-600" : " text-muted-foreground")
+                      }
+                    >
+                      {v.daysInStock}d
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
