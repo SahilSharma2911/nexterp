@@ -63,10 +63,13 @@ export function VehicleForm({
   });
   const lockedItem = itemOptions.find((o) => o.id === presetItemId);
 
-  // Prefill the model name from the preset catalog item once options load.
+  // Prefill model name + cost from the preset catalog item once options load —
+  // the model's own details come from the item, not re-typed per unit.
   useEffect(() => {
-    if (lockedToItem && lockedItem && !form.getValues("model")) {
-      form.setValue("model", lockedItem.itemName);
+    if (lockedToItem && lockedItem) {
+      if (!form.getValues("model")) form.setValue("model", lockedItem.itemName);
+      if (!form.getValues("purchaseRate"))
+        form.setValue("purchaseRate", lockedItem.valuationRate);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedToItem, lockedItem]);
@@ -193,22 +196,24 @@ export function VehicleForm({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="model"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Model name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="City EV" {...field} />
-                  </FormControl>
-                  <FormDescription>
-                    Auto-filled from the catalog item; edit if needed.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!lockedToItem && (
+              <FormField
+                control={form.control}
+                name="model"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Model name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="City EV" {...field} />
+                    </FormControl>
+                    <FormDescription>
+                      Auto-filled from the catalog item; edit if needed.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="variant"
@@ -428,6 +433,13 @@ export function VehicleForm({
           </CardContent>
         </Card>
 
+        {lockedToItem ? (
+          <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
+            Model specs (tyre size, charger type, warranty pack…) come from the
+            catalog item — no need to re-enter them per unit. Capture only this
+            unit&apos;s details above (VIN, serials, battery health, colour).
+          </p>
+        ) : (
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm">Specifications</CardTitle>
@@ -488,6 +500,7 @@ export function VehicleForm({
             )}
           </CardContent>
         </Card>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.back()}>
