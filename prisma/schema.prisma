@@ -2155,6 +2155,38 @@ enum AppointmentStatus {
 // DMS vertical — component-level warranty registration for a vehicle. Battery
 // warranties carry an optional State-of-Health threshold used by claim
 // eligibility checks.
+// Warranty PRD Phase 1 — a configurable coverage template. A plan bundles the
+// per-component rules (period / km / SoH / claimable %) that a vehicle's
+// warranty registration is generated from, so terms are set once and reused.
+model WarrantyPlan {
+  id          String                 @id @default(uuid()) @db.Uuid
+  code        String                 @unique // e.g. WP-STD
+  name        String
+  description String?
+  active      Boolean                @default(true)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  coverages   WarrantyPlanCoverage[]
+
+  @@index([active])
+}
+
+model WarrantyPlanCoverage {
+  id           String            @id @default(uuid()) @db.Uuid
+  planId       String            @db.Uuid
+  component    WarrantyComponent
+  months       Int // coverage period
+  kmLimit      Int? // optional usage cap
+  soHThreshold Float? // battery: covered if SoH drops below this %
+  claimablePct Float             @default(100) // share of cost claimable under this coverage
+  transferable Boolean           @default(false) // survives an ownership transfer
+  notes        String?
+
+  plan WarrantyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+}
+
 model Warranty {
   id             String            @id @default(uuid()) @db.Uuid
   vehicleId      String            @db.Uuid

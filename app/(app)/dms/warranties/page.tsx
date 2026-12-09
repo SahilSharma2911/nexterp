@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, ClipboardList } from "lucide-react";
 import { NewButton } from "@/components/new-button";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,12 @@ export default function WarrantiesPage() {
         subtitle="Coverage registered at sale · claims & eligibility"
         actions={
           <div className="flex items-center gap-2">
+            <Button asChild variant="outline">
+              <Link href="/dms/warranties/plans">
+                <ClipboardList className="size-4" />
+                Plans
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href="/dms/warranties/analytics">
                 <BarChart3 className="size-4" />
