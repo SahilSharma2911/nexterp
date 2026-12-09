@@ -2,6 +2,8 @@ import type { Prisma, LeadStatus, LeadTemperature } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { dealersForPin } from "@/lib/services/crm-geo";
+import { notify } from "@/lib/services/crm-notifications";
+import { scoreLead } from "@/lib/services/crm-analytics";
 import {
   STATUS_LABELS,
   type CaptureLeadValues,
@@ -68,6 +70,15 @@ export async function captureLead(
           }
         : undefined,
     },
+  });
+  await notify({
+    event: "LeadRouted",
+    entityType: "Lead",
+    entityId: lead.id,
+    recipient: assigned?.dealer ?? null,
+    message: assigned
+      ? `${name} auto-routed to ${assigned.dealer}${v.interestedModel ? ` · ${v.interestedModel}` : ""}`
+      : `${name} is unassigned (no dealer covers PIN ${pin || "—"})`,
   });
   return { id: lead.id, name, dealer: assigned?.dealer ?? null };
 }
@@ -163,6 +174,7 @@ export async function getLead(id: string): Promise<LeadDetail | null> {
     dealerId: r.dealerId,
     dealer: r.dealer?.name ?? null,
     createdAt: r.createdAt.toISOString(),
+    ...scoreLead(r.status, r.temperature),
     customer: {
       id: r.customer.id, code: r.customer.code, name: r.customer.name,
       mobile: r.customer.mobile, email: r.customer.email, city: r.customer.city,

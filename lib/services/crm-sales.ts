@@ -1,5 +1,6 @@
 import type { Prisma, QuotationStatus, BookingStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { notify } from "@/lib/services/crm-notifications";
 import type {
   QuotationRow, BookingRow, LeadSales,
 } from "@/modules/crm/sales/schema";
@@ -54,6 +55,7 @@ export async function createBooking(v: {
   });
   // Advance the lead when a booking is raised.
   if (v.leadId) await prisma.lead.update({ where: { id: v.leadId }, data: { status: "BOOKING_INITIATED" } });
+  await notify({ event: "BookingCreated", entityType: "Booking", entityId: b.id, message: `${name} created · ${v.model}` });
   return { id: b.id, name };
 }
 

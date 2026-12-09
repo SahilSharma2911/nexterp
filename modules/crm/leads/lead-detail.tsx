@@ -79,6 +79,9 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
             {lead.name}
             <Badge variant="outline">{STATUS_LABELS[lead.status]}</Badge>
             {lead.temperature && <Badge variant="outline">{lead.temperature}</Badge>}
+            <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
+              Score {lead.score} · {lead.scoreBand}
+            </Badge>
           </CardTitle>
           <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
         </CardHeader>

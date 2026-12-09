@@ -1978,6 +1978,22 @@ model Dealer {
   crmTargets         DealerTarget[]
 }
 
+// CRM PRD Phase 7 — in-app notification log (external channels wire in later).
+model CrmNotification {
+  id         String   @id @default(uuid()) @db.Uuid
+  event      String // LeadRouted / BookingCreated / FollowUpDue…
+  message    String
+  entityType String? // Lead / Booking …
+  entityId   String?
+  recipient  String? // dealer / user (RBAC routing later)
+  channel    String   @default("IN_APP")
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([read])
+  @@index([createdAt])
+}
+
 // CRM PRD Phase 5 — monthly performance targets per dealer.
 model DealerTarget {
   id         String   @id @default(uuid()) @db.Uuid

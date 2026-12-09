@@ -67,6 +67,7 @@ export type LeadDetail = {
   source: string; interestedModel: string | null; purchaseTimeline: string | null;
   priority: string; message: string | null; lostReason: string | null;
   dealerId: string | null; dealer: string | null; createdAt: string;
+  score: number; scoreBand: string;
   customer: { id: string; code: string; name: string; mobile: string; email: string | null; city: string | null; pinCode: string | null; source: string | null };
   assignments: LeadAssignmentRow[];
 };
