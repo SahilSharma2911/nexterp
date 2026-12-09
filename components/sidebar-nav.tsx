@@ -105,7 +105,7 @@ const NAV: NavGroup[] = [
   {
     heading: "Dashboards",
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/", label: "Overview", icon: LayoutDashboard },
       { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge },
       { href: "/dashboards/manufacturing", label: "Manufacturing", icon: Factory },
       { href: "/dashboards/vehicles", label: "Vehicle Lifecycle", icon: Car },
@@ -222,7 +222,7 @@ const HIDDEN_HEADINGS = new Set<string>([
 
 function isActive(pathname: string, href: string) {
   // Section-root links that are a prefix of their own siblings (the top-level
-  // Dashboard and the Stock overview) only light up on an exact match, so they
+  // Overview and the Stock overview) only light up on an exact match, so they
   // don't stay highlighted across every child page.
   if (href === "/" || href === "/stock") return pathname === href;
   return pathname === href || pathname.startsWith(href + "/");
