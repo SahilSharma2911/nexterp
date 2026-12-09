@@ -181,6 +181,8 @@ export type ItemOption = {
   itemName: string;
   stockUom: string;
   valuationRate: number;
+  salesRate: number;
+  imageUrl: string | null;
   barcode: string | null;
   hasBatchNo: boolean;
   hasSerialNo: boolean;

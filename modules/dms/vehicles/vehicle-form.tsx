@@ -63,13 +63,18 @@ export function VehicleForm({
   });
   const lockedItem = itemOptions.find((o) => o.id === presetItemId);
 
-  // Prefill model name + cost from the preset catalog item once options load —
-  // the model's own details come from the item, not re-typed per unit.
+  // Inherit the model's own details from the catalog item (name, image, cost,
+  // price) so they aren't re-entered per unit. Only unit-specific fields (VIN,
+  // serials, battery health, colour, location) are captured on the form.
   useEffect(() => {
     if (lockedToItem && lockedItem) {
       if (!form.getValues("model")) form.setValue("model", lockedItem.itemName);
       if (!form.getValues("purchaseRate"))
         form.setValue("purchaseRate", lockedItem.valuationRate);
+      if (!form.getValues("sellingRate"))
+        form.setValue("sellingRate", lockedItem.salesRate);
+      if (!form.getValues("imageUrl") && lockedItem.imageUrl)
+        form.setValue("imageUrl", lockedItem.imageUrl);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedToItem, lockedItem]);
@@ -125,19 +130,21 @@ export function VehicleForm({
             <CardTitle className="text-sm">Identity</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <FormField
-              control={form.control}
-              name="imageUrl"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2 lg:col-span-4">
-                  <FormLabel>Photo</FormLabel>
-                  <FormControl>
-                    <ImageUpload value={field.value} onChange={field.onChange} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!lockedToItem && (
+              <FormField
+                control={form.control}
+                name="imageUrl"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2 lg:col-span-4">
+                    <FormLabel>Photo</FormLabel>
+                    <FormControl>
+                      <ImageUpload value={field.value} onChange={field.onChange} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="vin"
