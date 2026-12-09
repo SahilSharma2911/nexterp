@@ -15,10 +15,16 @@ import {
 const SORTABLE = ["vin", "model", "status", "batterySoH", "createdAt"] as const;
 
 type Row = Prisma.VehicleGetPayload<{
-  include: { dealer: { select: { name: true } } };
+  include: {
+    dealer: { select: { name: true } };
+    item: { select: { itemName: true } };
+  };
 }>;
 
-const WITH_DEALER = { dealer: { select: { name: true } } } as const;
+const WITH_DEALER = {
+  dealer: { select: { name: true } },
+  item: { select: { itemName: true } },
+} as const;
 
 // Resolve core Warehouse names for a set of ids. The DMS module references the
 // core by id only; it never imports core Warehouse models into its own types.
@@ -38,6 +44,8 @@ function toItem(r: Row, wh: Map<string, string>): Vehicle {
   return {
     id: r.id,
     vin: r.vin,
+    itemId: r.itemId,
+    itemName: r.item?.itemName ?? null,
     model: r.model,
     variant: r.variant,
     color: r.color,
@@ -68,6 +76,7 @@ function toData(v: VehicleFormValues) {
   else if (!dealerId && status === "ALLOCATED") status = "IN_STOCK";
   return {
     vin: v.vin.trim(),
+    itemId: v.itemId || null,
     model: v.model.trim(),
     variant: v.variant?.trim() || null,
     color: v.color?.trim() || null,

@@ -8,6 +8,7 @@ import { Plus, Trash2 } from "lucide-react";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -20,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { useItemOptions } from "@/features/items/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import {
   emptyVehicle,
@@ -41,6 +43,7 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
   const { data: existing, isLoading } = useVehicle(vehicleId);
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: dealerOptions = [] } = useDealerOptions();
+  const { data: itemOptions = [] } = useItemOptions();
   const create = useCreateVehicle();
   const update = useUpdateVehicle();
 
@@ -57,6 +60,7 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
     if (isEdit && existing) {
       form.reset({
         vin: existing.vin,
+        itemId: existing.itemId ?? "",
         model: existing.model,
         variant: existing.variant ?? "",
         color: existing.color ?? "",
@@ -127,13 +131,46 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
             />
             <FormField
               control={form.control}
+              name="itemId"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel>Model (from catalog)</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={itemOptions.map((o) => ({
+                        value: o.id,
+                        label: `${o.itemName} · ${o.itemCode}`,
+                      }))}
+                      value={field.value ?? ""}
+                      onChange={(v) => {
+                        field.onChange(v);
+                        const opt = itemOptions.find((o) => o.id === v);
+                        if (opt) form.setValue("model", opt.itemName);
+                      }}
+                      placeholder="Link to a catalog item…"
+                      searchPlaceholder="Search models…"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Links this vehicle to a stock item so it shows in Finished
+                    Goods and can be sold to dealers from stock. Optional.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="model"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Model</FormLabel>
+                  <FormLabel>Model name</FormLabel>
                   <FormControl>
                     <Input placeholder="City EV" {...field} />
                   </FormControl>
+                  <FormDescription>
+                    Auto-filled from the catalog item; edit if needed.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

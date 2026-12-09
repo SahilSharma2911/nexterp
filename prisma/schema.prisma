@@ -142,6 +142,7 @@ model Item {
 
   batches         Batch[]
   serials         SerialNo[]
+  vehicles        Vehicle[] // DMS units of this model (when the item is a vehicle)
   ledgerEntries   StockLedgerEntry[]
   bins            Bin[]
   reservations    StockReservation[]
@@ -1489,6 +1490,7 @@ model PaymentEntry {
 model Vehicle {
   id               String        @id @default(uuid()) @db.Uuid
   vin              String        @unique // chassis / VIN
+  itemId           String?       @db.Uuid // catalog Item (model) this vehicle is a unit of — links DMS to stock
   model            String
   variant          String?
   color            String?
@@ -1511,6 +1513,7 @@ model Vehicle {
   updatedAt        DateTime      @updatedAt
 
   dealer         Dealer?                @relation(fields: [dealerId], references: [id])
+  item           Item?                  @relation(fields: [itemId], references: [id])
   jobCards       JobCard[]
   warranties     Warranty[]
   subsidyClaims  SubsidyClaim[]
@@ -1526,6 +1529,7 @@ model Vehicle {
 
   @@index([status])
   @@index([dealerId])
+  @@index([itemId])
 }
 
 // DMS vertical — an accessory/add-on (a core Item) sold with a vehicle at

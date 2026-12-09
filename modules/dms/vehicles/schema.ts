@@ -40,6 +40,7 @@ export const vehicleSpecSchema = z.object({
 
 export const vehicleFormSchema = z.object({
   vin: z.string().trim().min(1, "VIN is required"),
+  itemId: z.string().optional().nullable(), // catalog Item (model) link
   model: z.string().trim().min(1, "Model is required"),
   variant: z.string().trim().optional(),
   color: z.string().trim().optional(),
@@ -68,6 +69,7 @@ export type VehicleSpec = { label: string; value: string };
 
 export const emptyVehicle: VehicleFormValues = {
   vin: "",
+  itemId: "",
   model: "",
   variant: "",
   color: "",
@@ -89,6 +91,8 @@ export const emptyVehicle: VehicleFormValues = {
 export type Vehicle = {
   id: string;
   vin: string;
+  itemId: string | null;
+  itemName: string | null; // catalog model name, when linked
   model: string;
   variant: string | null;
   color: string | null;
