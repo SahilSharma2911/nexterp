@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -152,6 +152,10 @@ export function ItemForm({
   });
   const specs = useFieldArray({ control: form.control, name: "specifications" });
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
+  // Alternate units are rarely needed (most stock is counted in its base
+  // unit), so keep the section tucked away unless the item actually uses one.
+  const [addUom, setAddUom] = useState(false);
+  const showUoms = addUom || uoms.fields.length > 0;
   const attrs = useFieldArray({
     control: form.control,
     name: "variantAttributes",
@@ -606,32 +610,56 @@ export function ItemForm({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle className="text-sm">Alternate units</CardTitle>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                uoms.append({
-                  uom: "",
-                  conversionFactor: 1,
-                  isPurchase: true,
-                  isSale: false,
-                })
-              }
-            >
-              Add unit
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {uoms.fields.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Optional. Add a unit (e.g. Box) with how many stock units it
-                equals, so documents in that unit convert to stock automatically.
-              </p>
-            ) : (
+        {!showUoms ? (
+          <button
+            type="button"
+            onClick={() => {
+              setAddUom(true);
+              uoms.append({
+                uom: "",
+                conversionFactor: 1,
+                isPurchase: true,
+                isSale: false,
+              });
+            }}
+            className="flex w-full items-center justify-between rounded-lg border border-dashed px-4 py-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-muted/40"
+          >
+            <span>
+              <span className="font-medium">Add an alternate unit</span>
+              <span className="ml-2 text-xs text-muted-foreground">
+                optional — only if you buy/sell in a different unit than you
+                stock (e.g. a Box of 10)
+              </span>
+            </span>
+            <Plus className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        ) : (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+              <CardTitle className="text-sm">Alternate units</CardTitle>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  uoms.append({
+                    uom: "",
+                    conversionFactor: 1,
+                    isPurchase: true,
+                    isSale: false,
+                  })
+                }
+              >
+                Add unit
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {uoms.fields.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Add a unit (e.g. Box) with how many stock units it equals, so
+                  documents in that unit convert to stock automatically.
+                </p>
+              ) : (
               <div className="space-y-2">
                 {uoms.fields.map((row, i) => (
                   <div key={row.id} className="flex flex-wrap items-end gap-2">
@@ -711,9 +739,10 @@ export function ItemForm({
                   </div>
                 ))}
               </div>
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader>
