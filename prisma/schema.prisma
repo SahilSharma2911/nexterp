@@ -1970,6 +1970,7 @@ model Dealer {
   itemRequests       ItemRequest[]
   warrantyRegs       WarrantyRegistration[]
   pinCodes           DealerPinCode[]
+  leads              Lead[]
 }
 
 // ── CRM PRD Phase 1 — geographic foundation for lead routing ────────────────
@@ -2000,6 +2001,97 @@ model Territory {
   pinCodes DealerPinCode[]
 
   @@index([regionId])
+}
+
+// CRM PRD Phase 2 — the end consumer (an individual interested in an EV).
+// Distinct from the B2B `Customer` (sales party). Deduped by mobile.
+model CrmCustomer {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique // CUS-2026-00001
+  name      String
+  mobile    String   @unique // primary dedup key
+  altMobile String?
+  email     String?
+  city      String?
+  state     String?
+  pinCode   String?
+  address   String?
+  source    String? // original acquisition source — never overwritten
+  consent   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  leads Lead[]
+
+  @@index([email])
+}
+
+enum LeadStatus {
+  NEW
+  ASSIGNED
+  ACCEPTED
+  CONTACT_PENDING
+  CONTACTED
+  INTERESTED
+  TEST_DRIVE_SCHEDULED
+  TEST_DRIVE_COMPLETED
+  QUOTATION_SHARED
+  NEGOTIATION
+  BOOKING_INITIATED
+  CONVERTED
+  LOST
+  ON_HOLD
+}
+
+enum LeadTemperature {
+  HOT
+  WARM
+  COLD
+}
+
+model Lead {
+  id               String           @id @default(uuid()) @db.Uuid
+  name             String           @unique // LEAD-2026-00001
+  customerId       String           @db.Uuid
+  source           String // lead source / channel (preserved)
+  sourceCategory   String?
+  campaign         String?
+  interestedModel  String?
+  vehicleCategory  String?
+  purchaseTimeline String?
+  priority         String           @default("NORMAL") // NORMAL / HIGH
+  status           LeadStatus       @default(NEW)
+  temperature      LeadTemperature?
+  dealerId         String?          @db.Uuid // assigned dealer (null = unassigned queue)
+  salesperson      String?
+  message          String?
+  lostReason       String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  customer    CrmCustomer      @relation(fields: [customerId], references: [id])
+  dealer      Dealer?          @relation(fields: [dealerId], references: [id])
+  assignments LeadAssignment[]
+
+  @@index([status])
+  @@index([dealerId])
+  @@index([customerId])
+}
+
+// Immutable assignment history — every (re)assignment is a separate record.
+model LeadAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  leadId       String   @db.Uuid
+  fromDealerId String?  @db.Uuid
+  toDealerId   String?  @db.Uuid
+  type         String // AUTO / MANUAL / REASSIGN / UNASSIGNED
+  reason       String?
+  assignedBy   String?
+  at           DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
 }
 
 // A PIN code mapped to a dealer. A PIN may map to several dealers (one primary);
