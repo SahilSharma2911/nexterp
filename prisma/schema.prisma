@@ -1515,6 +1515,7 @@ model Vehicle {
 
   dealer         Dealer?                @relation(fields: [dealerId], references: [id])
   item           Item?                  @relation(fields: [itemId], references: [id])
+  warrantyRegs   WarrantyRegistration[]
   jobCards       JobCard[]
   warranties     Warranty[]
   subsidyClaims  SubsidyClaim[]
@@ -1964,6 +1965,7 @@ model Dealer {
   warehouses         Warehouse[]
   customers          Customer[]
   itemRequests       ItemRequest[]
+  warrantyRegs       WarrantyRegistration[]
 }
 
 // DMS · Allocation — a dealer's demand for vehicles, fulfilled by the FIFO
@@ -2167,6 +2169,7 @@ model WarrantyPlan {
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
   coverages   WarrantyPlanCoverage[]
+  registrations WarrantyRegistration[]
 
   @@index([active])
 }
@@ -2187,9 +2190,68 @@ model WarrantyPlanCoverage {
   @@index([planId])
 }
 
+// PRD Phase 1 — the master warranty record created when a vehicle is sold.
+// Groups the vehicle's component coverages under one certificate; everything
+// downstream (eligibility, claims, OEM, reconciliation) links back to it.
+model WarrantyRegistration {
+  id           String             @id @default(uuid()) @db.Uuid
+  certNo       String             @unique // WRN-2026-00001
+  vehicleId    String             @db.Uuid
+  planId       String?            @db.Uuid
+  dealerId     String?            @db.Uuid
+  customerName String? // buyer at registration (snapshot)
+  deliveryDate DateTime
+  invoiceNo    String?
+  invoiceDate  DateTime?
+  status       WarrantyStatus     @default(ACTIVE)
+  notes        String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  vehicle   Vehicle            @relation(fields: [vehicleId], references: [id])
+  plan      WarrantyPlan?      @relation(fields: [planId], references: [id])
+  dealer    Dealer?            @relation(fields: [dealerId], references: [id])
+  coverages Warranty[]
+  transfers WarrantyTransfer[]
+
+  @@index([vehicleId])
+}
+
+// An extension to a coverage — recorded separately so the original term is
+// never overwritten (PRD rule).
+model WarrantyExtension {
+  id          String   @id @default(uuid()) @db.Uuid
+  warrantyId  String   @db.Uuid
+  addedMonths Int      @default(0)
+  addedKm     Int?
+  reason      String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  warranty Warranty @relation(fields: [warrantyId], references: [id], onDelete: Cascade)
+
+  @@index([warrantyId])
+}
+
+// An ownership transfer of a registration — preserves previous-owner history.
+model WarrantyTransfer {
+  id             String   @id @default(uuid()) @db.Uuid
+  registrationId String   @db.Uuid
+  fromCustomer   String?
+  toCustomer     String
+  transferredAt  DateTime @default(now())
+  createdBy      String?
+  note           String?
+
+  registration WarrantyRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+}
+
 model Warranty {
   id             String            @id @default(uuid()) @db.Uuid
   vehicleId      String            @db.Uuid
+  registrationId String?           @db.Uuid // master registration this coverage belongs to
   component      WarrantyComponent
   startDate      DateTime
   months         Int // coverage period
@@ -2201,11 +2263,14 @@ model Warranty {
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  vehicle Vehicle         @relation(fields: [vehicleId], references: [id])
-  claims  WarrantyClaim[]
+  vehicle      Vehicle               @relation(fields: [vehicleId], references: [id])
+  registration WarrantyRegistration? @relation(fields: [registrationId], references: [id])
+  claims       WarrantyClaim[]
+  extensions   WarrantyExtension[]
 
   @@index([vehicleId])
   @@index([component])
+  @@index([registrationId])
 }
 
 // DMS vertical — a claim raised against a warranty, tracked through the OEM

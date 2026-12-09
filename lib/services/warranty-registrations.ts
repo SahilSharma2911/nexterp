@@ -1,0 +1,259 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import { warrantyExpiry } from "@/lib/services/warranty-eligibility";
+import type {
+  RegisterValues,
+  ExtendValues,
+  TransferValues,
+  WarrantyRegistrationRow,
+  WarrantyRegistrationDetail,
+} from "@/modules/dms/warranty-registrations/schema";
+
+const SORTABLE = ["certNo", "deliveryDate", "createdAt"] as const;
+
+async function nextCertNo(): Promise<string> {
+  const year = new Date().getFullYear();
+  const count = await prisma.warrantyRegistration.count();
+  return `WRN-${year}-${String(count + 1).padStart(5, "0")}`;
+}
+
+// Create the master registration + generate a coverage per plan line.
+export async function registerFromPlan(
+  v: RegisterValues,
+): Promise<{ id: string; certNo: string }> {
+  const vehicle = await prisma.vehicle.findUnique({
+    where: { id: v.vehicleId },
+    select: { id: true, customerName: true, dealerId: true },
+  });
+  if (!vehicle) throw new Error("Vehicle not found");
+
+  const active = await prisma.warrantyRegistration.findFirst({
+    where: { vehicleId: v.vehicleId, status: "ACTIVE" },
+    select: { certNo: true },
+  });
+  if (active)
+    throw new Error(`This vehicle is already registered (${active.certNo}).`);
+
+  const plan = await prisma.warrantyPlan.findUnique({
+    where: { id: v.planId },
+    include: { coverages: true },
+  });
+  if (!plan) throw new Error("Warranty plan not found");
+  if (plan.coverages.length === 0)
+    throw new Error("This plan has no coverage lines.");
+
+  const certNo = await nextCertNo();
+  const start = new Date(v.deliveryDate);
+
+  const reg = await prisma.warrantyRegistration.create({
+    data: {
+      certNo,
+      vehicleId: v.vehicleId,
+      planId: v.planId,
+      dealerId: vehicle.dealerId,
+      customerName: vehicle.customerName,
+      deliveryDate: start,
+      invoiceNo: v.invoiceNo?.trim() || null,
+      invoiceDate: v.invoiceDate ? new Date(v.invoiceDate) : null,
+      notes: v.notes?.trim() || null,
+      coverages: {
+        create: plan.coverages.map((c) => ({
+          vehicleId: v.vehicleId,
+          component: c.component,
+          startDate: start,
+          months: c.months,
+          kmLimit: c.kmLimit,
+          soHThreshold: c.soHThreshold,
+          autoRegistered: true,
+        })),
+      },
+    },
+  });
+  return { id: reg.id, certNo };
+}
+
+type Row = Prisma.WarrantyRegistrationGetPayload<{
+  include: {
+    vehicle: { select: { vin: true; model: true; variant: true; color: true } };
+    plan: { select: { code: true; name: true } };
+    dealer: { select: { name: true } };
+    _count: { select: { coverages: true } };
+  };
+}>;
+
+function toRow(r: Row): WarrantyRegistrationRow {
+  return {
+    id: r.id,
+    certNo: r.certNo,
+    vehicleId: r.vehicleId,
+    vin: r.vehicle.vin,
+    model: r.vehicle.model,
+    customerName: r.customerName,
+    dealer: r.dealer?.name ?? null,
+    planName: r.plan?.name ?? null,
+    deliveryDate: r.deliveryDate.toISOString(),
+    status: r.status,
+    coverageCount: r._count.coverages,
+  };
+}
+
+export async function listWarrantyRegistrations(
+  p: ListParams,
+): Promise<ListResponse<WarrantyRegistrationRow>> {
+  const where: Prisma.WarrantyRegistrationWhereInput = p.search
+    ? {
+        OR: [
+          { certNo: { contains: p.search, mode: "insensitive" } },
+          { customerName: { contains: p.search, mode: "insensitive" } },
+          { vehicle: { vin: { contains: p.search, mode: "insensitive" } } },
+        ],
+      }
+    : {};
+  const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
+  const [rows, total] = await Promise.all([
+    prisma.warrantyRegistration.findMany({
+      where,
+      orderBy,
+      skip: (p.page - 1) * p.limit,
+      take: p.limit,
+      include: {
+        vehicle: { select: { vin: true, model: true, variant: true, color: true } },
+        plan: { select: { code: true, name: true } },
+        dealer: { select: { name: true } },
+        _count: { select: { coverages: true } },
+      },
+    }),
+    prisma.warrantyRegistration.count({ where }),
+  ]);
+  return { rows: rows.map(toRow), total, page: p.page, limit: p.limit };
+}
+
+export async function getWarrantyRegistration(
+  id: string,
+): Promise<WarrantyRegistrationDetail | null> {
+  const r = await prisma.warrantyRegistration.findUnique({
+    where: { id },
+    include: {
+      vehicle: {
+        select: {
+          vin: true,
+          model: true,
+          variant: true,
+          color: true,
+          motorSerial: true,
+          batterySerial: true,
+          controllerSerial: true,
+        },
+      },
+      plan: { select: { code: true, name: true } },
+      dealer: { select: { name: true } },
+      coverages: {
+        orderBy: { component: "asc" },
+        include: { extensions: { orderBy: { createdAt: "desc" } } },
+      },
+      transfers: { orderBy: { transferredAt: "desc" } },
+    },
+  });
+  if (!r) return null;
+  return {
+    id: r.id,
+    certNo: r.certNo,
+    status: r.status,
+    deliveryDate: r.deliveryDate.toISOString(),
+    invoiceNo: r.invoiceNo,
+    invoiceDate: r.invoiceDate ? r.invoiceDate.toISOString() : null,
+    customerName: r.customerName,
+    dealer: r.dealer?.name ?? null,
+    planName: r.plan?.name ?? null,
+    planCode: r.plan?.code ?? null,
+    notes: r.notes,
+    vehicle: {
+      id: r.vehicleId,
+      vin: r.vehicle.vin,
+      model: r.vehicle.model,
+      variant: r.vehicle.variant,
+      color: r.vehicle.color,
+      motorSerial: r.vehicle.motorSerial,
+      batterySerial: r.vehicle.batterySerial,
+      controllerSerial: r.vehicle.controllerSerial,
+    },
+    coverages: r.coverages.map((c) => {
+      const addedMonths = c.extensions.reduce((s, e) => s + e.addedMonths, 0);
+      const addedKm = c.extensions.reduce((s, e) => s + (e.addedKm ?? 0), 0);
+      return {
+        id: c.id,
+        component: c.component,
+        startDate: c.startDate.toISOString(),
+        months: c.months,
+        kmLimit: c.kmLimit,
+        soHThreshold: c.soHThreshold,
+        status: c.status,
+        expiryDate: warrantyExpiry(c.startDate, c.months).toISOString(),
+        extendedMonths: addedMonths,
+        extendedKm: addedKm,
+      };
+    }),
+    transfers: r.transfers.map((t) => ({
+      id: t.id,
+      fromCustomer: t.fromCustomer,
+      toCustomer: t.toCustomer,
+      transferredAt: t.transferredAt.toISOString(),
+      note: t.note,
+    })),
+  };
+}
+
+// Extend a coverage — record the delta AND lengthen the effective term. The
+// extension row preserves the original (PRD: never overwrite silently).
+export async function extendCoverage(v: ExtendValues): Promise<void> {
+  const cov = await prisma.warranty.findUnique({ where: { id: v.warrantyId } });
+  if (!cov) throw new Error("Coverage not found");
+  await prisma.$transaction([
+    prisma.warrantyExtension.create({
+      data: {
+        warrantyId: v.warrantyId,
+        addedMonths: v.addedMonths,
+        addedKm: v.addedKm ?? null,
+        reason: v.reason?.trim() || null,
+      },
+    }),
+    prisma.warranty.update({
+      where: { id: v.warrantyId },
+      data: {
+        months: cov.months + v.addedMonths,
+        kmLimit:
+          v.addedKm != null ? (cov.kmLimit ?? 0) + v.addedKm : cov.kmLimit,
+      },
+    }),
+  ]);
+}
+
+// Transfer ownership — record history, update the vehicle's current buyer.
+export async function transferRegistration(v: TransferValues): Promise<void> {
+  const reg = await prisma.warrantyRegistration.findUnique({
+    where: { id: v.registrationId },
+    select: { vehicleId: true, customerName: true },
+  });
+  if (!reg) throw new Error("Registration not found");
+  const to = v.toCustomer.trim();
+  if (!to) throw new Error("New owner name is required");
+  await prisma.$transaction([
+    prisma.warrantyTransfer.create({
+      data: {
+        registrationId: v.registrationId,
+        fromCustomer: reg.customerName,
+        toCustomer: to,
+        note: v.note?.trim() || null,
+      },
+    }),
+    prisma.warrantyRegistration.update({
+      where: { id: v.registrationId },
+      data: { customerName: to, status: "ACTIVE" },
+    }),
+    prisma.vehicle.update({
+      where: { id: reg.vehicleId },
+      data: { customerName: to },
+    }),
+  ]);
+}
