@@ -31,6 +31,7 @@ export default async function VehicleDashboardPage() {
           deliveredValue: v.deliveredValue,
           avgSoH: v.avgSoH,
           byStage: v.byStage,
+          deliveries: v.deliveriesByMonth,
           vehiclesByState,
           recent: v.recentActivity.slice(0, 8).map((e) => ({
             id: e.id,

@@ -20,7 +20,7 @@ export default function VehiclesPage() {
       />
       <div className="space-y-6">
         <VehicleScanPanel />
-        <VehicleAnalytics />
+        <VehicleAnalytics compact />
         <VehiclesTable />
       </div>
     </>

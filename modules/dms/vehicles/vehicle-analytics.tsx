@@ -35,7 +35,7 @@ function compactMoney(v: number) {
   return fmtMoney(v);
 }
 
-export function VehicleAnalytics() {
+export function VehicleAnalytics({ compact = false }: { compact?: boolean } = {}) {
   const { data, isLoading } = useVehicleAnalytics();
 
   const items: StatItem[] | undefined = data && [
@@ -63,6 +63,10 @@ export function VehicleAnalytics() {
       href: "/dms/vehicles",
     },
   ];
+
+  // Compact = just the KPI strip (used on the Vehicles list page; the rich
+  // charts/gauges live on the Vehicle Lifecycle dashboard).
+  if (compact) return <StatCards items={items} loading={isLoading} />;
 
   return (
     <div className="space-y-3">

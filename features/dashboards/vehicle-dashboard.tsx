@@ -4,6 +4,7 @@ import { BatteryCharging, Car, CheckCircle2, MapPin, Truck } from "lucide-react"
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
+import { TrendChart } from "@/components/analytics/trend-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 export type VehicleDashboardData = {
@@ -14,6 +15,7 @@ export type VehicleDashboardData = {
   deliveredValue: number;
   avgSoH: number | null;
   byStage: { name: string; value: number }[];
+  deliveries: { name: string; value: number }[];
   vehiclesByState: { name: string; value: number }[];
   recent: { id: string; vin: string; model: string; stage: string; at: string }[];
 };
@@ -58,6 +60,7 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
     <div className="space-y-4">
       <StatCards items={kpis} count={4} />
 
+      <div className="grid gap-4 lg:grid-cols-2">
       {/* Lifecycle funnel */}
       <Card>
         <CardHeader>
@@ -84,6 +87,9 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
           </div>
         </CardContent>
       </Card>
+
+        <TrendChart title="Deliveries · last 6 months" data={d.deliveries} />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {/* India map — vehicles in the field by state */}
