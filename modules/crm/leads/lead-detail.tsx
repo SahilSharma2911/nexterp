@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
+import { LeadSalesPanel } from "@/modules/crm/sales/lead-sales";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -171,6 +172,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
       </Card>
 
       <LeadEngagementPanel leadId={lead.id} customerId={lead.customer.id} />
+      <LeadSalesPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} />
     </div>
   );
 }

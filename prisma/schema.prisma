@@ -1972,6 +1972,8 @@ model Dealer {
   pinCodes           DealerPinCode[]
   leads              Lead[]
   testDrives         TestDrive[]
+  quotations         Quotation[]
+  bookings           Booking[]
 }
 
 // ── CRM PRD Phase 1 — geographic foundation for lead routing ────────────────
@@ -2026,8 +2028,88 @@ model CrmCustomer {
   activities CrmActivity[]
   followUps  FollowUp[]
   testDrives TestDrive[]
+  quotations Quotation[]
+  bookings   Booking[]
 
   @@index([email])
+}
+
+// CRM PRD Phase 4 — quotation & booking pipeline (commercial intent; the ERP
+// still owns pricing source, payment and fulfilment).
+enum QuotationStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SHARED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  REVISED
+}
+
+model Quotation {
+  id                String          @id @default(uuid()) @db.Uuid
+  name              String          @unique // QT-2026-00001
+  customerId        String          @db.Uuid
+  leadId            String?         @db.Uuid
+  dealerId          String?         @db.Uuid
+  model             String
+  variant           String?
+  basePrice         Decimal         @default(0) @db.Decimal(18, 2)
+  discount          Decimal         @default(0) @db.Decimal(18, 2)
+  additionalCharges Decimal         @default(0) @db.Decimal(18, 2)
+  total             Decimal         @default(0) @db.Decimal(18, 2)
+  validUntil        DateTime?
+  status            QuotationStatus @default(DRAFT)
+  notes             String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead     Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealer   Dealer?     @relation(fields: [dealerId], references: [id])
+  bookings Booking[]
+
+  @@index([status])
+  @@index([customerId])
+}
+
+enum BookingStatus {
+  DRAFT
+  INITIATED
+  PENDING_PAYMENT
+  CONFIRMED
+  UNDER_PROCESSING
+  ON_HOLD
+  CANCELLED
+  COMPLETED
+}
+
+model Booking {
+  id                  String        @id @default(uuid()) @db.Uuid
+  name                String        @unique // BKG-2026-00001
+  customerId          String        @db.Uuid
+  leadId              String?       @db.Uuid
+  dealerId            String?       @db.Uuid
+  quotationId         String?       @db.Uuid
+  model               String
+  variant             String?
+  amount              Decimal       @default(0) @db.Decimal(18, 2)
+  bookingDate         DateTime      @default(now())
+  expectedDeliveryAt  DateTime?
+  status              BookingStatus @default(INITIATED)
+  paymentStatus       String? // reference only — ERP owns actual payment
+  notes               String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  customer  CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead      Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealer    Dealer?     @relation(fields: [dealerId], references: [id])
+  quotation Quotation?  @relation(fields: [quotationId], references: [id])
+
+  @@index([status])
+  @@index([customerId])
 }
 
 // CRM PRD Phase 3 — engagement: activities/comms, follow-ups, test drives.
@@ -2175,6 +2257,8 @@ model Lead {
   activities  CrmActivity[]
   followUps   FollowUp[]
   testDrives  TestDrive[]
+  quotations  Quotation[]
+  bookings    Booking[]
 
   @@index([status])
   @@index([dealerId])

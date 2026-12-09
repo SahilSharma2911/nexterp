@@ -171,6 +171,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/leads", label: "Leads", icon: Users },
       { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
       { href: "/crm/test-drives", label: "Test Drives", icon: Car },
+      { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
       { href: "/crm/coverage", label: "Network Coverage", icon: Workflow },
     ],
   },
