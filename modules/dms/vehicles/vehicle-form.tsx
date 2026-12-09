@@ -347,31 +347,36 @@ export function VehicleForm({
                 )}
               />
             )}
-            <FormField
-              control={form.control}
-              name="dealerId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Dealer</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={[
-                        { value: "", label: "— Unassigned —" },
-                        ...dealerOptions.map((d) => ({
-                          value: d.id,
-                          label: d.name,
-                        })),
-                      ]}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      placeholder="— Unassigned —"
-                      searchPlaceholder="Search dealers…"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {isEdit && (
+              <FormField
+                control={form.control}
+                name="dealerId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Dealer</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={[
+                          { value: "", label: "— Unassigned —" },
+                          ...dealerOptions.map((d) => ({
+                            value: d.id,
+                            label: d.name,
+                          })),
+                        ]}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="— Unassigned —"
+                        searchPlaceholder="Search dealers…"
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Usually set when allocating the unit to a dealer.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="mfgDate"
