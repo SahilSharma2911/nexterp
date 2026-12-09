@@ -30,7 +30,13 @@ export default async function DealerDashboardPage() {
           deliveredValue: a.deliveredValue,
           openDemand: a.openDemand,
           byRegion: a.byRegion,
-          topByValue: a.topByValue,
+          leaderboard: a.leaderboard.map((r) => ({
+            id: r.id,
+            name: r.name,
+            city: r.city,
+            delivered: r.delivered,
+            deliveredValue: r.deliveredValue,
+          })),
           deliveries: a.deliveriesByMonth,
           aftersales: {
             openJobs: jobs.open,

@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import {
   AlertTriangle,
   Building2,
   CheckCircle2,
   MapPin,
   ShieldCheck,
+  Trophy,
   Truck,
   Wallet,
   Wrench,
@@ -16,6 +18,12 @@ import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
 import { TrendChart } from "@/components/analytics/trend-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
+const MEDAL = [
+  "bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950",
+  "bg-gradient-to-br from-slate-200 to-slate-400 text-slate-800",
+  "bg-gradient-to-br from-orange-300 to-orange-600 text-orange-950",
+];
+
 export type DealerDashboardData = {
   total: number;
   active: number;
@@ -24,7 +32,7 @@ export type DealerDashboardData = {
   deliveredValue: number;
   openDemand: number;
   byRegion: { name: string; value: number }[];
-  topByValue: { name: string; value: number }[];
+  leaderboard: { id: string; name: string; city: string | null; delivered: number; deliveredValue: number }[];
   deliveries: { name: string; value: number }[];
   aftersales: {
     openJobs: number;
@@ -102,8 +110,6 @@ export function DealerDashboard({ d }: { d: DealerDashboardData }) {
     },
   ];
 
-  const topMax = Math.max(1, ...d.topByValue.map((t) => t.value));
-
   return (
     <div className="space-y-4">
       <StatCards items={kpis} count={4} />
@@ -139,29 +145,46 @@ export function DealerDashboard({ d }: { d: DealerDashboardData }) {
           </CardContent>
         </Card>
 
-        {/* Top dealers by ₹ delivered */}
+        {/* Dealer leaderboard — ranked by ₹ delivered */}
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm">Top dealers by sales</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Trophy className="size-4 text-amber-500" /> Dealer leaderboard
+            </CardTitle>
+            <Link href="/dms/dealers" className="text-xs font-medium text-primary hover:underline">
+              View all
+            </Link>
           </CardHeader>
-          <CardContent className="space-y-2.5">
-            {d.topByValue.length === 0 && (
+          <CardContent className="space-y-1.5">
+            {d.leaderboard.length === 0 ? (
               <p className="text-sm text-muted-foreground">No sales through dealers yet.</p>
+            ) : (
+              d.leaderboard.slice(0, 6).map((r, i) => (
+                <Link
+                  key={r.id}
+                  href={`/dms/dealers/${r.id}`}
+                  className="flex items-center gap-3 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/60"
+                >
+                  <span
+                    className={
+                      "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold " +
+                      (MEDAL[i] ?? "bg-muted text-muted-foreground")
+                    }
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{r.name}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {r.city ?? "—"} · {fmtQty(r.delivered)} delivered
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-sm font-bold tabular-nums">
+                    {fmtMoney(r.deliveredValue)}
+                  </span>
+                </Link>
+              ))
             )}
-            {d.topByValue.map((t) => (
-              <div key={t.name} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="truncate pr-2 font-medium">{t.name}</span>
-                  <span className="tabular-nums text-muted-foreground">{fmtMoney(t.value)}</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${(t.value / topMax) * 100}%` }}
-                  />
-                </div>
-              </div>
-            ))}
           </CardContent>
         </Card>
       </div>
