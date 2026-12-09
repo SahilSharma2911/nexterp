@@ -1519,6 +1519,7 @@ model Vehicle {
   item           Item?                  @relation(fields: [itemId], references: [id])
   warrantyRegs   WarrantyRegistration[]
   eligibilityChecks EligibilityCheck[]
+  crmBookings    Booking[]
   jobCards       JobCard[]
   warranties     Warranty[]
   subsidyClaims  SubsidyClaim[]
@@ -2111,6 +2112,7 @@ model Booking {
   leadId              String?       @db.Uuid
   dealerId            String?       @db.Uuid
   quotationId         String?       @db.Uuid
+  vehicleId           String?       @db.Uuid // ERP vehicle allocated to this booking
   model               String
   variant             String?
   amount              Decimal       @default(0) @db.Decimal(18, 2)
@@ -2126,6 +2128,7 @@ model Booking {
   lead      Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
   dealer    Dealer?     @relation(fields: [dealerId], references: [id])
   quotation Quotation?  @relation(fields: [quotationId], references: [id])
+  vehicle   Vehicle?    @relation(fields: [vehicleId], references: [id])
 
   @@index([status])
   @@index([customerId])

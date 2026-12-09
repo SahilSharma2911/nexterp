@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,9 @@ export function BookingsView() {
               <tbody>
                 {rows.map((b) => (
                   <tr key={b.id} className="border-b last:border-0">
-                    <td className="p-3 font-mono text-xs">{b.name}</td>
+                    <td className="p-3">
+                      <Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>
+                    </td>
                     <td className="p-3">{b.customer}</td>
                     <td className="p-3">{b.model}{b.variant ? ` · ${b.variant}` : ""}</td>
                     <td className="p-3 text-right tabular-nums">{fmtMoney(b.amount)}</td>
