@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, ClipboardList, Wallet } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtMoney } from "@/lib/format";
 
 // Headline KPIs rolled up from the saved material-plan runs, so planners see the
@@ -59,5 +60,20 @@ export function MaterialPlanningAnalytics({
       sub: "shortfall across plans",
     },
   ];
-  return <StatCards items={items} className="mb-4" count={4} />;
+  return (
+    <div className="mb-4 grid gap-3 lg:grid-cols-3">
+      <StatCards items={items} className="lg:col-span-2 lg:grid-cols-2" />
+      <CategoryBarChart
+        title="Buildability"
+        data={[
+          { name: "Can build now", value: canBuild },
+          { name: "Covered by incoming", value: coveredByIncoming },
+          { name: "Must procure", value: mustProcure },
+        ]}
+        colors={["#10b981", "#2563eb", "#ef4444"]}
+        emptyMessage="No saved plans yet."
+        hrefFor={() => runsHref}
+      />
+    </div>
+  );
 }

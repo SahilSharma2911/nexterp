@@ -2,6 +2,7 @@
 
 import { Factory, Hourglass, PackageCheck, Layers } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtQty } from "@/lib/format";
 
 // Production inbox KPIs: dealer/distributor demand handed to Production.
@@ -47,5 +48,18 @@ export function BuildRequestAnalytics({
       sub: "turned into plans / work orders",
     },
   ];
-  return <StatCards items={items} className="mb-4" count={4} />;
+  return (
+    <div className="mb-4 grid gap-3 lg:grid-cols-3">
+      <StatCards items={items} className="lg:col-span-2 lg:grid-cols-2" />
+      <CategoryBarChart
+        title="Request status"
+        data={[
+          { name: "Sent to production", value: sentToProduction },
+          { name: "Awaiting", value: awaiting },
+        ]}
+        colors={["#10b981", "#f59e0b"]}
+        emptyMessage="No build requests yet."
+      />
+    </div>
+  );
 }

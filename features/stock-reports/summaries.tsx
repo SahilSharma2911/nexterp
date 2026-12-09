@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney } from "@/lib/format";
 import type {
@@ -239,50 +240,55 @@ export function LedgerOverview({ s }: { s: LedgerSummary }) {
 }
 
 export function StockEntryOverview({ s }: { s: StockEntrySummary }) {
-  const top: StatItem[] = [
+  // Headline flow (in / out / move / pending); the inbound breakdown that used
+  // to be three separate cards now reads better as one "where stock came from"
+  // donut beside them.
+  const items: StatItem[] = [
     {
-      label: "Total stock received",
+      label: "Stock received",
       value: n(s.received),
       icon: ArrowDownToLine,
       tone: "positive",
       sub: "units in, month to date",
     },
     {
-      label: "Purchase order receipts",
-      value: n(s.poReceipts),
-      icon: ShoppingCart,
-      href: "/buying/purchase-receipt",
-      sub: "received against POs",
+      label: "Stock issued",
+      value: n(s.issued),
+      icon: ArrowUpFromLine,
+      sub: "material issues, month to date",
     },
     {
-      label: "Direct purchases",
-      value: n(s.directReceipts),
-      icon: Boxes,
-      sub: "received without a PO",
-    },
-    {
-      label: "Opening stock",
-      value: n(s.openingStock),
+      label: "Warehouse transfers",
+      value: n(s.transferred),
       icon: Warehouse,
-      sub: "initial inventory entered",
+      sub: "units moved, month to date",
     },
-  ];
-  const bottom: StatItem[] = [
-    { label: "Stock issued", value: n(s.issued), icon: ArrowUpFromLine, sub: "material issues, month to date" },
-    { label: "Warehouse transfers", value: n(s.transferred), icon: Warehouse, sub: "units moved, month to date" },
     {
       label: "Draft entries",
       value: s.drafts,
       icon: FileClock,
       tone: s.drafts ? "warning" : "positive",
-      sub: s.drafts ? `not posted · ${s.awaitingApproval} awaiting approval` : "nothing pending",
+      sub: s.drafts
+        ? `not posted · ${s.awaitingApproval} awaiting approval`
+        : `nothing pending · ${s.posted} posted`,
     },
-    { label: "Entries posted", value: s.posted, icon: Receipt, sub: "submitted this month" },
   ];
   return (
-    <div className="space-y-3">
-      <StatCards items={top} />
-      <StatCards items={bottom} />
+    <div className="grid gap-3 lg:grid-cols-3">
+      <StatCards items={items} className="lg:col-span-2 lg:grid-cols-2" />
+      <CategoryBarChart
+        title="Where stock came from"
+        data={[
+          { name: "PO receipts", value: s.poReceipts },
+          { name: "Direct purchases", value: s.directReceipts },
+          { name: "Opening stock", value: s.openingStock },
+        ]}
+        colors={["#2563eb", "#06b6d4", "#94a3b8"]}
+        emptyMessage="Nothing received yet."
+        hrefFor={(name) =>
+          name === "PO receipts" ? "/buying/purchase-receipt" : "/stock/stock-entry"
+        }
+      />
     </div>
   );
 }

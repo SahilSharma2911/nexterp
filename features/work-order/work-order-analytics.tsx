@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Factory, PlayCircle, PackageCheck } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtQty } from "@/lib/format";
 import type { WorkOrderStats } from "@/lib/services/work-order";
 
@@ -43,5 +44,20 @@ export function WorkOrderAnalytics({ stats }: { stats: WorkOrderStats }) {
           : "no QC rejections",
     },
   ];
-  return <StatCards items={items} className="mb-4" count={4} />;
+  return (
+    <div className="mb-4 grid gap-3 lg:grid-cols-3">
+      <StatCards items={items} className="lg:col-span-2 lg:grid-cols-2" />
+      <CategoryBarChart
+        title="Work orders by status"
+        data={[
+          { name: "Completed", value: stats.completed },
+          { name: "In process", value: stats.inProcess },
+          { name: "Not started", value: stats.notStarted },
+        ]}
+        colors={["#10b981", "#f59e0b", "#94a3b8"]}
+        emptyMessage="No work orders yet."
+        hrefFor={() => href}
+      />
+    </div>
+  );
 }

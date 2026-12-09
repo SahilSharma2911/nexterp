@@ -2,6 +2,7 @@
 
 import { ClipboardList, FileEdit, Rocket, Factory } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import type { ProductionPlanStats } from "@/lib/services/production-plans";
 
 // Pipeline KPIs across all production plans.
@@ -40,5 +41,20 @@ export function PlanAnalytics({ stats }: { stats: ProductionPlanStats }) {
       sub: "plans sent to the floor",
     },
   ];
-  return <StatCards items={items} className="mb-4" count={4} />;
+  return (
+    <div className="mb-4 grid gap-3 lg:grid-cols-3">
+      <StatCards items={items} className="lg:col-span-2 lg:grid-cols-2" />
+      <CategoryBarChart
+        title="Plans by stage"
+        data={[
+          { name: "Draft", value: stats.draft },
+          { name: "Released", value: stats.released },
+          { name: "Work orders raised", value: stats.convertedToWo },
+        ]}
+        colors={["#94a3b8", "#2563eb", "#10b981"]}
+        emptyMessage="No production plans yet."
+        hrefFor={() => href}
+      />
+    </div>
+  );
 }

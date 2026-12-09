@@ -2,6 +2,7 @@
 
 import { Boxes, CheckCircle2, PackageX, Wallet } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtMoney } from "@/lib/format";
 
 // Showroom-style KPIs for manufactured finished goods.
@@ -46,5 +47,18 @@ export function FinishedGoodsAnalytics({
       sub: "on-hand finished goods × selling rate",
     },
   ];
-  return <StatCards items={items} className="mb-4" count={4} />;
+  return (
+    <div className="mb-4 grid gap-3 lg:grid-cols-3">
+      <StatCards items={items} className="lg:col-span-2 lg:grid-cols-2" />
+      <CategoryBarChart
+        title="Stock coverage"
+        data={[
+          { name: "In stock", value: inStock },
+          { name: "Out of stock", value: outOfStock },
+        ]}
+        colors={["#10b981", "#e2e8f0"]}
+        emptyMessage="No finished products yet."
+      />
+    </div>
+  );
 }
