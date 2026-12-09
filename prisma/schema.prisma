@@ -1969,6 +1969,56 @@ model Dealer {
   customers          Customer[]
   itemRequests       ItemRequest[]
   warrantyRegs       WarrantyRegistration[]
+  pinCodes           DealerPinCode[]
+}
+
+// ── CRM PRD Phase 1 — geographic foundation for lead routing ────────────────
+model Region {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  manager   String? // regional manager (RBAC wiring later)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  territories Territory[]
+
+  @@index([active])
+}
+
+model Territory {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  regionId  String?  @db.Uuid
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  region   Region?         @relation(fields: [regionId], references: [id])
+  pinCodes DealerPinCode[]
+
+  @@index([regionId])
+}
+
+// A PIN code mapped to a dealer. A PIN may map to several dealers (one primary);
+// a dealer may cover many PINs. Drives automatic lead assignment.
+model DealerPinCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  pinCode     String
+  dealerId    String   @db.Uuid
+  territoryId String?  @db.Uuid
+  isPrimary   Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  dealer    Dealer     @relation(fields: [dealerId], references: [id])
+  territory Territory? @relation(fields: [territoryId], references: [id])
+
+  @@unique([pinCode, dealerId])
+  @@index([pinCode])
+  @@index([dealerId])
 }
 
 // DMS · Allocation — a dealer's demand for vehicles, fulfilled by the FIFO

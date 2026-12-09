@@ -166,6 +166,12 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    heading: "CRM",
+    items: [
+      { href: "/crm/coverage", label: "Network Coverage", icon: Workflow },
+    ],
+  },
+  {
     heading: "Dealership",
     items: [
       { href: "/dms/vehicles", label: "Vehicles", icon: Car },
