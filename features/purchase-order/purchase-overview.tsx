@@ -15,8 +15,16 @@ import { fmtMoney } from "@/lib/format";
 import type { PurchaseOverview as PurchaseOverviewData } from "@/lib/services/purchase-order";
 
 // Purchase Overview KPI row at the top of the Purchase Orders page — built on
-// the shared StatCards tile so it matches the dashboard look.
-export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
+// the shared StatCards tile so it matches the dashboard look. `compact` keeps
+// just the four headline numbers for the list page; the full eight-card grid
+// is reserved for a dashboard.
+export function PurchaseOverview({
+  data,
+  compact = false,
+}: {
+  data: PurchaseOverviewData;
+  compact?: boolean;
+}) {
   const items: StatItem[] = [
     {
       label: "Total PO Value",
@@ -84,12 +92,16 @@ export function PurchaseOverview({ data }: { data: PurchaseOverviewData }) {
     },
   ];
 
+  // Headline four for the list page: value created, still outstanding, already
+  // received, and at-risk (overdue).
+  const shown = compact ? [items[0], items[3], items[2], items[5]] : items;
+
   return (
     <section className="mb-6 space-y-3">
       <h2 className="text-sm font-semibold text-muted-foreground">
         Purchase Overview
       </h2>
-      <StatCards items={items} />
+      <StatCards items={shown} />
     </section>
   );
 }

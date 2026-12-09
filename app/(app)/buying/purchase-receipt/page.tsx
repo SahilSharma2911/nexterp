@@ -2,21 +2,14 @@ import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { PurchaseReceiptsTable } from "@/features/purchase-receipt/purchase-receipts-table";
 import { ReceiptOverview } from "@/features/purchase-receipt/receipt-overview";
-import { ReceiptBreakdowns } from "@/features/purchase-receipt/receipt-breakdowns";
-import {
-  getReceiptOverview,
-  getReceiptBreakdowns,
-} from "@/lib/services/purchase-receipt";
+import { getReceiptOverview } from "@/lib/services/purchase-receipt";
 
 export const metadata = { title: "Purchase Receipts · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
 export default async function PurchaseReceiptListPage() {
-  const [overview, breakdowns] = await Promise.all([
-    getReceiptOverview(),
-    getReceiptBreakdowns(),
-  ]);
+  const overview = await getReceiptOverview();
   return (
     <>
       <PageHeader
@@ -30,11 +23,7 @@ export default async function PurchaseReceiptListPage() {
           />
         }
       />
-      <ReceiptOverview data={overview} />
-      <ReceiptBreakdowns
-        bySupplier={breakdowns.bySupplier}
-        byWarehouse={breakdowns.byWarehouse}
-      />
+      <ReceiptOverview data={overview} compact />
       <PurchaseReceiptsTable />
     </>
   );

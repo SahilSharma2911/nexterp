@@ -18,7 +18,13 @@ import type { ReceiptOverview as ReceiptOverviewData } from "@/lib/services/purc
 // available for production), how much was rejected / held for inspection, and
 // how well the received material is traceable by batch / serial. Built on the
 // shared StatCards tile so it matches the dashboard look.
-export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
+export function ReceiptOverview({
+  data,
+  compact = false,
+}: {
+  data: ReceiptOverviewData;
+  compact?: boolean;
+}) {
   const items: StatItem[] = [
     {
       label: "Received Value",
@@ -84,12 +90,17 @@ export function ReceiptOverview({ data }: { data: ReceiptOverviewData }) {
     },
   ];
 
+  // Headline four for the list page: value received, accepted, rejected, and
+  // held for inspection. Rejection-rate / traceability / damaged live on the
+  // full grid.
+  const shown = compact ? items.slice(0, 4) : items;
+
   return (
     <section className="mb-6 space-y-3">
       <h2 className="text-sm font-semibold text-muted-foreground">
         Goods Receiving &amp; Inventory Control
       </h2>
-      <StatCards items={items} />
+      <StatCards items={shown} />
     </section>
   );
 }
