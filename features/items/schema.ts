@@ -183,6 +183,7 @@ export type ItemOption = {
   valuationRate: number;
   salesRate: number;
   imageUrl: string | null;
+  defaultWarehouseId: string | null;
   barcode: string | null;
   hasBatchNo: boolean;
   hasSerialNo: boolean;

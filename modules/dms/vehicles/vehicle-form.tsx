@@ -68,6 +68,8 @@ export function VehicleForm({
     form.setValue("purchaseRate", opt.valuationRate);
     form.setValue("sellingRate", opt.salesRate);
     if (opt.imageUrl) form.setValue("imageUrl", opt.imageUrl);
+    if (opt.defaultWarehouseId)
+      form.setValue("warehouseId", opt.defaultWarehouseId);
   }
 
   // Inherit the model's own details from the catalog item (name, image, cost,
@@ -318,31 +320,33 @@ export function VehicleForm({
             <CardTitle className="text-sm">Commercial</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <FormField
-              control={form.control}
-              name="warehouseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Location (warehouse)</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={[
-                        { value: "", label: "— Unassigned —" },
-                        ...warehouseOptions.map((w) => ({
-                          value: w.id,
-                          label: w.warehouseName,
-                        })),
-                      ]}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      placeholder="— Unassigned —"
-                      searchPlaceholder="Search warehouses…"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {isEdit && (
+              <FormField
+                control={form.control}
+                name="warehouseId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Location (warehouse)</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={[
+                          { value: "", label: "— Unassigned —" },
+                          ...warehouseOptions.map((w) => ({
+                            value: w.id,
+                            label: w.warehouseName,
+                          })),
+                        ]}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="— Unassigned —"
+                        searchPlaceholder="Search warehouses…"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="dealerId"
