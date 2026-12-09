@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ImageUpload } from "@/components/image-upload";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useItemOptions } from "@/features/items/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
@@ -62,19 +61,26 @@ export function VehicleForm({
       : emptyVehicle,
   });
   const lockedItem = itemOptions.find((o) => o.id === presetItemId);
+  // A model is chosen either way (preset, or picked on the standalone form).
+  // Once it is, the model's own details are inherited, not re-asked. Only in the
+  // add flow — editing an existing vehicle keeps the full field set.
+  const modelLinked = !isEdit && (lockedToItem || !!form.watch("itemId"));
+
+  // Pull name / image / cost / price from a chosen catalog item.
+  function inheritFromItem(opt: (typeof itemOptions)[number] | undefined) {
+    if (!opt) return;
+    form.setValue("model", opt.itemName);
+    form.setValue("purchaseRate", opt.valuationRate);
+    form.setValue("sellingRate", opt.salesRate);
+    if (opt.imageUrl) form.setValue("imageUrl", opt.imageUrl);
+  }
 
   // Inherit the model's own details from the catalog item (name, image, cost,
   // price) so they aren't re-entered per unit. Only unit-specific fields (VIN,
   // serials, battery health, colour, location) are captured on the form.
   useEffect(() => {
-    if (lockedToItem && lockedItem) {
-      if (!form.getValues("model")) form.setValue("model", lockedItem.itemName);
-      if (!form.getValues("purchaseRate"))
-        form.setValue("purchaseRate", lockedItem.valuationRate);
-      if (!form.getValues("sellingRate"))
-        form.setValue("sellingRate", lockedItem.salesRate);
-      if (!form.getValues("imageUrl") && lockedItem.imageUrl)
-        form.setValue("imageUrl", lockedItem.imageUrl);
+    if (lockedToItem && lockedItem && !form.getValues("model")) {
+      inheritFromItem(lockedItem);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedToItem, lockedItem]);
@@ -130,21 +136,6 @@ export function VehicleForm({
             <CardTitle className="text-sm">Identity</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {!lockedToItem && (
-              <FormField
-                control={form.control}
-                name="imageUrl"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2 lg:col-span-4">
-                    <FormLabel>Photo</FormLabel>
-                    <FormControl>
-                      <ImageUpload value={field.value} onChange={field.onChange} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
             <FormField
               control={form.control}
               name="vin"
@@ -186,10 +177,9 @@ export function VehicleForm({
                         value={field.value ?? ""}
                         onChange={(v) => {
                           field.onChange(v);
-                          const opt = itemOptions.find((o) => o.id === v);
-                          if (opt) form.setValue("model", opt.itemName);
+                          inheritFromItem(itemOptions.find((o) => o.id === v));
                         }}
-                        placeholder="Link to a catalog item…"
+                        placeholder="Pick a model…"
                         searchPlaceholder="Search models…"
                       />
                     </FormControl>
@@ -203,7 +193,7 @@ export function VehicleForm({
                 </FormItem>
               )}
             />
-            {!lockedToItem && (
+            {!modelLinked && (
               <FormField
                 control={form.control}
                 name="model"
@@ -440,7 +430,7 @@ export function VehicleForm({
           </CardContent>
         </Card>
 
-        {!lockedToItem ? (
+        {!modelLinked ? (
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm">Specifications</CardTitle>
