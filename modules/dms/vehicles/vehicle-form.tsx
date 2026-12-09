@@ -61,11 +61,6 @@ export function VehicleForm({
       : emptyVehicle,
   });
   const lockedItem = itemOptions.find((o) => o.id === presetItemId);
-  // A model is chosen either way (preset, or picked on the standalone form).
-  // Once it is, the model's own details are inherited, not re-asked. Only in the
-  // add flow — editing an existing vehicle keeps the full field set.
-  const modelLinked = !isEdit && (lockedToItem || !!form.watch("itemId"));
-
   // Pull name / image / cost / price from a chosen catalog item.
   function inheritFromItem(opt: (typeof itemOptions)[number] | undefined) {
     if (!opt) return;
@@ -122,6 +117,12 @@ export function VehicleForm({
     if (isEdit && vehicleId) {
       update.mutate({ id: vehicleId, values }, { onSuccess: done });
     } else {
+      // A new vehicle is always a unit of a catalog model — the model carries
+      // the generic details (variant, colour, specs, image, price).
+      if (!values.itemId) {
+        form.setError("itemId", { message: "Pick the model first" });
+        return;
+      }
       create.mutate(values, { onSuccess: done });
     }
   }
@@ -187,13 +188,13 @@ export function VehicleForm({
                   <FormDescription>
                     {lockedToItem
                       ? "Adding a unit of this catalog model."
-                      : "Links this vehicle to a stock item so it shows in Finished Goods and can be sold to dealers from stock. Optional."}
+                      : "Pick the model this unit belongs to — its variant, colour, specs, image and price come from there."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            {!modelLinked && (
+            {isEdit && (
               <FormField
                 control={form.control}
                 name="model"
@@ -211,7 +212,7 @@ export function VehicleForm({
                 )}
               />
             )}
-            {!modelLinked && (
+            {isEdit && (
               <FormField
                 control={form.control}
                 name="variant"
@@ -226,7 +227,7 @@ export function VehicleForm({
                 )}
               />
             )}
-            {!modelLinked && (
+            {isEdit && (
               <FormField
                 control={form.control}
                 name="color"
@@ -434,7 +435,7 @@ export function VehicleForm({
           </CardContent>
         </Card>
 
-        {!modelLinked ? (
+        {isEdit ? (
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm">Specifications</CardTitle>
