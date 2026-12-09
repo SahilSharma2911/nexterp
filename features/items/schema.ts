@@ -167,6 +167,7 @@ export type ItemListItem = {
   stockUom: string;
   isStockItem: boolean;
   valuationRate: number;
+  onHand: number; // qty physically on hand across all bins/warehouses
   disabled: boolean;
   hasVariants: boolean;
   isVariant: boolean;

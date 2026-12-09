@@ -134,7 +134,10 @@ const itemInclude = {
 
 type ItemRow = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
 
-function toListItem(r: Prisma.ItemGetPayload<object>): ItemListItem {
+function toListItem(
+  r: Prisma.ItemGetPayload<object>,
+  onHand = 0,
+): ItemListItem {
   return {
     id: r.id,
     itemCode: r.itemCode,
@@ -144,6 +147,7 @@ function toListItem(r: Prisma.ItemGetPayload<object>): ItemListItem {
     stockUom: r.stockUom,
     isStockItem: r.isStockItem,
     valuationRate: Number(r.valuationRate),
+    onHand,
     disabled: r.disabled,
     hasVariants: r.hasVariants,
     isVariant: r.variantOfId != null,
@@ -324,7 +328,23 @@ export async function listItems(
     prisma.item.count({ where }),
   ]);
 
-  return { rows: rows.map(toListItem), total, page: p.page, limit: p.limit };
+  // On-hand qty per item on this page, summed across all bins/warehouses.
+  const ids = rows.map((r) => r.id);
+  const bins = ids.length
+    ? await prisma.bin.groupBy({
+        by: ["itemId"],
+        where: { itemId: { in: ids } },
+        _sum: { actualQty: true },
+      })
+    : [];
+  const onHand = new Map(bins.map((b) => [b.itemId, b._sum.actualQty ?? 0]));
+
+  return {
+    rows: rows.map((r) => toListItem(r, onHand.get(r.id) ?? 0)),
+    total,
+    page: p.page,
+    limit: p.limit,
+  };
 }
 
 export async function itemOptions() {

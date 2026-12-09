@@ -5,7 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { sortableHeader } from "@/components/data-table/sortable-header";
-import { fmtMoney } from "@/lib/format";
+import { fmtMoney, fmtQty } from "@/lib/format";
 import { ItemThumb } from "@/components/item-art";
 import { CellAction } from "./cell-action";
 import type { ItemListItem } from "./schema";
@@ -90,6 +90,30 @@ export const columns: ColumnDef<ItemListItem>[] = [
     cell: ({ row }) => (
       <span className="text-muted-foreground">{row.original.stockUom}</span>
     ),
+  },
+  {
+    accessorKey: "onHand",
+    header: () => <span className="block text-right">In stock</span>,
+    cell: ({ row }) => {
+      const { isStockItem, onHand, stockUom } = row.original;
+      if (!isStockItem)
+        return (
+          <span className="block text-right text-xs text-muted-foreground">
+            not tracked
+          </span>
+        );
+      return (
+        <span
+          className={
+            "block text-right tabular-nums " +
+            (onHand > 0 ? "font-medium" : "text-muted-foreground")
+          }
+        >
+          {fmtQty(onHand)}
+          <span className="ml-1 text-xs text-muted-foreground">{stockUom}</span>
+        </span>
+      );
+    },
   },
   {
     accessorKey: "valuationRate",
