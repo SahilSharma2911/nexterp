@@ -38,7 +38,6 @@ import {
   SPARE_PART_GROUP,
 } from "./item-groups";
 import {
-  ALLOWED_USE_FLAGS,
   ITEM_LIFECYCLES,
   ITEM_LIFECYCLE_LABELS,
   OPERATIONAL_TYPES,
@@ -528,7 +527,11 @@ export function ItemForm({
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="none">Unset</SelectItem>
-                        {OPERATIONAL_TYPES.map((t) => (
+                        {/* Spare Part / Accessory already live in the sales
+                            Classification above — don't repeat them here. */}
+                        {OPERATIONAL_TYPES.filter(
+                          (t) => t !== "SPARE_PART" && t !== "ACCESSORY",
+                        ).map((t) => (
                           <SelectItem key={t} value={t}>
                             {OPERATIONAL_TYPE_LABELS[t]}
                           </SelectItem>
@@ -581,31 +584,6 @@ export function ItemForm({
                   </FormItem>
                 )}
               />
-            </div>
-            <div>
-              <FormLabel className="text-xs text-muted-foreground">
-                Allowed use
-              </FormLabel>
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {ALLOWED_USE_FLAGS.map((f) => (
-                  <FormField
-                    key={f.key}
-                    control={form.control}
-                    name={f.key}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                        <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                        <FormLabel className="font-normal">{f.label}</FormLabel>
-                      </FormItem>
-                    )}
-                  />
-                ))}
-              </div>
             </div>
           </CardContent>
         </Card>

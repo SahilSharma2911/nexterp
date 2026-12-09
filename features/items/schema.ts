@@ -86,7 +86,7 @@ export const emptyItem: ItemFormValues = {
   canBeBomComponent: true,
   canBeBomOutput: true,
   canBeSparePart: true,
-  canBeAccessory: false,
+  canBeAccessory: true,
   brand: "",
   barcode: "",
   taxCode: "",
