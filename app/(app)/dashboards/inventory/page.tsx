@@ -1,7 +1,9 @@
 import { PageHeader } from "@/components/page-header";
 import { InventoryTrade } from "@/features/dashboards/inventory-trade";
+import { PurchaseBreakdowns } from "@/features/purchase-order/purchase-breakdowns";
 import { StockOverview } from "@/features/stock-reports/summaries";
 import { itemAnalytics } from "@/lib/services/items";
+import { getPurchaseBreakdowns } from "@/lib/services/purchase-order";
 import {
   getLedgerSummary,
   getLowStockAlerts,
@@ -17,16 +19,25 @@ export const metadata = { title: "Inventory & Supply · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
 export default async function InventoryDashboardPage() {
-  const [health, analytics, entry, ledger, lowStock, buying, selling] =
-    await Promise.all([
-      getStockHealth(),
-      itemAnalytics(),
-      getStockEntrySummary(),
-      getLedgerSummary(),
-      getLowStockAlerts(),
-      getBuyingAnalytics(),
-      getSellingAnalytics(),
-    ]);
+  const [
+    health,
+    analytics,
+    entry,
+    ledger,
+    lowStock,
+    buying,
+    selling,
+    breakdowns,
+  ] = await Promise.all([
+    getStockHealth(),
+    itemAnalytics(),
+    getStockEntrySummary(),
+    getLedgerSummary(),
+    getLowStockAlerts(),
+    getBuyingAnalytics(),
+    getSellingAnalytics(),
+    getPurchaseBreakdowns(),
+  ]);
 
   return (
     <>
@@ -71,7 +82,17 @@ export default async function InventoryDashboardPage() {
               receivables: selling.kpis.receivables,
               customersApproved: selling.kpis.customersApproved,
             },
+            purchasesTrend: buying.monthly.map((m) => ({ name: m.month, value: m.value })),
+            salesTrend: selling.monthly.map((m) => ({ name: m.month, value: m.value })),
+            topSuppliers: buying.topSuppliers.map((s) => ({ name: s.name, value: s.value })),
+            poStatus: buying.poStatus.map((s) => ({ name: s.label, value: s.value })),
+            supplierStatus: buying.supplierStatus.map((s) => ({ name: s.label, value: s.value })),
           }}
+        />
+
+        <PurchaseBreakdowns
+          bySupplier={breakdowns.bySupplier}
+          byWarehouse={breakdowns.byWarehouse}
         />
       </div>
     </>
