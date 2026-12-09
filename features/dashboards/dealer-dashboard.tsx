@@ -16,6 +16,7 @@ import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
 import { TrendChart } from "@/components/analytics/trend-chart";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 const MEDAL = [
@@ -30,6 +31,7 @@ export type DealerDashboardData = {
   vehiclesAssigned: number;
   delivered: number;
   deliveredValue: number;
+  pipeline: number;
   openDemand: number;
   byRegion: { name: string; value: number }[];
   leaderboard: { id: string; name: string; city: string | null; delivered: number; deliveredValue: number }[];
@@ -121,7 +123,26 @@ export function DealerDashboard({ d }: { d: DealerDashboardData }) {
         <StatCards items={aftersales} count={4} />
       </div>
 
-      <TrendChart title="Deliveries through dealers · last 6 months" data={d.deliveries} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <TrendChart title="Deliveries through dealers · last 6 months" data={d.deliveries} />
+        <CategoryBarChart
+          title="Network fleet status"
+          data={[
+            { name: "In pipeline", value: d.pipeline },
+            { name: "Delivered", value: d.delivered },
+            { name: "Open demand", value: d.openDemand },
+          ]}
+          colors={["#f59e0b", "#10b981", "#94a3b8"]}
+          emptyMessage="No vehicles in the network yet."
+          hrefFor={(n) =>
+            n === "In pipeline"
+              ? "/dms/dealer-stock"
+              : n === "Delivered"
+                ? "/dms/dealers"
+                : "/dms/allocation"
+          }
+        />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {/* India map — dealers by state */}

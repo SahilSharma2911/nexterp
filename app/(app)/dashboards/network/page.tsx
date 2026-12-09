@@ -28,6 +28,7 @@ export default async function DealerDashboardPage() {
           vehiclesAssigned: a.vehiclesAssigned,
           delivered: a.delivered,
           deliveredValue: a.deliveredValue,
+          pipeline: a.pipeline,
           openDemand: a.openDemand,
           byRegion: a.byRegion,
           leaderboard: a.leaderboard.map((r) => ({

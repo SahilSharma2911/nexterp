@@ -12,8 +12,19 @@ import {
   Wallet,
 } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { RadialGauge, type GaugeBand } from "@/components/analytics/radial-gauge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtQty } from "@/lib/format";
+
+// Yield is a "higher is better" quality score — reuse the health palette feel
+// but with manufacturing-sensible cut-offs (95%+ excellent, <85% is a problem).
+const YIELD_BANDS: GaugeBand[] = [
+  { min: 95, label: "Excellent", color: "#10b981" },
+  { min: 90, label: "Good", color: "#2563eb" },
+  { min: 85, label: "Watch", color: "#f59e0b" },
+  { min: 0, label: "Investigate", color: "#ef4444" },
+];
 
 export type ManufacturingDashboardData = {
   wo: { total: number; notStarted: number; inProcess: number; completed: number; producedQty: number; rejectedQty: number };
@@ -37,6 +48,11 @@ function Stage({ label, value, href }: { label: string; value: number; href: str
 }
 
 export function ManufacturingDashboard({ d }: { d: ManufacturingDashboardData }) {
+  const inspected = d.wo.producedQty + d.wo.rejectedQty;
+  const firstPassYield =
+    inspected > 0 ? Math.round((d.wo.producedQty / inspected) * 1000) / 10 : null;
+  const outOfStock = Math.max(0, d.finishedGoods.total - d.finishedGoods.inStock);
+
   const kpis: StatItem[] = [
     {
       label: "In process",
@@ -92,6 +108,53 @@ export function ManufacturingDashboard({ d }: { d: ManufacturingDashboardData })
           </div>
         </CardContent>
       </Card>
+
+      {/* Production health — quality, floor status & finished-goods coverage */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <CheckCircle2 className="size-4 text-emerald-500" /> First-pass yield
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-1 items-center justify-center">
+            {firstPassYield == null ? (
+              <p className="py-8 text-sm text-muted-foreground">
+                No units inspected yet.
+              </p>
+            ) : (
+              <RadialGauge
+                value={firstPassYield}
+                bands={YIELD_BANDS}
+                caption={`${fmtQty(d.wo.producedQty)} good · ${fmtQty(d.wo.rejectedQty)} rejected`}
+              />
+            )}
+          </CardContent>
+        </Card>
+
+        <CategoryBarChart
+          title="Work orders by status"
+          data={[
+            { name: "Completed", value: d.wo.completed },
+            { name: "In process", value: d.wo.inProcess },
+            { name: "Not started", value: d.wo.notStarted },
+          ]}
+          colors={["#10b981", "#f59e0b", "#94a3b8"]}
+          emptyMessage="No work orders yet."
+          hrefFor={() => "/manufacturing/work-order"}
+        />
+
+        <CategoryBarChart
+          title="Finished-goods coverage"
+          data={[
+            { name: "In stock", value: d.finishedGoods.inStock },
+            { name: "Out of stock", value: outOfStock },
+          ]}
+          colors={["#10b981", "#e2e8f0"]}
+          emptyMessage="No finished products yet."
+          hrefFor={() => "/manufacturing/finished-goods"}
+        />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Material shortages */}
