@@ -211,32 +211,36 @@ export function VehicleForm({
                 )}
               />
             )}
-            <FormField
-              control={form.control}
-              name="variant"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Variant</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Long Range" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="color"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Color</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Pearl White" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!modelLinked && (
+              <FormField
+                control={form.control}
+                name="variant"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Variant</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Long Range" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {!modelLinked && (
+              <FormField
+                control={form.control}
+                name="color"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Color</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Pearl White" {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
           </CardContent>
         </Card>
 
@@ -493,8 +497,9 @@ export function VehicleForm({
         </Card>
         ) : (
           <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-            Model specs (tyre size, charger type, warranty pack…) come from the
-            catalog item — no need to re-enter them per unit.
+            Model details (variant, colour, specs, image, price) come from the
+            catalog item — set them once there. Here you only capture what&apos;s
+            unique to this unit: VIN, serials, battery health, location.
           </p>
         )}
 
