@@ -31,6 +31,7 @@ export default async function DealerDashboardPage() {
           openDemand: a.openDemand,
           byRegion: a.byRegion,
           topByValue: a.topByValue,
+          deliveries: a.deliveriesByMonth,
           aftersales: {
             openJobs: jobs.open,
             qcPending: jobs.qcPending,

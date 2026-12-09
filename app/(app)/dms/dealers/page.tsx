@@ -18,7 +18,7 @@ export default function DealersPage() {
         }
       />
       <div className="space-y-6">
-        <DealerAnalytics />
+        <DealerAnalytics compact />
         <DealersTable />
       </div>
     </>

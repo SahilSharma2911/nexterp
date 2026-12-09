@@ -23,7 +23,7 @@ function compactMoney(v: number) {
   return fmtMoney(v);
 }
 
-export function DealerAnalytics() {
+export function DealerAnalytics({ compact = false }: { compact?: boolean } = {}) {
   const { data, isLoading } = useDealerAnalytics();
 
   const items: StatItem[] | undefined = data && [
@@ -58,6 +58,10 @@ export function DealerAnalytics() {
       sub: "units requested, not yet allocated",
     },
   ];
+
+  // Compact = KPI strip only (Dealers list page). The map, trend, leaderboard &
+  // aftersales live on the Dealer & Aftersales dashboard.
+  if (compact) return <StatCards items={items} loading={isLoading} />;
 
   return (
     <div className="space-y-3">

@@ -13,6 +13,7 @@ import {
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
+import { TrendChart } from "@/components/analytics/trend-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 export type DealerDashboardData = {
@@ -24,6 +25,7 @@ export type DealerDashboardData = {
   openDemand: number;
   byRegion: { name: string; value: number }[];
   topByValue: { name: string; value: number }[];
+  deliveries: { name: string; value: number }[];
   aftersales: {
     openJobs: number;
     qcPending: number;
@@ -112,6 +114,8 @@ export function DealerDashboard({ d }: { d: DealerDashboardData }) {
         </p>
         <StatCards items={aftersales} count={4} />
       </div>
+
+      <TrendChart title="Deliveries through dealers · last 6 months" data={d.deliveries} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {/* India map — dealers by state */}
