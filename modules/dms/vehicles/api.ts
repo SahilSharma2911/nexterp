@@ -8,7 +8,11 @@ import type {
   VehicleRelated,
 } from "./schema";
 
-export type VehiclesQuery = ListQuery & { status: string; dealer?: string };
+export type VehiclesQuery = ListQuery & {
+  status: string;
+  dealer?: string;
+  itemId?: string;
+};
 
 export async function fetchVehicles(params: VehiclesQuery) {
   const { data } = await api.get<ListResponse<Vehicle>>("/vehicles", { params });

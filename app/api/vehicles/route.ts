@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
   const data = await listVehicles(parseListParams(sp), {
     status: sp.get("status") ?? undefined,
     dealerId: sp.get("dealer") ?? undefined,
+    itemId: sp.get("itemId") ?? undefined,
   });
   return NextResponse.json(data);
 }

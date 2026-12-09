@@ -97,7 +97,7 @@ function toData(v: VehicleFormValues) {
 
 export async function listVehicles(
   p: ListParams,
-  filters: { status?: string; dealerId?: string },
+  filters: { status?: string; dealerId?: string; itemId?: string },
 ): Promise<ListResponse<Vehicle>> {
   const where: Prisma.VehicleWhereInput = {};
   if (filters.status && filters.status !== "all") {
@@ -105,6 +105,9 @@ export async function listVehicles(
   }
   if (filters.dealerId) {
     where.dealerId = filters.dealerId;
+  }
+  if (filters.itemId) {
+    where.itemId = filters.itemId;
   }
   if (p.search) {
     where.OR = [

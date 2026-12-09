@@ -37,9 +37,17 @@ function numChange(onChange: (v: number | null) => void, allowNull = false) {
   };
 }
 
-export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
+export function VehicleForm({
+  vehicleId,
+  presetItemId,
+}: {
+  vehicleId?: string;
+  presetItemId?: string;
+}) {
   const router = useRouter();
   const isEdit = !!vehicleId;
+  // When launched from a catalog model ("Add unit"), the item is fixed.
+  const lockedToItem = !isEdit && !!presetItemId;
   const { data: existing, isLoading } = useVehicle(vehicleId);
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: dealerOptions = [] } = useDealerOptions();
@@ -49,8 +57,19 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
 
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleFormSchema),
-    defaultValues: emptyVehicle,
+    defaultValues: presetItemId
+      ? { ...emptyVehicle, itemId: presetItemId }
+      : emptyVehicle,
   });
+  const lockedItem = itemOptions.find((o) => o.id === presetItemId);
+
+  // Prefill the model name from the preset catalog item once options load.
+  useEffect(() => {
+    if (lockedToItem && lockedItem && !form.getValues("model")) {
+      form.setValue("model", lockedItem.itemName);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lockedToItem, lockedItem]);
   const specs = useFieldArray({
     control: form.control,
     name: "specifications",
@@ -135,25 +154,40 @@ export function VehicleForm({ vehicleId }: { vehicleId?: string }) {
               render={({ field }) => (
                 <FormItem className="sm:col-span-2">
                   <FormLabel>Model (from catalog)</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={itemOptions.map((o) => ({
-                        value: o.id,
-                        label: `${o.itemName} · ${o.itemCode}`,
-                      }))}
-                      value={field.value ?? ""}
-                      onChange={(v) => {
-                        field.onChange(v);
-                        const opt = itemOptions.find((o) => o.id === v);
-                        if (opt) form.setValue("model", opt.itemName);
-                      }}
-                      placeholder="Link to a catalog item…"
-                      searchPlaceholder="Search models…"
-                    />
-                  </FormControl>
+                  {lockedToItem ? (
+                    <FormControl>
+                      <Input
+                        readOnly
+                        value={
+                          lockedItem
+                            ? `${lockedItem.itemName} · ${lockedItem.itemCode}`
+                            : "Loading model…"
+                        }
+                        className="bg-muted/50"
+                      />
+                    </FormControl>
+                  ) : (
+                    <FormControl>
+                      <Combobox
+                        options={itemOptions.map((o) => ({
+                          value: o.id,
+                          label: `${o.itemName} · ${o.itemCode}`,
+                        }))}
+                        value={field.value ?? ""}
+                        onChange={(v) => {
+                          field.onChange(v);
+                          const opt = itemOptions.find((o) => o.id === v);
+                          if (opt) form.setValue("model", opt.itemName);
+                        }}
+                        placeholder="Link to a catalog item…"
+                        searchPlaceholder="Search models…"
+                      />
+                    </FormControl>
+                  )}
                   <FormDescription>
-                    Links this vehicle to a stock item so it shows in Finished
-                    Goods and can be sold to dealers from stock. Optional.
+                    {lockedToItem
+                      ? "Adding a unit of this catalog model."
+                      : "Links this vehicle to a stock item so it shows in Finished Goods and can be sold to dealers from stock. Optional."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

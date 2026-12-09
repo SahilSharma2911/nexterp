@@ -18,6 +18,7 @@ import { ITEM_LIFECYCLE_LABELS, type ItemLifecycle } from "./governance";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
 import { ItemStock } from "./item-stock";
+import { ItemVehicleUnits } from "./item-vehicle-units";
 import { ItemInventoryPanel } from "./item-inventory-panel";
 import { ItemMovements } from "./item-movements";
 import { ItemStorage } from "./item-storage";
@@ -165,6 +166,9 @@ export function ItemDetail({ itemId }: { itemId: string }) {
           {it.isStockItem && <TabsTrigger value="movements">Stock movements</TabsTrigger>}
           {it.hasBatchNo && <TabsTrigger value="batches">Batches</TabsTrigger>}
           {it.hasSerialNo && <TabsTrigger value="serials">Serial numbers</TabsTrigger>}
+          {it.operationalType === "FINISHED_GOOD" && (
+            <TabsTrigger value="units">Vehicle units</TabsTrigger>
+          )}
           <TabsTrigger value="storage">Storage</TabsTrigger>
         </TabsList>
 
@@ -326,6 +330,11 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         {it.hasSerialNo && (
           <TabsContent value="serials">
             <ItemSerials itemId={it.id} />
+          </TabsContent>
+        )}
+        {it.operationalType === "FINISHED_GOOD" && (
+          <TabsContent value="units">
+            <ItemVehicleUnits itemId={it.id} />
           </TabsContent>
         )}
         <TabsContent value="storage">
