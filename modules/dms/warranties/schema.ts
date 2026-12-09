@@ -132,8 +132,18 @@ export type WarrantyInsights = {
   approvalRate: number; // %
   avgClaimValue: number;
   claimsByModel: { name: string; value: number }[];
+  claimsByComponent: { name: string; value: number }[];
   claimsByDealer: { name: string; value: number }[];
   topFaultCodes: { name: string; value: number }[];
+  oemPerformance: {
+    name: string;
+    claims: number;
+    submitted: number;
+    approved: number;
+    reimbursed: number;
+    outstanding: number;
+    rejectionRate: number;
+  }[];
   costMonthly: { name: string; value: number }[];
   costForecast: number;
   battery: {

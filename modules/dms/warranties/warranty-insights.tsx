@@ -72,11 +72,57 @@ export function WarrantyInsights() {
           emptyMessage="No fault codes recorded."
         />
         <CategoryBarChart
+          title="Claims by component"
+          data={data.claimsByComponent}
+          emptyMessage="No claims yet."
+        />
+        <CategoryBarChart
           title="Warranty cost by month (claimed)"
           data={data.costMonthly}
           emptyMessage="No claims yet."
         />
       </div>
+
+      {/* OEM performance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">OEM performance</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          {data.oemPerformance.length === 0 ? (
+            <p className="p-4 text-sm text-muted-foreground">
+              No OEM claims submitted yet.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">OEM / supplier</th>
+                  <th className="p-3 text-right font-medium">Claims</th>
+                  <th className="p-3 text-right font-medium">Submitted</th>
+                  <th className="p-3 text-right font-medium">Approved</th>
+                  <th className="p-3 text-right font-medium">Reimbursed</th>
+                  <th className="p-3 text-right font-medium">Outstanding</th>
+                  <th className="p-3 text-right font-medium">Reject %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.oemPerformance.map((o) => (
+                  <tr key={o.name} className="border-b last:border-0">
+                    <td className="p-3 font-medium">{o.name}</td>
+                    <td className="p-3 text-right tabular-nums">{o.claims}</td>
+                    <td className="p-3 text-right tabular-nums">{compactMoney(o.submitted)}</td>
+                    <td className="p-3 text-right tabular-nums">{compactMoney(o.approved)}</td>
+                    <td className="p-3 text-right tabular-nums text-emerald-600">{compactMoney(o.reimbursed)}</td>
+                    <td className="p-3 text-right tabular-nums text-amber-600">{compactMoney(o.outstanding)}</td>
+                    <td className="p-3 text-right tabular-nums">{o.rejectionRate}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Battery health fleet report */}
       <Card>

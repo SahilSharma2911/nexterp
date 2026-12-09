@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { COMPONENT_LABELS } from "@/modules/dms/warranties/schema";
 import type { WarrantyInsights } from "@/modules/dms/warranties/schema";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -7,7 +8,7 @@ const NOMINAL_BATTERY_CLAIM = 150_000; // fallback liability per at-risk battery
 // EV-specific warranty analytics: claim frequency by model/dealer, rejection
 // rate, top fault codes, cost forecast, and a battery-SoH fleet liability view.
 export async function warrantyInsights(): Promise<WarrantyInsights> {
-  const [claims, batteryWarranties, batteryClaims, fleet] = await Promise.all([
+  const [claims, batteryWarranties, batteryClaims, fleet, oemRows] = await Promise.all([
     prisma.warrantyClaim.findMany({
       select: {
         status: true,
@@ -17,6 +18,7 @@ export async function warrantyInsights(): Promise<WarrantyInsights> {
         claimDate: true,
         warranty: {
           select: {
+            component: true,
             vehicle: { select: { model: true, dealer: { select: { name: true } } } },
           },
         },
@@ -36,6 +38,15 @@ export async function warrantyInsights(): Promise<WarrantyInsights> {
     prisma.vehicle.findMany({
       where: { batterySoH: { not: null } },
       select: { batterySoH: true },
+    }),
+    prisma.oemClaim.findMany({
+      select: {
+        status: true,
+        submittedValue: true,
+        approvedValue: true,
+        reimbursedValue: true,
+        supplier: { select: { supplierName: true } },
+      },
     }),
   ]);
 
@@ -106,6 +117,35 @@ export async function warrantyInsights(): Promise<WarrantyInsights> {
       )
     : NOMINAL_BATTERY_CLAIM;
 
+  // OEM performance — submitted / approved / reimbursed / outstanding per OEM.
+  const oemMap = new Map<
+    string,
+    { claims: number; submitted: number; approved: number; reimbursed: number; rejected: number; decided: number }
+  >();
+  for (const o of oemRows) {
+    const name = o.supplier.supplierName;
+    const cur =
+      oemMap.get(name) ?? { claims: 0, submitted: 0, approved: 0, reimbursed: 0, rejected: 0, decided: 0 };
+    cur.claims += 1;
+    cur.submitted += Number(o.submittedValue);
+    cur.approved += Number(o.approvedValue);
+    cur.reimbursed += Number(o.reimbursedValue);
+    if (["APPROVED", "PARTIAL", "REJECTED", "REIMBURSED", "CLOSED"].includes(o.status)) cur.decided += 1;
+    if (o.status === "REJECTED") cur.rejected += 1;
+    oemMap.set(name, cur);
+  }
+  const oemPerf = [...oemMap.entries()]
+    .map(([name, v]) => ({
+      name,
+      claims: v.claims,
+      submitted: round2(v.submitted),
+      approved: round2(v.approved),
+      reimbursed: round2(v.reimbursed),
+      outstanding: Math.max(0, round2(v.approved - v.reimbursed)),
+      rejectionRate: v.decided ? round2((v.rejected / v.decided) * 100) : 0,
+    }))
+    .sort((a, b) => b.submitted - a.submitted);
+
   return {
     totalClaims: total,
     rejectionRate: decided ? round2((rejected / decided) * 100) : 0,
@@ -114,8 +154,12 @@ export async function warrantyInsights(): Promise<WarrantyInsights> {
       ? round2(claims.reduce((s, c) => s + Number(c.claimAmount), 0) / total)
       : 0,
     claimsByModel: tally((c) => c.warranty.vehicle.model).slice(0, 8),
+    claimsByComponent: tally(
+      (c) => COMPONENT_LABELS[c.warranty.component] ?? c.warranty.component,
+    ),
     claimsByDealer: tally((c) => c.warranty.vehicle.dealer?.name ?? null).slice(0, 8),
     topFaultCodes: tally((c) => c.faultCode).slice(0, 8),
+    oemPerformance: oemPerf,
     costMonthly: months.map((m) => ({ name: m.name, value: m.value })),
     costForecast,
     battery: {
