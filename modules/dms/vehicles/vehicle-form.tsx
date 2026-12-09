@@ -381,44 +381,48 @@ export function VehicleForm({
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="purchaseRate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Purchase Rate</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={field.value}
-                      onChange={numChange(field.onChange)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="sellingRate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Selling Rate</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={field.value}
-                      onChange={numChange(field.onChange)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {isEdit && (
+              <FormField
+                control={form.control}
+                name="purchaseRate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Purchase Rate</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={field.value}
+                        onChange={numChange(field.onChange)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {isEdit && (
+              <FormField
+                control={form.control}
+                name="sellingRate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Selling Rate</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={field.value}
+                        onChange={numChange(field.onChange)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="remarks"
