@@ -1516,6 +1516,7 @@ model Vehicle {
   dealer         Dealer?                @relation(fields: [dealerId], references: [id])
   item           Item?                  @relation(fields: [itemId], references: [id])
   warrantyRegs   WarrantyRegistration[]
+  eligibilityChecks EligibilityCheck[]
   jobCards       JobCard[]
   warranties     Warranty[]
   subsidyClaims  SubsidyClaim[]
@@ -2188,6 +2189,66 @@ model WarrantyPlanCoverage {
   plan WarrantyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@index([planId])
+}
+
+// PRD Phase 2 — a configurable diagnostic fault-code catalogue. Each code maps
+// a reported fault to its component, severity and claim-eligibility guidance so
+// claims can be validated consistently.
+enum FaultSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model FaultCode {
+  id               String             @id @default(uuid()) @db.Uuid
+  code             String             @unique // e.g. P0A46
+  description      String
+  component        WarrantyComponent?
+  category         String? // component category / subsystem
+  severity         FaultSeverity      @default(MEDIUM)
+  coverageCategory String? // which warranty coverage this maps to
+  applicableModels String[]           @default([]) // vehicle models it applies to
+  oemResponsible   Boolean            @default(false) // typically an OEM claim
+  eligibilityNote  String? // claim eligibility guidance
+  active           Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([active])
+  @@index([component])
+}
+
+// PRD Phase 2 — a persisted eligibility evaluation. Stores the consolidated
+// result plus the per-check breakdown (as JSON) so the decision and the data
+// used are preserved and can be attached to a claim.
+enum EligibilityResult {
+  ELIGIBLE
+  ELIGIBLE_REVIEW
+  CONDITIONAL
+  NOT_ELIGIBLE
+  INSUFFICIENT
+}
+
+model EligibilityCheck {
+  id         String             @id @default(uuid()) @db.Uuid
+  name       String             @unique // ELC-2026-00001
+  vehicleId  String             @db.Uuid
+  warrantyId String?            @db.Uuid
+  component  WarrantyComponent?
+  faultCode  String?
+  odometer   Int?
+  batterySoH Float?
+  result     EligibilityResult
+  items      Json // per-check breakdown preserved at evaluation time
+  note       String?
+  checkedBy  String?
+  createdAt  DateTime           @default(now())
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId])
 }
 
 // PRD Phase 1 — the master warranty record created when a vehicle is sold.
