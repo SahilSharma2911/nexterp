@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
+import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,7 +82,14 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          <Field label="Customer" value={`${lead.customer.name} (${lead.customer.code})`} />
+          <Field
+            label="Customer"
+            value={
+              <Link href={`/crm/customers/${lead.customer.id}`} className="text-primary hover:underline">
+                {lead.customer.name} ({lead.customer.code})
+              </Link>
+            }
+          />
           <Field label="Mobile" value={lead.customer.mobile} />
           <Field label="Email" value={lead.customer.email} />
           <Field label="City / PIN" value={[lead.customer.city, lead.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
@@ -160,6 +169,8 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           )}
         </CardContent>
       </Card>
+
+      <LeadEngagementPanel leadId={lead.id} customerId={lead.customer.id} />
     </div>
   );
 }

@@ -1971,6 +1971,7 @@ model Dealer {
   warrantyRegs       WarrantyRegistration[]
   pinCodes           DealerPinCode[]
   leads              Lead[]
+  testDrives         TestDrive[]
 }
 
 // ── CRM PRD Phase 1 — geographic foundation for lead routing ────────────────
@@ -2021,9 +2022,108 @@ model CrmCustomer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  leads Lead[]
+  leads      Lead[]
+  activities CrmActivity[]
+  followUps  FollowUp[]
+  testDrives TestDrive[]
 
   @@index([email])
+}
+
+// CRM PRD Phase 3 — engagement: activities/comms, follow-ups, test drives.
+enum ActivityType {
+  CALL
+  WHATSAPP
+  SMS
+  EMAIL
+  MEETING
+  VISIT
+  DEMO
+  TEST_DRIVE
+  FOLLOW_UP
+  NOTE
+  OTHER
+}
+
+model CrmActivity {
+  id             String       @id @default(uuid()) @db.Uuid
+  customerId     String       @db.Uuid
+  leadId         String?      @db.Uuid
+  dealerId       String?      @db.Uuid
+  type           ActivityType
+  title          String?
+  summary        String?
+  outcome        String?
+  nextFollowUpAt DateTime?
+  createdBy      String?
+  at             DateTime     @default(now())
+
+  customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead     Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([leadId])
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  RESCHEDULED
+  CANCELLED
+}
+
+model FollowUp {
+  id          String         @id @default(uuid()) @db.Uuid
+  leadId      String         @db.Uuid
+  customerId  String         @db.Uuid
+  type        String? // Call / WhatsApp / Visit…
+  scheduledAt DateTime
+  status      FollowUpStatus @default(PENDING)
+  priority    String         @default("NORMAL")
+  description String?
+  salesperson String?
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  lead     Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([leadId])
+}
+
+enum TestDriveStatus {
+  REQUESTED
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+  NO_SHOW
+}
+
+model TestDrive {
+  id           String          @id @default(uuid()) @db.Uuid
+  name         String          @unique // TD-2026-00001
+  customerId   String          @db.Uuid
+  leadId       String?         @db.Uuid
+  dealerId     String?         @db.Uuid
+  model        String
+  scheduledAt  DateTime
+  status       TestDriveStatus @default(SCHEDULED)
+  feedback     String?
+  satisfaction Int? // 1–5
+  outcome      String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead     Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealer   Dealer?     @relation(fields: [dealerId], references: [id])
+
+  @@index([status])
+  @@index([customerId])
 }
 
 enum LeadStatus {
@@ -2072,6 +2172,9 @@ model Lead {
   customer    CrmCustomer      @relation(fields: [customerId], references: [id])
   dealer      Dealer?          @relation(fields: [dealerId], references: [id])
   assignments LeadAssignment[]
+  activities  CrmActivity[]
+  followUps   FollowUp[]
+  testDrives  TestDrive[]
 
   @@index([status])
   @@index([dealerId])
