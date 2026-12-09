@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import type { DeliveryOverview as DeliveryOverviewData } from "@/lib/services/delivery-note";
 
@@ -84,15 +85,45 @@ export function DeliveryOverview({
     },
   ];
 
-  // Headline four for the list page: value dispatched, volume, in-flight, done.
-  const shown = compact ? [items[0], items[2], items[3], items[4]] : items;
+  // Full grid for a dashboard; list page gets the headline four + one small
+  // chart (dispatch status) in a single tidy row.
+  if (!compact) {
+    return (
+      <section className="mb-6 space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          Dispatch &amp; Delivery Control
+        </h2>
+        <StatCards items={items} />
+      </section>
+    );
+  }
 
+  const shown = [items[0], items[2], items[3], items[4]];
   return (
     <section className="mb-6 space-y-3">
       <h2 className="text-sm font-semibold text-muted-foreground">
         Dispatch &amp; Delivery Control
       </h2>
-      <StatCards items={shown} />
+      <div className="grid gap-3 lg:grid-cols-3">
+        <StatCards items={shown} className="lg:col-span-2 lg:grid-cols-2" />
+        <CategoryBarChart
+          title="Dispatch status"
+          data={[
+            { name: "In transit", value: data.inTransit },
+            { name: "Delivered", value: data.delivered },
+            { name: "Exceptions", value: data.exceptions },
+          ]}
+          colors={["#f59e0b", "#10b981", "#f43f5e"]}
+          emptyMessage="Nothing dispatched yet."
+          hrefFor={(n) =>
+            n === "In transit"
+              ? "/selling/delivery-note?deliveryStatus=IN_TRANSIT"
+              : n === "Delivered"
+                ? "/selling/delivery-note?deliveryStatus=DELIVERED"
+                : "/selling/delivery-note?deliveryStatus=EXCEPTION"
+          }
+        />
+      </div>
     </section>
   );
 }

@@ -8,6 +8,15 @@ export function fmtMoney(v: number | string | null | undefined) {
   return "₹" + Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// Short money for tight spots (chart centres, bar labels): ₹1.2Cr / ₹3.4L.
+export function fmtMoneyShort(v: number | string | null | undefined) {
+  if (v === null || v === undefined) return "—";
+  const n = Number(v);
+  if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)}Cr`;
+  if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
+  return fmtMoney(n);
+}
+
 export function fmtRate(v: number | string | null | undefined) {
   if (v === null || v === undefined) return "—";
   return "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 6 });

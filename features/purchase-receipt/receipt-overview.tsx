@@ -10,6 +10,7 @@ import {
   ScanBarcode,
 } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import type { ReceiptOverview as ReceiptOverviewData } from "@/lib/services/purchase-receipt";
 
@@ -90,17 +91,40 @@ export function ReceiptOverview({
     },
   ];
 
-  // Headline four for the list page: value received, accepted, rejected, and
-  // held for inspection. Rejection-rate / traceability / damaged live on the
-  // full grid.
-  const shown = compact ? items.slice(0, 4) : items;
+  // Full grid for a dashboard; list page gets the headline four + one small
+  // chart (inspection outcome) in a single tidy row.
+  if (!compact) {
+    return (
+      <section className="mb-6 space-y-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          Goods Receiving &amp; Inventory Control
+        </h2>
+        <StatCards items={items} />
+      </section>
+    );
+  }
 
+  const shown = items.slice(0, 4);
   return (
     <section className="mb-6 space-y-3">
       <h2 className="text-sm font-semibold text-muted-foreground">
         Goods Receiving &amp; Inventory Control
       </h2>
-      <StatCards items={shown} />
+      <div className="grid gap-3 lg:grid-cols-3">
+        <StatCards items={shown} className="lg:col-span-2 lg:grid-cols-2" />
+        <CategoryBarChart
+          title="Inspection outcome"
+          data={[
+            { name: "Accepted", value: data.acceptedQty },
+            { name: "Rejected", value: data.rejectedQty },
+            { name: "Quarantine", value: data.quarantineQty },
+            { name: "Damaged", value: data.damagedQty },
+          ]}
+          colors={["#10b981", "#f43f5e", "#f59e0b", "#f97316"]}
+          valueFormatter={fmtQty}
+          emptyMessage="Nothing inspected yet."
+        />
+      </div>
     </section>
   );
 }
