@@ -78,6 +78,13 @@ export function ReconciliationView() {
       tone: data.totalOutstanding > 0 ? "warning" : undefined,
     },
     {
+      label: "Company-borne",
+      value: compactMoney(data.companyBorne),
+      icon: CircleDollarSign,
+      tone: data.companyBorne > 0 ? "warning" : undefined,
+      sub: "unrecovered cost",
+    },
+    {
       label: "Discrepancies",
       value: data.discrepancies,
       icon: AlertTriangle,
@@ -98,7 +105,27 @@ export function ReconciliationView() {
         </div>
       )}
 
-      <StatCards items={stats} />
+      <StatCards items={stats} count={5} />
+
+      {data.borneSplit.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              Cost responsibility — unrecovered expense
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y text-sm">
+              {data.borneSplit.map((b) => (
+                <li key={b.label} className="flex items-center justify-between px-4 py-2">
+                  <span className="text-muted-foreground">{b.label}</span>
+                  <span className="font-bold tabular-nums">{compactMoney(b.value)}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Payment aging */}

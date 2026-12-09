@@ -20,6 +20,8 @@ import {
   CLAIM_DOC_STATUSES,
   DOC_STATUS_LABELS,
   DEFAULT_DOC_TYPES,
+  CLAIM_BORNE_BY,
+  BORNE_BY_LABELS,
   type ClaimDocStatus,
   type ClaimLinesData,
 } from "./lines-schema";
@@ -37,6 +39,7 @@ export function ClaimLineItems({ claimId }: { claimId: string }) {
   const [labour, setLabour] = useState<Labour[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [additional, setAdditional] = useState(0);
+  const [borneBy, setBorneBy] = useState<string>("");
   const [savingLines, setSavingLines] = useState(false);
   const [savingDocs, setSavingDocs] = useState(false);
 
@@ -46,6 +49,7 @@ export function ClaimLineItems({ claimId }: { claimId: string }) {
       .then(({ data }) => {
         setEditable(data.editable);
         setAdditional(data.additionalCharges);
+        setBorneBy(data.borneBy ?? "");
         setParts(
           data.parts.map((p) => ({
             partName: p.partName,
@@ -100,6 +104,16 @@ export function ClaimLineItems({ claimId }: { claimId: string }) {
       toast.error("Save failed");
     } finally {
       setSavingDocs(false);
+    }
+  }
+
+  async function saveBorne(v: string) {
+    setBorneBy(v);
+    try {
+      await api.patch(`/warranty-claims/${claimId}/borne`, { borneBy: v || null });
+      toast.success("Cost responsibility set");
+    } catch {
+      toast.error("Save failed");
     }
   }
 
@@ -239,6 +253,21 @@ export function ClaimLineItems({ claimId }: { claimId: string }) {
               />
             </span>
             <span className="text-base font-bold">Total {fmtMoney(grand)}</span>
+          </div>
+          <div className="flex items-center justify-end gap-2 text-sm">
+            <span className="text-muted-foreground">Cost borne by</span>
+            <Select value={borneBy} onValueChange={saveBorne}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Unassigned" />
+              </SelectTrigger>
+              <SelectContent>
+                {CLAIM_BORNE_BY.map((b) => (
+                  <SelectItem key={b} value={b}>
+                    {BORNE_BY_LABELS[b]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>

@@ -215,6 +215,8 @@ export async function reconciliationSummary(): Promise<ReconciliationSummary> {
         name: true,
         approvedAmount: true,
         reimbursedAmount: true,
+        claimAmount: true,
+        borneBy: true,
         warranty: { select: { vehicle: { select: { vin: true } } } },
         events: {
           where: { kind: "APPROVED" },
@@ -298,9 +300,36 @@ export async function reconciliationSummary(): Promise<ReconciliationSummary> {
 
   const unmatched = notes.filter((n) => n.status === "UNMATCHED");
 
+  // Cost-responsibility split (PRD §7.8): the unrecovered part of each claim's
+  // actual expense, grouped by who absorbs it (defaulting to the company).
+  const BORNE_LABELS: Record<string, string> = {
+    OEM: "OEM-borne",
+    COMPANY: "Company-borne",
+    DEALER: "Dealer-borne",
+    CUSTOMER: "Customer-borne",
+    GOODWILL: "Goodwill",
+  };
+  const borneMap = new Map<string, number>();
+  let companyBorne = 0;
+  for (const c of claims) {
+    const expense = Number(c.claimAmount);
+    const recovered = Number(c.reimbursedAmount);
+    const unrecovered = Math.max(0, round2(expense - recovered));
+    if (unrecovered <= 0) continue;
+    const who = c.borneBy ?? "COMPANY";
+    borneMap.set(who, round2((borneMap.get(who) ?? 0) + unrecovered));
+    if (who === "COMPANY") companyBorne = round2(companyBorne + unrecovered);
+  }
+  const borneSplit = [...borneMap.entries()].map(([k, v]) => ({
+    label: BORNE_LABELS[k] ?? k,
+    value: v,
+  }));
+
   return {
     totalApproved: round2(totalApproved),
     totalReimbursed: round2(totalReimbursed),
+    companyBorne,
+    borneSplit,
     // Sum of per-claim outstanding (clamped) — consistent with aging / top lists
     // and never negative if a claim is over-reimbursed.
     totalOutstanding: round2(

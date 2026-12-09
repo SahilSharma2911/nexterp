@@ -7,11 +7,26 @@ import type {
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+export async function setClaimBorneBy(
+  claimId: string,
+  borneBy: string | null,
+): Promise<void> {
+  await prisma.warrantyClaim.update({
+    where: { id: claimId },
+    data: { borneBy: (borneBy || null) as never },
+  });
+}
+
 export async function getClaimLines(claimId: string): Promise<ClaimLinesData> {
   const [claim, parts, labour, docs] = await Promise.all([
     prisma.warrantyClaim.findUnique({
       where: { id: claimId },
-      select: { additionalCharges: true, claimAmount: true, status: true },
+      select: {
+        additionalCharges: true,
+        claimAmount: true,
+        status: true,
+        borneBy: true,
+      },
     }),
     prisma.claimPart.findMany({ where: { claimId }, orderBy: { partName: "asc" } }),
     prisma.claimLabour.findMany({ where: { claimId }, orderBy: { description: "asc" } }),
@@ -19,6 +34,7 @@ export async function getClaimLines(claimId: string): Promise<ClaimLinesData> {
   ]);
   return {
     editable: claim?.status === "DRAFT",
+    borneBy: claim?.borneBy ?? null,
     additionalCharges: Number(claim?.additionalCharges ?? 0),
     claimAmount: Number(claim?.claimAmount ?? 0),
     parts: parts.map((p) => ({

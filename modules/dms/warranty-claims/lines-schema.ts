@@ -88,8 +88,18 @@ export type ClaimDocRow = {
   status: ClaimDocStatus;
   comments: string | null;
 };
+export const CLAIM_BORNE_BY = ["OEM", "COMPANY", "DEALER", "CUSTOMER", "GOODWILL"] as const;
+export const BORNE_BY_LABELS: Record<string, string> = {
+  OEM: "OEM",
+  COMPANY: "Company (Sika)",
+  DEALER: "Dealer",
+  CUSTOMER: "Customer",
+  GOODWILL: "Goodwill",
+};
+
 export type ClaimLinesData = {
   editable: boolean;
+  borneBy: string | null;
   additionalCharges: number;
   claimAmount: number;
   parts: ClaimPartRow[];

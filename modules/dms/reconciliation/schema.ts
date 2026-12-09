@@ -55,6 +55,8 @@ export type ReconciliationSummary = {
   totalApproved: number;
   totalReimbursed: number;
   totalOutstanding: number;
+  companyBorne: number; // expense not recovered from OEMs
+  borneSplit: { label: string; value: number }[]; // unrecovered cost by responsibility
   discrepancies: number;
   unmatchedNotes: number;
   unmatchedValue: number;

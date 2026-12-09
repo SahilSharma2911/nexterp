@@ -2354,6 +2354,7 @@ model WarrantyClaim {
   status              ClaimStatus @default(DRAFT)
   claimType           String? // Warranty / Extended / Goodwill / Component Replacement
   rootCause           String? // configurable root-cause category
+  borneBy             ClaimBorneBy? // who absorbs the unrecovered cost
   additionalCharges   Decimal     @default(0) @db.Decimal(18, 2)
   claimAmount         Decimal     @default(0) @db.Decimal(18, 2) // parts + labour + additional
   approvedAmount      Decimal     @default(0) @db.Decimal(18, 2)
@@ -2583,6 +2584,15 @@ enum RecallItemStatus {
 enum WarrantyStatus {
   ACTIVE
   VOID
+}
+
+// PRD Phase 5 — who absorbs the unrecovered warranty cost.
+enum ClaimBorneBy {
+  OEM
+  COMPANY
+  DEALER
+  CUSTOMER
+  GOODWILL
 }
 
 enum ClaimStatus {
