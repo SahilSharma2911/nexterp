@@ -90,17 +90,14 @@ export function AllocationWorkspace() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button asChild variant="outline" size="sm">
-          <Link href="/stock/item-requests?channel=DEALER">Dealer Requests</Link>
-        </Button>
-        {canWrite && (
+      {canWrite && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Button size="sm" onClick={() => setPreviewOpen(true)}>
             <Sparkles className="size-4" />
             Auto-allocate
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
