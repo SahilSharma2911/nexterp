@@ -53,6 +53,10 @@ export async function proxy(req: NextRequest) {
       pathname === "/portal" ||
       pathname.startsWith("/portal/") ||
       pathname.startsWith("/api/portal/") ||
+      // Self-service account page is available to every role, dealers included.
+      pathname === "/account" ||
+      pathname.startsWith("/api/me") ||
+      pathname === "/api/uploads" ||
       isAuthApi;
     if (!allowed) {
       if (pathname.startsWith("/api/")) {

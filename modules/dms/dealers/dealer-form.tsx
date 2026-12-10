@@ -34,11 +34,10 @@ import { createUser as createLoginUser } from "@/features/users/api";
 import {
   dealerFormSchema,
   emptyDealer,
-  PARTY_TYPES,
-  PARTY_TYPE_LABELS,
   type DealerFormValues,
 } from "./schema";
 import { useCreateDealer, useDealer, useUpdateDealer } from "./queries";
+import { TileSelect } from "@/components/tile-select";
 
 type FieldName = Exclude<keyof DealerFormValues, "disabled">;
 
@@ -199,20 +198,18 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
               control={form.control}
               name="partyType"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="sm:col-span-2 lg:col-span-3">
                   <FormLabel>Type</FormLabel>
                   <FormControl>
-                    <select
-                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                    <TileSelect
                       value={field.value}
                       onChange={field.onChange}
-                    >
-                      {PARTY_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {PARTY_TYPE_LABELS[t]}
-                        </option>
-                      ))}
-                    </select>
+                      columns={2}
+                      options={[
+                        { value: "DEALER", label: "Dealer", description: "Sells vehicles & parts to end customers" },
+                        { value: "DISTRIBUTOR", label: "Distributor", description: "Supplies and manages a network of dealers" },
+                      ]}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

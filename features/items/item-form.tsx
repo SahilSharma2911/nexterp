@@ -70,21 +70,31 @@ function FlagField({
     <FormField
       control={form.control}
       name={name}
-      render={({ field }) => (
-        <FormItem className="flex flex-row items-start gap-3 space-y-0 rounded-lg border p-3">
-          <FormControl>
-            <Checkbox
-              className="mt-0.5"
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          </FormControl>
-          <div className="space-y-0.5">
-            <FormLabel className="font-normal">{label}</FormLabel>
-            <FormDescription className="text-xs">{description}</FormDescription>
-          </div>
-        </FormItem>
-      )}
+      render={({ field }) => {
+        const checked = !!field.value;
+        return (
+          <FormItem className="space-y-0">
+            <label
+              className={cn(
+                "flex cursor-pointer flex-row items-start gap-3 rounded-lg border p-3 transition-colors",
+                checked
+                  ? "border-primary bg-primary/5"
+                  : "bg-muted/60 dark:bg-input/30 hover:border-primary/40",
+              )}
+            >
+              <Checkbox
+                className="mt-0.5"
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm leading-none font-medium">{label}</span>
+                <span className="block text-xs text-muted-foreground">{description}</span>
+              </span>
+            </label>
+          </FormItem>
+        );
+      }}
     />
   );
 }
@@ -476,7 +486,7 @@ export function ItemForm({
                               "flex cursor-pointer flex-row items-start gap-3 rounded-lg border p-3 transition-colors",
                               checked
                                 ? "border-primary bg-primary/5"
-                                : "hover:bg-muted/40",
+                                : "bg-muted/60 dark:bg-input/30 hover:border-primary/40",
                             )}
                           >
                             <Checkbox

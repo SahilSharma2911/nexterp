@@ -113,7 +113,12 @@ const NAV: NavGroup[] = [
   // gated on the "portal" area. Dealers are confined here by proxy.ts.
   {
     heading: "My Dealership",
-    items: [{ href: "/portal", label: "Overview", icon: Building2 }],
+    items: [
+      { href: "/portal", label: "Overview", icon: Building2 },
+      { href: "/portal/stock", label: "My Stock", icon: Boxes },
+      { href: "/portal/parts", label: "Spare Parts", icon: Wrench },
+      { href: "/portal/requests", label: "My Requests", icon: ClipboardList },
+    ],
   },
   {
     heading: "Dashboards",
@@ -259,7 +264,7 @@ function isActive(pathname: string, href: string) {
   // Section-root links that are a prefix of their own siblings (the top-level
   // Overview and the Stock overview) only light up on an exact match, so they
   // don't stay highlighted across every child page.
-  if (href === "/" || href === "/stock" || href === "/crm") return pathname === href;
+  if (href === "/" || href === "/stock" || href === "/crm" || href === "/portal") return pathname === href;
   return pathname === href || pathname.startsWith(href + "/");
 }
 

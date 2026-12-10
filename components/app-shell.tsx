@@ -130,7 +130,7 @@ export function AppShell({
               </Link>
             </Button>
             <ThemeToggle />
-            <UserMenu name={user.name} role={user.role} />
+            <UserMenu name={user.name} role={user.role} avatarUrl={user.avatarUrl} />
           </div>
         </header>
 

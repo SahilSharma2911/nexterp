@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     w: perms.w,
     n: perms.n,
     dealerId: user.dealerId ?? undefined,
+    avatarUrl: user.avatarUrl ?? undefined,
   });
 
   const res = NextResponse.json({

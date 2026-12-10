@@ -48,7 +48,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn("h-8 w-full rounded-md border border-gray-300 bg-white px-2.5 text-sm outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10", props.className)} />;
 }
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={cn("h-8 w-full rounded-md border border-gray-300 bg-white px-2 text-sm outline-none focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10", props.className)} />;
+  return <select {...props} className={cn("h-8 w-full rounded-md border border-input bg-muted/60 px-2 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30", props.className)} />;
 }
 export function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (

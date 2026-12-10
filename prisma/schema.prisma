@@ -22,6 +22,8 @@ model User {
   passwordHash String
   role         Role     @default(VIEWER)
   disabled     Boolean  @default(false)
+  avatarUrl    String? // profile photo (self-service account page)
+  bannerUrl    String? // account cover/banner image
   // Set only for DEALER-role logins — scopes the portal to one dealer.
   dealerId     String?  @db.Uuid
   dealer       Dealer?  @relation(fields: [dealerId], references: [id], onDelete: SetNull)

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  Boxes,
   Building2,
   Car,
   ClipboardList,
@@ -12,6 +14,7 @@ import {
   Receipt,
   Truck,
   User,
+  Wrench,
 } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Badge } from "@/components/ui/badge";
@@ -47,10 +50,42 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
       .catch((e) => setError(e?.response?.data?.message ?? "Could not load your dealership."));
   }, []);
 
+  // Welcome header shows immediately (like every other role's dashboard); the
+  // dealership subtitle fills in once the data arrives.
+  const header = (
+    <div>
+      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+        Welcome back, {firstName}.{" "}
+        <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent dark:from-blue-400 dark:to-indigo-300">
+          Your dealership, live.
+        </span>
+      </h1>
+      {d && (
+        <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+          {d.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={d.logoUrl} alt="" className="size-6 rounded object-cover" />
+          ) : (
+            <Building2 className="size-4" />
+          )}
+          {d.name} · <span className="font-mono text-xs">{d.code}</span>
+          {d.disabled && (
+            <Badge variant="secondary" className="ml-1">
+              Inactive
+            </Badge>
+          )}
+        </p>
+      )}
+    </div>
+  );
+
   if (error) {
     return (
-      <div className="rounded-xl border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
-        {error}
+      <div className="space-y-4">
+        {header}
+        <div className="rounded-xl border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
+          {error}
+        </div>
       </div>
     );
   }
@@ -58,7 +93,7 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
   if (!d) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-10 w-72" />
+        {header}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-24 rounded-xl" />
@@ -97,31 +132,34 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        {d.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={d.logoUrl} alt="" className="size-11 rounded-lg object-cover" />
-        ) : (
-          <span className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Building2 className="size-6" />
-          </span>
-        )}
-        <div>
-          <h1 className="text-xl font-bold tracking-tight md:text-2xl">
-            Welcome, {firstName}.
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {d.name} · <span className="font-mono text-xs">{d.code}</span>
-            {d.disabled && (
-              <Badge variant="secondary" className="ml-2">
-                Inactive
-              </Badge>
-            )}
-          </p>
-        </div>
-      </div>
+      {header}
 
       <StatCards items={stats} />
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          { href: "/portal/stock", label: "My Stock", desc: "What you hold now", icon: Boxes },
+          { href: "/portal/parts", label: "Spare Parts", desc: "Catalogue & availability", icon: Wrench },
+          { href: "/portal/requests", label: "My Requests", desc: "Ask for stock", icon: ClipboardList },
+        ].map((l) => {
+          const Icon = l.icon;
+          return (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="group flex items-center gap-3 rounded-xl border bg-card p-4 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Icon className="size-5" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">{l.label}</span>
+                <span className="block text-xs text-muted-foreground">{l.desc}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

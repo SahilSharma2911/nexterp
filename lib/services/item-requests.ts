@@ -146,12 +146,14 @@ export async function getItemRequest(id: string): Promise<ItemRequest | null> {
 export async function listItemRequests(filter: {
   status?: string;
   channel?: string;
+  dealerId?: string;
   q?: string;
 }): Promise<ItemRequestListItem[]> {
   const where: Prisma.ItemRequestWhereInput = {};
   if (filter.status === "OPEN") where.status = { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED"] };
   else if (filter.status) where.status = filter.status as ItemRequest["status"];
   if (filter.channel) where.channel = filter.channel as ItemRequestChannel;
+  if (filter.dealerId) where.dealerId = filter.dealerId;
   if (filter.q)
     where.OR = [
       { name: { contains: filter.q, mode: "insensitive" } },
