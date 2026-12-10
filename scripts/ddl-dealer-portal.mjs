@@ -29,11 +29,13 @@ const statements = [
 ];
 
 for (const url of targets) {
-  // RDS/managed Postgres requires SSL (sslmode=require in the URL).
-  const ssl = /sslmode=require|rds\.amazonaws\.com/.test(url)
-    ? { rejectUnauthorized: false }
-    : undefined;
-  const client = new pg.Client({ connectionString: url, ssl });
+  // RDS/managed Postgres requires SSL. Newer `pg` honours sslmode=require from
+  // the URL and enforces cert verification (which fails on RDS's chain), so strip
+  // it and pass an explicit ssl option instead.
+  const needsSsl = /sslmode=|rds\.amazonaws\.com/.test(url);
+  const connectionString = url.replace(/([?&])sslmode=[^&]*/g, "$1").replace(/[?&]$/, "");
+  const ssl = needsSsl ? { rejectUnauthorized: false } : undefined;
+  const client = new pg.Client({ connectionString, ssl });
   try {
     await client.connect();
   } catch (e) {
