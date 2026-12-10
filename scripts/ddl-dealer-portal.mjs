@@ -29,7 +29,11 @@ const statements = [
 ];
 
 for (const url of targets) {
-  const client = new pg.Client({ connectionString: url });
+  // RDS/managed Postgres requires SSL (sslmode=require in the URL).
+  const ssl = /sslmode=require|rds\.amazonaws\.com/.test(url)
+    ? { rejectUnauthorized: false }
+    : undefined;
+  const client = new pg.Client({ connectionString: url, ssl });
   try {
     await client.connect();
   } catch (e) {
