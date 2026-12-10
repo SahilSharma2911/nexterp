@@ -49,6 +49,7 @@ import {
   LayoutGrid,
   Megaphone,
   BarChart3,
+  Contact,
   Puzzle,
   ShieldCheck,
   FileWarning,
@@ -169,7 +170,9 @@ const NAV: NavGroup[] = [
   {
     heading: "CRM",
     items: [
+      { href: "/crm", label: "Overview", icon: LayoutDashboard },
       { href: "/crm/leads", label: "Leads", icon: Users },
+      { href: "/crm/customers", label: "Customers", icon: Contact },
       { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
       { href: "/crm/test-drives", label: "Test Drives", icon: Car },
       { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
@@ -243,7 +246,7 @@ function isActive(pathname: string, href: string) {
   // Section-root links that are a prefix of their own siblings (the top-level
   // Overview and the Stock overview) only light up on an exact match, so they
   // don't stay highlighted across every child page.
-  if (href === "/" || href === "/stock") return pathname === href;
+  if (href === "/" || href === "/stock" || href === "/crm") return pathname === href;
   return pathname === href || pathname.startsWith(href + "/");
 }
 

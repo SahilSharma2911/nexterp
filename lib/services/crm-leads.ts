@@ -221,6 +221,37 @@ export async function updateLeadStatus(
   await prisma.lead.update({ where: { id }, data });
 }
 
+export async function listCrmCustomers(
+  p: ListParams,
+): Promise<ListResponse<{ id: string; code: string; name: string; mobile: string; city: string | null; source: string | null; leadCount: number; createdAt: string }>> {
+  const where: Prisma.CrmCustomerWhereInput = p.search
+    ? {
+        OR: [
+          { name: { contains: p.search, mode: "insensitive" } },
+          { mobile: { contains: p.search, mode: "insensitive" } },
+          { email: { contains: p.search, mode: "insensitive" } },
+        ],
+      }
+    : {};
+  const [rows, total] = await Promise.all([
+    prisma.crmCustomer.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (p.page - 1) * p.limit,
+      take: p.limit,
+      include: { _count: { select: { leads: true } } },
+    }),
+    prisma.crmCustomer.count({ where }),
+  ]);
+  return {
+    rows: rows.map((c) => ({
+      id: c.id, code: c.code, name: c.name, mobile: c.mobile, city: c.city,
+      source: c.source, leadCount: c._count.leads, createdAt: c.createdAt.toISOString(),
+    })),
+    total, page: p.page, limit: p.limit,
+  };
+}
+
 export async function leadStats(): Promise<LeadStats> {
   const [byStatus, byTemp, leads] = await Promise.all([
     prisma.lead.groupBy({ by: ["status"], _count: true }),
