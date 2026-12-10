@@ -70,6 +70,22 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // The dealer portal is DEALER-only. Internal roles (incl. ADMIN/VIEWER, who
+  // otherwise bypass area checks) must not reach it by direct URL either.
+  if (
+    pathname === "/portal" ||
+    pathname.startsWith("/portal/") ||
+    pathname.startsWith("/api/portal/")
+  ) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ message: "Dealer portal access only." }, { status: 403 });
+    }
+    const url = req.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   // Admin-only sections (user management): fully gated, read and write.
   if (isAdminOnlyPath(pathname) && session.role !== "ADMIN") {
     if (pathname.startsWith("/api/")) {

@@ -283,6 +283,9 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
     if (mod && !isModuleEnabled(mod)) return false;
     if (g.heading === "Settings") return isAdmin(role);
     const area = HEADING_AREA[g.heading];
+    // The dealer portal is DEALER-only — never show it to internal roles, even
+    // ADMIN/VIEWER who otherwise see every area. (DEALER returned above.)
+    if (area === "portal") return false;
     return area === null || sessionCanNav(s, area);
   })
     // Drop items the role can't access (for area-spanning groups like Trade),
