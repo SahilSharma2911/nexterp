@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { Copy } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Form,
   FormControl,
@@ -18,6 +29,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
+import { useIsAdmin } from "@/components/session-context";
+import { createUser as createLoginUser } from "@/features/users/api";
 import {
   dealerFormSchema,
   emptyDealer,
@@ -101,15 +114,61 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
-  const pending = create.isPending || update.isPending;
+  const isAdmin = useIsAdmin();
+  // Optional: spin up a dealer-portal login alongside a new dealer (admin only —
+  // creating users is admin-gated). The password is generated and shown once.
+  const [createLogin, setCreateLogin] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPending, setLoginPending] = useState(false);
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+
+  const pending = create.isPending || update.isPending || loginPending;
 
   function onSubmit(values: DealerFormValues) {
     const done = () => router.push("/dms/dealers");
     if (isEdit && dealerId) {
       update.mutate({ id: dealerId, values }, { onSuccess: done });
-    } else {
-      create.mutate(values, { onSuccess: done });
+      return;
     }
+
+    const wantLogin = isAdmin && createLogin;
+    const email = (loginEmail.trim() || values.email || "").trim().toLowerCase();
+    if (wantLogin && !email) {
+      toast.error("Add a login email (or a dealer email) for the portal login");
+      return;
+    }
+
+    create.mutate(values, {
+      onSuccess: async (dealer) => {
+        if (!wantLogin) return done();
+        // Dealer saved — now create its portal login with a generated password.
+        setLoginPending(true);
+        try {
+          const user = await createLoginUser({
+            name: `${values.name} Portal`,
+            email,
+            role: "DEALER",
+            dealerId: dealer.id,
+            disabled: false,
+            password: "", // blank → server generates and returns a temp one
+          });
+          if (user.tempPassword) {
+            setCreated({ email: user.email, password: user.tempPassword });
+          } else {
+            done();
+          }
+        } catch (e) {
+          toast.error(
+            `Dealer saved, but the login failed: ${
+              e instanceof Error ? e.message : "unknown error"
+            }. Add it from Settings → Users.`,
+          );
+          done();
+        } finally {
+          setLoginPending(false);
+        }
+      },
+    });
   }
 
   if (isEdit && isLoading) return <Skeleton className="h-48 w-full" />;
@@ -205,6 +264,38 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
           </CardContent>
         </Card>
 
+        {!isEdit && isAdmin && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Dealer portal login</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={createLogin}
+                  onCheckedChange={(v) => setCreateLogin(v === true)}
+                />
+                Create a portal login for this dealer
+              </label>
+              {createLogin && (
+                <div className="grid gap-1.5 sm:max-w-sm">
+                  <label className="text-sm font-medium">Login email</label>
+                  <Input
+                    type="email"
+                    placeholder="dealer@example.com"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Defaults to the dealer&apos;s contact email. A strong password is
+                    generated and shown once after saving — hand it to the dealer.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
@@ -214,6 +305,47 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
           </Button>
         </div>
       </form>
+
+      <AlertDialog open={!!created}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Dealer login created — copy the password now</AlertDialogTitle>
+            <AlertDialogDescription>
+              This temporary password is shown only once. Share it with the dealer;
+              they can change it later. If lost, reset it from Settings → Users.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {created && (
+            <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+              <div>
+                <span className="text-muted-foreground">Email: </span>
+                <span className="font-medium">{created.email}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <code className="rounded bg-background px-2 py-1 font-mono text-base">
+                  {created.password}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(created.password);
+                    toast.success("Password copied");
+                  }}
+                >
+                  <Copy className="size-4" /> Copy
+                </Button>
+              </div>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => router.push("/dms/dealers")}>
+              Done
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Form>
   );
 }

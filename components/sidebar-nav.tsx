@@ -67,12 +67,15 @@ import {
 } from "@/components/ui/tooltip";
 
 const HEADING_AREA: Record<string, Area | null> = {
-  Overview: null,
+  // Group shows for everyone; the deep-dashboard items inside are gated per area.
+  Dashboards: null,
+  "My Dealership": "portal",
   Stock: "stock",
   Manufacturing: "manufacturing",
   // Stock Trade spans buying + selling — gated per item, so leave it open.
   "Stock Trade": null,
   Accounts: "accounts",
+  CRM: "crm",
   // Dealership (DMS) split into themed sub-sections, all gated on the dms area.
   Dealership: "dms",
   "Service & Workshop": "dms",
@@ -82,11 +85,13 @@ const HEADING_AREA: Record<string, Area | null> = {
 
 // Which vertical module each nav group belongs to (null = always-on core).
 const HEADING_MODULE: Record<string, ModuleId | null> = {
-  Overview: null,
+  Dashboards: null,
+  "My Dealership": null,
   Stock: "erp",
   Manufacturing: "erp",
   "Stock Trade": "erp",
   Accounts: "erp",
+  CRM: "dms",
   Dealership: "dms",
   "Service & Workshop": "dms",
   Aftersales: "dms",
@@ -104,14 +109,22 @@ export type NavItem = {
 type NavGroup = { heading: string; items: NavItem[] };
 
 const NAV: NavGroup[] = [
+  // Dealer-portal section — only visible to DEALER logins (and ADMIN preview),
+  // gated on the "portal" area. Dealers are confined here by proxy.ts.
+  {
+    heading: "My Dealership",
+    items: [{ href: "/portal", label: "Overview", icon: Building2 }],
+  },
   {
     heading: "Dashboards",
+    // Overview is for everyone (it reshapes per role); each deep dashboard is
+    // gated on its module area, so a role only sees the dashboards it can access.
     items: [
       { href: "/", label: "Overview", icon: LayoutDashboard },
-      { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge },
-      { href: "/dashboards/manufacturing", label: "Manufacturing", icon: Factory },
-      { href: "/dashboards/vehicles", label: "Vehicle Lifecycle", icon: Car },
-      { href: "/dashboards/network", label: "Dealer & Aftersales", icon: Building2 },
+      { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge, area: "stock" },
+      { href: "/dashboards/manufacturing", label: "Manufacturing", icon: Factory, area: "manufacturing" },
+      { href: "/dashboards/vehicles", label: "Vehicle Lifecycle", icon: Car, area: "dms" },
+      { href: "/dashboards/network", label: "Dealer & Aftersales", icon: Building2, area: "dms" },
     ],
   },
   {
@@ -255,6 +268,10 @@ function isActive(pathname: string, href: string) {
 // omit it to fall back to role defaults.
 export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
   const s = { role, n: nav };
+  // Dealer-portal logins only ever see their own portal section.
+  if (role === "DEALER") {
+    return NAV.filter((g) => HEADING_AREA[g.heading] === "portal");
+  }
   return NAV.filter((g) => {
     if (HIDDEN_HEADINGS.has(g.heading)) return false;
     const mod = HEADING_MODULE[g.heading];

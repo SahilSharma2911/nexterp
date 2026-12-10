@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
     role: user.role,
     w: perms.w,
     n: perms.n,
+    dealerId: user.dealerId ?? undefined,
   });
 
   const res = NextResponse.json({

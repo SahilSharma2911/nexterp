@@ -5,7 +5,8 @@ import {
   verifySession,
   type SessionUser,
 } from "@/lib/session";
-import { sessionCanWrite, type Area } from "@/lib/permissions";
+import { sessionCanWrite, sessionCanNav, type Area } from "@/lib/permissions";
+import { generatePassword } from "@/lib/password";
 
 // Server-only auth helpers (bcrypt + reading the session cookie).
 
@@ -14,13 +15,7 @@ export function hashPassword(pw: string): Promise<string> {
 }
 
 // A readable but strong temporary password for user onboarding, e.g. "Seeka-7F3KQ9".
-export function generateTempPassword(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  let s = "";
-  for (const b of bytes) s += alphabet[b % alphabet.length];
-  return `Seeka-${s}`;
-}
+export const generateTempPassword = generatePassword;
 
 export function verifyPassword(pw: string, hash: string): Promise<boolean> {
   return bcrypt.compare(pw, hash);
@@ -35,4 +30,15 @@ export async function getSession(): Promise<SessionUser | null> {
 export async function canWriteServer(area: Area): Promise<boolean> {
   const s = await getSession();
   return s ? sessionCanWrite(s, area) : false;
+}
+
+// Reusable nav-permission guard for server components. Reads the session once
+// and returns a `can(area)` predicate. Use this to hide dashboard SECTIONS that
+// belong to a module the viewer can't access — e.g. the Inventory dashboard is
+// stock-gated, but its embedded Stock Trade block is Buying/Selling, so each
+// cross-module section should be wrapped in `can("buying")` / `can("selling")`.
+// Fetch the data for a section only when its `can(...)` is true.
+export async function navGuard(): Promise<(area: Area) => boolean> {
+  const s = await getSession();
+  return (area: Area) => (s ? sessionCanNav(s, area) : false);
 }

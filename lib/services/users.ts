@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, generateTempPassword } from "@/lib/auth";
+import type { Role } from "@/lib/permissions";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   UserCreateValues,
@@ -11,7 +12,8 @@ import type {
 
 const SORTABLE = ["name", "email", "role", "createdAt"] as const;
 
-type Row = Prisma.UserGetPayload<object>;
+const WITH_DEALER = { dealer: { select: { name: true } } } as const;
+type Row = Prisma.UserGetPayload<{ include: typeof WITH_DEALER }>;
 
 function toRow(r: Row): UserRow {
   return {
@@ -20,8 +22,20 @@ function toRow(r: Row): UserRow {
     email: r.email,
     role: r.role,
     disabled: r.disabled,
+    dealerId: r.dealerId ?? null,
+    dealerName: r.dealer?.name ?? null,
     createdAt: r.createdAt.toISOString(),
   };
+}
+
+// DEALER logins must be tied to exactly one dealer; every other role is never
+// dealer-scoped (so switching a user away from DEALER clears the link).
+function resolveDealerId(role: Role, dealerId?: string): string | null {
+  if (role === "DEALER") {
+    if (!dealerId) throw new Error("Pick a dealer for a Dealer Portal login");
+    return dealerId;
+  }
+  return null;
 }
 
 export async function listUsers(
@@ -43,6 +57,7 @@ export async function listUsers(
       orderBy,
       skip: (p.page - 1) * p.limit,
       take: p.limit,
+      include: WITH_DEALER,
     }),
     prisma.user.count({ where }),
   ]);
@@ -51,7 +66,7 @@ export async function listUsers(
 }
 
 export async function getUserById(id: string): Promise<UserRow | null> {
-  const r = await prisma.user.findUnique({ where: { id } });
+  const r = await prisma.user.findUnique({ where: { id }, include: WITH_DEALER });
   return r ? toRow(r) : null;
 }
 
@@ -68,8 +83,10 @@ export async function createUser(v: UserCreateValues): Promise<UserCreated> {
       email,
       role: v.role,
       disabled: v.disabled,
+      dealerId: resolveDealerId(v.role, v.dealerId || undefined),
       passwordHash: await hashPassword(password),
     },
+    include: WITH_DEALER,
   });
   return { ...toRow(r), tempPassword: generated ?? undefined };
 }
@@ -92,10 +109,14 @@ export async function updateUser(
     email,
     role: v.role,
     disabled: v.disabled,
+    dealer:
+      v.role === "DEALER"
+        ? { connect: { id: resolveDealerId(v.role, v.dealerId || undefined)! } }
+        : { disconnect: true },
   };
   if (v.password) data.passwordHash = await hashPassword(v.password);
 
-  const r = await prisma.user.update({ where: { id }, data });
+  const r = await prisma.user.update({ where: { id }, data, include: WITH_DEALER });
   return toRow(r);
 }
 

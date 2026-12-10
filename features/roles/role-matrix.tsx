@@ -17,10 +17,20 @@ const AREA_LABELS: Record<string, string> = {
   selling: "Selling",
   accounts: "Finance / Accounts",
   dms: "Dealership",
+  crm: "CRM",
+  portal: "Dealer Portal",
 };
 
-// Editable roles = everything except ADMIN (always full access).
-const EDITABLE = ROLES.filter((r) => r.value !== "ADMIN");
+// Editable roles = everything except ADMIN (always full access) and DEALER
+// (portal-only, access is hardwired — not a per-module toggle).
+const EDITABLE = ROLES.filter((r) => r.value !== "ADMIN" && r.value !== "DEALER");
+
+// The portal area is the dealer portal — not a toggleable internal module.
+const MATRIX_AREAS = AREA_VALUES.filter((a) => a !== "portal");
+
+const DEALER = ROLES.find((r) => r.value === "DEALER")!;
+// Dealer access is fixed: the portal only, nothing internal. Shown read-only.
+const DEALER_AREAS = [...MATRIX_AREAS, "portal"];
 
 export function RoleMatrixEditor() {
   const [matrix, setMatrix] = useState<RoleMatrix | null>(null);
@@ -51,7 +61,7 @@ export function RoleMatrixEditor() {
     if (!matrix) return;
     setSaving(true);
     const updates = EDITABLE.flatMap((r) =>
-      AREA_VALUES.map((a) => ({
+      MATRIX_AREAS.map((a) => ({
         role: r.value,
         area: a,
         canNav: matrix[r.value][a].canNav,
@@ -103,7 +113,7 @@ export function RoleMatrixEditor() {
                 </tr>
               </thead>
               <tbody>
-                {AREA_VALUES.map((a) => (
+                {MATRIX_AREAS.map((a) => (
                   <tr key={a} className="border-b last:border-0">
                     <td className="p-3">{AREA_LABELS[a]}</td>
                     <td className="p-3 text-center">
@@ -125,6 +135,45 @@ export function RoleMatrixEditor() {
           </CardContent>
         </Card>
       ))}
+
+      {/* Dealer Portal — hardwired, read-only. Shown so every role is visible,
+          but access isn't editable (dealers only ever see their own portal). */}
+      <Card className="border-dashed">
+        <CardHeader>
+          <CardTitle className="text-sm">
+            {DEALER.label}{" "}
+            <span className="font-normal text-muted-foreground">— {DEALER.hint}</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-y text-left text-xs text-muted-foreground">
+                <th className="p-3 font-medium">Module</th>
+                <th className="w-24 p-3 text-center font-medium">View</th>
+                <th className="w-24 p-3 text-center font-medium">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DEALER_AREAS.map((a) => (
+                <tr key={a} className="border-b last:border-0">
+                  <td className="p-3">{AREA_LABELS[a]}</td>
+                  <td className="p-3 text-center">
+                    <Checkbox checked={a === "portal"} disabled aria-readonly />
+                  </td>
+                  <td className="p-3 text-center">
+                    <Checkbox checked={false} disabled aria-readonly />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+        <div className="px-3 pb-3 text-xs text-muted-foreground">
+          Fixed access — not editable. Dealer logins are confined to their own
+          dealership portal.
+        </div>
+      </Card>
 
       <p className="text-xs text-muted-foreground">
         Changes take effect the next time each affected user signs in.

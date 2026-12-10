@@ -16,6 +16,9 @@ const base = {
     .email("Enter a valid email"),
   role: roleEnum,
   disabled: z.boolean(),
+  // Required only for DEALER logins — scopes the portal to one dealer. Enforced
+  // in the service (a DEALER with no dealer is rejected).
+  dealerId: z.string().uuid().optional().or(z.literal("")),
 };
 
 export const userCreateSchema = z.object({
@@ -49,6 +52,7 @@ export const emptyUser: UserFormValues = {
   role: "VIEWER",
   password: "",
   disabled: false,
+  dealerId: "",
 };
 
 export type UserRow = {
@@ -57,6 +61,8 @@ export type UserRow = {
   email: string;
   role: Role;
   disabled: boolean;
+  dealerId: string | null;
+  dealerName?: string | null;
   createdAt: string;
 };
 

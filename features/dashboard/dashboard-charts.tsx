@@ -39,17 +39,24 @@ const cashConfig = {
   balance: { label: "Cash + Bank", color: "#6366f1" }, // indigo
 } satisfies ChartConfig;
 
+export type DashboardChartKey = "trend" | "cash" | "stock";
+
 export function DashboardCharts({
   trend,
   cashTrend,
   stockByWarehouse,
+  show = ["trend", "cash", "stock"],
 }: {
   trend: MonthlyPoint[];
   cashTrend: CashPoint[];
   stockByWarehouse: WarehouseValue[];
+  // Which charts to render — lets each role's home show only what's relevant.
+  show?: DashboardChartKey[];
 }) {
+  const on = (k: DashboardChartKey) => show.includes(k);
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      {on("trend") && (
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-bold">
@@ -139,7 +146,9 @@ export function DashboardCharts({
           </ChartContainer>
         </CardContent>
       </Card>
+      )}
 
+      {on("cash") && (
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-bold">Cash + Bank balance · last 6 months</CardTitle>
@@ -185,7 +194,9 @@ export function DashboardCharts({
           </ChartContainer>
         </CardContent>
       </Card>
+      )}
 
+      {on("stock") && (
       <div className="lg:col-span-2">
         <CategoryBarChart
           title="Stock value by warehouse"
@@ -194,6 +205,7 @@ export function DashboardCharts({
           emptyMessage="No stock yet."
         />
       </div>
+      )}
     </div>
   );
 }

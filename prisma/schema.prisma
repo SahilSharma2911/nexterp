@@ -22,8 +22,13 @@ model User {
   passwordHash String
   role         Role     @default(VIEWER)
   disabled     Boolean  @default(false)
+  // Set only for DEALER-role logins — scopes the portal to one dealer.
+  dealerId     String?  @db.Uuid
+  dealer       Dealer?  @relation(fields: [dealerId], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([dealerId])
 }
 
 // Editable per-module access for each role (admin-configurable). ADMIN is always
@@ -47,6 +52,7 @@ enum Role {
   SELLING // sales
   ACCOUNTS // invoices, payments, ledgers
   VIEWER // read-only everywhere
+  DEALER // dealer self-service portal — scoped to their own dealer only
 }
 
 /**
@@ -1976,6 +1982,7 @@ model Dealer {
   quotations         Quotation[]
   bookings           Booking[]
   crmTargets         DealerTarget[]
+  users              User[] // dealer-portal logins scoped to this dealer
 }
 
 // CRM PRD Phase 7 — in-app notification log (external channels wire in later).

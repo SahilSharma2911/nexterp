@@ -34,11 +34,36 @@ export async function proxy(req: NextRequest) {
   }
 
   // --- logged in ---
+  // Dealer-portal logins land on /portal; everyone else on the company home.
+  const home = session.role === "DEALER" ? "/portal" : "/";
+
   if (isLogin) {
     const url = req.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = home;
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // DEALER confinement — an external dealer login may only touch the portal and
+  // auth endpoints. Everything else (other modules, admin, the company home) is
+  // off-limits by direct URL too. This is the real tenant boundary; portal data
+  // is further scoped to session.dealerId server-side.
+  if (session.role === "DEALER") {
+    const allowed =
+      pathname === "/portal" ||
+      pathname.startsWith("/portal/") ||
+      pathname.startsWith("/api/portal/") ||
+      isAuthApi;
+    if (!allowed) {
+      if (pathname.startsWith("/api/")) {
+        return NextResponse.json({ message: "Not available on the dealer portal." }, { status: 403 });
+      }
+      const url = req.nextUrl.clone();
+      url.pathname = "/portal";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    return NextResponse.next();
   }
 
   // Admin-only sections (user management): fully gated, read and write.

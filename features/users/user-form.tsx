@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Copy } from "lucide-react";
+import { Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { generatePassword } from "@/lib/password";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +38,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLES } from "@/lib/permissions";
+import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
 import { useCreateUser, useUpdateUser, useUser } from "./queries";
 
@@ -60,21 +62,39 @@ export function UserForm({ userId }: { userId?: string }) {
         role: existing.role,
         password: "",
         disabled: existing.disabled,
+        dealerId: existing.dealerId ?? "",
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
+  const role = form.watch("role");
+  const dealers = useDealerOptions();
+
   const pending = create.isPending || update.isPending;
   const [created, setCreated] = useState<{ email: string; password: string } | null>(
     null,
   );
+  const [showPw, setShowPw] = useState(false);
 
   function onSubmit(values: UserFormValues) {
+    if (values.role === "DEALER" && !values.dealerId) {
+      form.setError("dealerId", { message: "Pick a dealer for a Dealer Portal login" });
+      return;
+    }
     const done = () => router.push("/settings/users");
 
     if (isEdit && userId) {
-      update.mutate({ id: userId, values }, { onSuccess: done });
+      // On a password reset, surface it once so the admin can hand it over.
+      update.mutate(
+        { id: userId, values },
+        {
+          onSuccess: () =>
+            values.password
+              ? setCreated({ email: values.email, password: values.password })
+              : done(),
+        },
+      );
     } else {
       // Blank password → the server auto-generates and returns a temp one.
       create.mutate(values, {
@@ -138,20 +158,43 @@ export function UserForm({ userId }: { userId?: string }) {
                   <FormLabel>
                     {isEdit ? "New password" : "Password"}
                   </FormLabel>
-                  <FormControl>
-                    <Input
-                      type="password"
-                      autoComplete="new-password"
-                      placeholder={
-                        isEdit ? "Leave blank to keep" : "Leave blank to auto-generate"
-                      }
-                      {...field}
-                    />
-                  </FormControl>
+                  <div className="flex gap-2">
+                    <FormControl>
+                      <Input
+                        type={showPw ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder={
+                          isEdit ? "Leave blank to keep" : "Leave blank to auto-generate"
+                        }
+                        {...field}
+                      />
+                    </FormControl>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="shrink-0"
+                      title={showPw ? "Hide" : "Show"}
+                      onClick={() => setShowPw((v) => !v)}
+                    >
+                      {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="shrink-0"
+                      onClick={() => {
+                        field.onChange(generatePassword());
+                        setShowPw(true);
+                      }}
+                    >
+                      <RefreshCw className="size-4" /> Generate
+                    </Button>
+                  </div>
                   <FormDescription>
                     {isEdit
-                      ? "Leave blank to keep the current password."
-                      : "Leave blank and the system generates a strong temporary password (shown once)."}
+                      ? "Leave blank to keep the current password, or Generate a new one to reset it (shown once on save)."
+                      : "Leave blank to auto-generate, or click Generate. The password is shown once after saving."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -184,6 +227,35 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
+            {role === "DEALER" && (
+              <FormField
+                control={form.control}
+                name="dealerId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Dealership</FormLabel>
+                    <Select value={field.value || ""} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Select the dealer this login belongs to" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {dealers.data?.map((dlr) => (
+                          <SelectItem key={dlr.id} value={dlr.id}>
+                            {dlr.name} — {dlr.code}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      The portal shows only this dealership&apos;s stock, vehicles and requests.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="disabled"
@@ -217,7 +289,9 @@ export function UserForm({ userId }: { userId?: string }) {
       <AlertDialog open={!!created}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>User created — copy the password now</AlertDialogTitle>
+            <AlertDialogTitle>
+              {isEdit ? "Password reset — copy it now" : "User created — copy the password now"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This temporary password is shown only once. Share it with the user;
               they can change it later. If lost, reset it from the user&apos;s Edit page.

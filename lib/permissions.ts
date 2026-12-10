@@ -5,14 +5,23 @@
 // docs/roadmap.md § "B6 — RBAC expansion". Until then manufacturing writes are
 // gated by the STOCK/ADMIN roles via canWrite("manufacturing").
 
-export type Role = "ADMIN" | "STOCK" | "BUYING" | "SELLING" | "ACCOUNTS" | "VIEWER";
+export type Role =
+  | "ADMIN"
+  | "STOCK"
+  | "BUYING"
+  | "SELLING"
+  | "ACCOUNTS"
+  | "VIEWER"
+  | "DEALER";
 export type Area =
   | "stock"
   | "manufacturing"
   | "buying"
   | "selling"
   | "accounts"
-  | "dms";
+  | "dms"
+  | "crm"
+  | "portal";
 
 export const ROLE_VALUES = [
   "ADMIN",
@@ -21,6 +30,7 @@ export const ROLE_VALUES = [
   "SELLING",
   "ACCOUNTS",
   "VIEWER",
+  "DEALER",
 ] as const;
 
 export const ROLES: { value: Role; label: string; hint: string }[] = [
@@ -30,6 +40,7 @@ export const ROLES: { value: Role; label: string; hint: string }[] = [
   { value: "SELLING", label: "Selling", hint: "Sales" },
   { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Payments, invoices, ledgers & financial data" },
   { value: "VIEWER", label: "Viewer", hint: "Read-only everywhere" },
+  { value: "DEALER", label: "Dealer Portal", hint: "External dealer login — sees only their own dealership" },
 ];
 
 // Areas a role can WRITE (create / edit / submit / cancel / delete).
@@ -37,9 +48,10 @@ const WRITE: Record<Role, Area[] | "all"> = {
   ADMIN: "all",
   STOCK: ["stock", "manufacturing"],
   BUYING: ["buying"],
-  SELLING: ["selling"],
+  SELLING: ["selling", "crm"],
   ACCOUNTS: ["accounts"],
   VIEWER: [],
+  DEALER: [], // portal is read-only in v1
 };
 
 // Areas shown in the sidebar for a role (everyone also gets Dashboard + Docs).
@@ -48,8 +60,9 @@ const NAV: Record<Role, Area[] | "all"> = {
   VIEWER: "all",
   STOCK: ["stock", "manufacturing"],
   BUYING: ["buying", "stock"],
-  SELLING: ["selling", "stock"],
+  SELLING: ["selling", "stock", "crm"],
   ACCOUNTS: ["accounts", "buying", "selling"],
+  DEALER: ["portal"], // confined to their own portal — see proxy.ts
 };
 
 export const AREA_VALUES: Area[] = [
@@ -59,6 +72,8 @@ export const AREA_VALUES: Area[] = [
   "selling",
   "accounts",
   "dms",
+  "crm",
+  "portal",
 ];
 
 // Built-in defaults, expanded to concrete area lists. Used to seed the editable
@@ -112,12 +127,20 @@ export function isAdminOnlyPath(path: string): boolean {
 
 // Map a request path to its area (for write-gating). null = no area gate.
 export function areaForPath(path: string): Area | null {
+  // Deep dashboards are gated on their module area ("/" Overview stays open).
+  if (path.startsWith("/dashboards/inventory")) return "stock";
+  if (path.startsWith("/dashboards/manufacturing")) return "manufacturing";
+  if (path.startsWith("/dashboards/vehicles")) return "dms";
+  if (path.startsWith("/dashboards/network")) return "dms";
+
   if (path.startsWith("/stock")) return "stock";
   if (path.startsWith("/manufacturing")) return "manufacturing";
   if (path.startsWith("/buying")) return "buying";
   if (path.startsWith("/selling")) return "selling";
   if (path.startsWith("/accounts")) return "accounts";
   if (path.startsWith("/dms")) return "dms";
+  if (path.startsWith("/crm") || path.startsWith("/api/crm")) return "crm";
+  if (path.startsWith("/portal") || path.startsWith("/api/portal")) return "portal";
 
   const apiMap: [string, Area][] = [
     ["/api/vehicles", "dms"],

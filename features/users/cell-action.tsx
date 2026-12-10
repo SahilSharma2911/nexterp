@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Copy, KeyRound, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,15 +24,34 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useSession } from "@/components/session-context";
-import { useDeleteUser } from "./queries";
+import { generatePassword } from "@/lib/password";
+import { useDeleteUser, useUpdateUser } from "./queries";
 import type { UserRow } from "./schema";
 
 export function CellAction({ user }: { user: UserRow }) {
   const router = useRouter();
   const me = useSession();
   const del = useDeleteUser();
+  const update = useUpdateUser();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reset, setReset] = useState<{ password: string } | null>(null);
   const isSelf = me.id === user.id;
+
+  async function resetPassword() {
+    const password = generatePassword();
+    await update.mutateAsync({
+      id: user.id,
+      values: {
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        disabled: user.disabled,
+        dealerId: user.dealerId ?? "",
+        password,
+      },
+    });
+    setReset({ password });
+  }
 
   return (
     <div className="text-right">
@@ -40,6 +69,15 @@ export function CellAction({ user }: { user: UserRow }) {
           >
             <Pencil className="size-4" />
             Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={update.isPending}
+            onClick={() => {
+              resetPassword().catch((e: Error) => toast.error(e.message));
+            }}
+          >
+            <KeyRound className="size-4" />
+            Reset password
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -61,6 +99,45 @@ export function CellAction({ user }: { user: UserRow }) {
               cannot be undone.</>}
         onConfirm={() => del.mutateAsync(user.id)}
       />
+
+      <AlertDialog open={!!reset} onOpenChange={(o) => !o && setReset(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Password reset — copy it now</AlertDialogTitle>
+            <AlertDialogDescription>
+              {user.name}&apos;s new temporary password is shown only once. Share it
+              with them; they can change it later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {reset && (
+            <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+              <div>
+                <span className="text-muted-foreground">Email: </span>
+                <span className="font-medium">{user.email}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <code className="rounded bg-background px-2 py-1 font-mono text-base">
+                  {reset.password}
+                </code>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(reset.password);
+                    toast.success("Password copied");
+                  }}
+                >
+                  <Copy className="size-4" /> Copy
+                </Button>
+              </div>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setReset(null)}>Done</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
