@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Activity,
   Factory,
-  Plus,
   Settings2,
   Sparkles,
   Trash2,
@@ -19,13 +18,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -36,7 +28,6 @@ import {
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
-import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { FifoAgingCard } from "@/modules/dms/vehicles/fifo-aging-card";
 import {
   ALLOCATION_STATUS_LABELS,
@@ -51,7 +42,6 @@ import {
   useAllocationRule,
   useCancelRequest,
   useCommitAllocation,
-  useCreateRequest,
   useDeleteRequest,
   useSendToProduction,
   useUpdateRule,
@@ -97,22 +87,18 @@ export function AllocationWorkspace() {
   const canWrite = useCanWrite("dms");
   const commit = useCommitAllocation();
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [newOpen, setNewOpen] = useState(false);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link href="/stock/item-requests?channel=DEALER">Dealer Requests</Link>
+        </Button>
         {canWrite && (
-          <>
-            <Button variant="outline" size="sm" onClick={() => setNewOpen(true)}>
-              <Plus className="size-4" />
-              New request
-            </Button>
-            <Button size="sm" onClick={() => setPreviewOpen(true)}>
-              <Sparkles className="size-4" />
-              Auto-allocate
-            </Button>
-          </>
+          <Button size="sm" onClick={() => setPreviewOpen(true)}>
+            <Sparkles className="size-4" />
+            Auto-allocate
+          </Button>
         )}
       </div>
 
@@ -127,7 +113,6 @@ export function AllocationWorkspace() {
 
       {canWrite && (
         <>
-          <NewRequestDialog open={newOpen} onOpenChange={setNewOpen} />
           <PreviewDialog
             open={previewOpen}
             onOpenChange={setPreviewOpen}
@@ -167,7 +152,7 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
           </div>
         ) : !data || data.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            No requests yet. Add one, then run auto-allocate.
+            No requests yet. Raise them in Dealer Requests, then run auto-allocate.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -430,129 +415,6 @@ function ActivityCard() {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function NewRequestDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-}) {
-  const { data: dealers = [] } = useDealerOptions();
-  const create = useCreateRequest();
-  const [f, setF] = useState({
-    dealerId: "",
-    model: "",
-    variant: "",
-    qty: 1,
-    priority: 2,
-    note: "",
-  });
-
-  function reset() {
-    setF({ dealerId: "", model: "", variant: "", qty: 1, priority: 2, note: "" });
-  }
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) reset();
-        onOpenChange(o);
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New allocation request</DialogTitle>
-          <DialogDescription>
-            A dealer&apos;s demand — the engine will fulfil it from stock.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 py-2 sm:grid-cols-2">
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>Dealer</Label>
-            <Select
-              value={f.dealerId || undefined}
-              onValueChange={(v) => setF((s) => ({ ...s, dealerId: v }))}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select dealer…" />
-              </SelectTrigger>
-              <SelectContent>
-                {dealers.map((d) => (
-                  <SelectItem key={d.id} value={d.id}>
-                    {d.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Model</Label>
-            <Input
-              placeholder="Volt City"
-              value={f.model}
-              onChange={(e) => setF((s) => ({ ...s, model: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Variant (optional)</Label>
-            <Input
-              placeholder="Long Range"
-              value={f.variant}
-              onChange={(e) => setF((s) => ({ ...s, variant: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Quantity</Label>
-            <Input
-              type="number"
-              min="1"
-              value={f.qty}
-              onChange={(e) =>
-                setF((s) => ({ ...s, qty: Number(e.target.value) }))
-              }
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Priority</Label>
-            <Select
-              value={String(f.priority)}
-              onValueChange={(v) => setF((s) => ({ ...s, priority: Number(v) }))}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">High</SelectItem>
-                <SelectItem value="2">Normal</SelectItem>
-                <SelectItem value="3">Low</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={!f.dealerId || !f.model.trim() || f.qty < 1 || create.isPending}
-            onClick={() =>
-              create.mutate(f, {
-                onSuccess: () => {
-                  reset();
-                  onOpenChange(false);
-                },
-              })
-            }
-          >
-            {create.isPending ? "Adding…" : "Add request"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
