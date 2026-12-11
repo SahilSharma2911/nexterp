@@ -10,7 +10,7 @@ export default function AllocationPage() {
     <>
       <PageHeader
         title="Allocation"
-        subtitle="FIFO engine — match stock to dealer demand"
+        subtitle="Match stock to dealer demand — your policy, previewed before commit"
       />
       <AllocationWorkspace />
     </>

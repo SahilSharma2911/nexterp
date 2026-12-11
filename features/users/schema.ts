@@ -63,6 +63,10 @@ export type UserRow = {
   disabled: boolean;
   dealerId: string | null;
   dealerName?: string | null;
+  avatarUrl: string | null;
+  bannerUrl: string | null;
+  // False for a dealership that has no portal login yet (shown as a mapped row).
+  hasLogin: boolean;
   createdAt: string;
 };
 

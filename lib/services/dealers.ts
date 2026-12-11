@@ -49,6 +49,7 @@ function toItem(r: Row): Dealer {
     partyType: r.partyType,
     name: r.name,
     logoUrl: r.logoUrl,
+    bannerUrl: r.bannerUrl,
     legalName: r.legalName,
     contactPerson: r.contactPerson,
     phone: r.phone,
@@ -71,6 +72,7 @@ function toData(v: DealerFormValues) {
     partyType: v.partyType,
     name: v.name.trim(),
     logoUrl: v.logoUrl?.trim() || null,
+    bannerUrl: v.bannerUrl?.trim() || null,
     legalName: v.legalName?.trim() || null,
     contactPerson: v.contactPerson?.trim() || null,
     phone: v.phone?.trim() || null,
@@ -106,12 +108,24 @@ export async function listDealers(
       orderBy,
       skip: (p.page - 1) * p.limit,
       take: p.limit,
-      include: { _count: { select: { vehicles: true } } },
+      include: {
+        _count: { select: { vehicles: true } },
+        users: { select: { id: true, email: true }, take: 1, orderBy: { createdAt: "asc" } },
+      },
     }),
     prisma.dealer.count({ where }),
   ]);
 
-  return { rows: rows.map(toItem), total, page: p.page, limit: p.limit };
+  return {
+    rows: rows.map((r) => ({
+      ...toItem(r),
+      loginEmail: r.users[0]?.email ?? null,
+      loginId: r.users[0]?.id ?? null,
+    })),
+    total,
+    page: p.page,
+    limit: p.limit,
+  };
 }
 
 // Management insights for the Dealers list header.
@@ -316,6 +330,7 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     partyType: d.partyType,
     name: d.name,
     logoUrl: d.logoUrl,
+    bannerUrl: d.bannerUrl,
     legalName: d.legalName,
     contactPerson: d.contactPerson,
     phone: d.phone,
@@ -363,9 +378,13 @@ export async function dealerOptions() {
 export async function getDealerById(id: string): Promise<Dealer | null> {
   const r = await prisma.dealer.findUnique({
     where: { id },
-    include: { _count: { select: { vehicles: true } } },
+    include: {
+      _count: { select: { vehicles: true } },
+      users: { select: { id: true, email: true }, take: 1, orderBy: { createdAt: "asc" } },
+    },
   });
-  return r ? toItem(r) : null;
+  if (!r) return null;
+  return { ...toItem(r), loginEmail: r.users[0]?.email ?? null, loginId: r.users[0]?.id ?? null };
 }
 
 export async function createDealer(values: DealerFormValues): Promise<Dealer> {

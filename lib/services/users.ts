@@ -2,15 +2,13 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, generateTempPassword } from "@/lib/auth";
 import type { Role } from "@/lib/permissions";
-import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import type { ListParams, ListResponse } from "@/lib/api-list";
 import type {
   UserCreateValues,
   UserCreated,
   UserRow,
   UserUpdateValues,
 } from "@/features/users/schema";
-
-const SORTABLE = ["name", "email", "role", "createdAt"] as const;
 
 const WITH_DEALER = { dealer: { select: { name: true } } } as const;
 type Row = Prisma.UserGetPayload<{ include: typeof WITH_DEALER }>;
@@ -24,6 +22,9 @@ function toRow(r: Row): UserRow {
     disabled: r.disabled,
     dealerId: r.dealerId ?? null,
     dealerName: r.dealer?.name ?? null,
+    avatarUrl: r.avatarUrl ?? null,
+    bannerUrl: r.bannerUrl ?? null,
+    hasLogin: true,
     createdAt: r.createdAt.toISOString(),
   };
 }
@@ -41,28 +42,45 @@ function resolveDealerId(role: Role, dealerId?: string): string | null {
 export async function listUsers(
   p: ListParams,
 ): Promise<ListResponse<UserRow>> {
-  const where: Prisma.UserWhereInput = p.search
-    ? {
-        OR: [
-          { name: { contains: p.search, mode: "insensitive" } },
-          { email: { contains: p.search, mode: "insensitive" } },
-        ],
-      }
-    : {};
-  const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
+  // Shows ALL end users — staff AND dealer-portal logins — PLUS every dealership
+  // that has no login yet (mapped as a "Dealer Portal · No login" row that links
+  // to its dealership). A dealer is a user, logged-in or not. Combined in memory
+  // then paginated (the roster is small).
+  const q = p.search?.trim().toLowerCase();
+  const matchesSearch = (name: string, email: string) =>
+    !q || name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
 
-  const [rows, total] = await Promise.all([
-    prisma.user.findMany({
-      where,
-      orderBy,
-      skip: (p.page - 1) * p.limit,
-      take: p.limit,
-      include: WITH_DEALER,
+  const [users, dealersNoLogin] = await Promise.all([
+    prisma.user.findMany({ include: WITH_DEALER }),
+    prisma.dealer.findMany({
+      where: { users: { none: {} } },
+      select: { id: true, name: true, logoUrl: true, disabled: true, createdAt: true },
     }),
-    prisma.user.count({ where }),
   ]);
 
-  return { rows: rows.map(toRow), total, page: p.page, limit: p.limit };
+  const userRows: UserRow[] = users.filter((u) => matchesSearch(u.name, u.email)).map(toRow);
+  const dealerRows: UserRow[] = dealersNoLogin
+    .filter((d) => matchesSearch(d.name, ""))
+    .map((d) => ({
+      id: `dealer:${d.id}`,
+      name: d.name,
+      email: "",
+      role: "DEALER" as Role,
+      disabled: d.disabled,
+      dealerId: d.id,
+      dealerName: d.name,
+      avatarUrl: d.logoUrl ?? null,
+      bannerUrl: null,
+      hasLogin: false,
+      createdAt: d.createdAt.toISOString(),
+    }));
+
+  const all = [...userRows, ...dealerRows].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt),
+  );
+  const total = all.length;
+  const start = (p.page - 1) * p.limit;
+  return { rows: all.slice(start, start + p.limit), total, page: p.page, limit: p.limit };
 }
 
 export async function getUserById(id: string): Promise<UserRow | null> {

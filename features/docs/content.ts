@@ -910,18 +910,129 @@ export const DOCS: Doc[] = [
     title: "Dealers",
     area: "Dealership",
     open: "/dms/dealers",
-    summary: "The dealerships in your network.",
+    summary: "The dealerships in your network — and their portal logins.",
     sections: [
       {
         heading: "What it is",
         body: [
-          "A Dealer is a dealership location — code, name, contact person, address, GSTIN. Vehicles get allocated to dealers, and each dealer shows its assigned vehicle count.",
+          "A Dealer is a dealership location — code, name, logo, cover banner, contact person, address, GSTIN. Vehicles, stock, allocations, warranties and CRM all reference the dealer, so it's the single source of truth for a dealership.",
+          "The dealer detail page opens with a cover hero (logo + banner) and shows KPIs — vehicles assigned, delivered value, pipeline and open demand — plus charts and recent vehicles.",
+        ],
+      },
+      {
+        heading: "Dealer portal login (a dealer is also a user)",
+        body: [
+          "A dealership can have a login so it can sign into the self-service Dealer Portal. The dealer and its login are ONE linked thing — created and managed in one place, here under Dealers (not duplicated in Users).",
+        ],
+        list: [
+          "New dealer — tick “Create a portal login”, give a login email, and leave the password blank to auto-generate it (shown once).",
+          "Existing dealer — open Edit → Dealer portal login → create a login or Reset password.",
+          "Every dealer also appears in Settings → Users (a dealer is a user too). If it has no login yet it shows as “No login”; its row links back here to the dealership.",
+          "A dealership can have no login (managed internally) or a login — your choice.",
         ],
       },
       {
         heading: "How it connects",
         body: [
-          "Allocating a vehicle links it to a dealer. A dealer that still has vehicles assigned can't be deleted — disable it instead.",
+          "Allocating a vehicle links it to a dealer. A dealer that still has vehicles assigned can't be deleted — disable it instead. The portal login lets the dealer view only their own stock, vehicles and requests.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "allocation",
+    title: "Allocation",
+    area: "Dealership",
+    open: "/dms/allocation",
+    summary: "Match in-stock vehicles to dealer demand — your policy, previewed before commit.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "Allocation decides which in-stock vehicle goes to which dealer. Dealers raise demand (allocation requests); the engine matches available units to those requests following the policy you set, and shows a preview before anything is committed.",
+          "Run it from the “Auto-allocate” hero — review the plan, then confirm. Nothing changes until you confirm.",
+        ],
+      },
+      {
+        heading: "Allocation policy (admin-configurable)",
+        list: [
+          "Strategy — Priority first, then oldest (default); Oldest stock first (FIFO); or Newest first (LIFO). Each option explains itself on the page.",
+          "Match variant too — the model always matches; turn this on to also require the same variant (colour/trim).",
+          "Allow partial fulfilment — part-fill a request when stock is short, or skip it unless it can be filled in full.",
+          "Safety stock (per model) — keep this many units of each model unallocated as a buffer.",
+          "Max per dealer · per run — cap how many units one dealer gets in a single auto-allocate.",
+          "Aging flag (days) — highlight stock sitting longer than this.",
+        ],
+      },
+      {
+        heading: "On a single vehicle",
+        body: [
+          "From a vehicle's page, Allocate to dealer shows a live FIFO signal (is this the oldest unit of its model?) and suggests the dealer with the top open request for that model — one click to use it.",
+        ],
+      },
+      {
+        heading: "Short on stock",
+        body: [
+          "When demand exceeds stock, the preview lists what's short. You can send a shortfall to Production from the request row.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "dealer-portal",
+    title: "Dealer Portal",
+    area: "Dealership",
+    open: "/portal",
+    summary: "The dealer's own self-service view — scoped to their dealership only.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "A dealer-role login signs in and lands on their own portal. They see only their own dealership's data — never anyone else's. Internal staff don't see the portal; dealers can't reach internal modules.",
+        ],
+      },
+      {
+        heading: "What the dealer sees",
+        list: [
+          "Overview — their KPIs (vehicles, deliveries, pipeline, open demand) and quick links.",
+          "My Stock — what they currently hold in their warehouse.",
+          "Spare Parts — the parts & accessories catalogue with live availability and a detail page.",
+          "My Requests — their stock requests and status, plus Raise a request.",
+        ],
+      },
+      {
+        heading: "How a login is created",
+        body: [
+          "From Dealers (DMS) — create the dealer with a login, or add one from the dealer's Edit page. The dealer changes their own photo, cover and password from My Account after signing in.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "my-account",
+    title: "My Account",
+    area: "Dealership",
+    open: "/account",
+    summary: "Your own profile and password — for every role, including dealers.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "Open it from the avatar menu (top-right) → My account. Every signed-in user — staff or dealer — manages their own profile here.",
+        ],
+      },
+      {
+        heading: "What you can change",
+        list: [
+          "Profile photo and a cover banner — shown in the header and across the platform (your initials show until you add a photo).",
+          "Your display name.",
+          "Password — enter your current password, then a new one (change-password, not a reset).",
+        ],
+      },
+      {
+        heading: "Admins",
+        body: [
+          "Admins manage staff logins in Settings → Users (create, set role, reset password). Dealer logins are managed on the dealership instead.",
         ],
       },
     ],

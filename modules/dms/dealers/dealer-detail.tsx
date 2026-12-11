@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DetailHeader, Field } from "@/components/detail/detail-shell";
+import { Field } from "@/components/detail/detail-shell";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { TrendChart } from "@/components/analytics/trend-chart";
@@ -104,34 +104,43 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
 
   return (
     <div className="space-y-4">
-      <DetailHeader
-        icon={Building2}
-        imageUrl={d.logoUrl}
-        title={d.name}
-        subtitle={d.code}
-        badge={
-          d.disabled ? (
-            <Badge variant="secondary">Disabled</Badge>
+      {/* Cover hero — dealer banner + logo, same look as the user profile */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="h-28">
+          {d.bannerUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={d.bannerUrl} alt="" className="size-full object-cover" />
           ) : (
-            <Badge>Active</Badge>
-          )
-        }
-        stats={[
-          {
-            label: "Vehicles",
-            value: (
-              <Link
-                href={`/dms/vehicles?dealer=${d.id}`}
-                className="text-primary hover:underline"
-              >
-                {d.assigned}
+            <div className="size-full bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
+          )}
+        </div>
+        <div className="-mt-10 flex flex-col gap-3 px-6 pb-4 sm:flex-row sm:items-end">
+          <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-background text-primary ring-4 ring-background shadow-md">
+            {d.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={d.logoUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <Building2 className="size-9" />
+            )}
+          </span>
+          <div className="flex-1 pb-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">{d.name}</h1>
+              {d.disabled ? (
+                <Badge variant="secondary">Disabled</Badge>
+              ) : (
+                <Badge>Active</Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-mono text-xs">{d.code}</span> ·{" "}
+              <Link href={`/dms/vehicles?dealer=${d.id}`} className="text-primary hover:underline">
+                {d.assigned} vehicles
               </Link>
-            ),
-          },
-        ]}
-        actions={
-          canWrite && (
-            <>
+            </p>
+          </div>
+          {canWrite && (
+            <div className="flex gap-2 pb-1">
               <Button asChild variant="outline" size="sm">
                 <Link href={`/dms/dealers/${d.id}/edit`}>
                   <Pencil className="size-4" />
@@ -147,10 +156,10 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
                 <Trash2 className="size-4" />
                 Delete
               </Button>
-            </>
-          )
-        }
-      />
+            </div>
+          )}
+        </div>
+      </div>
 
       <StatCards items={stats} />
 

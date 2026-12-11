@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, KeyRound, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Building2, Copy, KeyRound, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,30 +64,43 @@ export function CellAction({ user }: { user: UserRow }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Actions</DropdownMenuLabel>
-          <DropdownMenuItem
-            onClick={() => router.push(`/settings/users/${user.id}/edit`)}
-          >
-            <Pencil className="size-4" />
-            Edit
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={update.isPending}
-            onClick={() => {
-              resetPassword().catch((e: Error) => toast.error(e.message));
-            }}
-          >
-            <KeyRound className="size-4" />
-            Reset password
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            disabled={isSelf}
-            onClick={() => setConfirmOpen(true)}
-          >
-            <Trash2 className="size-4" />
-            Delete
-          </DropdownMenuItem>
+          {user.role === "DEALER" ? (
+            // Dealer logins are managed on their dealership.
+            <DropdownMenuItem
+              disabled={!user.dealerId}
+              onClick={() => user.dealerId && router.push(`/dms/dealers/${user.dealerId}`)}
+            >
+              <Building2 className="size-4" />
+              Open dealership
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem
+                onClick={() => router.push(`/settings/users/${user.id}/edit`)}
+              >
+                <Pencil className="size-4" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={update.isPending}
+                onClick={() => {
+                  resetPassword().catch((e: Error) => toast.error(e.message));
+                }}
+              >
+                <KeyRound className="size-4" />
+                Reset password
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={isSelf}
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Trash2 className="size-4" />
+                Delete
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

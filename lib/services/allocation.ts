@@ -18,14 +18,28 @@ async function ruleRow() {
   return r ?? (await prisma.allocationRule.create({ data: {} }));
 }
 
-export async function getAllocationRule(): Promise<AllocationRule> {
-  const r = await ruleRow();
+function toRule(r: {
+  strategy: string;
+  matchVariant: boolean;
+  allowPartial: boolean;
+  bufferStock: number;
+  maxPerDealer: number | null;
+  maxAgeDays: number | null;
+}): AllocationRule {
   return {
-    oldestFirst: r.oldestFirst,
-    matchModel: r.matchModel,
+    strategy: (["PRIORITY_FIFO", "FIFO", "LIFO"].includes(r.strategy)
+      ? r.strategy
+      : "PRIORITY_FIFO") as AllocationRule["strategy"],
     matchVariant: r.matchVariant,
+    allowPartial: r.allowPartial,
+    bufferStock: r.bufferStock,
+    maxPerDealer: r.maxPerDealer,
     maxAgeDays: r.maxAgeDays,
   };
+}
+
+export async function getAllocationRule(): Promise<AllocationRule> {
+  return toRule(await ruleRow());
 }
 
 export async function updateAllocationRule(
@@ -35,18 +49,18 @@ export async function updateAllocationRule(
   const r = await prisma.allocationRule.update({
     where: { id: existing.id },
     data: {
-      oldestFirst: v.oldestFirst,
-      matchModel: v.matchModel,
+      strategy: v.strategy,
       matchVariant: v.matchVariant,
+      allowPartial: v.allowPartial,
+      bufferStock: v.bufferStock,
+      maxPerDealer: v.maxPerDealer ?? null,
       maxAgeDays: v.maxAgeDays ?? null,
+      // keep legacy flags consistent with the chosen strategy
+      oldestFirst: v.strategy !== "LIFO",
+      matchModel: true,
     },
   });
-  return {
-    oldestFirst: r.oldestFirst,
-    matchModel: r.matchModel,
-    matchVariant: r.matchVariant,
-    maxAgeDays: r.maxAgeDays,
-  };
+  return toRule(r);
 }
 
 // ---- Requests (dealer demand) ----
@@ -199,35 +213,75 @@ export async function deleteAllocationRequest(id: string): Promise<void> {
 // Match in-stock vehicles to open requests following the rules. Pure read —
 // returns a plan to preview before committing.
 export async function previewAllocation(): Promise<AllocationPlan> {
-  const rule = await ruleRow();
+  const rule = toRule(await ruleRow());
+
+  // Request order: PRIORITY_FIFO honours priority then age; FIFO/LIFO go by age.
+  const requestOrder =
+    rule.strategy === "PRIORITY_FIFO"
+      ? [{ priority: "asc" as const }, { createdAt: "asc" as const }]
+      : [{ createdAt: "asc" as const }];
   const requests = await prisma.allocationRequest.findMany({
     where: { status: { in: ["PENDING", "PARTIAL"] } },
-    orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+    orderBy: requestOrder,
     include: { dealer: { select: { name: true } } },
   });
+
+  // Stock order: LIFO = newest first, otherwise oldest first.
   const stock = await prisma.vehicle.findMany({
     where: { status: "IN_STOCK" },
-    orderBy: { createdAt: rule.oldestFirst ? "asc" : "desc" },
+    orderBy: { createdAt: rule.strategy === "LIFO" ? "desc" : "asc" },
     select: { id: true, vin: true, model: true, variant: true, createdAt: true },
   });
 
+  // Safety stock: keep `bufferStock` units of each model unallocated.
+  const inStockByModel = new Map<string, number>();
+  for (const v of stock) inStockByModel.set(v.model, (inStockByModel.get(v.model) ?? 0) + 1);
+  const allocatableByModel = new Map<string, number>();
+  for (const [m, n] of inStockByModel)
+    allocatableByModel.set(m, Math.max(0, n - rule.bufferStock));
+
   const taken = new Set<string>();
+  const perDealer = new Map<string, number>(); // units given to each dealer this run
   const lines: AllocationPlan["lines"] = [];
   const unmatched: AllocationPlan["unmatched"] = [];
 
   for (const req of requests) {
     const need = req.qty - req.qtyAllocated;
     if (need <= 0) continue;
-    const picks = [];
+
+    // Remaining cap for this dealer across the whole run.
+    const dealerCap = rule.maxPerDealer
+      ? Math.max(0, rule.maxPerDealer - (perDealer.get(req.dealerId) ?? 0))
+      : Infinity;
+
+    const picks: typeof stock = [];
     for (const v of stock) {
-      if (picks.length >= need) break;
+      if (picks.length >= need || picks.length >= dealerCap) break;
       if (taken.has(v.id)) continue;
-      if (rule.matchModel && v.model !== req.model) continue;
-      if (rule.matchVariant && (v.variant ?? "") !== (req.variant ?? ""))
-        continue;
+      if (v.model !== req.model) continue; // model always matched
+      if (rule.matchVariant && (v.variant ?? "") !== (req.variant ?? "")) continue;
+      if ((allocatableByModel.get(v.model) ?? 0) <= 0) break; // buffer reached
       picks.push(v);
-      taken.add(v.id);
     }
+
+    // All-or-nothing when partial fulfilment is off.
+    if (!rule.allowPartial && picks.length < need) {
+      unmatched.push({
+        requestName: req.name,
+        dealer: req.dealer.name,
+        model: req.model,
+        variant: req.variant,
+        short: need,
+      });
+      continue;
+    }
+
+    for (const v of picks) {
+      taken.add(v.id);
+      allocatableByModel.set(v.model, (allocatableByModel.get(v.model) ?? 0) - 1);
+    }
+    perDealer.set(req.dealerId, (perDealer.get(req.dealerId) ?? 0) + picks.length);
+
     if (picks.length)
       lines.push({
         requestId: req.id,

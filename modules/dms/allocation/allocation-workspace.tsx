@@ -16,6 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -31,9 +38,12 @@ import { fmtDateTime } from "@/lib/format";
 import { FifoAgingCard } from "@/modules/dms/vehicles/fifo-aging-card";
 import {
   ALLOCATION_STATUS_LABELS,
+  ALLOCATION_STRATEGIES,
   PRIORITY_LABELS,
+  STRATEGY_INFO,
   type AllocationRule,
   type AllocationStatus,
+  type AllocationStrategy,
 } from "./schema";
 import {
   useAllocationActivity,
@@ -90,14 +100,25 @@ export function AllocationWorkspace() {
 
   return (
     <div className="space-y-4">
-      {canWrite && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button size="sm" onClick={() => setPreviewOpen(true)}>
-            <Sparkles className="size-4" />
-            Auto-allocate
-          </Button>
+      {/* Hero — what the engine does + the one action */}
+      <div className="flex flex-col gap-3 overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-5 sm:flex-row sm:items-center">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+          <Sparkles className="size-6" />
+        </span>
+        <div className="flex-1">
+          <h2 className="text-base font-bold tracking-tight">Auto-allocate</h2>
+          <p className="text-sm text-muted-foreground">
+            Matches in-stock vehicles to open dealer demand using your policy, then shows a
+            preview before anything is committed.
+          </p>
         </div>
-      )}
+        {canWrite && (
+          <Button className="shrink-0" onClick={() => setPreviewOpen(true)}>
+            <Sparkles className="size-4" />
+            Run auto-allocate
+          </Button>
+        )}
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
@@ -272,7 +293,7 @@ function RulesCard({ canWrite }: { canWrite: boolean }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Settings2 className="size-4 text-muted-foreground" />
-          FIFO rules
+          Allocation policy
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -288,6 +309,37 @@ function RulesCard({ canWrite }: { canWrite: boolean }) {
   );
 }
 
+function NumberRule({
+  label,
+  hint,
+  value,
+  placeholder,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  placeholder?: string;
+  disabled: boolean;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-sm font-medium">{label}</Label>
+      <Input
+        type="number"
+        min="0"
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
 function RulesForm({
   initial,
   canWrite,
@@ -297,72 +349,102 @@ function RulesForm({
 }) {
   const update = useUpdateRule();
   const [form, setForm] = useState({
-    oldestFirst: initial.oldestFirst,
-    matchModel: initial.matchModel,
+    strategy: initial.strategy as AllocationStrategy,
     matchVariant: initial.matchVariant,
+    allowPartial: initial.allowPartial,
+    bufferStock: String(initial.bufferStock),
+    maxPerDealer: initial.maxPerDealer != null ? String(initial.maxPerDealer) : "",
     maxAgeDays: initial.maxAgeDays != null ? String(initial.maxAgeDays) : "",
   });
 
   return (
-    <>
-        <RuleToggle
-          checked={form.oldestFirst}
+    <div className="space-y-4">
+      {/* Strategy */}
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium">Allocation strategy</Label>
+        <Select
+          value={form.strategy}
           disabled={!canWrite}
-          onChange={(v) => setForm((s) => ({ ...s, oldestFirst: v }))}
-          label="Oldest stock first (FIFO)"
-          hint="Allocate the longest-sitting vehicles before newer ones."
-        />
-        <RuleToggle
-          checked={form.matchModel}
-          disabled={!canWrite}
-          onChange={(v) => setForm((s) => ({ ...s, matchModel: v }))}
-          label="Match the model"
-          hint="Only allocate a vehicle whose model matches the request."
-        />
-        <RuleToggle
-          checked={form.matchVariant}
-          disabled={!canWrite}
-          onChange={(v) => setForm((s) => ({ ...s, matchVariant: v }))}
-          label="Also match the variant"
-          hint="Stricter — the variant must match too."
-        />
-        <div className="space-y-1.5">
-          <Label htmlFor="maxAge" className="text-sm">
-            Aging flag (days)
-          </Label>
-          <Input
-            id="maxAge"
-            type="number"
-            min="0"
-            placeholder="e.g. 60"
-            value={form.maxAgeDays}
-            disabled={!canWrite}
-            onChange={(e) =>
-              setForm((s) => ({ ...s, maxAgeDays: e.target.value }))
-            }
-          />
-          <p className="text-xs text-muted-foreground">
-            Stock older than this is highlighted as aging.
-          </p>
-        </div>
-        {canWrite && (
-          <Button
-            size="sm"
-            className="w-full"
-            disabled={update.isPending}
-            onClick={() =>
-              update.mutate({
-                oldestFirst: form.oldestFirst,
-                matchModel: form.matchModel,
-                matchVariant: form.matchVariant,
-                maxAgeDays: form.maxAgeDays ? Number(form.maxAgeDays) : null,
-              })
-            }
-          >
-            {update.isPending ? "Saving…" : "Save rules"}
-          </Button>
-        )}
-    </>
+          onValueChange={(v) => setForm((s) => ({ ...s, strategy: v as AllocationStrategy }))}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ALLOCATION_STRATEGIES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {STRATEGY_INFO[s].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">{STRATEGY_INFO[form.strategy].desc}</p>
+      </div>
+
+      <div className="h-px bg-border" />
+
+      <RuleToggle
+        checked={form.matchVariant}
+        disabled={!canWrite}
+        onChange={(v) => setForm((s) => ({ ...s, matchVariant: v }))}
+        label="Match variant too"
+        hint="Model always matches; turn this on to also require the same variant (colour / trim)."
+      />
+      <RuleToggle
+        checked={form.allowPartial}
+        disabled={!canWrite}
+        onChange={(v) => setForm((s) => ({ ...s, allowPartial: v }))}
+        label="Allow partial fulfilment"
+        hint="Part-fill a request when stock is short. Off = a request is skipped unless it can be filled in full."
+      />
+
+      <div className="h-px bg-border" />
+
+      <NumberRule
+        label="Safety stock (per model)"
+        hint="Keep this many units of each model unallocated as a buffer. 0 = allocate everything."
+        value={form.bufferStock}
+        placeholder="0"
+        disabled={!canWrite}
+        onChange={(v) => setForm((s) => ({ ...s, bufferStock: v }))}
+      />
+      <NumberRule
+        label="Max per dealer · per run"
+        hint="Cap how many units one dealer can receive in a single auto-allocate. Blank = no cap."
+        value={form.maxPerDealer}
+        placeholder="No cap"
+        disabled={!canWrite}
+        onChange={(v) => setForm((s) => ({ ...s, maxPerDealer: v }))}
+      />
+      <NumberRule
+        label="Aging flag (days)"
+        hint="Highlight stock sitting longer than this as aging."
+        value={form.maxAgeDays}
+        placeholder="e.g. 60"
+        disabled={!canWrite}
+        onChange={(v) => setForm((s) => ({ ...s, maxAgeDays: v }))}
+      />
+
+      {canWrite && (
+        <Button
+          size="sm"
+          className="w-full"
+          disabled={update.isPending}
+          onClick={() =>
+            update.mutate({
+              strategy: form.strategy,
+              matchVariant: form.matchVariant,
+              allowPartial: form.allowPartial,
+              bufferStock: form.bufferStock ? Number(form.bufferStock) : 0,
+              maxPerDealer: form.maxPerDealer ? Number(form.maxPerDealer) : null,
+              maxAgeDays: form.maxAgeDays ? Number(form.maxAgeDays) : null,
+            })
+          }
+        >
+          {update.isPending ? "Saving…" : "Save policy"}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -438,7 +520,7 @@ function PreviewDialog({
             Auto-allocate preview
           </DialogTitle>
           <DialogDescription>
-            FIFO rules applied — review the plan before committing. Nothing is
+            Your allocation policy applied — review the plan before committing. Nothing is
             allocated until you confirm.
           </DialogDescription>
         </DialogHeader>

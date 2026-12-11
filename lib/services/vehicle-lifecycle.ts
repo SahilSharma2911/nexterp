@@ -363,9 +363,42 @@ export async function getVehicleLifecycle(
 ): Promise<VehicleLifecycle | null> {
   const vehicle = await prisma.vehicle.findUnique({
     where: { id },
-    select: { status: true },
+    select: { status: true, model: true, createdAt: true },
   });
   if (!vehicle) return null;
+
+  // FIFO signal for this unit: how many in-stock units of the same model were
+  // received before it (so the allocate screen can flag an out-of-order pick
+  // instead of just printing the rule as a tip).
+  let fifo: { olderInStock: number; isOldest: boolean } | null = null;
+  let suggestedDealer: { id: string; name: string; requestName: string; priority: number } | null =
+    null;
+  if (vehicle.status === "IN_STOCK") {
+    const olderInStock = await prisma.vehicle.count({
+      where: {
+        status: "IN_STOCK",
+        model: vehicle.model,
+        createdAt: { lt: vehicle.createdAt },
+      },
+    });
+    fifo = { olderInStock, isOldest: olderInStock === 0 };
+
+    // Who's waiting for this model? Suggest the top open request (same order as
+    // the FIFO engine: highest priority, then oldest request).
+    const req = await prisma.allocationRequest.findFirst({
+      where: { model: vehicle.model, status: { in: ["PENDING", "PARTIAL"] } },
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+      select: { name: true, priority: true, dealer: { select: { id: true, name: true } } },
+    });
+    if (req?.dealer) {
+      suggestedDealer = {
+        id: req.dealer.id,
+        name: req.dealer.name,
+        requestName: req.name,
+        priority: req.priority,
+      };
+    }
+  }
 
   const [events, inspections, accRows] = await Promise.all([
     prisma.vehicleEvent.findMany({
@@ -406,6 +439,8 @@ export async function getVehicleLifecycle(
 
   return {
     stage: vehicle.status,
+    fifo,
+    suggestedDealer,
     timeline: events.map((e) => ({
       id: e.id,
       stage: e.stage,

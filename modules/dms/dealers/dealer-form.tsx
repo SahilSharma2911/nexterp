@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Copy } from "lucide-react";
+import { Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,9 +28,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ImageUpload } from "@/components/image-upload";
 import { useIsAdmin } from "@/components/session-context";
-import { createUser as createLoginUser } from "@/features/users/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { generatePassword } from "@/lib/password";
+import { createUser as createLoginUser, updateUser as updateLoginUser } from "@/features/users/api";
 import {
   dealerFormSchema,
   emptyDealer,
@@ -95,6 +96,7 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
       form.reset({
         code: existing.code,
         logoUrl: existing.logoUrl ?? null,
+        bannerUrl: existing.bannerUrl ?? null,
         name: existing.name,
         legalName: existing.legalName ?? "",
         contactPerson: existing.contactPerson ?? "",
@@ -116,8 +118,10 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
   const isAdmin = useIsAdmin();
   // Optional: spin up a dealer-portal login alongside a new dealer (admin only —
   // creating users is admin-gated). The password is generated and shown once.
-  const [createLogin, setCreateLogin] = useState(false);
+  const [createLogin, setCreateLogin] = useState(true);
   const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showLoginPw, setShowLoginPw] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
   const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
 
@@ -149,7 +153,7 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
             role: "DEALER",
             dealerId: dealer.id,
             disabled: false,
-            password: "", // blank → server generates and returns a temp one
+            password: loginPassword, // blank → server auto-generates & returns it
           });
           if (user.tempPassword) {
             setCreated({ email: user.email, password: user.tempPassword });
@@ -170,6 +174,94 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
     });
   }
 
+  const qc = useQueryClient();
+  const refreshDealer = () => qc.invalidateQueries({ queryKey: ["dealers"] });
+
+  // Edit mode — reset the existing login's password.
+  async function resetLogin() {
+    if (!existing?.loginId || !existing.loginEmail || !dealerId) return;
+    setLoginPending(true);
+    try {
+      const password = generatePassword();
+      await updateLoginUser(existing.loginId, {
+        name: `${existing.name} Portal`,
+        email: existing.loginEmail,
+        role: "DEALER",
+        disabled: false,
+        dealerId,
+        password,
+      });
+      setCreated({ email: existing.loginEmail, password });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not reset password");
+    } finally {
+      setLoginPending(false);
+    }
+  }
+
+  // Edit mode — create a login for a dealer that has none yet.
+  async function createForExisting() {
+    const email = (loginEmail.trim() || existing?.email || "").trim().toLowerCase();
+    if (!email) return toast.error("Enter a login email");
+    if (!dealerId || !existing) return;
+    setLoginPending(true);
+    try {
+      const user = await createLoginUser({
+        name: `${existing.name} Portal`,
+        email,
+        role: "DEALER",
+        dealerId,
+        disabled: false,
+        password: loginPassword,
+      });
+      if (user.tempPassword) setCreated({ email: user.email, password: user.tempPassword });
+      refreshDealer();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not create login");
+    } finally {
+      setLoginPending(false);
+    }
+  }
+
+  const loginPasswordField = (
+    <div className="grid gap-1.5 sm:max-w-sm">
+      <label className="text-sm font-medium">Password</label>
+      <div className="flex gap-2">
+        <Input
+          type={showLoginPw ? "text" : "password"}
+          autoComplete="new-password"
+          placeholder="Leave blank to auto-generate"
+          value={loginPassword}
+          onChange={(e) => setLoginPassword(e.target.value)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="shrink-0"
+          title={showLoginPw ? "Hide" : "Show"}
+          onClick={() => setShowLoginPw((v) => !v)}
+        >
+          {showLoginPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="shrink-0"
+          onClick={() => {
+            setLoginPassword(generatePassword());
+            setShowLoginPw(true);
+          }}
+        >
+          <RefreshCw className="size-4" /> Generate
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Leave blank to auto-generate, or click Generate. The password is shown once after saving.
+      </p>
+    </div>
+  );
+
   if (isEdit && isLoading) return <Skeleton className="h-48 w-full" />;
 
   return (
@@ -180,19 +272,6 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
             <CardTitle className="text-sm">Dealership</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <FormField
-              control={form.control}
-              name="logoUrl"
-              render={({ field }) => (
-                <FormItem className="sm:col-span-2 lg:col-span-3">
-                  <FormLabel>Logo</FormLabel>
-                  <FormControl>
-                    <ImageUpload value={field.value} onChange={field.onChange} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             <TextField form={form} name="code" label="Dealer Code" placeholder="DLR-001" />
             <FormField
               control={form.control}
@@ -261,32 +340,69 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
           </CardContent>
         </Card>
 
-        {!isEdit && isAdmin && (
+        {isAdmin && (
           <Card>
             <CardHeader>
               <CardTitle className="text-sm">Dealer portal login</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={createLogin}
-                  onCheckedChange={(v) => setCreateLogin(v === true)}
-                />
-                Create a portal login for this dealer
-              </label>
-              {createLogin && (
-                <div className="grid gap-1.5 sm:max-w-sm">
-                  <label className="text-sm font-medium">Login email</label>
-                  <Input
-                    type="email"
-                    placeholder="dealer@example.com"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Defaults to the dealer&apos;s contact email. A strong password is
-                    generated and shown once after saving — hand it to the dealer.
-                  </p>
+              {/* CREATE: offer to create the login with the dealer. */}
+              {!isEdit && (
+                <>
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={createLogin}
+                      onCheckedChange={(v) => setCreateLogin(v === true)}
+                    />
+                    Create a portal login for this dealer
+                  </label>
+                  {createLogin && (
+                    <div className="space-y-3">
+                      <div className="grid gap-1.5 sm:max-w-sm">
+                        <label className="text-sm font-medium">Login email</label>
+                        <Input
+                          type="email"
+                          placeholder="dealer@example.com"
+                          value={loginEmail}
+                          onChange={(e) => setLoginEmail(e.target.value)}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Defaults to the dealer&apos;s contact email.
+                        </p>
+                      </div>
+                      {loginPasswordField}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* EDIT: show the existing login, or let them create one. */}
+              {isEdit && existing?.loginEmail && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3">
+                  <div className="text-sm">
+                    <span className="text-muted-foreground">Login: </span>
+                    <span className="font-medium">{existing.loginEmail}</span>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" disabled={loginPending} onClick={resetLogin}>
+                    Reset password
+                  </Button>
+                </div>
+              )}
+              {isEdit && !existing?.loginEmail && (
+                <div className="space-y-3">
+                  <div className="grid gap-1.5 sm:max-w-sm">
+                    <label className="text-sm font-medium">Login email</label>
+                    <Input
+                      type="email"
+                      placeholder="dealer@example.com"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                    />
+                  </div>
+                  {loginPasswordField}
+                  <Button type="button" disabled={loginPending} onClick={createForExisting}>
+                    {loginPending ? "Creating…" : "Create login"}
+                  </Button>
                 </div>
               )}
             </CardContent>

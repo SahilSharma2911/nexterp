@@ -107,6 +107,10 @@ export type AccessoryRead = {
 
 export type VehicleLifecycle = {
   stage: VehicleStatus;
+  // FIFO position among in-stock units of the same model (null unless in stock).
+  fifo: { olderInStock: number; isOldest: boolean } | null;
+  // Dealer with the top open request for this model (FIFO order), suggested on allocate.
+  suggestedDealer: { id: string; name: string; requestName: string; priority: number } | null;
   timeline: TimelineEvent[];
   inspections: InspectionRead[];
   accessories: AccessoryRead[];

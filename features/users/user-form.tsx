@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight, Building2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -38,6 +40,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLES } from "@/lib/permissions";
+import { UserAvatar } from "@/components/user-avatar";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
 import { useCreateUser, useUpdateUser, useUser } from "./queries";
@@ -70,6 +73,9 @@ export function UserForm({ userId }: { userId?: string }) {
 
   const role = form.watch("role");
   const dealers = useDealerOptions();
+  // Creating a dealer login? Don't duplicate it here — point them to the
+  // dealership, where the login is created/managed in one place.
+  const dealerRedirect = !isEdit && role === "DEALER";
 
   const pending = create.isPending || update.isPending;
   const [created, setCreated] = useState<{ email: string; password: string } | null>(
@@ -111,9 +117,43 @@ export function UserForm({ userId }: { userId?: string }) {
 
   if (isEdit && isLoading) return <Skeleton className="h-48 w-full" />;
 
+  const roleLabel = existing
+    ? (ROLES.find((r) => r.value === existing.role)?.label ?? existing.role)
+    : "";
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {isEdit && existing && (
+          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="h-28">
+              {existing.bannerUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={existing.bannerUrl} alt="" className="size-full object-cover" />
+              ) : (
+                <div className="size-full bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
+              )}
+            </div>
+            <div className="-mt-10 flex items-end gap-4 px-6 pb-4">
+              <UserAvatar
+                name={existing.name}
+                src={existing.avatarUrl}
+                className="size-20 text-xl ring-4 ring-background shadow-md"
+              />
+              <div className="flex-1 pb-1">
+                <h2 className="text-lg font-bold tracking-tight">{existing.name}</h2>
+                <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                  <span>{existing.email}</span>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    {roleLabel}
+                  </span>
+                  {existing.dealerName && <span>· {existing.dealerName}</span>}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Account</CardTitle>
@@ -150,6 +190,7 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
+            {!dealerRedirect && (
             <FormField
               control={form.control}
               name="password"
@@ -200,6 +241,7 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
+            )}
             <FormField
               control={form.control}
               name="role"
@@ -227,7 +269,23 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
-            {role === "DEALER" && (
+            {role === "DEALER" && !isEdit && (
+              <div className="flex flex-col items-start gap-3 rounded-lg border bg-muted/30 p-4 sm:col-span-2">
+                <div className="flex items-start gap-2">
+                  <Building2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">
+                    Dealer logins are created with the dealership — add the logo, cover and
+                    login email there, and the password is generated for you.
+                  </p>
+                </div>
+                <Button asChild>
+                  <Link href="/dms/dealers/new">
+                    Add a dealership <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
+              </div>
+            )}
+            {role === "DEALER" && isEdit && (
               <FormField
                 control={form.control}
                 name="dealerId"
@@ -248,9 +306,6 @@ export function UserForm({ userId }: { userId?: string }) {
                         ))}
                       </SelectContent>
                     </Select>
-                    <FormDescription>
-                      The portal shows only this dealership&apos;s stock, vehicles and requests.
-                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -280,9 +335,11 @@ export function UserForm({ userId }: { userId?: string }) {
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : isEdit ? "Save changes" : "Create user"}
-          </Button>
+          {!dealerRedirect && (
+            <Button type="submit" disabled={pending}>
+              {pending ? "Saving…" : isEdit ? "Save changes" : "Create user"}
+            </Button>
+          )}
         </div>
       </form>
 

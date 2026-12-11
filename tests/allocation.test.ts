@@ -83,14 +83,16 @@ describe("FIFO allocation engine", () => {
     expect(plan.unmatched[0].short).toBe(2);
   });
 
-  it("oldest-first rule off reverses the pick order", async () => {
+  it("LIFO strategy reverses the pick order", async () => {
     const dealer = await prisma.dealer.create({ data: { code: "D3", name: "D3" } });
     await mkVeh("A", "Volt City", null, 30);
     await mkVeh("B", "Volt City", null, 1);
     await updateAllocationRule({
-      oldestFirst: false,
-      matchModel: true,
+      strategy: "LIFO",
       matchVariant: false,
+      allowPartial: true,
+      bufferStock: 0,
+      maxPerDealer: null,
       maxAgeDays: null,
     });
     await createAllocationRequest({

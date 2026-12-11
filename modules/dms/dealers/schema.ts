@@ -15,6 +15,7 @@ export const dealerFormSchema = z.object({
   partyType: z.enum(PARTY_TYPES),
   name: z.string().trim().min(1, "Name is required"),
   logoUrl: z.string().optional().nullable(),
+  bannerUrl: z.string().optional().nullable(),
   legalName: z.string().trim().optional(),
   contactPerson: z.string().trim().optional(),
   phone: phoneField,
@@ -36,6 +37,7 @@ export const emptyDealer: DealerFormValues = {
   partyType: "DEALER",
   name: "",
   logoUrl: null,
+  bannerUrl: null,
   legalName: "",
   contactPerson: "",
   phone: "",
@@ -56,6 +58,7 @@ export type Dealer = {
   partyType: PartyType;
   name: string;
   logoUrl: string | null;
+  bannerUrl: string | null;
   legalName: string | null;
   contactPerson: string | null;
   phone: string | null;
@@ -69,6 +72,8 @@ export type Dealer = {
   postalCode: string | null;
   disabled: boolean;
   vehicleCount: number;
+  loginEmail?: string | null; // portal login attached to this dealer (if any)
+  loginId?: string | null;
 };
 
 export type DealerOption = {

@@ -42,10 +42,34 @@ export const emptyAllocationRequest: AllocationRequestFormValues = {
   note: "",
 };
 
+export const ALLOCATION_STRATEGIES = ["PRIORITY_FIFO", "FIFO", "LIFO"] as const;
+export type AllocationStrategy = (typeof ALLOCATION_STRATEGIES)[number];
+
+// Admin-facing copy — label + what it actually does.
+export const STRATEGY_INFO: Record<
+  AllocationStrategy,
+  { label: string; desc: string }
+> = {
+  PRIORITY_FIFO: {
+    label: "Priority first, then oldest",
+    desc: "Serve high-priority requests first; within the same priority, allocate the oldest stock. Best default for most dealerships.",
+  },
+  FIFO: {
+    label: "Oldest stock first (FIFO)",
+    desc: "Ignore priority — simply clear the longest-sitting vehicles first, oldest request first.",
+  },
+  LIFO: {
+    label: "Newest stock first (LIFO)",
+    desc: "Allocate the most recently received vehicles first. Rare — use only when newest units should move first.",
+  },
+};
+
 export const allocationRuleFormSchema = z.object({
-  oldestFirst: z.boolean(),
-  matchModel: z.boolean(),
+  strategy: z.enum(ALLOCATION_STRATEGIES),
   matchVariant: z.boolean(),
+  allowPartial: z.boolean(),
+  bufferStock: z.number().int().min(0),
+  maxPerDealer: z.number().int().min(1).optional().nullable(),
   maxAgeDays: z.number().int().min(0).optional().nullable(),
 });
 export type AllocationRuleFormValues = z.infer<typeof allocationRuleFormSchema>;
@@ -70,9 +94,11 @@ export type AllocationRequestRow = {
 };
 
 export type AllocationRule = {
-  oldestFirst: boolean;
-  matchModel: boolean;
+  strategy: AllocationStrategy;
   matchVariant: boolean;
+  allowPartial: boolean;
+  bufferStock: number;
+  maxPerDealer: number | null;
   maxAgeDays: number | null;
 };
 

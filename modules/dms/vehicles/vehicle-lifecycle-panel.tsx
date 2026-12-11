@@ -365,11 +365,45 @@ export function VehicleLifecyclePanel({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Allocate to dealer</DialogTitle>
-            <DialogDescription>
-              Pick a dealer (tip: allocate oldest-received units first — FIFO).
-            </DialogDescription>
+            <DialogDescription>Assign this unit to a dealer.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {data?.fifo &&
+              (data.fifo.isOldest ? (
+                <p className="rounded-md bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                  ✓ Oldest in-stock unit of this model — first in line (FIFO).
+                </p>
+              ) : (
+                <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                  ⚠ {data.fifo.olderInStock} older in-stock unit
+                  {data.fifo.olderInStock === 1 ? "" : "s"} of this model — FIFO allocates those
+                  first. Use <strong>Auto-allocate</strong> to do oldest-first automatically.
+                </p>
+              ))}
+            {data?.suggestedDealer ? (
+              <div className="flex items-center justify-between gap-2 rounded-md border bg-primary/5 px-3 py-2 text-xs">
+                <span>
+                  Suggested: <strong>{data.suggestedDealer.name}</strong> is waiting (
+                  {data.suggestedDealer.requestName})
+                  {data.suggestedDealer.priority === 1 && " · high priority"}
+                </span>
+                {dealerId !== data.suggestedDealer.id && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setDealerId(data.suggestedDealer!.id)}
+                  >
+                    Use
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+                No dealer has open demand for this model yet — pick one below, or raise a
+                request in Allocation.
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label>Dealer</Label>
               <Select value={dealerId || undefined} onValueChange={setDealerId}>

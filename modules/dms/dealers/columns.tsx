@@ -52,6 +52,18 @@ export const columns: ColumnDef<Dealer>[] = [
     ),
   },
   {
+    id: "login",
+    header: "Portal login",
+    cell: ({ row }) =>
+      row.original.loginEmail ? (
+        <span className="text-xs text-muted-foreground">{row.original.loginEmail}</span>
+      ) : (
+        <Badge variant="outline" className="text-muted-foreground">
+          No login
+        </Badge>
+      ),
+  },
+  {
     id: "status",
     header: "Status",
     cell: ({ row }) =>

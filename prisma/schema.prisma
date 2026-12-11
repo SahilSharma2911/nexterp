@@ -1956,7 +1956,8 @@ model Dealer {
   code          String    @unique // network dealer code
   partyType     PartyType @default(DEALER) // dealer or distributor
   name          String
-  logoUrl       String? // dealer logo
+  logoUrl       String? // dealer logo (profile picture)
+  bannerUrl     String? // dealer cover/banner image
   legalName     String?
   contactPerson String?
   phone         String?
@@ -2385,6 +2386,11 @@ model AllocationRule {
   matchModel   Boolean  @default(true) // only allocate a matching model
   matchVariant Boolean  @default(false) // also match the variant
   maxAgeDays   Int? // flag stock sitting longer than this
+  // Advanced, admin-configurable allocation policy:
+  strategy     String   @default("PRIORITY_FIFO") // PRIORITY_FIFO | FIFO | LIFO
+  allowPartial Boolean  @default(true) // part-fill a request when stock is short
+  bufferStock  Int      @default(0) // keep this many units of each model unallocated
+  maxPerDealer Int? // cap units given to one dealer per auto-run
   singleton    Boolean  @unique @default(true) // enforce one row
   updatedAt    DateTime @updatedAt
 }
