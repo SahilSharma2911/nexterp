@@ -103,15 +103,26 @@ export async function ensureBatch(
   }
   const item = await tx.item.findUnique({
     where: { id: p.itemId },
-    select: { itemCode: true },
+    select: { itemCode: true, shelfLifeDays: true, requireExpiry: true },
   });
+  // No expiry given? Derive one from the item's shelf life (receipt date + days).
+  const expiryDate =
+    p.expiryDate ??
+    (item?.shelfLifeDays
+      ? new Date(Date.now() + item.shelfLifeDays * 86_400_000)
+      : null);
+  if (item?.requireExpiry && !expiryDate) {
+    throw new Error(
+      `Batch "${batchNo}" needs an expiry date — this item requires one (set a shelf life or enter the expiry).`,
+    );
+  }
   const created = await tx.batch.create({
     data: {
       itemId: p.itemId,
       batchNo,
       barcode: entityBarcode(item?.itemCode ?? "ITEM", batchNo),
       warehouseId: p.warehouseId ?? null,
-      expiryDate: p.expiryDate ?? null,
+      expiryDate,
       qty: 0,
     },
   });

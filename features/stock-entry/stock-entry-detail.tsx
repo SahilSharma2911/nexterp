@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Printer, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,6 +73,8 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
   // Posting is blocked while an approval is pending or after a rejection.
   const canPost = isDraft && !awaiting && !rejected;
   const showFinished = e.items.some((it) => it.isFinishedItem);
+  // Stock coming in? Offer a printable, unique barcode for every received unit.
+  const hasUnitLabels = e.purpose === "MATERIAL_RECEIPT" && e.items.length > 0;
 
   return (
     <div className="space-y-6">
@@ -95,6 +97,14 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
               >
                 {APPROVAL_LABELS[e.approvalStatus] ?? e.approvalStatus}
               </Badge>
+            )}
+            {hasUnitLabels && (
+              <Button asChild variant="outline">
+                <Link href={`/stock/stock-entry/${e.id}/labels`}>
+                  <Printer className="size-4" />
+                  Unit labels
+                </Link>
+              </Button>
             )}
             {canWrite && isDraft && (
               <>

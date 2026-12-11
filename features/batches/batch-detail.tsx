@@ -22,12 +22,34 @@ import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { Barcode } from "@/components/barcode";
 import { useCanWrite } from "@/components/session-context";
 import { fmtQty } from "@/lib/format";
+import { entityBarcode } from "@/lib/entity-barcode";
+import { Printer } from "lucide-react";
 import { ExpiryBadge, QualityBadge, fmtDate } from "./columns";
 import { useBatch, useDeleteBatch } from "./queries";
 
+// Units contained in a lot share the lot barcode + a 1-based index — the same
+// formula the printable label sheet uses, so the list and the labels match.
+const UNIT_CAP = 500;
+function lotUnits(itemCode: string, batchNo: string, onHand: number) {
+  const n = Math.round(onHand);
+  const base = entityBarcode(itemCode, batchNo);
+  return Array.from({ length: Math.min(n, UNIT_CAP) }, (_, i) => ({
+    index: i + 1,
+    barcode: `${base}-${String(i + 1).padStart(3, "0")}`,
+  }));
+}
+
 const dash = <span className="text-muted-foreground">—</span>;
 
-export function BatchDetail({ batchId }: { batchId: string }) {
+export function BatchDetail({
+  batchId,
+  backToItemId,
+}: {
+  batchId: string;
+  // When opened under an item (/stock/items/[id]/batches/[batchId]) deletes
+  // return to the item; otherwise to the standalone batches list.
+  backToItemId?: string;
+}) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
   const { data: b, isLoading } = useBatch(batchId);
@@ -63,7 +85,13 @@ export function BatchDetail({ batchId }: { batchId: string }) {
           canWrite && (
             <>
               <Button asChild variant="outline" size="sm">
-                <Link href={`/stock/batches/${b.id}/edit`}>
+                <Link
+                  href={
+                    backToItemId
+                      ? `/stock/items/${backToItemId}/batches/${b.id}/edit`
+                      : `/stock/batches/${b.id}/edit`
+                  }
+                >
                   <Pencil className="size-4" />
                   Edit
                 </Link>
@@ -148,6 +176,60 @@ export function BatchDetail({ batchId }: { batchId: string }) {
         </Card>
       </div>
 
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <ScanLine className="size-4 text-muted-foreground" />
+            Units in this lot ({Math.round(b.onHand)})
+          </CardTitle>
+          {b.onHand > 0 && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/stock/items/${b.itemId}/batches/${b.id}/labels`}>
+                <Printer className="size-4" />
+                Print labels
+              </Link>
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="p-0">
+          {b.onHand <= 0 ? (
+            <p className="px-6 pb-5 text-sm text-muted-foreground">
+              No units in stock for this lot.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Unit</th>
+                  <th className="p-3 font-medium">Barcode</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lotUnits(b.itemCode, b.batchNo, b.onHand).map((u) => (
+                  <tr key={u.index} className="border-b last:border-0">
+                    <td className="p-3 tabular-nums text-muted-foreground">
+                      {u.index} / {Math.round(b.onHand)}
+                    </td>
+                    <td className="p-3 font-mono text-xs">{u.barcode}</td>
+                  </tr>
+                ))}
+                {Math.round(b.onHand) > UNIT_CAP && (
+                  <tr>
+                    <td
+                      colSpan={2}
+                      className="p-3 text-xs text-muted-foreground"
+                    >
+                      Showing first {UNIT_CAP} of {Math.round(b.onHand)} units —
+                      use Print labels for the full set.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
@@ -155,7 +237,11 @@ export function BatchDetail({ batchId }: { batchId: string }) {
         description={<>This permanently removes the batch record.</>}
         onConfirm={async () => {
           await del.mutateAsync(b.id);
-          router.push("/stock/batches");
+          router.push(
+            backToItemId
+              ? `/stock/items/${backToItemId}?tab=batches`
+              : "/stock/batches",
+          );
         }}
       />
     </div>

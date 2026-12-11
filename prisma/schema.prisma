@@ -101,6 +101,9 @@ model Item {
   isStockItem        Boolean @default(true)
   hasSerialNo        Boolean @default(false)
   hasBatchNo         Boolean @default(false)
+  shelfLifeDays      Int? // batch-tracked: default expiry = receipt date + this
+  requireExpiry      Boolean @default(false) // batch-tracked: every lot must have an expiry
+  serialPrefix       String? // serial-tracked: prefix for auto-generated serials
   // Default/standard valuation (cost) rate used when no prior stock exists.
   valuationRate      Decimal @default(0) @db.Decimal(18, 6)
   // Standard selling price.

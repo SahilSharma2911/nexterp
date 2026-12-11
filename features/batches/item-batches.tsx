@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Boxes, Plus } from "lucide-react";
+import { Boxes, Plus, Printer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +25,7 @@ export function ItemBatches({ itemId }: { itemId: string }) {
         </CardTitle>
         {canWrite && (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/stock/batches/new?item=${itemId}`}>
+            <Link href={`/stock/items/${itemId}/batches/new`}>
               <Plus className="size-4" />
               New batch
             </Link>
@@ -51,6 +51,7 @@ export function ItemBatches({ itemId }: { itemId: string }) {
                 <th className="p-3 text-right font-medium">On hand</th>
                 <th className="p-3 font-medium">Expiry</th>
                 <th className="p-3 font-medium">Shelf life</th>
+                <th className="p-3" />
               </tr>
             </thead>
             <tbody>
@@ -58,7 +59,7 @@ export function ItemBatches({ itemId }: { itemId: string }) {
                 <tr key={b.id} className="border-b last:border-0">
                   <td className="p-3">
                     <Link
-                      href={`/stock/batches/${b.id}`}
+                      href={`/stock/items/${itemId}/batches/${b.id}`}
                       className="font-mono text-xs text-primary hover:underline"
                     >
                       {b.batchNo}
@@ -70,6 +71,16 @@ export function ItemBatches({ itemId }: { itemId: string }) {
                   <td className="p-3 tabular-nums">{fmtDate(b.expiryDate)}</td>
                   <td className="p-3">
                     <ExpiryBadge status={b.expiry} days={b.daysToExpiry} />
+                  </td>
+                  <td className="p-3 text-right">
+                    <Button asChild variant="ghost" size="sm">
+                      <Link
+                        href={`/stock/items/${itemId}/batches/${b.id}/labels`}
+                      >
+                        <Printer className="size-4" />
+                        <span className="sr-only">Print labels</span>
+                      </Link>
+                    </Button>
                   </td>
                 </tr>
               ))}

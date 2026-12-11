@@ -40,9 +40,13 @@ const UNASSIGNED = "__none__";
 export function SerialForm({
   serialId,
   prefillItemId,
+  successBase = "/stock/serials",
 }: {
   serialId?: string;
   prefillItemId?: string;
+  // Where to go after save — item-scoped pages pass their own base so the unit
+  // stays under its item.
+  successBase?: string;
 }) {
   const router = useRouter();
   const isEdit = !!serialId;
@@ -76,7 +80,7 @@ export function SerialForm({
   const pending = create.isPending || update.isPending;
 
   function onSubmit(values: SerialFormValues) {
-    const done = (r: { id: string }) => router.push(`/stock/serials/${r.id}`);
+    const done = (r: { id: string }) => router.push(`${successBase}/${r.id}`);
     if (isEdit && serialId) {
       update.mutate({ id: serialId, values }, { onSuccess: done });
     } else {
@@ -103,7 +107,7 @@ export function SerialForm({
                   <Select
                     value={field.value || undefined}
                     onValueChange={field.onChange}
-                    disabled={!!prefillItemId}
+                    disabled={!!prefillItemId || isEdit}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -112,7 +116,7 @@ export function SerialForm({
                     </FormControl>
                     <SelectContent>
                       {itemOptions
-                        .filter((i) => i.hasSerialNo)
+                        .filter((i) => i.hasSerialNo || i.id === field.value)
                         .map((i) => (
                           <SelectItem key={i.id} value={i.id}>
                             {i.itemCode} — {i.itemName}

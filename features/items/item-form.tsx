@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TileSelect } from "@/components/tile-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
 import {
@@ -216,6 +217,19 @@ export function ItemForm({
   }, [isEdit, existing]);
 
   const hasVariants = form.watch("hasVariants");
+  // Traceability is a single choice: None / Batch / Serial (mutually exclusive).
+  const tracking = form.watch("hasSerialNo")
+    ? "SERIAL"
+    : form.watch("hasBatchNo")
+      ? "BATCH"
+      : "NONE";
+  const setTracking = (v: string) => {
+    form.setValue("hasSerialNo", v === "SERIAL", { shouldDirty: true });
+    form.setValue("hasBatchNo", v === "BATCH", { shouldDirty: true });
+    if (v !== "BATCH") form.setValue("shelfLifeDays", null, { shouldDirty: true });
+  };
+  const isStock = form.watch("isStockItem");
+  const { data: warehouseOptions = [] } = useWarehouseOptions();
   const pending = create.isPending || update.isPending;
 
   function onSubmit(values: ItemFormValues) {
@@ -763,25 +777,13 @@ export function ItemForm({
           <CardHeader>
             <CardTitle className="text-sm">Inventory &amp; tracking</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <FlagField
                 form={form}
                 name="isStockItem"
                 label="Maintain stock"
                 description="Track this item in inventory (uncheck for services/fees)."
-              />
-              <FlagField
-                form={form}
-                name="hasSerialNo"
-                label="Has serial numbers"
-                description="Each unit has a unique serial, entered during receipt/delivery."
-              />
-              <FlagField
-                form={form}
-                name="hasBatchNo"
-                label="Has batch numbers"
-                description="Units move in lots/batches (e.g. with an expiry date)."
               />
               <FlagField
                 form={form}
@@ -796,6 +798,113 @@ export function ItemForm({
                 description="Hide this item from pickers and new documents."
               />
             </div>
+
+            {/* Traceability — a single choice, with the right follow-up per mode. */}
+            <div className="space-y-3 rounded-lg border p-4">
+              <div>
+                <p className="text-sm font-medium">Traceability</p>
+                <p className="text-xs text-muted-foreground">
+                  How individual units are tracked. Captured at Stock Entry on receipt — each
+                  unit gets its own barcode.
+                </p>
+              </div>
+              <TileSelect
+                value={tracking}
+                onChange={setTracking}
+                columns={3}
+                options={[
+                  { value: "NONE", label: "None", description: "Just a quantity — no per-unit identity." },
+                  { value: "BATCH", label: "Batch / lot", description: "Units move in lots that share a code & expiry." },
+                  { value: "SERIAL", label: "Serial", description: "Every unit has a unique serial + barcode." },
+                ]}
+              />
+
+              {tracking === "BATCH" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="shelfLifeDays"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Shelf life (days)</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="1"
+                            placeholder="e.g. 365"
+                            value={field.value ?? ""}
+                            onChange={(e) =>
+                              field.onChange(e.target.value === "" ? null : Number(e.target.value))
+                            }
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Auto-sets a batch&apos;s expiry from its receipt date. Leave blank if
+                          lots don&apos;t expire.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="requireExpiry"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-start gap-2.5 space-y-0 sm:col-span-2">
+                        <FormControl>
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <span>
+                          <span className="text-sm font-medium">Require expiry on receipt</span>
+                          <span className="block text-xs text-muted-foreground">
+                            Block receiving a lot with no expiry (for perishables). The shelf life
+                            above satisfies this automatically.
+                          </span>
+                        </span>
+                      </FormItem>
+                    )}
+                  />
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    The batch / lot number is entered per receipt — in Opening stock below, or at
+                    each Stock Entry (every shipment is a different lot).
+                  </p>
+                </div>
+              )}
+              {tracking === "SERIAL" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="serialPrefix"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Serial number format</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Defaults to the item code"
+                            value={field.value ?? ""}
+                            onChange={field.onChange}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Prefix for auto-generated serials, e.g. &quot;BAT&quot; → BAT-1, BAT-2.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <p className="self-end pb-2 text-xs text-muted-foreground">
+                    Serials are entered — or auto-generated — one per unit at receipt; each gets its
+                    own barcode to print from the entry.
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="sm:max-w-xs">
               <NumberField
                 form={form}
@@ -807,6 +916,146 @@ export function ItemForm({
             </div>
           </CardContent>
         </Card>
+
+        {!isEdit && isStock && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">Opening stock (optional)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-xs text-muted-foreground">
+                Set the current quantity on hand now and we&apos;ll post it as an opening-stock
+                receipt — ledger, bins and batch/serial barcodes all handled. Leave quantity at 0
+                to skip and add stock later via Stock Entry.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField
+                  control={form.control}
+                  name="openingWarehouseId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Warehouse</FormLabel>
+                      <Select value={field.value ?? ""} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Where it's held" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {warehouseOptions.map((w) => (
+                            <SelectItem key={w.id} value={w.id}>
+                              {w.warehouseName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="openingQty"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Quantity on hand</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="0"
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value === "" ? null : Number(e.target.value))
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="openingRate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Cost rate</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="Defaults to valuation rate"
+                          value={field.value ?? ""}
+                          onChange={(e) =>
+                            field.onChange(e.target.value === "" ? null : Number(e.target.value))
+                          }
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {tracking === "BATCH" && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="openingBatchNo"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Batch / lot no.</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. B-2026-07" {...field} value={field.value ?? ""} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="openingBatchExpiry"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Expiry (optional)</FormLabel>
+                        <FormControl>
+                          <Input type="date" value={field.value ?? ""} onChange={field.onChange} />
+                        </FormControl>
+                        <FormDescription>Blank uses the shelf life above, if set.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
+              {tracking === "SERIAL" && (
+                <FormField
+                  control={form.control}
+                  name="openingSerials"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Serial numbers</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          rows={3}
+                          placeholder="One per line — or leave blank to auto-generate one per unit"
+                          value={field.value ?? ""}
+                          onChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Each unit gets its own barcode; print labels later from the stock entry.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">

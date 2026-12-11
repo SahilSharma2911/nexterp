@@ -47,6 +47,9 @@ export const itemFormSchema = z.object({
   isStockItem: z.boolean(),
   hasSerialNo: z.boolean(),
   hasBatchNo: z.boolean(),
+  shelfLifeDays: z.number().int().min(0).optional().nullable(),
+  requireExpiry: z.boolean(),
+  serialPrefix: z.string().trim().optional().nullable(),
   valuationRate: z.number().min(0, "Must be ≥ 0"),
   salesRate: z.number().min(0, "Must be ≥ 0"),
   reorderLevel: z.number().min(0, "Must be ≥ 0"),
@@ -56,6 +59,14 @@ export const itemFormSchema = z.object({
   specifications: z.array(itemSpecSchema),
   variantAttributes: z.array(itemVariantAttrSchema),
   itemUoms: z.array(itemUomSchema),
+  // Opening stock — set once when creating a stock item. Not stored on the Item;
+  // the API posts it as an OPENING_STOCK receipt (batch/serial handled too).
+  openingQty: z.number().min(0).optional().nullable(),
+  openingWarehouseId: z.string().optional().nullable(),
+  openingRate: z.number().min(0).optional().nullable(),
+  openingBatchNo: z.string().trim().optional(),
+  openingBatchExpiry: z.string().optional().nullable(),
+  openingSerials: z.string().optional().nullable(),
 }).superRefine((v, ctx) => {
   // A template's code is the prefix for every variant SKU, so it can't be
   // auto-generated — require it. Normal items may leave it blank.
@@ -96,6 +107,9 @@ export const emptyItem: ItemFormValues = {
   isStockItem: true,
   hasSerialNo: false,
   hasBatchNo: false,
+  shelfLifeDays: null,
+  requireExpiry: false,
+  serialPrefix: null,
   valuationRate: 0,
   salesRate: 0,
   reorderLevel: 0,
@@ -105,6 +119,12 @@ export const emptyItem: ItemFormValues = {
   specifications: [],
   variantAttributes: [],
   itemUoms: [],
+  openingQty: null,
+  openingWarehouseId: null,
+  openingRate: null,
+  openingBatchNo: "",
+  openingBatchExpiry: null,
+  openingSerials: null,
 };
 
 export type ItemSpec = { label: string; value: string };
@@ -140,6 +160,9 @@ export type Item = {
   isStockItem: boolean;
   hasSerialNo: boolean;
   hasBatchNo: boolean;
+  shelfLifeDays: number | null;
+  requireExpiry: boolean;
+  serialPrefix: string | null;
   valuationRate: number;
   salesRate: number;
   reorderLevel: number;

@@ -41,9 +41,13 @@ const UNASSIGNED = "__none__";
 export function BatchForm({
   batchId,
   prefillItemId,
+  successBase = "/stock/batches",
 }: {
   batchId?: string;
   prefillItemId?: string;
+  // Where to go after save — item-scoped pages pass their own base so the
+  // batch stays under its item.
+  successBase?: string;
 }) {
   const router = useRouter();
   const isEdit = !!batchId;
@@ -82,7 +86,7 @@ export function BatchForm({
 
   function onSubmit(values: BatchFormValues) {
     const done = (r: { id: string }) =>
-      router.push(`/stock/batches/${r.id}`);
+      router.push(`${successBase}/${r.id}`);
     if (isEdit && batchId) {
       update.mutate({ id: batchId, values }, { onSuccess: done });
     } else {
@@ -109,7 +113,7 @@ export function BatchForm({
                   <Select
                     value={field.value || undefined}
                     onValueChange={field.onChange}
-                    disabled={!!prefillItemId}
+                    disabled={!!prefillItemId || isEdit}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -118,7 +122,7 @@ export function BatchForm({
                     </FormControl>
                     <SelectContent>
                       {itemOptions
-                        .filter((i) => i.hasBatchNo)
+                        .filter((i) => i.hasBatchNo || i.id === field.value)
                         .map((i) => (
                           <SelectItem key={i.id} value={i.id}>
                             {i.itemCode} — {i.itemName}

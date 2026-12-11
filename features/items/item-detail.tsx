@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
-import { fmtMoney, fmtDateTime } from "@/lib/format";
+import { fmtMoney, fmtDateTime, fmtQty } from "@/lib/format";
 import { ITEM_LIFECYCLE_LABELS, type ItemLifecycle } from "./governance";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
@@ -28,7 +28,12 @@ import { ItemPhoto } from "./item-photo";
 import { ItemArt } from "@/components/item-art";
 import { UNCLASSIFIED_LABEL } from "./item-groups";
 import { hsnLabel } from "./hsn-codes";
-import { useDeleteItem, useGenerateVariants, useItem } from "./queries";
+import {
+  useDeleteItem,
+  useGenerateVariants,
+  useItem,
+  useItemInventory,
+} from "./queries";
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -43,6 +48,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
   const { data: it, isLoading } = useItem(itemId);
+  const { data: inv } = useItemInventory(itemId);
   const del = useDeleteItem();
   const gen = useGenerateVariants();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -156,6 +162,26 @@ export function ItemDetail({ itemId }: { itemId: string }) {
               </p>
             )}
           </div>
+          {it.isStockItem && inv && (
+            <div className="flex gap-6 sm:ml-auto sm:pr-2">
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">In stock</p>
+                <p className="text-2xl font-semibold tabular-nums">
+                  {fmtQty(inv.physical)}
+                </p>
+                <p className="text-xs text-muted-foreground">{it.stockUom}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">Available</p>
+                <p className="text-2xl font-semibold tabular-nums">
+                  {fmtQty(inv.available)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  free to allocate
+                </p>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -165,7 +191,11 @@ export function ItemDetail({ itemId }: { itemId: string }) {
           {it.isStockItem && <TabsTrigger value="inventory">Inventory</TabsTrigger>}
           {it.isStockItem && <TabsTrigger value="movements">Stock movements</TabsTrigger>}
           {it.hasBatchNo && <TabsTrigger value="batches">Batches</TabsTrigger>}
-          {it.hasSerialNo && <TabsTrigger value="serials">Serial numbers</TabsTrigger>}
+          {(it.hasSerialNo || (it.isStockItem && !it.hasBatchNo)) && (
+            <TabsTrigger value="serials">
+              {it.hasSerialNo ? "Serial numbers" : "Units & barcodes"}
+            </TabsTrigger>
+          )}
           {it.operationalType === "FINISHED_GOOD" && (
             <TabsTrigger value="units">Vehicle units</TabsTrigger>
           )}
@@ -327,9 +357,9 @@ export function ItemDetail({ itemId }: { itemId: string }) {
             <ItemBatches itemId={it.id} />
           </TabsContent>
         )}
-        {it.hasSerialNo && (
+        {(it.hasSerialNo || (it.isStockItem && !it.hasBatchNo)) && (
           <TabsContent value="serials">
-            <ItemSerials itemId={it.id} />
+            <ItemSerials itemId={it.id} serialTracked={it.hasSerialNo} />
           </TabsContent>
         )}
         {it.operationalType === "FINISHED_GOOD" && (

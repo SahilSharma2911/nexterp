@@ -28,7 +28,15 @@ import { useSerial, useDeleteSerial } from "./queries";
 
 const dash = <span className="text-muted-foreground">—</span>;
 
-export function SerialDetail({ serialId }: { serialId: string }) {
+export function SerialDetail({
+  serialId,
+  backToItemId,
+}: {
+  serialId: string;
+  // When opened under an item (/stock/items/[id]/units/[serialId]) edit/delete
+  // stay under the item; otherwise they use the standalone serials route.
+  backToItemId?: string;
+}) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
   const { data: s, isLoading } = useSerial(serialId);
@@ -58,7 +66,13 @@ export function SerialDetail({ serialId }: { serialId: string }) {
           canWrite && (
             <>
               <Button asChild variant="outline" size="sm">
-                <Link href={`/stock/serials/${s.id}/edit`}>
+                <Link
+                  href={
+                    backToItemId
+                      ? `/stock/items/${backToItemId}/units/${s.id}/edit`
+                      : `/stock/serials/${s.id}/edit`
+                  }
+                >
                   <Pencil className="size-4" />
                   Edit
                 </Link>
@@ -150,7 +164,11 @@ export function SerialDetail({ serialId }: { serialId: string }) {
         description={<>This permanently removes the serial record.</>}
         onConfirm={async () => {
           await del.mutateAsync(s.id);
-          router.push("/stock/serials");
+          router.push(
+            backToItemId
+              ? `/stock/items/${backToItemId}?tab=serials`
+              : "/stock/serials",
+          );
         }}
       />
     </div>

@@ -187,9 +187,11 @@ export async function nextSerialNos(
   if (n === 0) return [];
   const item = await prisma.item.findUnique({
     where: { id: itemId },
-    select: { itemCode: true },
+    select: { itemCode: true, serialPrefix: true },
   });
-  const prefix = item?.itemCode?.trim() || "ITEM";
+  // Use the item's configured serial prefix, else a plain "U" unit marker — the
+  // barcode already prepends the item code, so don't repeat it here.
+  const prefix = item?.serialPrefix?.trim() || "U";
   const taken = new Set(
     (
       await prisma.serialNo.findMany({

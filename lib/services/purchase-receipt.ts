@@ -7,6 +7,7 @@ import {
   receiveSerials,
   removeReceivedSerials,
 } from "@/lib/serial-stock";
+import { nextSerialNos } from "@/lib/services/serials";
 import { adjustBinReservation } from "@/lib/bin";
 import { assertAvailable } from "@/lib/services/reservations";
 import {
@@ -571,13 +572,18 @@ export async function submitPurchaseReceipt(id: string) {
     );
   const flags = await prisma.item.findMany({
     where: { id: { in: pr.items.map((i) => i.itemId) } },
-    select: { id: true, hasBatchNo: true, hasSerialNo: true },
+    select: { id: true, hasBatchNo: true, hasSerialNo: true, isStockItem: true },
   });
   const batchTracked = new Set(
     flags.filter((i) => i.hasBatchNo).map((i) => i.id),
   );
   const serialTracked = new Set(
     flags.filter((i) => i.hasSerialNo).map((i) => i.id),
+  );
+  // Every countable stock item gets a barcoded unit per unit (same as a direct
+  // Stock Entry receipt) — serials keep their own numbers, batches stay grouped.
+  const unitTracked = new Set(
+    flags.filter((i) => i.isStockItem && !i.hasBatchNo).map((i) => i.id),
   );
 
   // Guard: a batch/serial-tracked item must carry its identifiers before posting
@@ -651,17 +657,32 @@ export async function submitPurchaseReceipt(id: string) {
         });
       }
       const f = factorOf.get(it.id) ?? 1;
-      if (serialTracked.has(it.itemId) && it.serials) {
-        await receiveSerials(tx, {
-          itemId: it.itemId,
-          warehouseId: pr.warehouseId,
-          qty: it.qty,
-          serials: parseSerials(it.serials),
-          supplierId: pr.supplierId,
-          inVoucherType: "Purchase Receipt",
-          inVoucherNo: pr.name,
-          unitCost: f !== 1 ? Number(it.rate) / f : Number(it.rate),
-        });
+      const stockUnits = round6(it.qty * f);
+      if (serialTracked.has(it.itemId) || unitTracked.has(it.itemId)) {
+        let serials = parseSerials(it.serials);
+        // No serials captured for a plain countable item → auto-mint one per unit.
+        if (serials.length === 0 && Number.isInteger(stockUnits)) {
+          serials = await nextSerialNos(it.itemId, stockUnits);
+        }
+        if (serials.length) {
+          await receiveSerials(tx, {
+            itemId: it.itemId,
+            warehouseId: pr.warehouseId,
+            qty: stockUnits,
+            serials,
+            supplierId: pr.supplierId,
+            inVoucherType: "Purchase Receipt",
+            inVoucherNo: pr.name,
+            unitCost: f !== 1 ? Number(it.rate) / f : Number(it.rate),
+          });
+          // Persist the generated serials to the line so cancel/labels can find them.
+          if (!it.serials?.trim()) {
+            await tx.purchaseReceiptItem.update({
+              where: { id: it.id },
+              data: { serials: serials.join("\n") },
+            });
+          }
+        }
       }
       // qty → stock units; rate (per receipt-UOM) → per stock unit, so the posted
       // value (stockQty × stockRate) equals the line amount (qty × rate).

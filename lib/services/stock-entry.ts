@@ -10,6 +10,7 @@ import {
   restoreSerials,
   removeReceivedSerials,
 } from "@/lib/serial-stock";
+import { nextSerialNos } from "@/lib/services/serials";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import {
   purposeNeeds,
@@ -286,13 +287,20 @@ export async function submitStockEntry(id: string) {
   // Which of the entry's items are batch-tracked (drives FEFO on issue).
   const itemFlags = await prisma.item.findMany({
     where: { id: { in: entry.items.map((i) => i.itemId) } },
-    select: { id: true, hasBatchNo: true, hasSerialNo: true },
+    select: { id: true, hasBatchNo: true, hasSerialNo: true, isStockItem: true },
   });
   const batchTracked = new Set(
     itemFlags.filter((i) => i.hasBatchNo).map((i) => i.id),
   );
   const serialTracked = new Set(
     itemFlags.filter((i) => i.hasSerialNo).map((i) => i.id),
+  );
+  // Every countable stock item gets a barcoded unit record per unit (client
+  // wants each unit individually labelled). Batch items keep their lot grouping.
+  const unitTracked = new Set(
+    itemFlags
+      .filter((i) => i.isStockItem && !i.hasBatchNo)
+      .map((i) => i.id),
   );
 
   await prisma.$transaction(async (tx) => {
@@ -375,24 +383,40 @@ export async function submitStockEntry(id: string) {
           });
         }
         await receive(r.itemId, to!, r.qty, Number(r.basicRate), r.id, batchId);
-        if (serialTracked.has(r.itemId) && r.serials) {
-          await receiveSerials(tx, {
-            itemId: r.itemId,
-            warehouseId: to!,
-            qty: r.qty,
-            serials: parseSerials(r.serials),
-            supplierId: entry.supplierId,
-            inVoucherType: "Stock Entry",
-            inVoucherNo: entry.name,
-            unitCost: Number(r.basicRate),
-          });
+        // Serial item → use/typed-or-auto serials. Any other countable stock
+        // item → auto-mint one barcoded unit per unit (whole quantities only).
+        if (serialTracked.has(r.itemId) || unitTracked.has(r.itemId)) {
+          let serials = parseSerials(r.serials);
+          if (serials.length === 0 && Number.isInteger(r.qty)) {
+            serials = await nextSerialNos(r.itemId, r.qty);
+          }
+          if (serials.length) {
+            await receiveSerials(tx, {
+              itemId: r.itemId,
+              warehouseId: to!,
+              qty: r.qty,
+              serials,
+              supplierId: entry.supplierId,
+              inVoucherType: "Stock Entry",
+              inVoucherNo: entry.name,
+              unitCost: Number(r.basicRate),
+            });
+            // Persist auto-minted serials to the line so cancel/labels find them.
+            if (!r.serials?.trim()) {
+              await tx.stockEntryDetail.update({
+                where: { id: r.id },
+                data: { serials: serials.join("\n") },
+              });
+            }
+          }
         }
       }
     } else if (purpose === "MATERIAL_ISSUE") {
       for (const r of entry.items) {
         await assertAvailable(tx, r.itemId, from!, r.qty, "issue");
         await issue(r.itemId, from!, r.qty, r.id);
-        if (serialTracked.has(r.itemId)) {
+        // Consume barcoded units FIFO (forgiving — no-op if none exist).
+        if (serialTracked.has(r.itemId) || unitTracked.has(r.itemId)) {
           await consumeSerials(tx, {
             itemId: r.itemId,
             warehouseId: from!,
