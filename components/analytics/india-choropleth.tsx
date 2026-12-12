@@ -2,23 +2,33 @@
 
 import { useMemo, useState } from "react";
 import { geoMercator, geoPath } from "d3-geo";
-import { feature } from "topojson-client";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import topo from "@/lib/geo/india-states.topo.json";
+// State outlines follow India's official boundaries (incl. full J&K/Ladakh).
+// Source: datameet/maps state boundaries, simplified (~3 km) for the web.
+import geo from "@/lib/geo/india-states.geo.json";
 
-// Normalise a state name for matching (Dealer.state free-text ↔ map NAME_1).
+// Normalise a state name for matching (Dealer.state free-text ↔ map name).
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
-// Common spelling differences between our data and the (GADM-based) map.
+// Fold spelling variants onto the official-map (datameet) state names, so a
+// dealer's free-text state still matches the correct shape.
 const ALIAS: Record<string, string> = {
-  odisha: "orissa",
-  orissa: "orissa",
-  uttarakhand: "uttaranchal",
-  uttaranchal: "uttaranchal",
-  puducherry: "pondicherry",
-  pondicherry: "pondicherry",
-  telangana: "andhrapradesh", // older map folds Telangana into AP
-  delhi: "delhi",
-  nctofdelhi: "delhi",
+  orissa: "odisha",
+  odisha: "odisha",
+  uttaranchal: "uttarakhand",
+  uttarakhand: "uttarakhand",
+  pondicherry: "puducherry",
+  puducherry: "puducherry",
+  delhi: "nctofdelhi",
+  newdelhi: "nctofdelhi",
+  nctofdelhi: "nctofdelhi",
+  jammuandkashmir: "jammukashmir",
+  jammukashmir: "jammukashmir",
+  arunachalpradesh: "arunanchalpradesh",
+  arunanchalpradesh: "arunanchalpradesh",
+  andamanandnicobar: "andamannicobarisland",
+  damananddiu: "damandiu",
+  dadraandnagarhaveli: "dadaranagarhavelli",
+  // Telangana is its own state on the official map (no longer folded into AP).
 };
 const key = (s: string) => {
   const n = norm(s);
@@ -44,10 +54,7 @@ export function IndiaChoropleth({
   );
 
   const { shapes, max } = useMemo(() => {
-    const fc = feature(
-      topo as unknown as Parameters<typeof feature>[0],
-      (topo as { objects: Record<string, unknown> }).objects.st as Parameters<typeof feature>[1],
-    ) as unknown as FeatureCollection<Geometry, { name: string }>;
+    const fc = geo as unknown as FeatureCollection<Geometry, { name: string }>;
     const proj = geoMercator().fitSize([W, H], fc);
     const path = geoPath(proj);
     const byState = new Map<string, number>();
