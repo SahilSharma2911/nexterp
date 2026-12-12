@@ -130,6 +130,7 @@ export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
       label: "Physical stock",
       value: n(physical),
       icon: Boxes,
+      href: "/stock/balance",
       sub: "units on hand, all warehouses",
     },
     {
@@ -144,6 +145,7 @@ export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
       value: n(available),
       icon: CheckCircle2,
       tone: "positive",
+      href: "/stock/balance",
       sub: "free to allocate",
     },
   ];

@@ -1,31 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import indiaMap from "@svg-maps/india";
+import { useMemo, useState } from "react";
+import { geoMercator, geoPath } from "d3-geo";
+import { feature } from "topojson-client";
+import type { Feature, FeatureCollection, Geometry } from "geojson";
+import topo from "@/lib/geo/india-states.topo.json";
 import { cn } from "@/lib/utils";
 
-// India state outlines: @svg-maps/india (CC BY 4.0, © Victor Cazanave).
-// The artwork is a plain lat/long grid, so a linear projection places pins.
+// India state outlines come from the same official-boundary topojson the
+// choropleth uses (lib/geo/india-states.topo.json), rendered with d3-geo so
+// Jammu & Kashmir / Ladakh show as full states. Pins are placed with the same
+// Mercator projection, so dots land on the correct state.
 
-type SvgMap = {
-  viewBox: string;
-  locations: { id: string; name: string; path: string }[];
-};
-const india = indiaMap as unknown as SvgMap;
+const W = 520;
+const H = 560;
 
-const LNG0 = 68.1;
-const LNG1 = 97.4;
-const LAT0 = 37.1;
-const LAT1 = 6.75;
-const [, , VB_W, VB_H] = india.viewBox.split(" ").map(Number);
-
-function project(lat: number, lng: number) {
-  return {
-    x: ((lng - LNG0) / (LNG1 - LNG0)) * VB_W,
-    y: ((LAT0 - lat) / (LAT0 - LAT1)) * VB_H,
-  };
-}
-
+// City coordinates as [lat, lng].
 const CITY: Record<string, [number, number]> = {
   mumbai: [19.08, 72.88], pune: [18.52, 73.86], nagpur: [21.15, 79.09],
   nashik: [20.0, 73.79], delhi: [28.61, 77.21], "new delhi": [28.61, 77.21],
@@ -45,7 +35,7 @@ const CITY: Record<string, [number, number]> = {
   panaji: [15.49, 73.83], visakhapatnam: [17.69, 83.22], vijayawada: [16.51, 80.65],
 };
 
-// State code (as used by the map) → capital, for dealers without a known city.
+// State code → capital [lat, lng], for dealers without a known city.
 const STATE: Record<string, [number, number]> = {
   an: [11.62, 92.73], ap: [16.51, 80.65], ar: [27.08, 93.61], as: [26.14, 91.79],
   br: [25.59, 85.14], ch: [30.73, 76.78], ct: [21.25, 81.63], dn: [20.27, 73.02],
@@ -58,17 +48,40 @@ const STATE: Record<string, [number, number]> = {
   tr: [23.83, 91.28], up: [26.85, 80.95], ut: [30.32, 78.03], wb: [22.57, 88.36],
 };
 
-const NAME_TO_CODE: Record<string, string> = Object.fromEntries(
-  india.locations.map((l) => [l.name.toLowerCase(), l.id]),
-);
-const ALIASES: Record<string, string> = { od: "or", ts: "tg", cg: "ct", uk: "ut" };
+// State code → normalised topojson feature name (for highlighting).
+const CODE_TO_NAME: Record<string, string> = {
+  an: "andamanandnicobar", ap: "andhrapradesh", ar: "arunachalpradesh", as: "assam",
+  br: "bihar", ch: "chandigarh", ct: "chhattisgarh", dn: "dadraandnagarhaveli",
+  dd: "damananddiu", dl: "delhi", ga: "goa", gj: "gujarat", hr: "haryana",
+  hp: "himachalpradesh", jk: "jammuandkashmir", jh: "jharkhand", ka: "karnataka",
+  kl: "kerala", ld: "lakshadweep", mp: "madhyapradesh", mh: "maharashtra",
+  mn: "manipur", ml: "meghalaya", mz: "mizoram", nl: "nagaland", or: "orissa",
+  py: "pondicherry", pb: "punjab", rj: "rajasthan", sk: "sikkim", tn: "tamilnadu",
+  tg: "andhrapradesh", tr: "tripura", up: "uttarpradesh", ut: "uttaranchal",
+  wb: "westbengal",
+};
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+const NAME_ALIAS: Record<string, string> = {
+  odisha: "orissa", uttarakhand: "uttaranchal", puducherry: "pondicherry",
+  telangana: "andhrapradesh", nctofdelhi: "delhi",
+};
+const STATE_ALIASES: Record<string, string> = { od: "or", ts: "tg", cg: "ct", uk: "ut" };
 
 function stateCode(state?: string | null) {
   const s = (state ?? "").trim().toLowerCase();
   if (!s) return null;
   if (STATE[s]) return s;
-  if (ALIASES[s]) return ALIASES[s];
-  return NAME_TO_CODE[s] ?? null;
+  if (STATE_ALIASES[s]) return STATE_ALIASES[s];
+  return null;
+}
+
+// Resolve a dealer's state (code or free-text name) to a normalised feature name.
+function featureNameFor(state?: string | null) {
+  const code = stateCode(state);
+  if (code) return CODE_TO_NAME[code] ?? null;
+  const n = norm(state ?? "");
+  return n ? (NAME_ALIAS[n] ?? n) : null;
 }
 
 export type MapDealer = {
@@ -90,51 +103,79 @@ export function IndiaNetworkMap({
 }) {
   const [hover, setHover] = useState<string | null>(null);
 
+  const { shapes, project } = useMemo(() => {
+    const fc = feature(
+      topo as unknown as Parameters<typeof feature>[0],
+      (topo as { objects: Record<string, unknown> }).objects.st as Parameters<
+        typeof feature
+      >[1],
+    ) as unknown as FeatureCollection<Geometry, { name: string }>;
+    const proj = geoMercator().fitSize([W, H], fc);
+    const path = geoPath(proj);
+    const shapes = fc.features.map((f: Feature<Geometry, { name: string }>, i) => ({
+      id: i,
+      name: norm(f.properties.name),
+      label: f.properties.name,
+      d: path(f) ?? "",
+    }));
+    const project = (lat: number, lng: number) => {
+      const p = proj([lng, lat]);
+      return p ? { x: p[0], y: p[1] } : { x: 0, y: 0 };
+    };
+    return { shapes, project };
+  }, []);
+
   const pins = dealers
     .map((d, i) => {
-      const code = stateCode(d.state);
-      const ll = CITY[(d.city ?? "").trim().toLowerCase()] ?? (code ? STATE[code] : undefined);
+      const ll =
+        CITY[(d.city ?? "").trim().toLowerCase()] ??
+        (stateCode(d.state) ? STATE[stateCode(d.state)!] : undefined);
       if (!ll) return null;
-      return { ...d, code, color: PIN_COLORS[i % PIN_COLORS.length], ...project(ll[0], ll[1]) };
+      return {
+        ...d,
+        feat: featureNameFor(d.state),
+        color: PIN_COLORS[i % PIN_COLORS.length],
+        ...project(ll[0], ll[1]),
+      };
     })
     .filter((p): p is NonNullable<typeof p> => p !== null);
 
-  const activeStates = new Set(pins.map((p) => p.code).filter(Boolean));
+  const activeStates = new Set(pins.map((p) => p.feat).filter(Boolean));
   const max = Math.max(1, ...pins.map((p) => p.vehicles));
   const hovered = pins.find((p) => p.id === hover);
 
   return (
     <div className={cn("relative", className)}>
       <svg
-        viewBox={india.viewBox}
+        viewBox={`0 0 ${W} ${H}`}
         className="h-full w-full"
         role="img"
         aria-label={`Map of India with ${pins.length} dealer location${pins.length === 1 ? "" : "s"}`}
       >
         <defs>
           <filter id="pin-glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#1e3a8a" floodOpacity="0.3" />
+            <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodColor="#1e3a8a" floodOpacity="0.3" />
           </filter>
         </defs>
         <g>
-          {india.locations.map((l) => (
+          {shapes.map((s) => (
             <path
-              key={l.id}
-              d={l.path}
+              key={s.id}
+              d={s.d}
               className={cn(
                 "stroke-white transition-colors dark:stroke-slate-900",
-                activeStates.has(l.id)
+                activeStates.has(s.name)
                   ? "fill-blue-200 dark:fill-blue-500/40"
                   : "fill-slate-200/80 dark:fill-slate-700/60",
               )}
-              strokeWidth={0.8}
+              strokeWidth={0.5}
             >
-              <title>{l.name}</title>
+              <title>{s.label}</title>
             </path>
           ))}
         </g>
         {pins.map((p) => {
-          const r = 20 + (p.vehicles / max) * 10;
+          const r = 7 + (p.vehicles / max) * 5;
           return (
             <g
               key={p.id}
@@ -143,11 +184,11 @@ export function IndiaNetworkMap({
               onMouseLeave={() => setHover(null)}
               className="cursor-pointer"
             >
-              <circle r={r + 9} fill={p.color} opacity="0.16">
-                <animate attributeName="r" values={`${r};${r + 14};${r}`} dur="2.6s" repeatCount="indefinite" />
+              <circle r={r + 3} fill={p.color} opacity="0.16">
+                <animate attributeName="r" values={`${r};${r + 5};${r}`} dur="2.6s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.28;0;0.28" dur="2.6s" repeatCount="indefinite" />
               </circle>
-              <circle r={r} fill={p.color} stroke="#fff" strokeWidth="3" filter="url(#pin-glow)" />
+              <circle r={r} fill={p.color} stroke="#fff" strokeWidth="1.2" filter="url(#pin-glow)" />
               <text
                 textAnchor="middle"
                 dominantBaseline="central"
@@ -158,12 +199,12 @@ export function IndiaNetworkMap({
                 {p.vehicles}
               </text>
               <text
-                y={r + 26}
+                y={r + 9}
                 textAnchor="middle"
-                fontSize="26"
-                fontWeight="800"
+                fontSize="9"
+                fontWeight="700"
                 className="fill-slate-700 stroke-white dark:fill-slate-100 dark:stroke-slate-900"
-                strokeWidth="6"
+                strokeWidth="2.5"
                 strokeLinejoin="round"
                 paintOrder="stroke"
               >

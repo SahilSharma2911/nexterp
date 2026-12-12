@@ -122,7 +122,10 @@ export function ReservationForm() {
                       type="number"
                       step="any"
                       min="0"
-                      value={field.value}
+                      placeholder="0"
+                      // Show an empty box (not a stuck "0") so it can be cleared
+                      // and retyped; empty maps back to 0 for validation.
+                      value={field.value === 0 ? "" : field.value}
                       onChange={(e) =>
                         field.onChange(
                           e.target.value === "" ? 0 : Number(e.target.value),
