@@ -65,7 +65,7 @@ export function PurchaseOverview({
       sub: "Awaiting approval",
       icon: Stamp,
       tone: data.pendingApprovals > 0 ? "warning" : "default",
-      href: "/buying/purchase-order",
+      href: "/buying/purchase-order?approval=PENDING",
     },
     {
       label: "Overdue Orders",

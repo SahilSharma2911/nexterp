@@ -26,6 +26,14 @@ const STATUSES = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
+const APPROVALS = [
+  { value: "all", label: "All approvals" },
+  { value: "PENDING", label: "Pending approval" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "DRAFT", label: "Not submitted" },
+];
+
 export function PurchaseOrdersTable() {
   const [params, setParams] = useListParams();
   const [status, setStatus] = useQueryState(
@@ -34,6 +42,10 @@ export function PurchaseOrdersTable() {
   );
   const [report, setReport] = useQueryState(
     "report",
+    parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
+  );
+  const [approval, setApproval] = useQueryState(
+    "approval",
     parseAsString.withDefault("").withOptions({ history: "push", clearOnDefault: true }),
   );
   const [search, setSearch] = useState(params.q);
@@ -45,6 +57,7 @@ export function PurchaseOrdersTable() {
     sort: params.sort,
     status,
     report,
+    approvalStatus: approval || undefined,
   });
 
   useEffect(() => {
@@ -94,6 +107,24 @@ export function PurchaseOrdersTable() {
               {STATUSES.map((s) => (
                 <SelectItem key={s.value} value={s.value}>
                   {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={approval || "all"}
+            onValueChange={(v) => {
+              setApproval(v === "all" ? null : v);
+              setParams({ page: 1 });
+            }}
+          >
+            <SelectTrigger className="w-[170px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {APPROVALS.map((a) => (
+                <SelectItem key={a.value} value={a.value}>
+                  {a.label}
                 </SelectItem>
               ))}
             </SelectContent>
