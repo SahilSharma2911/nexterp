@@ -48,7 +48,7 @@ export const DOCS: Doc[] = [
           "Valuation Rate — cost per unit. Standard Selling Rate — default sale price.",
           "Image — an optional product photo, shown in lists and on the item.",
           "Maintain stock — track it in inventory (uncheck for services).",
-          "Has serial / batch — declare serial- or batch-tracked items.",
+          "Traceability — None, Batch or Serial; either way every unit gets its own barcode on receipt (see “Barcodes & Traceability”).",
           "Specifications — free key/value facts (Material, Weight…).",
           "Variants — mark an item a “template” and generate child items from attributes (Size: S/M/L × Colour).",
         ],
@@ -57,6 +57,45 @@ export const DOCS: Doc[] = [
         heading: "How it connects",
         body: [
           "Stock levels are tracked per Item per Warehouse. Items appear on Stock Entries, BOMs, Work Orders, Orders, Receipts, Deliveries and Invoices.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "barcodes",
+    title: "Barcodes & Traceability",
+    area: "Stock",
+    open: "/stock/items",
+    summary:
+      "Every unit gets its own barcode — and the None / Batch / Serial tracking choice.",
+    sections: [
+      {
+        heading: "Every unit has its own barcode",
+        body: [
+          "Besides the item-level barcode (which identifies the product type), every individual unit you take into stock gets its own unique barcode — automatically, on receipt. So 10 helmets received become 10 scannable units, not just “10 helmets”.",
+          "Units are minted whenever stock comes in: a Purchase Receipt (against a PO), a direct-purchase Stock Entry, or opening stock on the item form. You never have to type them.",
+        ],
+      },
+      {
+        heading: "The three tracking modes (set on the Item)",
+        list: [
+          "None — ordinary countable goods. Each unit still gets an auto barcode (e.g. ITEM-U-000001); units are interchangeable, with no expiry.",
+          "Batch / lot — units move in lots that share one code and expiry; issue is first-expiry-first-out. Use for perishables or recall-by-lot (oil, coolant, cells).",
+          "Serial — you control each unit's real identifier (a prefix, or the manufacturer serial) for individual lifecycle tracking (warranty, which unit went to whom). Use for motors, batteries, vehicles.",
+        ],
+      },
+      {
+        heading: "Where to see & print them",
+        list: [
+          "Open an Item → the “Units & barcodes” tab (or “Serial numbers” for serial items) lists every unit with its barcode, warehouse and status. The top of the item shows In-stock / Available counts.",
+          "Batch items → the “Batches” tab lists each lot; open a lot to see the units it contains.",
+          "“Print labels” (on the item, a batch, or a stock entry/receipt) prints a sheet of per-unit barcode labels to stick on the goods.",
+        ],
+      },
+      {
+        heading: "How it connects",
+        body: [
+          "Receiving stock creates units; issuing, consuming or delivering stock marks them off (FIFO). The on-hand count on an item always matches the number of in-stock units.",
         ],
       },
     ],
@@ -490,6 +529,7 @@ export const DOCS: Doc[] = [
         heading: "Units & costing",
         body: [
           "A line can be received in an alternate purchase unit (e.g. “2 Box”). On posting, the system converts it to the item's stock unit using the item's UOM conversion — so “2 Box @ ₹120” with 12/Box stocks 24 units at ₹10 each. Serial-tracked items stay 1:1.",
+          "On “Submit & post”, each accepted unit is added to stock and gets its own unique barcode (see Barcodes & Traceability). Until it's posted (Draft), nothing hits your inventory.",
           "Posting also takes an advisory lock and claims the receipt atomically, so a double-click or retry can't post stock twice.",
         ],
       },
@@ -502,6 +542,45 @@ export const DOCS: Doc[] = [
     ],
   },
   // ---------------- Selling ----------------
+  {
+    slug: "crm",
+    title: "CRM — Leads to Bookings",
+    area: "Selling",
+    open: "/crm",
+    summary:
+      "The sales pipeline: capture leads, follow up, book test drives, convert to bookings.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "The CRM tracks a customer from first enquiry to a confirmed booking. It sits before Sales Orders and Deliveries and feeds them.",
+        ],
+      },
+      {
+        heading: "The pipeline",
+        list: [
+          "Leads — a prospective buyer and the vehicle they want; assign a salesperson and move through stages.",
+          "Follow-ups — scheduled call / visit / message reminders against a lead, so nothing is dropped.",
+          "Test drives — book a vehicle and slot for a lead, then record the outcome.",
+          "Bookings — a committed order (advance / token) that converts a won lead into the sales flow.",
+        ],
+      },
+      {
+        heading: "Also here",
+        list: [
+          "Customers — the CRM view of the customer master (same customers used in Selling).",
+          "Performance & Coverage — pipeline analytics and dealer / territory coverage.",
+          "Notifications — CRM reminders and alerts.",
+        ],
+      },
+      {
+        heading: "How it connects",
+        body: [
+          "A won Lead becomes a Booking, which flows into a Sales Order → Delivery Note. Customers created here are the same ones billed in Accounts — and a customer must be Approved before it can be picked on an order (see Customers).",
+        ],
+      },
+    ],
+  },
   {
     slug: "customers",
     title: "Customers",
