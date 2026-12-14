@@ -101,6 +101,18 @@ export async function fetchItemByBarcode(code: string) {
   return data;
 }
 
+export type ScanHit = {
+  kind: "item" | "unit" | "batch";
+  href: string;
+  label: string;
+};
+
+// Unified scan: resolves an item, a per-unit barcode, or a batch/lot barcode.
+export async function fetchScan(code: string) {
+  const { data } = await api.get<ScanHit | null>("/scan", { params: { code } });
+  return data;
+}
+
 export async function fetchItemGroupStats(group: string) {
   const { data } = await api.get<ItemGroupStats>("/items/group-stats", {
     params: { group },

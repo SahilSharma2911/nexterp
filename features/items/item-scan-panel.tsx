@@ -8,11 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BarcodeCameraScanner } from "@/components/barcode-scanner";
-import { fetchItemByBarcode } from "./api";
+import { fetchScan } from "./api";
 
-// Scan or type a barcode / item code to jump straight to that item — works for
-// any item (quantity-only, batch or serial), since every item is scannable by
-// its code.
+const KIND_LABEL = { item: "item", unit: "unit", batch: "batch" } as const;
+
+// Scan or type any barcode — an item code, a per-unit barcode, or a batch/lot
+// barcode — and jump straight to it. Units open their own detail page; batches
+// open the lot; item codes open the item.
 export function ItemScanPanel() {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -24,12 +26,13 @@ export function ItemScanPanel() {
     if (!c || busy) return;
     setBusy(true);
     try {
-      const item = await fetchItemByBarcode(c);
-      if (item) {
+      const hit = await fetchScan(c);
+      if (hit) {
         setCode("");
-        router.push(`/stock/items/${item.id}`);
+        toast.success(`Found ${KIND_LABEL[hit.kind]}: ${hit.label}`);
+        router.push(hit.href);
       } else {
-        toast.error(`No item found for "${c}"`);
+        toast.error(`No item, unit or batch found for "${c}"`);
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Scan lookup failed");
@@ -43,7 +46,7 @@ export function ItemScanPanel() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
           <ScanLine className="size-4 text-muted-foreground" />
-          Scan an item
+          Scan a barcode
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -57,7 +60,7 @@ export function ItemScanPanel() {
                 lookup();
               }
             }}
-            placeholder="Scan or type a barcode / item code…"
+            placeholder="Scan an item, unit or batch barcode…"
             className="max-w-sm font-mono"
           />
           <Button variant="outline" onClick={() => lookup()} disabled={busy}>
