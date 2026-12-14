@@ -9,14 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TileSelect } from "@/components/tile-select";
+import { Combobox } from "@/components/ui/combobox";
 
 type ItemOpt = { id: string; label: string; uom: string };
 type Line = { itemId: string; qty: string };
-
-// Mirror the <Input> component so native selects match text inputs (incl. the
-// subtle dark-mode fill).
-const SELECT_CLS =
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-muted/60 px-2.5 py-1 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30";
 
 export function PortalRequestForm({
   items,
@@ -87,18 +83,13 @@ export function PortalRequestForm({
             <div key={i} className="flex items-end gap-2">
               <div className="flex-1">
                 {i === 0 && <label className="mb-1 block text-xs text-muted-foreground">Item</label>}
-                <select
-                  className={SELECT_CLS}
+                <Combobox
+                  options={items.map((it) => ({ value: it.id, label: it.label }))}
                   value={l.itemId}
-                  onChange={(e) => setLine(i, { itemId: e.target.value })}
-                >
-                  <option value="">Select an item…</option>
-                  {items.map((it) => (
-                    <option key={it.id} value={it.id}>
-                      {it.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => setLine(i, { itemId: v })}
+                  placeholder="Select an item…"
+                  searchPlaceholder="Search items…"
+                />
               </div>
               <div className="w-28">
                 {i === 0 && <label className="mb-1 block text-xs text-muted-foreground">Qty</label>}
