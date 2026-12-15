@@ -7,7 +7,9 @@ import type {
   ItemFormValues,
   ItemGroupStats,
   ItemListItem,
+  StockSplit,
 } from "@/features/items/schema";
+import { emptyStockSplit } from "@/features/items/schema";
 import type {
   ItemImportRow,
   ItemImportResult,
@@ -137,6 +139,7 @@ type ItemRow = Prisma.ItemGetPayload<{ include: typeof itemInclude }>;
 function toListItem(
   r: Prisma.ItemGetPayload<object>,
   onHand = 0,
+  stock: StockSplit = emptyStockSplit,
 ): ItemListItem {
   return {
     id: r.id,
@@ -148,6 +151,7 @@ function toListItem(
     isStockItem: r.isStockItem,
     valuationRate: Number(r.valuationRate),
     onHand,
+    stock,
     disabled: r.disabled,
     hasVariants: r.hasVariants,
     isVariant: r.variantOfId != null,
@@ -334,19 +338,74 @@ export async function listItems(
     prisma.item.count({ where }),
   ]);
 
-  // On-hand qty per item on this page, summed across all bins/warehouses.
+  // On-hand qty and its bifurcation per item on this page (MoM #3), summed
+  // across all bins/warehouses. available = on-hand − reserved − held; the
+  // reserved/held totals are then split by purpose / status.
   const ids = rows.map((r) => r.id);
-  const bins = ids.length
-    ? await prisma.bin.groupBy({
-        by: ["itemId"],
-        where: { itemId: { in: ids } },
-        _sum: { actualQty: true },
-      })
-    : [];
-  const onHand = new Map(bins.map((b) => [b.itemId, b._sum.actualQty ?? 0]));
+  const [bins, reservations, holds] = ids.length
+    ? await Promise.all([
+        prisma.bin.groupBy({
+          by: ["itemId"],
+          where: { itemId: { in: ids } },
+          _sum: { actualQty: true, reservedQty: true, heldQty: true },
+        }),
+        prisma.stockReservation.groupBy({
+          by: ["itemId", "referenceType"],
+          where: { itemId: { in: ids }, status: "ACTIVE" },
+          _sum: { qty: true },
+        }),
+        prisma.stockHold.groupBy({
+          by: ["itemId", "status"],
+          where: { itemId: { in: ids }, qty: { gt: 0 } },
+          _sum: { qty: true },
+        }),
+      ])
+    : [[], [], []];
+
+  const binBy = new Map(bins.map((b) => [b.itemId, b._sum]));
+  // Reserved qty per item, split into production (work orders) and sale.
+  const SALE_REFS = new Set(["Dealer Request", "Sales Order", "Independent Customer"]);
+  const resBy = new Map<string, { production: number; sale: number }>();
+  for (const r of reservations) {
+    const e = resBy.get(r.itemId) ?? { production: 0, sale: 0 };
+    const q = r._sum.qty ?? 0;
+    if (r.referenceType === "Work Order") e.production += q;
+    else if (r.referenceType && SALE_REFS.has(r.referenceType)) e.sale += q;
+    resBy.set(r.itemId, e);
+  }
+  // Held qty per item, with DAMAGED pulled out from the rest (QI / blocked).
+  const damagedBy = new Map<string, number>();
+  for (const h of holds)
+    if (h.status === "DAMAGED")
+      damagedBy.set(h.itemId, (damagedBy.get(h.itemId) ?? 0) + (h._sum.qty ?? 0));
+
+  const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
+  const splitOf = (id: string): { onHand: number; stock: StockSplit } => {
+    const b = binBy.get(id);
+    const onHand = b?.actualQty ?? 0;
+    const reserved = b?.reservedQty ?? 0;
+    const held = b?.heldQty ?? 0;
+    const production = resBy.get(id)?.production ?? 0;
+    const sale = resBy.get(id)?.sale ?? 0;
+    const damaged = damagedBy.get(id) ?? 0;
+    return {
+      onHand,
+      stock: {
+        available: Math.max(0, r6(onHand - reserved - held)),
+        production,
+        sale,
+        otherReserved: Math.max(0, r6(reserved - production - sale)),
+        onHold: Math.max(0, r6(held - damaged)),
+        damaged,
+      },
+    };
+  };
 
   return {
-    rows: rows.map((r) => toListItem(r, onHand.get(r.id) ?? 0)),
+    rows: rows.map((r) => {
+      const s = splitOf(r.id);
+      return toListItem(r, s.onHand, s.stock);
+    }),
     total,
     page: p.page,
     limit: p.limit,

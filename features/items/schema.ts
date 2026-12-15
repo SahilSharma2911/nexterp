@@ -181,6 +181,25 @@ export type Item = {
 };
 
 // Lighter row returned by the list endpoint.
+// How an item's on-hand units bifurcate (MoM #3). The parts sum to onHand.
+export type StockSplit = {
+  available: number; // free to allocate
+  production: number; // reserved for work orders
+  sale: number; // reserved for dealer / sales order / customer
+  otherReserved: number; // manual / other reservations
+  onHold: number; // quality inspection / blocked (non-damaged holds)
+  damaged: number; // damaged / rejected (DAMAGED hold)
+};
+
+export const emptyStockSplit: StockSplit = {
+  available: 0,
+  production: 0,
+  sale: 0,
+  otherReserved: 0,
+  onHold: 0,
+  damaged: 0,
+};
+
 export type ItemListItem = {
   id: string;
   itemCode: string;
@@ -191,6 +210,7 @@ export type ItemListItem = {
   isStockItem: boolean;
   valuationRate: number;
   onHand: number; // qty physically on hand across all bins/warehouses
+  stock: StockSplit; // the bifurcation of onHand
   disabled: boolean;
   hasVariants: boolean;
   isVariant: boolean;

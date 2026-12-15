@@ -43,11 +43,11 @@ export function ItemAnalytics() {
           : `qty tracked · ${data.inStock} have stock on hand`,
     },
     {
-      label: "Stock value",
+      label: "Stock value (est.)",
       value: compactMoney(data.stockValue),
       icon: Wallet,
       href: "/stock/balance",
-      sub: "on-hand qty × valuation rate",
+      sub: "estimate — on-hand × valuation rate",
     },
     {
       label: "Low stock",

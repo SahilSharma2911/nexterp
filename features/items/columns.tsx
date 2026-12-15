@@ -8,7 +8,68 @@ import { sortableHeader } from "@/components/data-table/sortable-header";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { ItemThumb } from "@/components/item-art";
 import { CellAction } from "./cell-action";
-import type { ItemListItem } from "./schema";
+import type { ItemListItem, StockSplit } from "./schema";
+
+// The bifurcation of on-hand (MoM #3): count leads, the split sits under it so
+// "4 in stock" is the headline and value is secondary. Only non-zero buckets
+// show, so a plainly-available item just reads "all available".
+const SPLIT_PARTS: {
+  key: keyof StockSplit;
+  label: string;
+  className: string;
+}[] = [
+  { key: "available", label: "free", className: "text-emerald-600 dark:text-emerald-400" },
+  { key: "production", label: "production", className: "text-blue-600 dark:text-blue-400" },
+  { key: "sale", label: "sale", className: "text-violet-600 dark:text-violet-400" },
+  { key: "otherReserved", label: "reserved", className: "text-slate-500" },
+  { key: "onHold", label: "on hold", className: "text-amber-600 dark:text-amber-400" },
+  { key: "damaged", label: "damaged", className: "text-rose-600 dark:text-rose-400" },
+];
+
+function StockCell({ item }: { item: ItemListItem }) {
+  const { isStockItem, onHand, stockUom, stock, id } = item;
+  if (!isStockItem)
+    return (
+      <span className="block text-right text-xs text-muted-foreground">
+        not tracked
+      </span>
+    );
+  const parts = SPLIT_PARTS.filter((p) => stock[p.key] > 0);
+  // When everything on hand is free, don't repeat it as a "free" chip.
+  const allFree = onHand > 0 && stock.available === onHand;
+  return (
+    <div className="flex flex-col items-end gap-0.5">
+      <Link
+        href={`/stock/items/${id}/units`}
+        className={
+          "tabular-nums hover:underline " +
+          (onHand > 0 ? "font-semibold" : "text-muted-foreground")
+        }
+      >
+        {fmtQty(onHand)}
+        <span className="ml-1 text-xs font-normal text-muted-foreground">
+          {stockUom}
+        </span>
+      </Link>
+      {onHand > 0 && (
+        <span className="flex flex-wrap justify-end gap-x-1.5 text-[11px] leading-tight">
+          {allFree ? (
+            <span className="text-emerald-600 dark:text-emerald-400">all available</span>
+          ) : (
+            parts.map((p, i) => (
+              <span key={p.key} className={p.className}>
+                {fmtQty(stock[p.key])} {p.label}
+                {i < parts.length - 1 && (
+                  <span className="text-muted-foreground"> ·</span>
+                )}
+              </span>
+            ))
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
 
 // Checkbox column for bulk actions (allocate to dealer, print barcodes).
 export const selectColumn: ColumnDef<ItemListItem> = {
@@ -94,32 +155,17 @@ export const columns: ColumnDef<ItemListItem>[] = [
   {
     accessorKey: "onHand",
     header: () => <span className="block text-right">In stock</span>,
-    cell: ({ row }) => {
-      const { isStockItem, onHand, stockUom } = row.original;
-      if (!isStockItem)
-        return (
-          <span className="block text-right text-xs text-muted-foreground">
-            not tracked
-          </span>
-        );
-      return (
-        <span
-          className={
-            "block text-right tabular-nums " +
-            (onHand > 0 ? "font-medium" : "text-muted-foreground")
-          }
-        >
-          {fmtQty(onHand)}
-          <span className="ml-1 text-xs text-muted-foreground">{stockUom}</span>
-        </span>
-      );
-    },
+    cell: ({ row }) => <StockCell item={row.original} />,
   },
   {
     accessorKey: "valuationRate",
-    header: sortableHeader<ItemListItem>("valuationRate", "Valuation"),
+    header: sortableHeader<ItemListItem>("valuationRate", "Rate"),
+    // Secondary to the unit count — a per-unit valuation, muted so the on-hand
+    // count reads as the headline (a large total value was flagged misleading).
     cell: ({ row }) => (
-      <span className="tabular-nums">{fmtMoney(row.original.valuationRate)}</span>
+      <span className="text-xs tabular-nums text-muted-foreground">
+        {fmtMoney(row.original.valuationRate)}
+      </span>
     ),
   },
   {
