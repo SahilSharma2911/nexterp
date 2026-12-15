@@ -55,6 +55,7 @@ describe("classifyMovement", () => {
       classifyMovement({ voucherType: "Stock Entry", actualQty: 50, stockEntryPurpose: "MATERIAL_RECEIPT" }),
     ).toBe("DIRECT_RECEIPT");
     expect(classifyMovement({ voucherType: "Stock Reconciliation", actualQty: -2 })).toBe("ADJUSTMENT");
+    expect(classifyMovement({ voucherType: "Stock Write-Off", actualQty: -2 })).toBe("WRITE_OFF");
     expect(
       classifyMovement({
         voucherType: "Stock Entry",
@@ -79,8 +80,10 @@ describe("totalMovements", () => {
       { category: "TRANSFER", actualQty: -100 },
       { category: "DEALER_TRANSFER", actualQty: 100 },
       { category: "ADJUSTMENT", actualQty: -3 },
+      { category: "WRITE_OFF", actualQty: -8 },
     ]);
     expect(t.purchaseReceived).toBe(1000);
+    expect(t.writtenOff).toBe(8);
     expect(t.purchaseReturned).toBe(10);
     expect(t.soldToDealers).toBe(200);
     expect(t.soldToCustomers).toBe(50);
@@ -88,8 +91,8 @@ describe("totalMovements", () => {
     expect(t.sentToDealerWarehouses).toBe(100);
     expect(t.adjustments).toBe(-3);
     expect(t.totalIn).toBe(1005);
-    expect(t.totalOut).toBe(293);
+    expect(t.totalOut).toBe(301);
     // physical = in − out
-    expect(t.totalIn - t.totalOut).toBe(712);
+    expect(t.totalIn - t.totalOut).toBe(704);
   });
 });

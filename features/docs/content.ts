@@ -109,6 +109,48 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    slug: "rejections",
+    title: "Rejections / Damage",
+    area: "Stock",
+    open: "/stock/rejections",
+    summary:
+      "Pull defective stock out of sellable inventory, then scrap it or restore it.",
+    sections: [
+      {
+        heading: "What it's for",
+        body: [
+          "When a unit turns out defective — found on the production line, during a service job, on inbound inspection, or returned by a customer — it shouldn't sit in sellable stock. The Rejections / Damage page is where you take it out, record why, and then decide what happens to it.",
+        ],
+      },
+      {
+        heading: "Report damage",
+        body: [
+          "“Report damage” asks for the item, the warehouse it's in, how many, where the defect was found, and a short note. The quantity moves into a Damaged hold: it's still physically on hand, but it drops out of Available, so it can't be reserved, sold or issued.",
+          "This is non-destructive — nothing leaves inventory yet and the stock value is untouched. It just stops the bad stock being used while someone decides.",
+        ],
+      },
+      {
+        heading: "Then: scrap or restore",
+        list: [
+          "Scrap — the unit is a write-off. The quantity leaves inventory for good (a Stock Write-Off ledger entry) and its value comes off the books. On-hand drops; Available is unchanged (it was already held).",
+          "Restore — it was repaired, or reported in error. The quantity goes back into Available stock.",
+        ],
+      },
+      {
+        heading: "Replacing a rejected unit",
+        body: [
+          "Marking a unit damaged doesn't issue a replacement by itself — it just frees the production line or job from the bad stock. Issue a fresh one the normal way (an Item Request, or a Material Issue / transfer from the store), so the replacement is tracked like any other movement.",
+        ],
+      },
+      {
+        heading: "How it connects",
+        body: [
+          "Everything shows on the item too: the Stock tab lists the Damaged hold, and the item's lifetime flows show a “Written off” line once stock has been scrapped. Reporting damage raises a Stock · warning notification; scrapping raises a Stock · info one.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "warehouses",
     title: "Warehouses",
     area: "Stock",
@@ -1325,6 +1367,8 @@ export const DOCS: Doc[] = [
           "Stock entry awaiting approval (Stock · action) — a stock entry is sent for approval.",
           "Stock entry approved / rejected (Stock · success / warning) — a reviewer decides on a pending stock entry.",
           "Item request raised (Stock · action) — a new item request is created (including dealer / distributor requests).",
+          "Stock reported damaged (Stock · warning) — stock is marked damaged / rejected and pulled out of sellable inventory.",
+          "Damaged stock scrapped (Stock · info) — damaged stock is written off inventory for good.",
           "BOM awaiting approval (Manufacturing · action) — a bill of materials is submitted for approval.",
           "BOM approved & released (Manufacturing · success) — a pending BOM is approved and becomes the active version.",
           "CRM events (CRM · info) — e.g. a lead is routed or a booking is created.",

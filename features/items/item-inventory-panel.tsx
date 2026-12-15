@@ -9,6 +9,7 @@ import {
   Lock,
   ShoppingCart,
   Store,
+  Trash2,
   Truck,
   User,
   Wrench,
@@ -212,6 +213,15 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
                 label="Other issues"
                 hint="stock entry — material issue"
                 value={f.otherOut}
+                tone="out"
+              />
+            )}
+            {f.writtenOff > 0 && (
+              <FlowRow
+                icon={Trash2}
+                label="Written off"
+                hint="scrapped / damaged — removed from inventory"
+                value={f.writtenOff}
                 tone="out"
               />
             )}

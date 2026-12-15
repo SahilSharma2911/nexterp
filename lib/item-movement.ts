@@ -19,6 +19,7 @@ export type MovementCategory =
   | "SERVICE_USE" // spare parts used on a job card
   | "VEHICLE_DELIVERY"
   | "ADJUSTMENT" // reconciliation / repack
+  | "WRITE_OFF" // scrapped / damaged stock removed from inventory for good
   | "OTHER_ISSUE"
   | "OTHER_RECEIPT";
 
@@ -38,6 +39,7 @@ export const MOVEMENT_LABELS: Record<MovementCategory, string> = {
   SERVICE_USE: "Used in service",
   VEHICLE_DELIVERY: "Vehicle delivery",
   ADJUSTMENT: "Stock adjustment",
+  WRITE_OFF: "Written off (scrap / damage)",
   OTHER_ISSUE: "Other issue",
   OTHER_RECEIPT: "Other receipt",
 };
@@ -86,6 +88,8 @@ export function classifyMovement(m: MovementInput): MovementCategory {
       return "VEHICLE_DELIVERY";
     case "Stock Reconciliation":
       return "ADJUSTMENT";
+    case "Stock Write-Off":
+      return "WRITE_OFF";
     case "Stock Entry":
       switch (m.stockEntryPurpose) {
         case "MATERIAL_RECEIPT":
@@ -122,6 +126,7 @@ export type MovementTotals = {
   vehicleDeliveries: number;
   sentToDealerWarehouses: number; // net transfers into dealer warehouses
   adjustments: number; // signed
+  writtenOff: number; // scrapped / damaged stock removed from inventory
   otherIn: number;
   otherOut: number;
   totalIn: number;
@@ -146,6 +151,7 @@ export function totalMovements(
     vehicleDeliveries: 0,
     sentToDealerWarehouses: 0,
     adjustments: 0,
+    writtenOff: 0,
     otherIn: 0,
     otherOut: 0,
     totalIn: 0,
@@ -198,6 +204,9 @@ export function totalMovements(
         break;
       case "ADJUSTMENT":
         t.adjustments += q;
+        break;
+      case "WRITE_OFF":
+        t.writtenOff += -q;
         break;
       case "OTHER_RECEIPT":
         t.otherIn += q;
