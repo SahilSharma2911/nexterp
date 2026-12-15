@@ -1,4 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import { notify as platformNotify } from "@/lib/services/notifications";
+
+// CRM notifications now ride on the platform-wide Notification store (area=crm),
+// so they also appear in the global header bell. The CRM page keeps the same
+// shape by reading that store filtered to CRM.
 
 export type NotifyInput = {
   event: string;
@@ -8,25 +13,35 @@ export type NotifyInput = {
   recipient?: string | null;
 };
 
-// Fire-and-forget: a notification must never break the business flow.
+const HREF: Record<string, string> = {
+  Lead: "/crm/leads",
+  Booking: "/crm/bookings",
+  FollowUp: "/crm/follow-ups",
+  TestDrive: "/crm/test-drives",
+  Quotation: "/crm/customers",
+};
+
+function titleFor(event: string) {
+  const t = event.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+  return t || event;
+}
+
 export async function notify(n: NotifyInput): Promise<void> {
-  try {
-    await prisma.crmNotification.create({
-      data: {
-        event: n.event,
-        message: n.message,
-        entityType: n.entityType ?? null,
-        entityId: n.entityId ?? null,
-        recipient: n.recipient ?? null,
-      },
-    });
-  } catch {
-    // swallow — logging failure shouldn't fail the caller
-  }
+  await platformNotify({
+    area: "crm",
+    event: n.event,
+    title: titleFor(n.event),
+    message: n.message,
+    entityType: n.entityType,
+    entityId: n.entityId,
+    href: n.entityType ? HREF[n.entityType] : undefined,
+    recipientRole: n.recipient ?? null,
+  });
 }
 
 export async function listNotifications() {
-  const rows = await prisma.crmNotification.findMany({
+  const rows = await prisma.notification.findMany({
+    where: { area: "crm" },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
@@ -42,9 +57,12 @@ export async function listNotifications() {
 }
 
 export async function markAllRead() {
-  await prisma.crmNotification.updateMany({ where: { read: false }, data: { read: true } });
+  await prisma.notification.updateMany({
+    where: { area: "crm", read: false },
+    data: { read: true, readAt: new Date() },
+  });
 }
 
 export async function unreadCount() {
-  return prisma.crmNotification.count({ where: { read: false } });
+  return prisma.notification.count({ where: { area: "crm", read: false } });
 }

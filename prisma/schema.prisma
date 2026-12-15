@@ -2007,6 +2007,32 @@ model CrmNotification {
   @@index([createdAt])
 }
 
+// Platform-wide in-app notification. Any module raises these via lib/services/
+// notifications.ts (notify()); the header bell + /notifications page read them,
+// RBAC-filtered by area / recipient. See the "Notifications" doc for the rules.
+model Notification {
+  id              String    @id @default(uuid()) @db.Uuid
+  area            String // STOCK / BUYING / SELLING / ACCOUNTS / MANUFACTURING / DMS / CRM / SYSTEM
+  event           String // machine key: LOW_STOCK, PO_PENDING_APPROVAL, BOM_SUBMITTED…
+  title           String
+  message         String
+  severity        String    @default("INFO") // INFO / SUCCESS / WARNING / ACTION
+  entityType      String?
+  entityId        String?
+  href            String? // deep link to the related record
+  recipientRole   String? // target a specific role (null = anyone who can see the area)
+  recipientUserId String?   @db.Uuid // target a specific user
+  read            Boolean   @default(false)
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([read])
+  @@index([createdAt])
+  @@index([area])
+  @@index([recipientRole])
+  @@index([recipientUserId])
+}
+
 // CRM PRD Phase 5 — monthly performance targets per dealer.
 model DealerTarget {
   id         String   @id @default(uuid()) @db.Uuid

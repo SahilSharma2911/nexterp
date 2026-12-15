@@ -12,6 +12,7 @@ import { SidebarNav } from "@/components/sidebar-nav";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { QuickSearch } from "@/components/quick-search";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { SessionProvider } from "@/components/session-context";
 
@@ -129,6 +130,7 @@ export function AppShell({
                 Docs
               </Link>
             </Button>
+            <NotificationBell />
             <ThemeToggle />
             <UserMenu name={user.name} role={user.role} avatarUrl={user.avatarUrl} />
           </div>
