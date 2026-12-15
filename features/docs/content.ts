@@ -94,6 +94,13 @@ export const DOCS: Doc[] = [
         ],
       },
       {
+        heading: "Different specs of the same product → use Variants",
+        body: [
+          "When one product comes in several specs — a battery in 60V·60A, 60V·50A, 72V·60A, 72V·50A — don't make one item. Make a variant template: on the item tick “Has variants (template)”, add the attributes (Voltage → 60V, 72V and Ampere → 50A, 60A), save, then “Generate Variants”.",
+          "Each combination becomes its own item with its own code (BATTERY-60V-60A, BATTERY-72V-50A, …), and therefore its own set of unit barcodes (BATTERY-60V-60A-U-000001, …). Scanning any unit resolves to exactly the right spec — no two variants ever share a barcode.",
+        ],
+      },
+      {
         heading: "How it connects",
         body: [
           "Receiving stock creates units; issuing, consuming or delivering stock marks them off (FIFO). The on-hand count on an item always matches the number of in-stock units.",

@@ -1134,9 +1134,13 @@ export function ItemForm({
             </CardHeader>
             <CardContent>
               <p className="mb-3 text-sm text-muted-foreground">
-                Define attributes and their comma-separated values (e.g. Size →
-                S, M, L). After saving, use “Generate Variants” to create the
-                child items for every combination.
+                Define attributes and their comma-separated values (e.g. Voltage
+                → 60V, 72V and Ampere → 50A, 60A for a battery). After saving,
+                use “Generate Variants” to create the child items for every
+                combination. Each variant is its own item with its own code and
+                its own barcodes (e.g. <code>BATTERY-60V-60A</code> vs{" "}
+                <code>BATTERY-72V-50A</code>), so every variant scans
+                distinctly.
               </p>
               {attrs.fields.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No attributes yet.</p>
