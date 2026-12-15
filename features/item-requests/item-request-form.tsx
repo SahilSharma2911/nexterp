@@ -35,6 +35,8 @@ import {
   CHANNEL_LABELS,
   PRIORITIES,
   PRIORITY_LABELS,
+  USAGES,
+  USAGE_LABELS,
   emptyItemRequest,
   itemRequestFormSchema,
   type ItemRequestFormValues,
@@ -165,6 +167,40 @@ export function ItemRequestForm() {
                   <FormControl>
                     <Input placeholder="Optional" {...field} value={field.value ?? ""} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="usage"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Usage</FormLabel>
+                  <Select
+                    value={field.value ?? "AS_CHANNEL"}
+                    onValueChange={(v) =>
+                      field.onChange(v === "AS_CHANNEL" ? null : v)
+                    }
+                  >
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="AS_CHANNEL">As per channel</SelectItem>
+                      {USAGES.map((u) => (
+                        <SelectItem key={u} value={u}>
+                          {USAGE_LABELS[u]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    How it&apos;s booked when fulfilled — warranty issues free,
+                    sale charges the customer, reject scraps the stock.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

@@ -28,7 +28,7 @@ import {
   useItemRequest,
   useRejectItemRequest,
 } from "./queries";
-import { CHANNEL_LABELS, PRIORITY_LABELS, STATUS_LABELS } from "./schema";
+import { CHANNEL_LABELS, PRIORITY_LABELS, STATUS_LABELS, USAGE_LABELS } from "./schema";
 import { PRIORITY_CLASS, STATUS_CLASS } from "./item-requests-view";
 
 const n = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 3 });
@@ -95,6 +95,10 @@ export function ItemRequestDetail({ id }: { id: string }) {
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Meta label="Requested for" value={CHANNEL_LABELS[r.channel]} />
           <Meta label="Party" value={r.party} />
+          <Meta
+            label="Usage"
+            value={r.usage ? USAGE_LABELS[r.usage] : "As per channel"}
+          />
           <Meta label="Reference" value={r.referenceNo} />
           <Meta
             label="Required by"

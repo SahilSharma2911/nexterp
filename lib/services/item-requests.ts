@@ -6,6 +6,7 @@ import {
   releaseReservation,
 } from "@/lib/services/reservations";
 import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
+import { postStockLedger } from "@/lib/stock-ledger";
 import { notify } from "@/lib/services/notifications";
 import {
   createDeliveryNote,
@@ -69,6 +70,7 @@ async function toRequest(r: Row): Promise<ItemRequest> {
     customerId: r.customerId,
     party: partyOf(r),
     referenceNo: r.referenceNo,
+    usage: (r.usage as ItemRequest["usage"]) ?? null,
     purpose: r.purpose,
     remarks: r.remarks,
     requestedBy: r.requestedBy,
@@ -127,6 +129,7 @@ export async function createItemRequest(
       dealerId: isDealer ? v.dealerId || null : null,
       customerId: v.channel === "INDEPENDENT_CUSTOMER" ? v.customerId || null : null,
       referenceNo: v.referenceNo?.trim() || null,
+      usage: v.usage || null,
       purpose: v.purpose?.trim() || null,
       remarks: v.remarks?.trim() || null,
       requestedBy: requestedBy ?? null,
@@ -188,6 +191,7 @@ export async function listItemRequests(filter: {
     channel: r.channel,
     status: r.status,
     priority: r.priority,
+    usage: (r.usage as ItemRequestListItem["usage"]) ?? null,
     requiredBy: r.requiredBy?.toISOString() ?? null,
     party: partyOf(r),
     sourceWarehouse: r.sourceWarehouse.warehouseName,
@@ -315,11 +319,37 @@ export async function cancelItemRequest(id: string): Promise<ItemRequest> {
   return toRequest(updated);
 }
 
-// Move the approved stock, picking the deduction document by purpose so a
-// commercial sale is never booked as production consumption (and vice-versa):
-//   • Manufacturing / Internal   → Material Issue  (stock consumed)
-//   • Dealer / Distributor       → Stock Transfer  (consignment into dealer wh)
-//   • Independent Customer       → Delivery Note   (commercial sale)
+// A REJECT request pulls defective stock to be scrapped — write each line off
+// the ledger (valued write-off), not deliver it anywhere. One transaction so a
+// mid-list failure rolls everything back and the holds can be restored.
+async function writeOffRequestLines(
+  r: { name: string; sourceWarehouseId: string },
+  lines: { itemId: string; approvedQty: number }[],
+): Promise<string> {
+  const voucherNo = `WO-${r.name}`;
+  await prisma.$transaction(async (tx) => {
+    for (const l of lines) {
+      await postStockLedger(tx, {
+        itemId: l.itemId,
+        warehouseId: r.sourceWarehouseId,
+        actualQty: -l.approvedQty,
+        voucherType: "Stock Write-Off",
+        voucherNo,
+        postingAt: new Date(),
+      });
+    }
+  });
+  return voucherNo;
+}
+
+// Move the approved stock, picking the deduction document by channel AND the
+// request's usage (MoM #11 bifurcation) so each case is booked correctly:
+//   • Reject            → Stock Write-Off  (scrapped off the ledger)
+//   • Warranty service  → Material Issue   (consumed free — never a sale)
+//   • For sale / —      → by channel:
+//       – Dealer / Distributor    → Stock Transfer (consignment)
+//       – Independent Customer    → Delivery Note  (commercial sale)
+//       – Manufacturing / Internal→ Material Issue (consumed)
 export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   const r = await prisma.itemRequest.findUnique({ where: { id }, include });
   if (!r) throw new Error("Item request not found");
@@ -328,14 +358,20 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   const lines = r.lines.filter((l) => l.approvedQty > 0);
   const isDealer = r.channel === "DEALER" || r.channel === "DISTRIBUTOR";
   const isSale = r.channel === "INDEPENDENT_CUSTOMER";
-  if (isDealer && !r.targetWarehouseId)
+  // Usage overrides the channel's default booking. Warranty/reject never
+  // transfer to a dealer or book a sale.
+  const isReject = r.usage === "REJECT";
+  const isWarranty = r.usage === "WARRANTY_SERVICE";
+  const isTransfer = isDealer && !isWarranty && !isReject;
+  const bookAsSale = isSale && !isWarranty && !isReject;
+  if (isTransfer && !r.targetWarehouseId)
     throw new Error("Set the dealer warehouse to transfer into before fulfilling");
-  if (isSale && !r.customerId)
+  if (bookAsSale && !r.customerId)
     throw new Error("Set the customer before fulfilling an independent-customer sale");
 
-  // Selling price per item for the Delivery Note lines (independent sale only).
+  // Selling price per item for the Delivery Note lines (commercial sale only).
   const rateByItem = new Map<string, number>();
-  if (isSale) {
+  if (bookAsSale) {
     const priced = await prisma.item.findMany({
       where: { id: { in: lines.map((l) => l.itemId) } },
       select: { id: true, salesRate: true },
@@ -366,7 +402,10 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   let draftId: string | null = null;
   let draftKind: "stockEntry" | "deliveryNote" = "stockEntry";
   try {
-    if (isSale) {
+    if (isReject) {
+      // Defective stock being pulled → scrapped off the ledger, not delivered.
+      entryName = await writeOffRequestLines(r, lines);
+    } else if (bookAsSale) {
       // Commercial sale to an independent customer → Delivery Note, which
       // deducts stock as a sale (voucherType "Delivery Note") — deliberately a
       // different transaction type from manufacturing's Material Issue.
@@ -386,11 +425,13 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
       await submitDeliveryNote(dn.id);
       entryName = dn.name;
     } else {
+      // Material Issue (consumed free — manufacturing / internal / warranty
+      // service) or a Stock Transfer into a dealer warehouse (for-sale dealer).
       const entry = await createStockEntry({
-        purpose: isDealer ? "MATERIAL_TRANSFER" : "MATERIAL_ISSUE",
+        purpose: isTransfer ? "MATERIAL_TRANSFER" : "MATERIAL_ISSUE",
         fromWarehouseId: r.sourceWarehouseId,
-        toWarehouseId: isDealer ? r.targetWarehouseId : null,
-        remarks: `Item request ${r.name}${partyOf(r) ? ` — ${partyOf(r)}` : ""}`,
+        toWarehouseId: isTransfer ? r.targetWarehouseId : null,
+        remarks: `Item request ${r.name}${partyOf(r) ? ` — ${partyOf(r)}` : ""}${isWarranty ? " (warranty service)" : ""}`,
         items: lines.map((l) => ({
           itemId: l.itemId,
           qty: l.approvedQty,

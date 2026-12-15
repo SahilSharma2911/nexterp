@@ -3266,6 +3266,7 @@ model ItemRequest {
   dealerId          String?             @db.Uuid
   customerId        String?             @db.Uuid
   referenceNo       String? // work order / sales order / dealer PO no.
+  usage             String? // bifurcation: FOR_SALE | WARRANTY_SERVICE | REJECT (null = as per channel)
   purpose           String?
   remarks           String?
   requestedBy       String?

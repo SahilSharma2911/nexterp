@@ -182,6 +182,48 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    slug: "item-requests",
+    title: "Item Requests",
+    area: "Stock",
+    open: "/stock/item-requests",
+    summary:
+      "Every demand on stock — raised, approved, reserved, then fulfilled the right way.",
+    sections: [
+      {
+        heading: "The flow",
+        body: [
+          "Anyone who needs stock raises an Item Request against a source warehouse. A reviewer approves it (fully or partly — only what's actually available), which reserves the approved quantity so it can't be taken by someone else. Fulfilling it then moves the stock and marks the request done.",
+        ],
+      },
+      {
+        heading: "Who it's for (channel)",
+        list: [
+          "Manufacturing / Internal — consumed in-house (a Material Issue).",
+          "Dealer / Distributor — transferred into the dealer's warehouse (a Stock Transfer / consignment).",
+          "Independent customer — a commercial sale (a Delivery Note).",
+        ],
+      },
+      {
+        heading: "Why it's going out (usage — the bifurcation)",
+        body: [
+          "On top of the channel, each request carries a Usage that decides how it's booked when fulfilled — so a free warranty repair is never booked as a sale, and defective stock is never shipped:",
+        ],
+        list: [
+          "For sale — the customer pays. Fulfils as the channel says (Delivery Note for a customer, Transfer for a dealer).",
+          "Warranty service — under warranty, no charge. Always a Material Issue (consumed free), even for a customer — no revenue is booked.",
+          "Reject — the stock is defective. It's written off inventory (a Stock Write-Off), not delivered anywhere.",
+          "As per channel — leave Usage unset to keep the plain channel behaviour.",
+        ],
+      },
+      {
+        heading: "Short on stock",
+        body: [
+          "Approve only reserves what's available; if that's less than requested the request shows as partly approved, and the shortfall is a candidate for a purchase or a production run.",
+        ],
+      },
+    ],
+  },
+  {
     slug: "stock-entry",
     title: "Stock Entry",
     area: "Stock",

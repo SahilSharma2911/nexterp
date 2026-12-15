@@ -8,6 +8,10 @@ export type Channel =
   | "INTERNAL";
 export type Priority = "LOW" | "NORMAL" | "HIGH" | "URGENT";
 
+// Bifurcation (MoM #11): why the stock is going out, which decides how it's
+// booked on fulfilment. Null = "as per channel" (the pre-bifurcation behaviour).
+export type Usage = "FOR_SALE" | "WARRANTY_SERVICE" | "REJECT";
+
 export const PRIORITY_RANK: Record<Priority, number> = {
   LOW: 0,
   NORMAL: 1,

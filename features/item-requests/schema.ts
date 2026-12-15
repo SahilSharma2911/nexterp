@@ -1,8 +1,9 @@
 import { z } from "zod";
-import type { Channel, Priority } from "./logic";
+import type { Channel, Priority, Usage } from "./logic";
 
 export type ItemRequestChannel = Channel;
 export type ItemRequestPriority = Priority;
+export type ItemRequestUsage = Usage;
 export type ItemRequestStatus =
   | "PENDING"
   | "APPROVED"
@@ -24,6 +25,19 @@ export const CHANNEL_LABELS: Record<ItemRequestChannel, string> = {
   DISTRIBUTOR: "Distributor",
   INDEPENDENT_CUSTOMER: "Independent customer",
   INTERNAL: "Internal use",
+};
+
+export const USAGES = ["FOR_SALE", "WARRANTY_SERVICE", "REJECT"] as const;
+export const USAGE_LABELS: Record<ItemRequestUsage, string> = {
+  FOR_SALE: "For sale — customer pays",
+  WARRANTY_SERVICE: "Warranty service — no charge",
+  REJECT: "Reject — scrap / write-off",
+};
+// Short chip labels for tables / badges.
+export const USAGE_SHORT: Record<ItemRequestUsage, string> = {
+  FOR_SALE: "For sale",
+  WARRANTY_SERVICE: "Warranty",
+  REJECT: "Reject",
 };
 
 export const PRIORITIES = ["URGENT", "HIGH", "NORMAL", "LOW"] as const;
@@ -53,6 +67,7 @@ export const itemRequestFormSchema = z
     dealerId: z.string().optional().nullable(),
     customerId: z.string().optional().nullable(),
     referenceNo: z.string().trim().optional(),
+    usage: z.enum(USAGES).optional().nullable(),
     purpose: z.string().trim().optional(),
     remarks: z.string().trim().optional(),
     lines: z
@@ -92,6 +107,7 @@ export const emptyItemRequest: ItemRequestFormValues = {
   dealerId: "",
   customerId: "",
   referenceNo: "",
+  usage: null,
   purpose: "",
   remarks: "",
   lines: [{ itemId: "", qty: 1 }],
@@ -132,6 +148,7 @@ export type ItemRequest = {
   customerId: string | null;
   party: string | null;
   referenceNo: string | null;
+  usage: ItemRequestUsage | null;
   purpose: string | null;
   remarks: string | null;
   requestedBy: string | null;
@@ -150,6 +167,7 @@ export type ItemRequestListItem = {
   channel: ItemRequestChannel;
   status: ItemRequestStatus;
   priority: ItemRequestPriority;
+  usage: ItemRequestUsage | null;
   requiredBy: string | null;
   party: string | null;
   sourceWarehouse: string;

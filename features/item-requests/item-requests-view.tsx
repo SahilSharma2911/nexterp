@@ -31,8 +31,10 @@ import {
   CHANNEL_LABELS,
   PRIORITY_LABELS,
   STATUS_LABELS,
+  USAGE_SHORT,
   type ItemRequestPriority,
   type ItemRequestStatus,
+  type ItemRequestUsage,
 } from "./schema";
 
 const n = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -42,6 +44,12 @@ export const PRIORITY_CLASS: Record<ItemRequestPriority, string> = {
   HIGH: "border-orange-300 bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300",
   NORMAL: "border-border text-foreground",
   LOW: "border-border text-muted-foreground",
+};
+
+export const USAGE_CLASS: Record<ItemRequestUsage, string> = {
+  FOR_SALE: "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300",
+  WARRANTY_SERVICE: "bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300",
+  REJECT: "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300",
 };
 
 export const STATUS_CLASS: Record<ItemRequestStatus, string> = {
@@ -234,7 +242,14 @@ export function ItemRequestsView() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <p className="text-sm">{CHANNEL_LABELS[r.channel]}</p>
+                    <p className="flex items-center gap-1.5 text-sm">
+                      {CHANNEL_LABELS[r.channel]}
+                      {r.usage && (
+                        <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", USAGE_CLASS[r.usage])}>
+                          {USAGE_SHORT[r.usage]}
+                        </span>
+                      )}
+                    </p>
                     {r.party && <p className="text-xs text-muted-foreground">{r.party}</p>}
                   </TableCell>
                   <TableCell
