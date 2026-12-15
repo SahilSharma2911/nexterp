@@ -8,6 +8,7 @@ import {
 } from "@/lib/services/party-guards";
 import { emitEvent } from "@/lib/services/outbox";
 import { recordAudit } from "@/lib/services/audit-log";
+import { notify } from "@/lib/services/notifications";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseOrderDetail,
@@ -603,6 +604,16 @@ export async function submitPurchaseOrder(id: string) {
     where: { id },
     data: { approvalStatus: "PENDING", rejectedReason: null },
   });
+  await notify({
+    area: "buying",
+    event: "PO_PENDING_APPROVAL",
+    title: "Purchase order awaiting approval",
+    message: `${po.name} is pending approval`,
+    severity: "ACTION",
+    entityType: "PurchaseOrder",
+    entityId: id,
+    href: `/buying/purchase-order/${id}`,
+  });
 }
 
 // PENDING → APPROVED, and open the order (reserve ordered qty, status TO_FULFILL).
@@ -613,7 +624,7 @@ export async function approvePurchaseOrder(
 ) {
   const pre = await prisma.purchaseOrder.findUnique({
     where: { id },
-    select: { createdBy: true, supplierId: true, approvalStatus: true },
+    select: { createdBy: true, supplierId: true, approvalStatus: true, name: true },
   });
   if (!pre) throw new Error("Purchase Order not found");
   if (pre.approvalStatus !== "PENDING")
@@ -659,6 +670,16 @@ export async function approvePurchaseOrder(
       actor: approver,
     });
   });
+  await notify({
+    area: "buying",
+    event: "PO_APPROVED",
+    title: "Purchase order approved",
+    message: `${pre.name} was approved and opened for fulfilment`,
+    severity: "SUCCESS",
+    entityType: "PurchaseOrder",
+    entityId: id,
+    href: `/buying/purchase-order/${id}`,
+  });
 }
 
 export async function rejectPurchaseOrder(id: string, reason?: string, by?: string) {
@@ -682,6 +703,16 @@ export async function rejectPurchaseOrder(id: string, reason?: string, by?: stri
       actor: by,
       reason,
     });
+  });
+  await notify({
+    area: "buying",
+    event: "PO_REJECTED",
+    title: "Purchase order rejected",
+    message: `${po.name} was rejected${reason?.trim() ? ` — ${reason.trim()}` : ""}`,
+    severity: "WARNING",
+    entityType: "PurchaseOrder",
+    entityId: id,
+    href: `/buying/purchase-order/${id}`,
   });
 }
 

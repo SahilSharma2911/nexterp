@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { recordAudit } from "@/lib/services/audit-log";
+import { notify } from "@/lib/services/notifications";
 import type {
   BomDetail,
   BomFormValues,
@@ -500,16 +501,28 @@ export async function submitBomForApproval(id: string) {
     where: { id },
     data: { approvalStatus: "PENDING", rejectedReason: null },
   });
+  await notify({
+    area: "manufacturing",
+    event: "BOM_SUBMITTED",
+    title: "BOM awaiting approval",
+    message: `${bom.name} was submitted for approval`,
+    severity: "ACTION",
+    entityType: "Bom",
+    entityId: id,
+    href: `/manufacturing/bom/${id}`,
+  });
 }
 
 // Reviewer approves & releases: explode, cost, activate as the default version,
 // and supersede older active versions of the same finished item.
 export async function approveBom(id: string, approver?: string) {
+  let bomName = "";
   await prisma.$transaction(async (tx) => {
     const bom = await tx.bom.findUnique({ where: { id }, include: { items: true } });
     if (!bom) throw new Error("BOM not found");
     if (bom.approvalStatus !== "PENDING")
       throw new Error("Only BOMs pending approval can be approved");
+    bomName = bom.name;
 
     const acc = new Map<string, { qty: number; rate: number }>();
     await explode(
@@ -556,6 +569,16 @@ export async function approveBom(id: string, approver?: string) {
       action: "APPROVED",
       actor: approver,
     });
+  });
+  await notify({
+    area: "manufacturing",
+    event: "BOM_APPROVED",
+    title: "BOM approved & released",
+    message: `${bomName} is now the active bill of materials`,
+    severity: "SUCCESS",
+    entityType: "Bom",
+    entityId: id,
+    href: `/manufacturing/bom/${id}`,
   });
 }
 

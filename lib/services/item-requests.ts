@@ -6,6 +6,7 @@ import {
   releaseReservation,
 } from "@/lib/services/reservations";
 import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
+import { notify } from "@/lib/services/notifications";
 import {
   createDeliveryNote,
   submitDeliveryNote,
@@ -134,6 +135,16 @@ export async function createItemRequest(
       },
     },
     include,
+  });
+  await notify({
+    area: "stock",
+    event: "ITEM_REQUEST_RAISED",
+    title: "New item request",
+    message: `${name} was raised${isDealer ? " by a dealer/distributor" : ""} (${v.lines.length} item${v.lines.length === 1 ? "" : "s"})`,
+    severity: "ACTION",
+    entityType: "ItemRequest",
+    entityId: r.id,
+    href: `/stock/item-requests/${r.id}`,
   });
   return toRequest(r);
 }
