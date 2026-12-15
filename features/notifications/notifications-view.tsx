@@ -1,23 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-
-type N = {
-  id: string;
-  area: string;
-  title: string;
-  message: string;
-  severity: string;
-  href: string | null;
-  read: boolean;
-  createdAt: string;
-};
+import {
+  useNotifications,
+  useMarkNotificationsRead,
+  type NotificationItem,
+} from "./queries";
 
 const DOT: Record<string, string> = {
   ACTION: "bg-red-500",
@@ -36,53 +30,29 @@ function timeAgo(iso: string) {
 
 export function NotificationsView() {
   const router = useRouter();
-  const [items, setItems] = useState<N[] | null>(null);
+  const { data, isLoading } = useNotifications(100);
+  const markRead = useMarkNotificationsRead();
   const [area, setArea] = useState<string>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const r = await fetch("/api/notifications?limit=100", { cache: "no-store" });
-      if (!r.ok) {
-        setItems([]);
-        return;
-      }
-      const d = await r.json();
-      setItems(d.items ?? []);
-    } catch {
-      setItems([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function post(body: object) {
-    await fetch("/api/notifications/read", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }).catch(() => {});
-    load();
-  }
+  const items = useMemo(() => data?.items ?? [], [data]);
 
   const areas = useMemo(() => {
-    const set = new Set((items ?? []).map((n) => n.area));
+    const set = new Set(items.map((n) => n.area));
     return ["all", ...Array.from(set).sort()];
   }, [items]);
 
-  const shown = (items ?? []).filter(
+  const shown = items.filter(
     (n) => (area === "all" || n.area === area) && (!unreadOnly || !n.read),
   );
-  const unread = (items ?? []).filter((n) => !n.read).length;
+  const unread = items.filter((n) => !n.read).length;
 
-  function openItem(n: N) {
-    if (!n.read) post({ ids: [n.id] });
+  function openItem(n: NotificationItem) {
+    if (!n.read) markRead.mutate([n.id]);
     if (n.href) router.push(n.href);
   }
 
-  if (items === null) {
+  if (isLoading) {
     return (
       <div className="space-y-2">
         {Array.from({ length: 5 }).map((_, i) => (
@@ -118,7 +88,12 @@ export function NotificationsView() {
             Unread only
           </Button>
           {unread > 0 && (
-            <Button variant="outline" size="sm" className="h-7" onClick={() => post({})}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7"
+              onClick={() => markRead.mutate(undefined)}
+            >
               <CheckCheck className="size-4" />
               Mark all read
             </Button>

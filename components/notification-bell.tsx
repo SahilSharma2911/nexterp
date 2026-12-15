@@ -1,23 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
-import { Popover as PopoverPrimitive } from "radix-ui";
+import { Bell, CheckCheck, X } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-type N = {
-  id: string;
-  area: string;
-  title: string;
-  message: string;
-  severity: string;
-  href: string | null;
-  read: boolean;
-  createdAt: string;
-};
+import {
+  useNotifications,
+  useMarkNotificationsRead,
+  type NotificationItem,
+} from "@/features/notifications/queries";
 
 const DOT: Record<string, string> = {
   ACTION: "bg-red-500",
@@ -36,52 +30,21 @@ function timeAgo(iso: string) {
 
 export function NotificationBell() {
   const router = useRouter();
-  const [items, setItems] = useState<N[]>([]);
-  const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  const { data } = useNotifications(30);
+  const markRead = useMarkNotificationsRead();
+  const items = data?.items ?? [];
+  const unread = data?.unread ?? 0;
 
-  const load = useCallback(async () => {
-    try {
-      const r = await fetch("/api/notifications?limit=12", { cache: "no-store" });
-      if (!r.ok) return;
-      const d = await r.json();
-      setItems(d.items ?? []);
-      setUnread(d.unread ?? 0);
-    } catch {
-      // ignore — the bell must never throw
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 60_000); // light poll
-    return () => clearInterval(t);
-  }, [load]);
-
-  async function post(body: object) {
-    await fetch("/api/notifications/read", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }).catch(() => {});
-    load();
-  }
-
-  function openItem(n: N) {
+  function openItem(n: NotificationItem) {
     setOpen(false);
-    if (!n.read) post({ ids: [n.id] });
+    if (!n.read) markRead.mutate([n.id]);
     if (n.href) router.push(n.href);
   }
 
   return (
-    <PopoverPrimitive.Root
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) load();
-      }}
-    >
-      <PopoverPrimitive.Trigger asChild>
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <DialogPrimitive.Trigger asChild>
         <Button
           variant="ghost"
           size="icon"
@@ -95,42 +58,63 @@ export function NotificationBell() {
             </span>
           )}
         </Button>
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          align="end"
-          sideOffset={8}
-          className="z-50 w-80 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
-        >
-          <div className="flex items-center justify-between border-b px-3 py-2">
-            <span className="text-sm font-semibold">Notifications</span>
-            {unread > 0 && (
-              <button
-                onClick={() => post({})}
-                className="text-xs text-primary hover:underline"
-              >
-                Mark all read
-              </button>
-            )}
+      </DialogPrimitive.Trigger>
+
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/30 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+        <DialogPrimitive.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l bg-background shadow-xl duration-200 outline-none data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b px-4 py-3">
+            <DialogPrimitive.Title className="flex items-center gap-2 text-sm font-semibold">
+              <Bell className="size-4 text-muted-foreground" />
+              Notifications
+              {unread > 0 && (
+                <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">
+                  {unread}
+                </span>
+              )}
+            </DialogPrimitive.Title>
+            <div className="flex items-center gap-1">
+              {unread > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => markRead.mutate(undefined)}
+                >
+                  <CheckCheck className="size-3.5" />
+                  Mark all read
+                </Button>
+              )}
+              <DialogPrimitive.Close asChild>
+                <Button variant="ghost" size="icon" className="size-7">
+                  <X className="size-4" />
+                  <span className="sr-only">Close</span>
+                </Button>
+              </DialogPrimitive.Close>
+            </div>
           </div>
-          <div className="max-h-96 overflow-y-auto">
+
+          {/* List */}
+          <div className="flex-1 overflow-y-auto">
             {items.length === 0 ? (
-              <p className="px-3 py-10 text-center text-sm text-muted-foreground">
-                You&apos;re all caught up.
-              </p>
+              <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
+                <Bell className="size-8 opacity-30" />
+                <p className="text-sm">You&apos;re all caught up.</p>
+              </div>
             ) : (
               items.map((n) => (
                 <button
                   key={n.id}
                   onClick={() => openItem(n)}
                   className={cn(
-                    "flex w-full gap-2.5 border-b px-3 py-2.5 text-left last:border-0 hover:bg-accent",
+                    "flex w-full gap-3 border-b px-4 py-3 text-left hover:bg-accent",
                     !n.read && "bg-primary/5",
                   )}
                 >
                   <span
                     className={cn(
-                      "mt-1.5 size-2 shrink-0 rounded-full",
+                      "mt-1.5 size-2.5 shrink-0 rounded-full",
                       n.read ? "bg-muted-foreground/30" : (DOT[n.severity] ?? "bg-blue-500"),
                     )}
                   />
@@ -138,10 +122,10 @@ export function NotificationBell() {
                     <span className="block text-sm font-medium leading-tight">
                       {n.title}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
                       {n.message}
                     </span>
-                    <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-muted-foreground/70">
+                    <span className="mt-1 block text-[10px] uppercase tracking-wide text-muted-foreground/70">
                       {n.area} · {timeAgo(n.createdAt)}
                     </span>
                   </span>
@@ -149,7 +133,9 @@ export function NotificationBell() {
               ))
             )}
           </div>
-          <div className="border-t p-1.5">
+
+          {/* Footer */}
+          <div className="border-t p-2">
             <Button
               asChild
               variant="ghost"
@@ -157,11 +143,11 @@ export function NotificationBell() {
               className="w-full"
               onClick={() => setOpen(false)}
             >
-              <Link href="/notifications">View all</Link>
+              <Link href="/notifications">View all notifications</Link>
             </Button>
           </div>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
