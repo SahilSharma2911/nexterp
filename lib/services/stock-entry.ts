@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postStockLedger } from "@/lib/stock-ledger";
+import { notify } from "@/lib/services/notifications";
+import { checkLowStock } from "@/lib/services/stock-notifications";
 import { allocateFefo, postIssueFefo, ensureBatch } from "@/lib/batch-stock";
 import { assertAvailable } from "@/lib/services/reservations";
 import {
@@ -540,6 +542,8 @@ export async function submitStockEntry(id: string) {
       },
     });
   });
+  // Flag any item that dropped to/below its reorder level after this movement.
+  await checkLowStock(entry.items.map((i) => i.itemId));
 }
 
 export async function cancelStockEntry(id: string) {
@@ -610,6 +614,16 @@ export async function requestStockEntryApproval(id: string) {
     where: { id },
     data: { approvalStatus: "PENDING", rejectionReason: null, approvedBy: null, approvedAt: null },
   });
+  await notify({
+    area: "stock",
+    event: "STOCK_ENTRY_PENDING_APPROVAL",
+    title: "Stock entry awaiting approval",
+    message: `${entry.name} is pending approval`,
+    severity: "ACTION",
+    entityType: "StockEntry",
+    entityId: id,
+    href: `/stock/stock-entry/${id}`,
+  });
 }
 
 export async function decideStockEntry(
@@ -635,5 +649,17 @@ export async function decideStockEntry(
           approvedBy: by ?? null,
           approvedAt: new Date(),
         },
+  });
+  await notify({
+    area: "stock",
+    event: decision.approve ? "STOCK_ENTRY_APPROVED" : "STOCK_ENTRY_REJECTED",
+    title: decision.approve ? "Stock entry approved" : "Stock entry rejected",
+    message: decision.approve
+      ? `${entry.name} was approved`
+      : `${entry.name} was rejected — ${decision.reason!.trim()}`,
+    severity: decision.approve ? "SUCCESS" : "WARNING",
+    entityType: "StockEntry",
+    entityId: id,
+    href: `/stock/stock-entry/${id}`,
   });
 }

@@ -8,6 +8,7 @@ import {
   removeReceivedSerials,
 } from "@/lib/serial-stock";
 import { nextSerialNos } from "@/lib/services/serials";
+import { notify } from "@/lib/services/notifications";
 import { adjustBinReservation } from "@/lib/bin";
 import { assertAvailable } from "@/lib/services/reservations";
 import {
@@ -753,6 +754,16 @@ export async function submitPurchaseReceipt(id: string) {
       purchaseOrderId: pr.purchaseOrderId,
     });
     // status already claimed atomically at the top of this transaction
+  });
+  await notify({
+    area: "buying",
+    event: "PURCHASE_RECEIPT_POSTED",
+    title: "Goods received",
+    message: `${pr.name} was posted to stock (${pr.items.length} line${pr.items.length === 1 ? "" : "s"})`,
+    severity: "SUCCESS",
+    entityType: "PurchaseReceipt",
+    entityId: id,
+    href: `/buying/purchase-receipt/${id}`,
   });
 }
 
