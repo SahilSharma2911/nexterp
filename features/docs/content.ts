@@ -22,6 +22,7 @@ export const AREAS = [
   "Selling",
   "Accounts",
   "Dealership",
+  "Platform",
 ] as const;
 
 export const DOCS: Doc[] = [
@@ -1278,6 +1279,54 @@ export const DOCS: Doc[] = [
           "Raised per vehicle sale, with the buyer's KYC document attached.",
           "KYC must be verified before you can submit.",
           "Flow: Draft → Submitted → Approved (an e-voucher is generated) → Disbursed.",
+        ],
+      },
+    ],
+  },
+  // ---------------- Platform ----------------
+  {
+    slug: "notifications",
+    title: "Notifications",
+    area: "Platform",
+    open: "/notifications",
+    summary:
+      "The bell that surfaces what needs attention — and the rules for when each one fires.",
+    sections: [
+      {
+        heading: "What it is",
+        body: [
+          "The bell in the top bar collects everything across the platform that needs your attention — approvals waiting, low stock, goods received, and more. Click it and a panel slides in from the right with your latest notifications; “View all” opens the full list at /notifications.",
+          "Each one has a colour dot by severity — red = action needed, amber = warning, green = done, blue = info — and links straight to the record it's about. Click to open it (it's marked read), or use “Mark all read”.",
+        ],
+      },
+      {
+        heading: "Who sees what (RBAC routing)",
+        list: [
+          "Admin sees every notification.",
+          "Everyone else sees notifications for the modules they can access (a Stock user sees Stock alerts, a Buying user sees purchase approvals), plus any addressed to their role or to them personally, plus system-wide ones.",
+          "So a low-stock alert reaches Stock + Admin; a PO-approval alert reaches Buying + Admin.",
+        ],
+      },
+      {
+        heading: "The rules — when each notification fires",
+        list: [
+          "Low stock (Stock · warning) — after a stock movement, an item sits at or below its Reorder Level (only when Reorder Level > 0). Raised once; it won't re-alert while the earlier one is still unread.",
+          "Purchase order awaiting approval (Buying · action) — a PO is sent for approval.",
+          "Purchase order approved (Buying · success) — a pending PO is approved and opened for fulfilment.",
+          "Purchase order rejected (Buying · warning) — a pending PO is rejected (the reason is included).",
+          "Goods received (Buying · success) — a Purchase Receipt is posted to stock.",
+          "Stock entry awaiting approval (Stock · action) — a stock entry is sent for approval.",
+          "Stock entry approved / rejected (Stock · success / warning) — a reviewer decides on a pending stock entry.",
+          "Item request raised (Stock · action) — a new item request is created (including dealer / distributor requests).",
+          "BOM awaiting approval (Manufacturing · action) — a bill of materials is submitted for approval.",
+          "BOM approved & released (Manufacturing · success) — a pending BOM is approved and becomes the active version.",
+          "CRM events (CRM · info) — e.g. a lead is routed or a booking is created.",
+        ],
+      },
+      {
+        heading: "How it connects",
+        body: [
+          "Notifications are raised by the business services themselves and are fire-and-forget — a notification never blocks or breaks the action it reports. More module triggers (Selling deliveries, warranty claims, service appointments, overdue payments) slot into the same system as they're wired up.",
         ],
       },
     ],
