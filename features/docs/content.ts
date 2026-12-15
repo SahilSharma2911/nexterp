@@ -414,6 +414,14 @@ export const DOCS: Doc[] = [
         ],
       },
       {
+        heading: "Shortfall — returning unused material",
+        body: [
+          "Production often uses less than was issued. The Required Materials table tracks issued / consumed / returned / scrap per component, and shows how much is still unused. “Return all unused” sends every leftover component back to the store in one click (it re-enters available stock and reverses its WIP value); “Return some” / “Scrap” handle partial cases.",
+          "Return the unused material before you complete the order — if you receive the final goods (or backflush) while material is still unused, that leftover is booked as consumed. The receipt screens warn you when that's about to happen.",
+          "Each Work Order reserves and issues its own material — lines never share a pool. A component held or issued to one order isn't available to another, so two orders can't both claim the same stock.",
+        ],
+      },
+      {
         heading: "How it connects",
         body: [
           "Pulls its recipe from a BOM, uses the Reservations engine for component holds, and posts Material Issue / Manufacture Stock Entries you can open from the Work Order. Production Plans can generate Work Orders in bulk.",

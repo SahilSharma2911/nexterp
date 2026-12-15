@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Lock, PackageCheck, PackageMinus, Factory } from "lucide-react";
+import {
+  Lock,
+  PackageCheck,
+  PackageMinus,
+  PackagePlus,
+  Factory,
+  TriangleAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -93,6 +100,21 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
     );
   }
 
+  // One click to send every unused issued component back to the store — the
+  // common "production used less than issued" case (MoM #7 shortfall).
+  function returnAllUnused() {
+    if (!w) return;
+    const lines = w.items
+      .map((it) => ({
+        itemId: it.itemId,
+        qty: round6(
+          it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+        ),
+      }))
+      .filter((l) => l.qty > 1e-6);
+    if (lines.length) returnMat.mutate({ id: w.id, lines });
+  }
+
   const remaining = w ? round6(w.qty - w.producedQty) : 0;
 
   function openIssue() {
@@ -135,12 +157,16 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
     (it) => round6(it.requiredQty - it.issuedQty) > 1e-6,
   );
   // material issued to WIP but not yet consumed/returned/scrapped
-  const unusedIssued = w.items.some(
-    (it) =>
-      round6(
-        it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
-      ) > 1e-6,
+  const unusedTotal = w.items.reduce(
+    (s, it) =>
+      s +
+      Math.max(
+        0,
+        round6(it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty),
+      ),
+    0,
   );
+  const unusedIssued = unusedTotal > 1e-6;
   const pct = w.qty > 0 ? Math.min(100, (w.producedQty / w.qty) * 100) : 0;
   const wip = round6(w.consumedValue - w.receivedValue);
 
@@ -297,10 +323,20 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
+                disabled={returnMat.isPending}
+                onClick={returnAllUnused}
+              >
+                <PackagePlus className="size-4" />
+                {returnMat.isPending
+                  ? "Returning…"
+                  : `Return all unused (${fmtQty(unusedTotal)})`}
+              </Button>
+              <Button
+                size="sm"
                 variant="outline"
                 onClick={() => openMatAction("return")}
               >
-                Return
+                Return some
               </Button>
               <Button
                 size="sm"
@@ -313,6 +349,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             </div>
           )}
         </CardHeader>
+        {canProduce && unusedIssued && (
+          <div className="mx-6 -mt-1 mb-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            <span>
+              <strong>{fmtQty(unusedTotal)} {w.uom}</strong> of issued material
+              hasn&apos;t been used. Return it to the store so it goes back into
+              available stock — if you complete the order first, it&apos;s booked
+              as consumed.
+            </span>
+          </div>
+        )}
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
@@ -601,6 +648,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               />
             </div>
           </div>
+          {unusedIssued && receiveQty >= remaining - 1e-6 && receiveQty > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <span>
+                This completes the order with{" "}
+                <strong>{fmtQty(unusedTotal)} {w.uom}</strong> of unused material
+                — it&apos;ll be booked as consumed. Return it to the store first
+                if production didn&apos;t use it.
+              </span>
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setReceiveOpen(false)}>
               Cancel
@@ -647,6 +705,16 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
               }
             />
+            {unusedIssued && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  <strong>{fmtQty(unusedTotal)} {w.uom}</strong> already issued
+                  but unused will be booked as consumed. Return it to the store
+                  first if it isn&apos;t going into this run.
+                </span>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setFinishOpen(false)}>
