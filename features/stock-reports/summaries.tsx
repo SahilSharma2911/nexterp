@@ -137,7 +137,7 @@ export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
       label: "Reserved",
       value: n(reserved),
       icon: Lock,
-      href: "/stock/reservations",
+      href: "/stock/balance",
       sub: "committed to orders / production",
     },
     {
@@ -426,7 +426,6 @@ const STOCK_REPORTS: { href: string; label: string; icon: React.ElementType }[] 
   { href: "/stock/items", label: "Items", icon: Package },
   { href: "/stock/balance", label: "Stock Balance", icon: Scale },
   { href: "/stock/ledger", label: "Stock Ledger", icon: Receipt },
-  { href: "/stock/reservations", label: "Reservations", icon: Lock },
   { href: "/stock/low-stock", label: "Low Stock", icon: AlertTriangle },
   { href: "/stock/reconciliation", label: "Reconciliation", icon: CheckCircle2 },
   { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowDownToLine },
@@ -471,7 +470,7 @@ export function StockOverview({
       label: "Reserved / Held",
       value: `${n(health.reserved)} / ${n(health.held)}`,
       icon: Lock,
-      href: "/stock/reservations",
+      href: "/stock/balance",
       sub: "committed to orders · QI/blocked",
     },
   ];

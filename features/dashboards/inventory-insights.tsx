@@ -49,9 +49,7 @@ export function InventoryInsights({ d }: { d: InventoryInsightsData }) {
           colors={["#10b981", "#f59e0b", "#94a3b8"]}
           valueFormatter={fmtQty}
           emptyMessage="No stock on hand yet."
-          hrefFor={(n) =>
-            n === "Available" ? "/stock/balance" : "/stock/reservations"
-          }
+          hrefFor={() => "/stock/balance"}
         />
 
         <CategoryBarChart
@@ -67,14 +65,14 @@ export function InventoryInsights({ d }: { d: InventoryInsightsData }) {
           title="Reservations by purpose"
           data={d.reservations.byPurpose}
           valueFormatter={fmtQty}
-          emptyMessage="Nothing reserved right now."
-          hrefFor={() => "/stock/reservations"}
+          emptyMessage="Nothing committed right now."
+          hrefFor={() => "/stock/balance"}
           insights
           secondaryInsight={{
             label: "This month",
             value: `${d.reservations.fulfilled} fulfilled`,
             sub: `${d.reservations.released} released · ${d.reservations.active} active`,
-            href: "/stock/reservations",
+            href: "/stock/balance",
           }}
         />
       </div>

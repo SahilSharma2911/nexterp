@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   ArrowDownToLine,
   Boxes,
@@ -88,7 +87,7 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
       value: qty(s.reserved),
       icon: Lock,
       sub: s.held ? `+ ${qty(s.held)} on hold` : "held for orders / production",
-      href: "/stock/reservations",
+      href: "/stock/balance",
     },
     {
       label: "Pending purchase",
@@ -255,9 +254,6 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
         <Card className="gap-3">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-sm">Reserved for</CardTitle>
-            <Link href="/stock/reservations" className="text-xs text-primary hover:underline">
-              All reservations
-            </Link>
           </CardHeader>
           <CardContent className="grid gap-2">
             {s.reservedFor.length === 0 ? (

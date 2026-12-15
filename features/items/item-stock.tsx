@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkCheck, ShieldAlert, Warehouse } from "lucide-react";
+import { ShieldAlert, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,10 +27,7 @@ import {
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
-import {
-  useCreateReservation,
-  useReleaseReservation,
-} from "@/features/reservations/queries";
+import { useReleaseReservation } from "@/features/reservations/queries";
 import {
   HOLDABLE_STATUSES,
   STOCK_STATUS_LABELS,
@@ -50,15 +47,9 @@ export function ItemStock({ itemId }: { itemId: string }) {
   const { data, isLoading } = useItemStock(itemId);
   const { data: holds = [] } = useItemReservations(itemId);
   const { data: statusHolds = [] } = useItemHolds(itemId);
-  const reserve = useCreateReservation();
   const release = useReleaseReservation();
   const hold = useHoldItemStock(itemId);
   const releaseHoldQty = useReleaseItemHold(itemId);
-
-  const [open, setOpen] = useState(false);
-  const [warehouseId, setWarehouseId] = useState("");
-  const [qty, setQty] = useState(1);
-  const [error, setError] = useState<string | null>(null);
 
   const [holdOpen, setHoldOpen] = useState(false);
   const [holdWh, setHoldWh] = useState("");
@@ -109,30 +100,6 @@ export function ItemStock({ itemId }: { itemId: string }) {
 
   const pickedHold = reservable.find((r) => r.warehouseId === holdWh);
 
-  function openReserve() {
-    setError(null);
-    setWarehouseId(reservable[0]?.warehouseId ?? "");
-    setQty(1);
-    setOpen(true);
-  }
-
-  async function submit() {
-    setError(null);
-    try {
-      await reserve.mutateAsync({
-        itemId,
-        warehouseId,
-        qty: Number(qty),
-        referenceType: "Manual",
-      });
-      qc.invalidateQueries({ queryKey: ["items"] });
-      qc.invalidateQueries({ queryKey: ["reservations"] });
-      setOpen(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Reservation failed");
-    }
-  }
-
   function releaseHold(id: string) {
     release.mutate(id, {
       onSuccess: () => {
@@ -141,8 +108,6 @@ export function ItemStock({ itemId }: { itemId: string }) {
       },
     });
   }
-
-  const picked = reservable.find((r) => r.warehouseId === warehouseId);
 
   return (
     <Card>
@@ -156,10 +121,6 @@ export function ItemStock({ itemId }: { itemId: string }) {
             <Button size="sm" variant="outline" onClick={openHold}>
               <ShieldAlert className="size-4" />
               Hold
-            </Button>
-            <Button size="sm" variant="outline" onClick={openReserve}>
-              <BookmarkCheck className="size-4" />
-              Reserve
             </Button>
           </div>
         )}
@@ -435,69 +396,6 @@ export function ItemStock({ itemId }: { itemId: string }) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Reserve stock</DialogTitle>
-            <DialogDescription>
-              Place a manual hold so this quantity isn&apos;t sold or issued
-              elsewhere.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">Warehouse</Label>
-              <Select value={warehouseId} onValueChange={setWarehouseId}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {reservable.map((r) => (
-                    <SelectItem key={r.warehouseId} value={r.warehouseId}>
-                      {r.warehouse} · {fmtQty(r.available)} available
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label className="text-xs">Quantity</Label>
-              <Input
-                type="number"
-                min="0"
-                step="0.001"
-                max={picked?.available}
-                className="mt-1"
-                value={qty}
-                onChange={(e) =>
-                  setQty(e.target.value === "" ? 0 : Number(e.target.value))
-                }
-              />
-              {picked && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {fmtQty(picked.available)} available in {picked.warehouse}.
-                </p>
-              )}
-            </div>
-            {error && (
-              <p className="rounded-md border border-red-300 bg-red-50 p-2.5 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
-                {error}
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={!warehouseId || !(qty > 0) || reserve.isPending}
-              onClick={submit}
-            >
-              {reserve.isPending ? "Reserving…" : "Reserve"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }
