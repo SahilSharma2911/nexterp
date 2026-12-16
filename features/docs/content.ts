@@ -446,7 +446,7 @@ export const DOCS: Doc[] = [
       {
         heading: "What it shows (per material)",
         list: [
-          "Required — per-unit from the BOM × your quantity, including each component's scrap % allowance.",
+          "Required — per-unit from the BOM × your quantity.",
           "Available — usable stock now = on-hand − held (QI/blocked) − reserved.",
           "Incoming — confirmed supply already on the way (open approved Purchase Orders).",
           "Net short — what's still missing after available + incoming; this drives the suggested action.",

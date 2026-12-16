@@ -19,7 +19,7 @@ export type RequirementLine = {
   itemName: string;
   uom: string;
   perUnit: number; // required per 1 finished unit
-  required: number; // gross = perUnit × targetQty × (1 + scrap)
+  required: number; // gross = perUnit × targetQty
   eligibleOnHand: number; // usable physical stock (on-hand − held)
   reserved: number; // committed to other demand
   held: number; // in a non-available status (QI/blocked/damaged/scrap)
@@ -81,8 +81,6 @@ export async function bomRequirement(
   // Prefer the fully-exploded raw materials; fall back to direct components for
   // BOMs that haven't been approved/exploded yet.
   const source = bom.explosionItems.length ? bom.explosionItems : bom.items;
-  // Per-component scrap factor (from the direct BOM lines), applied to gross.
-  const scrapOf = new Map(bom.items.map((i) => [i.itemId, i.scrapFactor ?? 0]));
 
   const matIds = Array.from(new Set(source.map((s) => s.itemId)));
   const bins = matIds.length
@@ -118,8 +116,7 @@ export async function bomRequirement(
 
   const lines: RequirementLine[] = source.map((s) => {
     const perUnit = round6(s.qty / base);
-    const scrap = scrapOf.get(s.itemId) ?? 0;
-    const required = round6(perUnit * qty * (1 + scrap));
+    const required = round6(perUnit * qty);
 
     const sup = supplyOf.get(s.itemId) ?? {
       onHand: 0,

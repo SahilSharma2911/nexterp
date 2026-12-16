@@ -129,7 +129,7 @@ async function main() {
     remarks: "Demo BOM for the MRP walkthrough",
     items: [
       { itemId: motor.id, qty: 1, rate: 6000 },
-      { itemId: battery.id, qty: 1, rate: 22000, scrapPct: 2 },
+      { itemId: battery.id, qty: 1, rate: 22000 },
       { itemId: frame.id, qty: 1, rate: 4000 },
       { itemId: tyre.id, qty: 2, rate: 900 },
       { itemId: ctrl.id, qty: 1, rate: 2500 },

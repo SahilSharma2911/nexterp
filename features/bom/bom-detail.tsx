@@ -269,7 +269,6 @@ export function BomDetail({ bomId }: { bomId: string }) {
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 font-medium">Category</th>
                 <th className="p-3 text-right font-medium">Qty</th>
-                <th className="p-3 text-right font-medium">Scrap %</th>
                 <th className="p-3 text-right font-medium">Rate</th>
                 <th className="p-3 font-medium">Issue from</th>
                 <th className="p-3 text-right font-medium">Amount</th>
@@ -311,9 +310,6 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <td className="p-3 text-muted-foreground">{it.category ?? "—"}</td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtQty(it.qty)} {it.uom}
-                  </td>
-                  <td className="p-3 text-right tabular-nums text-amber-600">
-                    {it.scrapPct > 0 ? `${it.scrapPct}%` : "—"}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtRate(it.rate)}

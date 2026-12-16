@@ -167,7 +167,6 @@ export function BomForm({ bomId }: { bomId?: string }) {
         items: existing.items.map((it) => ({
           itemId: it.itemId,
           qty: it.qty,
-          scrapPct: it.scrapPct,
           rate: it.rate,
           warehouseId: it.warehouseId ?? "",
           remarks: it.remarks ?? "",
@@ -308,7 +307,6 @@ export function BomForm({ bomId }: { bomId?: string }) {
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="p-3 font-medium">Item</th>
                     <th className="w-28 p-3 font-medium">Qty</th>
-                    <th className="w-24 p-3 font-medium">Scrap %</th>
                     <th className="w-32 p-3 font-medium">Rate</th>
                     <th className="w-10 p-3" />
                   </tr>
@@ -377,32 +375,6 @@ export function BomForm({ bomId }: { bomId?: string }) {
                                 />
                               </FormControl>
                               <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </td>
-                      <td className="p-2 align-top">
-                        <FormField
-                          control={form.control}
-                          name={`items.${i}.scrapPct`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormControl>
-                                <Input
-                                  type="number"
-                                  step="0.1"
-                                  min="0"
-                                  max="100"
-                                  value={field.value ?? 0}
-                                  onChange={(e) =>
-                                    field.onChange(
-                                      e.target.value === ""
-                                        ? 0
-                                        : Number(e.target.value),
-                                    )
-                                  }
-                                />
-                              </FormControl>
                             </FormItem>
                           )}
                         />

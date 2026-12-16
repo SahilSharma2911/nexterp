@@ -43,7 +43,7 @@ describe("BOM Layer 1/2 fields (effective dates + component warehouse/remarks)",
       quantity: 1,
       effectiveFrom: "2026-02-02",
       items: [
-        { itemId: comp.id, qty: 1, rate: 50, scrapPct: 10, warehouseId: wh.id, remarks: "note" },
+        { itemId: comp.id, qty: 1, rate: 50, warehouseId: wh.id, remarks: "note" },
       ],
     });
     await submitBomForApproval(id);
@@ -52,7 +52,6 @@ describe("BOM Layer 1/2 fields (effective dates + component warehouse/remarks)",
     const v2 = await reviseBom(id);
     const b2 = await getBom(v2.id);
     expect(b2!.effectiveFrom?.slice(0, 10)).toBe("2026-02-02");
-    expect(b2!.items[0].scrapPct).toBe(10);
     expect(b2!.items[0].warehouseId).toBe(wh.id);
     expect(b2!.items[0].remarks).toBe("note");
   });

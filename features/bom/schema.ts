@@ -3,8 +3,6 @@ import { z } from "zod";
 export const bomComponentSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   qty: z.number().positive("Qty must be > 0"),
-  // Expected scrap/yield loss as a percentage (10 = 10%). Stored as a fraction.
-  scrapPct: z.number().min(0).max(100).optional(),
   rate: z.number().min(0, "Rate must be ≥ 0"),
   // Preferred warehouse to issue this component from (optional).
   warehouseId: z.string().optional(),
@@ -40,7 +38,6 @@ export type BomFormValues = z.infer<typeof bomFormSchema>;
 export const emptyBomComponent = {
   itemId: "",
   qty: 1,
-  scrapPct: 0,
   rate: 0,
   warehouseId: "",
   remarks: "",
@@ -101,7 +98,6 @@ export type BomComponent = {
   category: string | null; // item operational role (e.g. Component, Spare part)
   qty: number;
   uom: string;
-  scrapPct: number;
   rate: number;
   amount: number;
   warehouseId: string | null;
