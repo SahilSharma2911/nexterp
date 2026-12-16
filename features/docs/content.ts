@@ -209,7 +209,7 @@ export const DOCS: Doc[] = [
           "On top of the channel, each request carries a Usage that decides how it's booked when fulfilled — so a free warranty repair is never booked as a sale, and defective stock is never shipped:",
         ],
         list: [
-          "For sale — the customer pays. Fulfils as the channel says (Delivery Note for a customer, Transfer for a dealer).",
+          "For sale — the customer pays. An independent-customer sale posts a Delivery Note AND raises the customer's Sales Invoice (billing happens with the delivery); a dealer gets a Stock Transfer (consignment).",
           "Warranty service — under warranty, no charge. Always a Material Issue (consumed free), even for a customer — no revenue is booked.",
           "Reject — the stock is defective. It's written off inventory (a Stock Write-Off), not delivered anywhere.",
           "As per channel — leave Usage unset to keep the plain channel behaviour.",

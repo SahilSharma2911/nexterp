@@ -12,6 +12,7 @@ import {
   createDeliveryNote,
   submitDeliveryNote,
 } from "@/lib/services/delivery-note";
+import { createSalesInvoice } from "@/lib/services/sales-invoice";
 import type {
   ItemRequest,
   ItemRequestAnalytics,
@@ -424,6 +425,24 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
       draftKind = "deliveryNote";
       await submitDeliveryNote(dn.id);
       entryName = dn.name;
+      // Out-of-warranty sale → raise the customer's invoice alongside the
+      // delivery ("customer pays" flow). Best-effort: the stock has already
+      // moved, so a billing hiccup must not roll it back — bill manually if so.
+      try {
+        const inv = await createSalesInvoice({
+          customerId: r.customerId!,
+          dueDate: null,
+          remarks: `Item request ${r.name} · delivery ${dn.name}`,
+          items: lines.map((l) => ({
+            itemId: l.itemId,
+            qty: l.approvedQty,
+            rate: rateByItem.get(l.itemId) ?? 0,
+          })),
+        });
+        entryName = `${dn.name} · ${inv.name}`;
+      } catch {
+        /* delivery stands; invoice can be raised manually from Selling */
+      }
     } else {
       // Material Issue (consumed free — manufacturing / internal / warranty
       // service) or a Stock Transfer into a dealer warehouse (for-sale dealer).
