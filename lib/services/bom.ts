@@ -283,7 +283,17 @@ export async function listBoms(
   filters: Filters = {},
 ): Promise<ListResponse<BomListItem>> {
   const where: Prisma.BomWhereInput = {
-    ...(p.search ? { name: { contains: p.search, mode: "insensitive" } } : {}),
+    // Match the BOM name OR the finished product's code / name, so you can
+    // filter to a specific vehicle (e.g. "S230") not just the BOM's own name.
+    ...(p.search
+      ? {
+          OR: [
+            { name: { contains: p.search, mode: "insensitive" } },
+            { item: { itemCode: { contains: p.search, mode: "insensitive" } } },
+            { item: { itemName: { contains: p.search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
     ...(filters.status ? { status: filters.status as never } : {}),
   };
   const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });

@@ -74,7 +74,7 @@ export function BomsTable() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by BOM name…"
+              placeholder="Search by BOM or vehicle…"
               className="pl-8"
             />
           </div>
