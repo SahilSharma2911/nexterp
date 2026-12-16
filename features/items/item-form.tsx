@@ -799,23 +799,17 @@ export function ItemForm({
               />
             </div>
 
-            {/* Traceability — a single choice, with the right follow-up per mode. */}
+            {/* How units are barcoded — a single choice, with the right follow-up per mode. */}
             <div className="space-y-3 rounded-lg border p-4">
-              <div>
-                <p className="text-sm font-medium">Traceability</p>
-                <p className="text-xs text-muted-foreground">
-                  How individual units are tracked. Captured at Stock Entry on receipt — each
-                  unit gets its own barcode.
-                </p>
-              </div>
+              <p className="text-sm font-medium">Tracking — how units are barcoded</p>
               <TileSelect
                 value={tracking}
                 onChange={setTracking}
                 columns={3}
                 options={[
-                  { value: "NONE", label: "None", description: "Just a quantity — no per-unit identity." },
-                  { value: "BATCH", label: "Batch / lot", description: "Units move in lots that share a code & expiry." },
-                  { value: "SERIAL", label: "Serial", description: "Every unit has a unique serial + barcode." },
+                  { value: "NONE", label: "None", description: "Each unit gets its own barcode." },
+                  { value: "BATCH", label: "Batch / lot", description: "The whole quantity shares ONE barcode & expiry." },
+                  { value: "SERIAL", label: "Serial", description: "A unique serial + barcode per unit." },
                 ]}
               />
 
@@ -998,6 +992,18 @@ export function ItemForm({
                   )}
                 />
               </div>
+
+              {/* Spell out what this quantity becomes, per the tracking mode. */}
+              {Number(form.watch("openingQty")) > 0 && (
+                <p className="rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs">
+                  <span className="font-medium">On save:</span>{" "}
+                  {tracking === "BATCH"
+                    ? `all ${Number(form.watch("openingQty"))} units will share ONE lot barcode.`
+                    : tracking === "SERIAL"
+                      ? `${Number(form.watch("openingQty"))} serial${Number(form.watch("openingQty")) === 1 ? "" : "s"} will be created — one unique barcode each.`
+                      : `each of the ${Number(form.watch("openingQty"))} units gets its own barcode (U-000001, U-000002 …).`}
+                </p>
+              )}
 
               {tracking === "BATCH" && (
                 <div className="grid gap-4 sm:grid-cols-2">
