@@ -272,6 +272,14 @@ export function ItemForm({
         ]}
       />
 
+      {isEdit && (
+        <p className="text-xs text-muted-foreground">
+          You can change this anytime. It only affects{" "}
+          <span className="font-medium">future</span> receipts — units already in
+          stock keep the barcodes they were given.
+        </p>
+      )}
+
       {tracking === "BATCH" && (
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField
