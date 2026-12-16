@@ -157,6 +157,27 @@ export function StockEntryForm({
   const isSerialRow = (i: number) =>
     purpose === "MATERIAL_RECEIPT" &&
     !!itemOptions.find((o) => o.id === watchedItems?.[i]?.itemId)?.hasSerialNo;
+  // The tracking mode of the item picked on a line — shown as a chip so it's
+  // clear why (or why not) batch/serial fields appear.
+  const modeOf = (i: number): "NONE" | "BATCH" | "SERIAL" | null => {
+    const o = itemOptions.find((o) => o.id === watchedItems?.[i]?.itemId);
+    if (!o) return null;
+    return o.hasSerialNo ? "SERIAL" : o.hasBatchNo ? "BATCH" : "NONE";
+  };
+  const MODE_CHIP: Record<string, { label: string; cls: string }> = {
+    NONE: {
+      label: "None · each unit auto-barcoded",
+      cls: "bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-300",
+    },
+    BATCH: {
+      label: "Batch · one barcode per lot",
+      cls: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+    },
+    SERIAL: {
+      label: "Serial · unique barcode per unit",
+      cls: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+    },
+  };
   const pending = create.isPending || update.isPending;
 
   // Auto-mint internal Unit IDs for a serialized row when the supplier gives no
@@ -651,6 +672,16 @@ export function StockEntryForm({
                             </FormItem>
                           )}
                         />
+                        {modeOf(i) && (
+                          <span
+                            className={
+                              "mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium " +
+                              MODE_CHIP[modeOf(i)!].cls
+                            }
+                          >
+                            {MODE_CHIP[modeOf(i)!].label}
+                          </span>
+                        )}
                       </td>
                       <td className="p-2 align-top">
                         <FormField
