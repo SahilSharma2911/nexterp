@@ -4,7 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Boxes, PackagePlus, Pencil, Printer, ScanLine, Sparkles, Trash2 } from "lucide-react";
+import {
+  Boxes,
+  CheckCircle2,
+  Lock,
+  PackagePlus,
+  Pencil,
+  Printer,
+  ScanLine,
+  ShoppingCart,
+  Sparkles,
+  Trash2,
+  Wallet,
+} from "lucide-react";
+import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -203,6 +216,52 @@ export function ItemDetail({ itemId }: { itemId: string }) {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
+          {it.isStockItem && inv && (
+            <StatCards
+              items={
+                [
+                  {
+                    label: "In stock",
+                    value: fmtQty(inv.physical),
+                    icon: Boxes,
+                    sub: `${it.stockUom} on hand`,
+                    href: `/stock/items/${it.id}?tab=inventory`,
+                  },
+                  {
+                    label: "Available",
+                    value: fmtQty(inv.available),
+                    icon: CheckCircle2,
+                    tone: inv.available > 0 ? "positive" : "negative",
+                    sub: "free to allocate",
+                    href: `/stock/items/${it.id}?tab=inventory`,
+                  },
+                  {
+                    label: "Reserved / held",
+                    value: fmtQty(inv.reserved + inv.held),
+                    icon: Lock,
+                    sub:
+                      inv.held > 0
+                        ? `${fmtQty(inv.reserved)} reserved · ${fmtQty(inv.held)} held`
+                        : "for orders / production",
+                    href: `/stock/items/${it.id}?tab=inventory`,
+                  },
+                  {
+                    label: "Pending purchase",
+                    value: fmtQty(inv.pendingPurchase),
+                    icon: ShoppingCart,
+                    sub: `projected ${fmtQty(inv.projected)}`,
+                    href: "/buying/purchase-order",
+                  },
+                  {
+                    label: "Stock value (est.)",
+                    value: fmtMoney(inv.stockValue),
+                    icon: Wallet,
+                    sub: "on-hand × valuation rate",
+                  },
+                ] as StatItem[]
+              }
+            />
+          )}
           <Card>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Meta label="Unit of Measure" value={it.stockUom} />
