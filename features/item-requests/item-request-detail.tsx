@@ -9,6 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Combobox } from "@/components/ui/combobox";
+import { useCustomerOptions } from "@/features/customers/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
 import {
   Table,
   TableBody,
@@ -27,6 +30,7 @@ import {
   useFulfilItemRequest,
   useItemRequest,
   useRejectItemRequest,
+  useSetItemRequestParty,
 } from "./queries";
 import { CHANNEL_LABELS, PRIORITY_LABELS, STATUS_LABELS, USAGE_LABELS } from "./schema";
 import { PRIORITY_CLASS, STATUS_CLASS } from "./item-requests-view";
@@ -49,10 +53,15 @@ export function ItemRequestDetail({ id }: { id: string }) {
   const reject = useRejectItemRequest(id);
   const cancel = useCancelItemRequest(id);
   const fulfil = useFulfilItemRequest(id);
+  const setParty = useSetItemRequestParty(id);
+  const { data: customers = [] } = useCustomerOptions();
+  const { data: warehouses = [] } = useWarehouseOptions();
   const [approveQty, setApproveQty] = useState<Record<string, number>>({});
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
+  // Draft for the customer / dealer-warehouse editor (null = "use what's set").
+  const [partyDraft, setPartyDraft] = useState<string | null>(null);
 
   if (isLoading || !r) return <Skeleton className="h-64 w-full" />;
 
@@ -123,6 +132,59 @@ export function ItemRequestDetail({ id }: { id: string }) {
           )}
         </CardContent>
       </Card>
+
+      {/* Set / change the party before fulfilling — so an independent sale's
+          customer (or a dealer's delivery warehouse) can be supplied here even
+          if it was skipped when the request was raised. */}
+      {canWrite && open && (isSale || isDealer) && (
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {isSale ? "Customer (who's buying)" : "Deliver into (dealer warehouse)"}
+              {((isSale && !r.customerId) || (isDealer && !r.targetWarehouseId)) && (
+                <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">
+                  — required before you can fulfil
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[260px] flex-1">
+              <Combobox
+                options={
+                  isSale
+                    ? customers.map((c) => ({ value: c.id, label: c.customerName }))
+                    : warehouses.map((w) => ({ value: w.id, label: w.warehouseName }))
+                }
+                value={
+                  partyDraft ??
+                  (isSale ? r.customerId : r.targetWarehouseId) ??
+                  ""
+                }
+                onChange={setPartyDraft}
+                placeholder={isSale ? "Pick the customer…" : "Pick the warehouse…"}
+                searchPlaceholder={isSale ? "Search customers…" : "Search warehouses…"}
+              />
+            </div>
+            <Button
+              disabled={
+                setParty.isPending ||
+                !(partyDraft ?? (isSale ? r.customerId : r.targetWarehouseId))
+              }
+              onClick={() =>
+                setParty.mutate(
+                  isSale
+                    ? { customerId: partyDraft ?? r.customerId }
+                    : { targetWarehouseId: partyDraft ?? r.targetWarehouseId },
+                  { onSuccess: () => setPartyDraft(null) },
+                )
+              }
+            >
+              {setParty.isPending ? "Saving…" : "Save"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="gap-3">
         <CardHeader>

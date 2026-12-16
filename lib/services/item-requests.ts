@@ -153,6 +153,25 @@ export async function createItemRequest(
   return toRequest(r);
 }
 
+// Set / change the customer (independent sale) or the dealer delivery warehouse
+// on a still-open request — so you can supply the party at fulfilment time even
+// if it wasn't picked when the request was raised.
+export async function setItemRequestParty(
+  id: string,
+  values: { customerId?: string | null; targetWarehouseId?: string | null },
+): Promise<ItemRequest> {
+  const r = await prisma.itemRequest.findUnique({ where: { id } });
+  if (!r) throw new Error("Item request not found");
+  if (r.status === "FULFILLED" || r.status === "CANCELLED")
+    throw new Error("This request is closed — its customer / warehouse can't be changed");
+  const data: Prisma.ItemRequestUncheckedUpdateInput = {};
+  if (values.customerId !== undefined) data.customerId = values.customerId || null;
+  if (values.targetWarehouseId !== undefined)
+    data.targetWarehouseId = values.targetWarehouseId || null;
+  const updated = await prisma.itemRequest.update({ where: { id }, data, include });
+  return toRequest(updated);
+}
+
 export async function getItemRequest(id: string): Promise<ItemRequest | null> {
   const r = await prisma.itemRequest.findUnique({ where: { id }, include });
   return r ? toRequest(r) : null;

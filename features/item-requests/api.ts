@@ -48,3 +48,11 @@ export async function fulfilItemRequest(id: string) {
   const { data } = await api.post<ItemRequest>(`/item-requests/${id}/fulfil`);
   return data;
 }
+
+export async function setItemRequestParty(
+  id: string,
+  values: { customerId?: string | null; targetWarehouseId?: string | null },
+) {
+  const { data } = await api.patch<ItemRequest>(`/item-requests/${id}`, values);
+  return data;
+}
