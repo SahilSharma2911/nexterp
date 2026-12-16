@@ -28,7 +28,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useItemOptions } from "@/features/items/queries";
+import { useQueryClient } from "@tanstack/react-query";
+import { itemKeys, useItemOptions } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useSupplierOptions } from "@/features/suppliers/queries";
 import { FileAttach } from "@/components/file-attach";
@@ -182,6 +183,27 @@ export function StockEntryForm({
 
   // Auto-mint internal Unit IDs for a serialized row when the supplier gives no
   // serials — fills the textarea with qty sequential IDs for review before save.
+  // Set the picked item's tracking mode straight from the line — allowed only
+  // while it has no stock (the API enforces it). Refresh options so the batch /
+  // serial fields (driven off hasBatchNo / hasSerialNo) appear immediately.
+  const qc = useQueryClient();
+  const [savingMode, setSavingMode] = useState<number | null>(null);
+  async function setLineTracking(i: number, mode: "NONE" | "BATCH" | "SERIAL") {
+    const itemId = form.getValues(`items.${i}.itemId`);
+    if (!itemId) return;
+    setSavingMode(i);
+    try {
+      const res = await fetch(`/api/items/${itemId}/tracking`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
+      if (res.ok) await qc.invalidateQueries({ queryKey: itemKeys.all });
+    } finally {
+      setSavingMode(null);
+    }
+  }
+
   async function genSerials(i: number) {
     const itemId = form.getValues(`items.${i}.itemId`);
     const qty = Math.round(Number(form.getValues(`items.${i}.qty`)) || 0);
@@ -672,16 +694,56 @@ export function StockEntryForm({
                             </FormItem>
                           )}
                         />
-                        {modeOf(i) && (
-                          <span
-                            className={
-                              "mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium " +
-                              MODE_CHIP[modeOf(i)!].cls
-                            }
-                          >
-                            {MODE_CHIP[modeOf(i)!].label}
-                          </span>
-                        )}
+                        {modeOf(i) &&
+                          (() => {
+                            const opt = itemOptions.find(
+                              (o) => o.id === watchedItems?.[i]?.itemId,
+                            );
+                            const canEdit =
+                              !!opt &&
+                              !opt.hasStock &&
+                              purpose === "MATERIAL_RECEIPT";
+                            if (canEdit)
+                              return (
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  <span className="text-[10px] text-muted-foreground">
+                                    Tracking:
+                                  </span>
+                                  {(["NONE", "BATCH", "SERIAL"] as const).map((m) => (
+                                    <button
+                                      key={m}
+                                      type="button"
+                                      disabled={savingMode === i}
+                                      onClick={() => setLineTracking(i, m)}
+                                      className={
+                                        "rounded border px-1.5 py-0.5 text-[10px] font-medium disabled:opacity-50 " +
+                                        (modeOf(i) === m
+                                          ? "border-primary bg-primary/10 text-primary"
+                                          : "border-border text-muted-foreground hover:bg-muted")
+                                      }
+                                    >
+                                      {m[0] + m.slice(1).toLowerCase()}
+                                    </button>
+                                  ))}
+                                </div>
+                              );
+                            return (
+                              <span
+                                className={
+                                  "mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium " +
+                                  MODE_CHIP[modeOf(i)!].cls
+                                }
+                                title={
+                                  opt?.hasStock
+                                    ? "Locked — this item already has stock"
+                                    : undefined
+                                }
+                              >
+                                {MODE_CHIP[modeOf(i)!].label}
+                                {opt?.hasStock ? " · locked" : ""}
+                              </span>
+                            );
+                          })()}
                       </td>
                       <td className="p-2 align-top">
                         <FormField

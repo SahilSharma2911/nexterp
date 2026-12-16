@@ -430,6 +430,14 @@ export async function itemOptions() {
       hasSerialNo: true,
     },
   });
+  // On-hand per item so the Stock Entry form can tell whether the tracking mode
+  // is still changeable (no stock yet) or locked (stock exists).
+  const stocked = await prisma.bin.groupBy({
+    by: ["itemId"],
+    where: { itemId: { in: rows.map((r) => r.id) } },
+    _sum: { actualQty: true },
+  });
+  const onHand = new Map(stocked.map((b) => [b.itemId, b._sum.actualQty ?? 0]));
   return rows.map((r) => ({
     id: r.id,
     itemCode: r.itemCode,
@@ -442,7 +450,36 @@ export async function itemOptions() {
     barcode: r.barcode,
     hasBatchNo: r.hasBatchNo,
     hasSerialNo: r.hasSerialNo,
+    hasStock: (onHand.get(r.id) ?? 0) > 1e-9,
   }));
+}
+
+// Set an item's tracking mode (None / Batch / Serial) — used from the Stock
+// Entry line so you can decide at first receipt. Guarded: only while the item
+// has no stock on hand, so existing units are never orphaned on the old scheme.
+export async function setItemTracking(
+  id: string,
+  mode: "NONE" | "BATCH" | "SERIAL",
+): Promise<{ ok: true }> {
+  const item = await prisma.item.findUnique({
+    where: { id },
+    select: { id: true, isStockItem: true },
+  });
+  if (!item) throw new Error("Item not found");
+  if (!item.isStockItem) throw new Error("This item isn't stock-tracked");
+  const bin = await prisma.bin.aggregate({
+    where: { itemId: id },
+    _sum: { actualQty: true },
+  });
+  if ((bin._sum.actualQty ?? 0) > 1e-9)
+    throw new Error(
+      "This item already has stock — change its tracking on the item page (it only affects future receipts).",
+    );
+  await prisma.item.update({
+    where: { id },
+    data: { hasBatchNo: mode === "BATCH", hasSerialNo: mode === "SERIAL" },
+  });
+  return { ok: true };
 }
 
 // Barcode (or item-code) lookup — powers the scan-to-add flows across the app.

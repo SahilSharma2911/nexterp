@@ -230,6 +230,7 @@ export type ItemOption = {
   barcode: string | null;
   hasBatchNo: boolean;
   hasSerialNo: boolean;
+  hasStock: boolean; // any on-hand now — tracking mode is locked once true
 };
 
 // Shape of the TanStack Table `meta` for the items table.
