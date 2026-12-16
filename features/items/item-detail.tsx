@@ -18,6 +18,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -261,6 +262,52 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                 ] as StatItem[]
               }
             />
+          )}
+
+          {it.isStockItem && inv && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <CategoryBarChart
+                title="Stock composition"
+                data={[
+                  { name: "Available", value: inv.available },
+                  { name: "Reserved", value: inv.reserved },
+                  { name: "Held / damaged", value: inv.held },
+                ]}
+                colors={["#10b981", "#f59e0b", "#94a3b8"]}
+                valueFormatter={fmtQty}
+                emptyMessage="No stock on hand yet."
+                hrefFor={() => `/stock/items/${it.id}?tab=inventory`}
+              />
+              <CategoryBarChart
+                title="Lifetime movement"
+                data={[
+                  {
+                    name: "Received",
+                    value:
+                      inv.flows.purchaseReceived +
+                      inv.flows.directReceived +
+                      inv.flows.openingStock,
+                  },
+                  { name: "Produced", value: inv.flows.produced },
+                  {
+                    name: "Sold",
+                    value:
+                      inv.flows.soldToDealers +
+                      inv.flows.soldToCustomers +
+                      inv.flows.vehicleDeliveries,
+                  },
+                  {
+                    name: "Consumed",
+                    value: inv.flows.consumedInManufacturing,
+                  },
+                  { name: "Used in service", value: inv.flows.usedInService },
+                  { name: "Written off", value: inv.flows.writtenOff },
+                ].filter((d) => d.value > 0)}
+                valueFormatter={fmtQty}
+                emptyMessage="No movements yet."
+                hrefFor={() => `/stock/items/${it.id}?tab=movements`}
+              />
+            </div>
           )}
           <Card>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
