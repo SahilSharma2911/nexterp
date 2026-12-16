@@ -48,7 +48,7 @@ export function ReportDamageForm() {
   }
 
   return (
-    <Card className="max-w-xl">
+    <Card>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Marks the quantity as damaged — it leaves sellable stock but stays on

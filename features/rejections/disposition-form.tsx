@@ -36,7 +36,7 @@ export function DispositionForm() {
 
   if (data && !row) {
     return (
-      <Card className="max-w-xl">
+      <Card>
         <CardContent className="space-y-3 py-8 text-center">
           <p className="text-sm text-muted-foreground">
             This line isn&apos;t waiting on a decision any more — it may have
@@ -67,7 +67,7 @@ export function DispositionForm() {
   }
 
   return (
-    <Card className="max-w-xl">
+    <Card>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
           {mode === "scrap"
