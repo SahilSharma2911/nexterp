@@ -22,22 +22,9 @@ import { DetailHeader, Field } from "@/components/detail/detail-shell";
 import { Barcode } from "@/components/barcode";
 import { useCanWrite } from "@/components/session-context";
 import { fmtQty } from "@/lib/format";
-import { entityBarcode } from "@/lib/entity-barcode";
 import { Printer } from "lucide-react";
 import { ExpiryBadge, QualityBadge, fmtDate } from "./columns";
 import { useBatch, useDeleteBatch } from "./queries";
-
-// Units contained in a lot share the lot barcode + a 1-based index — the same
-// formula the printable label sheet uses, so the list and the labels match.
-const UNIT_CAP = 500;
-function lotUnits(itemCode: string, batchNo: string, onHand: number) {
-  const n = Math.round(onHand);
-  const base = entityBarcode(itemCode, batchNo);
-  return Array.from({ length: Math.min(n, UNIT_CAP) }, (_, i) => ({
-    index: i + 1,
-    barcode: `${base}-${String(i + 1).padStart(3, "0")}`,
-  }));
-}
 
 const dash = <span className="text-muted-foreground">—</span>;
 
@@ -180,7 +167,7 @@ export function BatchDetail({
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="flex items-center gap-2 text-sm">
             <ScanLine className="size-4 text-muted-foreground" />
-            Units in this lot ({Math.round(b.onHand)})
+            This lot
           </CardTitle>
           {b.onHand > 0 && (
             <Button asChild variant="outline" size="sm">
@@ -191,41 +178,23 @@ export function BatchDetail({
             </Button>
           )}
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent>
           {b.onHand <= 0 ? (
-            <p className="px-6 pb-5 text-sm text-muted-foreground">
-              No units in stock for this lot.
+            <p className="text-sm text-muted-foreground">
+              No stock in this lot.
             </p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-y text-left text-xs text-muted-foreground">
-                  <th className="p-3 font-medium">Unit</th>
-                  <th className="p-3 font-medium">Barcode</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lotUnits(b.itemCode, b.batchNo, b.onHand).map((u) => (
-                  <tr key={u.index} className="border-b last:border-0">
-                    <td className="p-3 tabular-nums text-muted-foreground">
-                      {u.index} / {Math.round(b.onHand)}
-                    </td>
-                    <td className="p-3 font-mono text-xs">{u.barcode}</td>
-                  </tr>
-                ))}
-                {Math.round(b.onHand) > UNIT_CAP && (
-                  <tr>
-                    <td
-                      colSpan={2}
-                      className="p-3 text-xs text-muted-foreground"
-                    >
-                      Showing first {UNIT_CAP} of {Math.round(b.onHand)} units —
-                      use Print labels for the full set.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <p className="text-sm text-muted-foreground">
+              All{" "}
+              <span className="font-medium text-foreground">
+                {fmtQty(b.onHand)}
+              </span>{" "}
+              units in this lot share the one barcode above —{" "}
+              <span className="font-mono text-xs">{code}</span>. Scanning it
+              resolves to this whole lot (that&apos;s what batch tracking means).
+              Use <span className="font-medium">Print labels</span> to run off
+              copies to stick on each package.
+            </p>
           )}
         </CardContent>
       </Card>

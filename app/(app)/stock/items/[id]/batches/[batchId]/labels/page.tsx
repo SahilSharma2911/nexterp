@@ -10,8 +10,8 @@ import { getBatchById } from "@/lib/services/batches";
 export const metadata = { title: "Batch Labels · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
-// Printable per-unit barcode labels for one lot — one label per unit on hand,
-// using the same lot-barcode + index formula shown on the batch detail page.
+// Printable labels for one lot. A batch shares ONE barcode, so every label is
+// the same lot barcode — print as many copies as packages you need to sticker.
 export default async function ItemBatchLabelsPage({
   params,
 }: {
@@ -22,32 +22,35 @@ export default async function ItemBatchLabelsPage({
   if (!b) notFound();
 
   const n = Math.round(b.onHand);
-  const base = entityBarcode(b.itemCode, b.batchNo);
-  const labels: LabelSpec[] = Array.from({ length: n }, (_, i) => ({
+  const base = b.barcode || entityBarcode(b.itemCode, b.batchNo);
+  // One label definition — the lot barcode — with copies defaulting to the
+  // on-hand count so you get one sticker per package out of the box.
+  const label: LabelSpec = {
     title: b.itemName,
-    subtitle: `${b.batchNo} · unit ${i + 1}/${n}`,
-    code: `${base}-${String(i + 1).padStart(3, "0")}`,
+    subtitle: `Lot ${b.batchNo}`,
+    code: base,
     footer: b.itemCode,
-  }));
+  };
 
   return (
     <>
       <div className="no-print">
         <PageHeader
           title="Batch labels"
-          subtitle={`Barcode per unit · ${b.itemName} · lot ${b.batchNo}`}
+          subtitle={`One barcode for the whole lot · ${b.itemName} · lot ${b.batchNo}`}
         />
       </div>
-      {labels.length === 0 ? (
+      {n <= 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No units in stock for this lot.
+          No stock in this lot.
         </p>
       ) : (
         <BarcodeLabelSheet
-          labels={labels}
+          labels={[label]}
           backHref={`/stock/items/${id}/batches/${batchId}`}
-          copiesLabel="Copies per unit"
-          intro={`${labels.length} unit${labels.length === 1 ? "" : "s"} in lot ${b.batchNo}. Each label is unique.`}
+          copiesLabel="Copies"
+          defaultCopies={n}
+          intro={`Lot ${b.batchNo} holds ${n} unit${n === 1 ? "" : "s"}, all sharing the one lot barcode. Printing ${n} copies by default — one per package; change the count if you need fewer.`}
         />
       )}
     </>
