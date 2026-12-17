@@ -106,6 +106,16 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
                 </Link>
               </Button>
             )}
+            <Button asChild variant="outline">
+              <Link href={`/stock/stock-entry/${e.id}/slip`}>
+                <Printer className="size-4" />
+                {e.purpose === "MATERIAL_TRANSFER"
+                  ? "Transfer note"
+                  : e.purpose === "MATERIAL_ISSUE"
+                    ? "Issue slip"
+                    : "Print slip"}
+              </Link>
+            </Button>
             {canWrite && isDraft && (
               <>
                 <Button asChild variant="outline">
