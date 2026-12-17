@@ -16,7 +16,7 @@ async function post(url: string, body: unknown) {
   });
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
-    throw new Error(j.error || "Request failed");
+    throw new Error(j.message || j.error || "Request failed");
   }
   return r.json();
 }
