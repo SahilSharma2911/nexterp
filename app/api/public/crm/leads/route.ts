@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api-server";
-import { verifyApiKey } from "@/lib/services/crm-public";
+import { RATE_LIMIT_PER_MIN, verifyApiKey } from "@/lib/services/crm-public";
 import { captureLead } from "@/lib/services/crm-leads";
 import { captureLeadSchema } from "@/modules/crm/leads/schema";
 
@@ -17,13 +17,19 @@ const body = captureLeadSchema.extend({
 
 export async function POST(req: NextRequest) {
   try {
+    // Reject oversized bodies before touching the database.
+    if (Number(req.headers.get("content-length") ?? 0) > 16_000)
+      return NextResponse.json({ message: "Request body too large" }, { status: 413 });
     const key = await verifyApiKey(req.headers.get("x-api-key"));
     const v = body.parse(await req.json());
     const r = await captureLead(
       { ...v, source: v.source || key.source },
       { scope: null, createdBy: `API · ${key.name}` },
     );
-    return NextResponse.json({ id: r.id, lead: r.name, assignedDealer: r.dealer }, { status: 201 });
+    return NextResponse.json(
+      { id: r.id, lead: r.name, assignedDealer: r.dealer },
+      { status: 201, headers: { "X-RateLimit-Limit": String(RATE_LIMIT_PER_MIN) } },
+    );
   } catch (e) {
     return errorResponse(e);
   }

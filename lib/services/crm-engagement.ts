@@ -6,6 +6,7 @@ import { dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/li
 import { advanceLead, slotsOverlap, testDriveStatusError, TEST_DRIVE_SLOT_MIN } from "@/lib/crm-rules";
 import { assertCustomer, assertFollowUp, assertLead, assertTestDrive } from "@/lib/crm-scope";
 import { notify } from "@/lib/services/crm-notifications";
+import { istTime, notifyCustomer } from "@/lib/services/crm-comms";
 import { ACTIVITY_LABELS, TD_STATUS_LABELS } from "@/modules/crm/engagement/schema";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
 import type {
@@ -74,6 +75,7 @@ function fuRow(f: FuPayload): FollowUpRow {
     type: f.type, scheduledAt: f.scheduledAt.toISOString(), status: f.status,
     priority: f.priority, description: f.description,
     overdue: f.status === "PENDING" && f.scheduledAt < now(),
+    escalated: !!f.escalatedAt && f.status === "PENDING",
   };
 }
 const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true } } } as const;
@@ -115,10 +117,12 @@ export async function updateFollowUp(
   }
   const at = v.scheduledAt ? new Date(v.scheduledAt) : null;
   if (!at || Number.isNaN(at.getTime())) throw new HttpError(422, "Pick the new date and time.");
-  await prisma.followUp.update({ where: { id }, data: { scheduledAt: at } });
+  await prisma.followUp.update({ where: { id }, data: { scheduledAt: at, escalatedAt: null } });
 }
 
 export async function listFollowUps(s: CrmScope, filter: { scope?: string; mine?: boolean } = {}): Promise<FollowUpRow[]> {
+  // Lazy sweep (also run by the scheduler) — imported late to avoid a cycle.
+  await import("@/lib/services/crm-escalation").then((m) => m.escalateOverdueFollowUps()).catch(() => 0);
   const and: Prisma.FollowUpWhereInput[] = [followUpWhere(s) as Prisma.FollowUpWhereInput];
   if (filter.mine) and.push({ lead: { salespersonId: s.userId } });
   if (filter.scope === "pending") and.push({ status: "PENDING" });
@@ -187,6 +191,13 @@ export async function scheduleTestDrive(
     }),
   );
   await bumpLead(ctx.leadId, "TEST_DRIVE_SCHEDULED");
+  const dealerName = ctx.dealerId
+    ? (await prisma.dealer.findUnique({ where: { id: ctx.dealerId }, select: { name: true } }))?.name
+    : undefined;
+  await notifyCustomer("TEST_DRIVE_CONFIRMED", {
+    customerId: v.customerId, leadId: ctx.leadId, dedupeKey: td.id,
+    data: { model: td.model, when: istTime(start), dealer: dealerName ?? "" },
+  });
   await notify({
     event: "TestDriveScheduled", entityType: "TestDrive", entityId: td.id, dealerId: ctx.dealerId, central: false,
     message: `${td.name} · ${td.model} on ${start.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}`,

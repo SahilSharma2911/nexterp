@@ -313,21 +313,11 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
             <TextField form={form} name="name" label="Name" placeholder="Metro EV Motors" />
             <TextField form={form} name="legalName" label="Legal Name" />
             <TextField form={form} name="gstin" label="GSTIN / Tax ID" />
-            <FormField
-              control={form.control}
-              name="disabled"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center gap-2 space-y-0 self-end rounded-lg border bg-muted/30 p-3">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <FormLabel className="font-normal">Disabled</FormLabel>
-                </FormItem>
-              )}
-            />
+            <p className="self-end rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
+              {isEdit
+                ? "Active / suspended / inactive is changed in the approval panel on the dealer page."
+                : "A new dealer is submitted for approval — it receives leads and portal access once approved and activated."}
+            </p>
           </CardContent>
         </Card>
 

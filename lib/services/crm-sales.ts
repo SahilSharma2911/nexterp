@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/crm-notifications";
+import { notifyCustomer } from "@/lib/services/crm-comms";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
 import { canApproveDiscount, canConfigure, dealerRecordWhere, type CrmScope } from "@/lib/crm-access";
 import {
@@ -240,6 +241,14 @@ export async function updateBooking(
   if (data.status) {
     await recordAudit(prisma, { entity: "Booking", entityId: id, action: String(v.status), actor: s.userName, reason: v.reason, detail: { from: b.status } });
     await notify({ event: "BookingStatusChanged", entityType: "Booking", entityId: id, dealerId: b.dealerId, central: true, message: `Booking moved to ${String(v.status).toLowerCase().replace("_", " ")}` });
+    if (v.status === "CONFIRMED") {
+      const bk = await prisma.booking.findUnique({ where: { id }, select: { customerId: true, name: true, model: true } });
+      if (bk)
+        await notifyCustomer("BOOKING_CONFIRMED", {
+          customerId: bk.customerId, leadId: b.leadId, bookingId: id, dedupeKey: id,
+          data: { model: bk.model, ref: bk.name },
+        });
+    }
     // A cancelled booking hands the lead back to negotiation (unless another booking is live).
     if (v.status === "CANCELLED" && b.leadId) {
       const other = await prisma.booking.count({ where: { leadId: b.leadId, id: { not: id }, status: { in: [...OPEN_BOOKING] as BookingStatus[] } } });
@@ -256,7 +265,7 @@ export async function updateBooking(
 export async function completeBookingsForVehicle(vehicleId: string) {
   const open = await prisma.booking.findMany({
     where: { vehicleId, status: { in: [...OPEN_BOOKING] as BookingStatus[] } },
-    select: { id: true, name: true, leadId: true, dealerId: true },
+    select: { id: true, name: true, leadId: true, dealerId: true, customerId: true, model: true },
   });
   for (const b of open) {
     const claim = await prisma.booking.updateMany({
@@ -267,6 +276,9 @@ export async function completeBookingsForVehicle(vehicleId: string) {
     if (b.leadId) await prisma.lead.updateMany({ where: { id: b.leadId, status: { not: "CONVERTED" } }, data: { status: "CONVERTED" } });
     await recordAudit(prisma, { entity: "Booking", entityId: b.id, entityLabel: b.name, action: "COMPLETED", actor: "System", reason: "Vehicle delivered" });
     await notify({ event: "DeliveryCompleted", entityType: "Booking", entityId: b.id, dealerId: b.dealerId, central: true, severity: "SUCCESS", message: `${b.name} delivered — lead converted` });
+    await notifyCustomer("DELIVERY_COMPLETED", {
+      customerId: b.customerId, leadId: b.leadId, bookingId: b.id, dedupeKey: b.id, data: { model: b.model },
+    });
   }
 }
 

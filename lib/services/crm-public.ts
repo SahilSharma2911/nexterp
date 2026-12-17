@@ -40,6 +40,30 @@ export async function verifyApiKey(key: string | null) {
   if (!key) throw new HttpError(401, "Missing API key (send it in the x-api-key header).");
   const row = await prisma.crmApiKey.findUnique({ where: { keyHash: hash(key.trim()) } });
   if (!row || !row.active) throw new HttpError(401, "Invalid or revoked API key.");
-  await prisma.crmApiKey.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
+  await enforceRateLimit(row.id);
   return row;
+}
+
+/** Requests allowed per key per minute (env CRM_API_RATE_LIMIT, default 60). */
+export const RATE_LIMIT_PER_MIN = Math.max(1, Number(process.env.CRM_API_RATE_LIMIT) || 60);
+
+// Fixed 1-minute window per key, counted in the database so it holds across
+// every server instance. Both updates are conditional, so concurrent requests
+// can't push a key past its limit.
+async function enforceRateLimit(keyId: string) {
+  const now = new Date();
+  const windowFrom = new Date(now.getTime() - 60_000);
+  // A fresh window: claim it with count 1.
+  const opened = await prisma.crmApiKey.updateMany({
+    where: { id: keyId, OR: [{ windowStart: null }, { windowStart: { lt: windowFrom } }] },
+    data: { windowStart: now, windowCount: 1, lastUsedAt: now },
+  });
+  if (opened.count) return;
+  // Inside the current window: count it only while under the limit.
+  const counted = await prisma.crmApiKey.updateMany({
+    where: { id: keyId, windowStart: { gte: windowFrom }, windowCount: { lt: RATE_LIMIT_PER_MIN } },
+    data: { windowCount: { increment: 1 }, lastUsedAt: now },
+  });
+  if (!counted.count)
+    throw new HttpError(429, `Rate limit reached (${RATE_LIMIT_PER_MIN} leads a minute for this key) — retry shortly.`);
 }

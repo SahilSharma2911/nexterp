@@ -45,7 +45,26 @@ export function Customer360View({ customerId }: { customerId: string }) {
           <Field label="City / PIN" value={[d.customer.city, d.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
           <Field label="Acquisition source" value={d.customer.source} />
           <Field label="Since" value={fmtDateTime(d.customer.createdAt)} />
-          <Field label="Communication consent" value={d.customer.consent ? "Yes" : "Not recorded"} />
+          <Field
+            label="Communication consent"
+            value={
+              <span className="flex items-center gap-2">
+                {d.customer.consent ? "Yes — WhatsApp / SMS / email" : "Not given"}
+                <button
+                  type="button"
+                  className="text-xs font-normal text-primary hover:underline"
+                  onClick={() =>
+                    api
+                      .patch<Customer360>(`/crm/customers/${customerId}`, { consent: !d.customer.consent })
+                      .then(({ data }) => setD(data))
+                      .catch((e) => setError(errMsg(e)))
+                  }
+                >
+                  {d.customer.consent ? "Withdraw" : "Record consent"}
+                </button>
+              </span>
+            }
+          />
         </CardContent>
       </Card>
 

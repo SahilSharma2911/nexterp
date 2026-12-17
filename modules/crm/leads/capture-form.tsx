@@ -39,7 +39,7 @@ export function LeadCaptureForm() {
     resolver: zodResolver(captureLeadSchema),
     defaultValues: {
       name: "", mobile: "", altMobile: "", email: "", city: "", state: "", pinCode: "",
-      referralName: "", campaign: "",
+      referralName: "", campaign: "", consent: false,
       source: "Website", interestedModel: "", purchaseTimeline: "", priority: "NORMAL", message: "",
     },
   });
@@ -85,6 +85,12 @@ export function LeadCaptureForm() {
             )} />
             <FormField control={form.control} name="state" render={({ field }) => (
               <FormItem><FormLabel>State</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="consent" render={({ field }) => (
+              <FormItem className="flex flex-row items-center gap-2 space-y-0 self-end rounded-lg border bg-muted/30 p-3">
+                <FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl>
+                <FormLabel className="!mt-0 font-normal">Customer agrees to WhatsApp / SMS / email updates</FormLabel>
+              </FormItem>
             )} />
             <FormField control={form.control} name="pinCode" render={({ field }) => (
               <FormItem><FormLabel>PIN code</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl>

@@ -159,6 +159,8 @@ export async function captureLead(
           city: existing.city ?? (v.city?.trim() || undefined),
           state: existing.state ?? (v.state?.trim() || undefined),
           pinCode: existing.pinCode ?? (v.pinCode?.trim() || undefined),
+          // Consent given on a new inquiry counts; it is never silently revoked here.
+          consent: v.consent ? true : undefined,
         },
       });
     }
@@ -173,6 +175,7 @@ export async function captureLead(
         state: v.state?.trim() || null,
         pinCode: v.pinCode?.trim() || null,
         source: v.source, // original acquisition source — set once
+        consent: !!v.consent,
       },
     });
   });
@@ -315,6 +318,28 @@ export async function respondToAssignment(
     reason: `Rejected by previous dealer: ${v.note!.trim()}`,
     from: full.dealerId,
   });
+}
+
+/** A dealer stopped being active: re-route every lead still waiting for its acceptance. */
+export async function rerouteDealerLeads(dealerId: string, reason: string): Promise<number> {
+  const waiting = await prisma.lead.findMany({
+    where: { dealerId, acceptanceStatus: "PENDING" },
+    select: { id: true, interestedModel: true, customer: { select: { pinCode: true } } },
+    take: 500,
+  });
+  for (const l of waiting) {
+    const claim = await prisma.lead.updateMany({ where: { id: l.id, acceptanceStatus: "PENDING", dealerId }, data: { acceptanceStatus: "TIMED_OUT" } });
+    if (!claim.count) continue;
+    await routeLead(l.id, {
+      pin: l.customer.pinCode ?? "",
+      model: l.interestedModel,
+      existingDealerId: null,
+      exclude: [...(await declinedDealers(l.id)), dealerId],
+      reason,
+      from: dealerId,
+    });
+  }
+  return waiting.length;
 }
 
 /**

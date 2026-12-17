@@ -8,6 +8,7 @@ import { Check, X } from "lucide-react";
 import { api } from "@/lib/axios";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
 import { LeadSalesPanel } from "@/modules/crm/sales/lead-sales";
+import { LeadCommunications } from "@/modules/crm/engagement/lead-communications";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -351,6 +352,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
 
       <LeadEngagementPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
       <LeadSalesPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
+      <LeadCommunications leadId={lead.id} customerId={lead.customer.id} />
     </div>
   );
 }

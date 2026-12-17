@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { recordDealerCreated } from "@/lib/services/dealer-lifecycle";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   Dealer,
@@ -404,9 +405,12 @@ export async function createDealer(values: DealerFormValues): Promise<Dealer> {
   const dupe = await prisma.dealer.findUnique({ where: { code } });
   if (dupe) throw new Error(`Dealer code "${code}" already exists`);
   const r = await prisma.dealer.create({
-    data: toData(values),
+    // PRD §4.2: a new dealer is submitted for approval and stays inactive
+    // (no leads, no portal login) until it is approved and activated.
+    data: { ...toData(values), lifecycleStatus: "SUBMITTED", disabled: true },
     include: { _count: { select: { vehicles: true } } },
   });
+  await recordDealerCreated(r.id, null);
   return toItem(r);
 }
 
@@ -421,9 +425,12 @@ export async function updateDealer(
     const dupe = await prisma.dealer.findUnique({ where: { code } });
     if (dupe) throw new Error(`Dealer code "${code}" already exists`);
   }
+  // Active / inactive is owned by the lifecycle workflow, not the edit form.
+  const { disabled: _ignored, ...data } = toData(values);
+  void _ignored;
   const r = await prisma.dealer.update({
     where: { id },
-    data: toData(values),
+    data,
     include: { _count: { select: { vehicles: true } } },
   });
   return toItem(r);

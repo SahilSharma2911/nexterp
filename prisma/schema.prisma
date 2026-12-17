@@ -2003,6 +2003,12 @@ model Dealer {
   leadCapacity     Int? // max open leads at a time; null = unlimited
   authorizedModels String?
   routingPriority  Int     @default(0)
+  // Dealer lifecycle (PRD §4.2): DRAFT → SUBMITTED → UNDER_REVIEW → APPROVED →
+  // ACTIVE → SUSPENDED / INACTIVE → TERMINATED. Only ACTIVE dealers are
+  // enabled (routing, portal login); `disabled` mirrors it.
+  lifecycleStatus  String  @default("ACTIVE")
+  statusEvents     DealerStatusEvent[]
+  documents        DealerDocument[]
 }
 
 // CRM PRD Phase 7 — in-app notification log (external channels wire in later).
@@ -2266,6 +2272,7 @@ model FollowUp {
   lead     Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
   customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
+  escalatedAt DateTime? // overdue follow-up escalated to the manager
   @@index([status])
   @@index([scheduledAt])
   @@index([leadId])
@@ -3375,6 +3382,8 @@ model CrmApiKey {
   active     Boolean   @default(true)
   lastUsedAt DateTime?
   createdAt  DateTime  @default(now())
+  windowStart DateTime? // rate limit: start of the current 1-minute window
+  windowCount Int       @default(0)
 }
 
 // Authorised vehicle price master for quotations (PRD §15.1): quotations take
@@ -3390,4 +3399,67 @@ model CrmVehiclePrice {
   updatedAt   DateTime @updatedAt
 
   @@unique([model, variant])
+}
+
+// Every dealer lifecycle transition: who, when, why (PRD §4.2).
+model DealerStatusEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  dealerId   String   @db.Uuid
+  fromStatus String?
+  toStatus   String
+  reason     String?
+  by         String?
+  at         DateTime @default(now())
+
+  dealer Dealer @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+
+  @@index([dealerId])
+}
+
+// Dealer onboarding documents (GST, PAN, agreement…).
+model DealerDocument {
+  id         String   @id @default(uuid()) @db.Uuid
+  dealerId   String   @db.Uuid
+  type       String // GST_CERTIFICATE / PAN / REGISTRATION / AGREEMENT / SIGNATORY / OTHER
+  name       String
+  url        String
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  dealer Dealer @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+
+  @@index([dealerId])
+}
+
+// Two CRM customers reviewed and confirmed NOT to be the same person.
+model CrmDuplicateDismissal {
+  id          String   @id @default(uuid()) @db.Uuid
+  customerAId String   @db.Uuid // the smaller id of the pair
+  customerBId String   @db.Uuid
+  by          String?
+  at          DateTime @default(now())
+
+  @@unique([customerAId, customerBId])
+}
+
+// Outbound customer communication (WhatsApp / SMS / email) with delivery status.
+model CommunicationLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  channel     String // WHATSAPP / SMS / EMAIL
+  recipient   String
+  customerId  String?   @db.Uuid
+  leadId      String?   @db.Uuid
+  bookingId   String?   @db.Uuid
+  template    String? // event key, e.g. TEST_DRIVE_CONFIRMED
+  body        String
+  status      String    @default("QUEUED") // QUEUED / SENT / FAILED / SKIPPED
+  error       String?
+  providerRef String?
+  sentBy      String?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+
+  @@index([customerId])
+  @@index([leadId])
+  @@index([createdAt])
 }
