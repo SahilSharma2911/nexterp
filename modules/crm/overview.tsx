@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Users, CalendarClock, Car, ClipboardList, BarChart3, Workflow, Bell, Contact, CheckCircle2, Flame, Inbox,
+  Users, CalendarClock, Car, ClipboardList, BarChart3, Workflow, Bell, Contact, CheckCircle2, Flame, Inbox, Hourglass, Settings,
 } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,11 +21,12 @@ const LINKS = [
   { href: "/crm/analytics", label: "Analytics", icon: BarChart3, desc: "Funnel & attribution" },
   { href: "/crm/coverage", label: "Network Coverage", icon: Workflow, desc: "Regions & PIN routing" },
   { href: "/crm/notifications", label: "Notifications", icon: Bell, desc: "CRM events" },
+  { href: "/crm/settings", label: "CRM Settings", icon: Settings, desc: "Price master & lead API keys" },
 ];
 
 export function CrmOverview() {
   const [a, setA] = useState<CrmAnalytics | null>(null);
-  useEffect(() => { api.get<CrmAnalytics>("/crm/analytics").then(({ data }) => setA(data)); }, []);
+  useEffect(() => { api.get<CrmAnalytics>("/crm/analytics").then(({ data }) => setA(data)).catch(() => setA(null)); }, []);
 
   const kpis: StatItem[] = a
     ? [
@@ -33,12 +34,13 @@ export function CrmOverview() {
         { label: "Converted", value: a.totals.converted, icon: CheckCircle2, tone: "positive", sub: `${a.totals.conversionPct}% conversion` },
         { label: "Hot leads", value: a.totals.hot, icon: Flame, tone: "negative", href: "/crm/leads" },
         { label: "Unassigned", value: a.totals.unassigned, icon: Inbox, tone: a.totals.unassigned > 0 ? "warning" : "default", href: "/crm/leads?unassigned=1" },
+        { label: "Awaiting dealer acceptance", value: a.totals.pendingAcceptance, icon: Hourglass, tone: a.totals.pendingAcceptance > 0 ? "warning" : "default", href: "/crm/leads?pending=1" },
       ]
     : [];
 
   return (
     <div className="space-y-4">
-      {a && <StatCards items={kpis} count={4} />}
+      {a && <StatCards items={kpis} count={5} className="lg:grid-cols-5" />}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {LINKS.map((l) => {

@@ -40,6 +40,10 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLES } from "@/lib/permissions";
+import { api } from "@/lib/axios";
+import { CRM_ROLES, CRM_ROLE_LABELS } from "@/lib/crm-access";
+
+const DEALER_LEVEL = new Set<string>(["DEALER_OWNER", "DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"]);
 import { UserAvatar } from "@/components/user-avatar";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
@@ -66,16 +70,27 @@ export function UserForm({ userId }: { userId?: string }) {
         password: "",
         disabled: existing.disabled,
         dealerId: existing.dealerId ?? "",
+        crmRole: (existing.crmRole as UserFormValues["crmRole"]) ?? "",
+        regionId: existing.regionId ?? "",
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
   const role = form.watch("role");
+  const crmRole = form.watch("crmRole");
   const dealers = useDealerOptions();
-  // Creating a dealer login? Don't duplicate it here — point them to the
-  // dealership, where the login is created/managed in one place.
-  const dealerRedirect = !isEdit && role === "DEALER";
+  const [regions, setRegions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
+  }, []);
+  const crmOptions = CRM_ROLES.filter((r) =>
+    role === "DEALER" ? DEALER_LEVEL.has(r) : !DEALER_LEVEL.has(r),
+  );
+  // A brand-new dealership's first login is created with the dealership. Extra
+  // logins for an existing dealership (owner, manager, salespeople) are made
+  // here once its dealership is picked.
+  const dealerRedirect = !isEdit && role === "DEALER" && !form.watch("dealerId");
 
   const pending = create.isPending || update.isPending;
   const [created, setCreated] = useState<{ email: string; password: string } | null>(
@@ -269,13 +284,13 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
-            {role === "DEALER" && !isEdit && (
+            {dealerRedirect && (
               <div className="flex flex-col items-start gap-3 rounded-lg border bg-muted/30 p-4 sm:col-span-2">
                 <div className="flex items-start gap-2">
                   <Building2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <p className="text-sm text-muted-foreground">
-                    Dealer logins are created with the dealership — add the logo, cover and
-                    login email there, and the password is generated for you.
+                    Adding staff to an existing dealership? Pick it below. A brand-new
+                    dealership&apos;s first login is created with the dealership itself.
                   </p>
                 </div>
                 <Button asChild>
@@ -285,7 +300,7 @@ export function UserForm({ userId }: { userId?: string }) {
                 </Button>
               </div>
             )}
-            {role === "DEALER" && isEdit && (
+            {role === "DEALER" && (
               <FormField
                 control={form.control}
                 name="dealerId"
@@ -304,6 +319,52 @@ export function UserForm({ userId }: { userId?: string }) {
                             {dlr.name} — {dlr.code}
                           </SelectItem>
                         ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            <FormField
+              control={form.control}
+              name="crmRole"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>CRM role</FormLabel>
+                  <Select value={field.value || "none"} onValueChange={(v) => field.onChange(v === "none" ? "" : v)}>
+                    <FormControl>
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">{role === "DEALER" ? "Dealer manager (default)" : "Central team (default)"}</SelectItem>
+                      {crmOptions.map((r) => (
+                        <SelectItem key={r} value={r}>{CRM_ROLE_LABELS[r]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    {role === "DEALER"
+                      ? "A sales executive sees only the leads assigned to them."
+                      : "Controls which CRM records this person sees."}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {crmRole === "REGIONAL_MANAGER" && (
+              <FormField
+                control={form.control}
+                name="regionId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Region</FormLabel>
+                    <Select value={field.value || ""} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Region this manager looks after" /></SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {regions.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                     <FormMessage />

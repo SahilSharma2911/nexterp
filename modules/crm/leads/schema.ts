@@ -36,6 +36,16 @@ export const captureLeadSchema = z.object({
   state: z.string().trim().optional().nullable(),
   pinCode: z.string().trim().optional().nullable(),
   source: z.string().trim().min(1, "Source is required"),
+  altMobile: z.string().trim().optional().nullable(),
+  consent: z.boolean().optional(), // agreed to WhatsApp / SMS / email updates
+  sourceCategory: z.string().trim().optional().nullable(),
+  campaign: z.string().trim().optional().nullable(),
+  referralName: z.string().trim().optional().nullable(),
+  landingPage: z.string().trim().optional().nullable(),
+  utmSource: z.string().trim().optional().nullable(),
+  utmMedium: z.string().trim().optional().nullable(),
+  utmCampaign: z.string().trim().optional().nullable(),
+  vehicleCategory: z.string().trim().optional().nullable(),
   interestedModel: z.string().trim().optional().nullable(),
   purchaseTimeline: z.string().trim().optional().nullable(),
   priority: z.string().optional().nullable(),
@@ -44,35 +54,72 @@ export const captureLeadSchema = z.object({
 export type CaptureLeadValues = z.infer<typeof captureLeadSchema>;
 
 export const assignSchema = z.object({
-  dealerId: z.string().min(1),
+  dealerId: z.string().min(1, "Pick a dealer"),
   reason: z.string().trim().optional().nullable(),
 });
-export const statusSchema = z.object({
-  status: z.enum(LEAD_STATUSES).optional(),
-  temperature: z.enum(TEMPERATURES).nullable().optional(),
-  lostReason: z.string().trim().optional().nullable(),
+
+export const respondSchema = z.object({
+  accept: z.boolean(),
+  note: z.string().trim().optional().nullable(),
 });
+
+export const salespersonSchema = z.object({ userId: z.string().nullable() });
+export const statusSchema = z
+  .object({
+    status: z.enum(LEAD_STATUSES).optional(),
+    temperature: z.enum(TEMPERATURES).nullable().optional(),
+    lostReason: z.enum(LOST_REASONS).optional().nullable(),
+    // qualification (PRD §10.3)
+    budgetRange: z.string().trim().optional().nullable(),
+    intendedUsage: z.string().trim().optional().nullable(),
+    financeRequired: z.boolean().optional().nullable(),
+    decisionMaker: z.string().trim().optional().nullable(),
+    objections: z.string().trim().optional().nullable(),
+    purchaseTimeline: z.string().trim().optional().nullable(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.status === "LOST" && !v.lostReason)
+      ctx.addIssue({ code: "custom", message: "Pick why the lead was lost", path: ["lostReason"] });
+  });
+
+export const ACCEPTANCE_LABELS: Record<string, string> = {
+  PENDING: "Awaiting dealer acceptance",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  TIMED_OUT: "Timed out",
+};
 
 export type LeadRow = {
   id: string; name: string; customer: string; mobile: string;
   source: string; interestedModel: string | null;
   status: LeadStatus; temperature: string | null;
-  dealer: string | null; pinCode: string | null; createdAt: string;
+  dealer: string | null; salesperson: string | null; acceptanceStatus: string | null;
+  pinCode: string | null; createdAt: string;
 };
 export type LeadAssignmentRow = {
-  id: string; type: string; from: string | null; to: string | null; reason: string | null; at: string;
+  id: string; type: string; from: string | null; to: string | null; reason: string | null;
+  by: string | null; response: string | null; responseNote: string | null; at: string;
 };
 export type LeadDetail = {
   id: string; name: string; status: LeadStatus; temperature: string | null;
-  source: string; interestedModel: string | null; purchaseTimeline: string | null;
+  source: string; campaign: string | null; referralName: string | null;
+  utm: { source: string | null; medium: string | null; campaign: string | null } | null;
+  interestedModel: string | null; purchaseTimeline: string | null;
   priority: string; message: string | null; lostReason: string | null;
-  dealerId: string | null; dealer: string | null; createdAt: string;
+  dealerId: string | null; dealer: string | null;
+  salespersonId: string | null; salesperson: string | null;
+  acceptanceStatus: string | null; assignedAt: string | null;
+  qualification: {
+    budgetRange: string | null; intendedUsage: string | null; financeRequired: boolean | null;
+    decisionMaker: string | null; objections: string | null;
+  };
+  createdAt: string;
   score: number; scoreBand: string;
   customer: { id: string; code: string; name: string; mobile: string; email: string | null; city: string | null; pinCode: string | null; source: string | null };
   assignments: LeadAssignmentRow[];
 };
 export type LeadStats = {
-  total: number; unassigned: number; hot: number; warm: number; cold: number;
+  total: number; unassigned: number; pendingAcceptance: number; hot: number; warm: number; cold: number;
   converted: number; byStatus: { name: string; value: number }[];
   bySource: { name: string; value: number }[];
 };

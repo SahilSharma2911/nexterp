@@ -1,84 +1,131 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type {
-  CrmPerformance,
-  DealerPerfRow,
-  TargetValues,
-} from "@/modules/crm/performance/schema";
+import { HttpError } from "@/lib/api-server";
+import { recordAudit } from "@/lib/services/audit-log";
+import { requireCentral } from "@/lib/crm-scope";
+import type { CrmScope } from "@/lib/crm-access";
+import type { CrmPerformance, DealerPerfRow, TargetValues } from "@/modules/crm/performance/schema";
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 function currentPeriod() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
+/** [start, end) of a YYYY-MM period in IST. */
+function periodRange(period: string) {
+  const [y, m] = period.split("-").map(Number);
+  const start = new Date(Date.UTC(y, m - 1, 1) - 5.5 * 3600_000);
+  const end = new Date(Date.UTC(y, m, 1) - 5.5 * 3600_000);
+  return { start, end };
+}
 
-export async function dealerPerformance(period = currentPeriod()): Promise<CrmPerformance> {
-  const [dealers, leadsByStatus, tdByDealer, bkByDealer, overdue, targets] =
+// Dealer performance for one month (PRD §18). Every count uses the same
+// period, so actuals compare like-for-like with the month's targets.
+export async function dealerPerformance(s: CrmScope, period = currentPeriod()): Promise<CrmPerformance> {
+  if (!/^\d{4}-\d{2}$/.test(period)) throw new HttpError(422, "Use YYYY-MM for the period");
+  const { start, end } = periodRange(period);
+  const inPeriod = { gte: start, lt: end };
+  const dealerFilter: Prisma.DealerWhereInput = { disabled: false, ...(s.dealerIds === null ? {} : { id: { in: s.dealerIds } }) };
+  const dealers = await prisma.dealer.findMany({ where: dealerFilter, select: { id: true, name: true } });
+  const ids = dealers.map((d) => d.id);
+  const onDealers = { dealerId: { in: ids } };
+
+  const [leadsByStatus, accepted, rejected, responses, contacted, tdAll, tdDone, quotesShared, bookings, deliveries, fuDone, overdue, targets] =
     await Promise.all([
-      prisma.dealer.findMany({ where: { disabled: false }, select: { id: true, name: true } }),
-      prisma.lead.groupBy({ by: ["dealerId", "status"], _count: true, where: { dealerId: { not: null } } }),
-      prisma.testDrive.groupBy({ by: ["dealerId"], _count: true, where: { dealerId: { not: null } } }),
-      prisma.booking.groupBy({ by: ["dealerId"], _count: true, where: { dealerId: { not: null } } }),
-      prisma.followUp.findMany({
-        where: { status: "PENDING", scheduledAt: { lt: new Date() } },
-        select: { lead: { select: { dealerId: true } } },
-      }),
-      prisma.dealerTarget.findMany({ where: { period } }),
+      prisma.lead.groupBy({ by: ["dealerId", "status"], _count: true, where: { ...onDealers, createdAt: inPeriod } }),
+      prisma.leadAssignment.groupBy({ by: ["toDealerId"], _count: true, where: { toDealerId: { in: ids }, response: "ACCEPTED", at: inPeriod } }),
+      prisma.leadAssignment.groupBy({ by: ["toDealerId"], _count: true, where: { toDealerId: { in: ids }, response: { in: ["REJECTED", "TIMED_OUT"] }, at: inPeriod } }),
+      prisma.leadAssignment.findMany({ where: { toDealerId: { in: ids }, respondedAt: { not: null }, at: inPeriod, type: { not: "MANUAL" } }, select: { toDealerId: true, at: true, respondedAt: true } }),
+      prisma.lead.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, createdAt: inPeriod, activities: { some: { type: { in: ["CALL", "WHATSAPP", "SMS", "EMAIL", "MEETING", "VISIT"] } } } } }),
+      prisma.testDrive.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, scheduledAt: inPeriod } }),
+      prisma.testDrive.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, scheduledAt: inPeriod, status: "COMPLETED" } }),
+      prisma.quotation.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, createdAt: inPeriod, status: { in: ["SHARED", "ACCEPTED", "REVISED"] } } }),
+      prisma.booking.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, createdAt: inPeriod, status: { not: "CANCELLED" } } }),
+      prisma.booking.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, status: "COMPLETED", updatedAt: inPeriod } }),
+      prisma.followUp.findMany({ where: { status: "COMPLETED", completedAt: inPeriod, lead: onDealers }, select: { lead: { select: { dealerId: true } } } }),
+      prisma.followUp.findMany({ where: { status: "PENDING", scheduledAt: { lt: new Date() }, lead: onDealers }, select: { lead: { select: { dealerId: true } } } }),
+      prisma.dealerTarget.findMany({ where: { period, dealerId: { in: ids } } }),
     ]);
 
   const perDealer = new Map<string, DealerPerfRow>();
   for (const d of dealers)
     perDealer.set(d.id, {
-      dealerId: d.id, dealer: d.name, leads: 0, converted: 0, lost: 0, open: 0,
-      conversionPct: 0, testDrives: 0, bookings: 0, overdueFollowUps: 0, target: null,
+      dealerId: d.id, dealer: d.name, leads: 0, accepted: 0, rejected: 0, avgResponseHours: null, contacted: 0,
+      converted: 0, lost: 0, open: 0, conversionPct: 0, testDrives: 0, testDrivesCompleted: 0, quotationsShared: 0,
+      bookings: 0, deliveries: 0, followUpsCompleted: 0, overdueFollowUps: 0, target: null,
     });
+  const add = (id: string | null | undefined, k: keyof DealerPerfRow, n: number) => {
+    const r = id ? perDealer.get(id) : undefined;
+    if (r) (r[k] as number) += n;
+  };
 
   for (const g of leadsByStatus) {
-    const row = perDealer.get(g.dealerId!);
-    if (!row) continue;
-    row.leads += g._count;
-    if (g.status === "CONVERTED") row.converted += g._count;
-    else if (g.status === "LOST") row.lost += g._count;
+    add(g.dealerId, "leads", g._count);
+    if (g.status === "CONVERTED") add(g.dealerId, "converted", g._count);
+    else if (g.status === "LOST") add(g.dealerId, "lost", g._count);
   }
-  for (const g of tdByDealer) { const r = perDealer.get(g.dealerId!); if (r) r.testDrives = g._count; }
-  for (const g of bkByDealer) { const r = perDealer.get(g.dealerId!); if (r) r.bookings = g._count; }
-  for (const f of overdue) {
-    const id = f.lead?.dealerId;
-    if (id) { const r = perDealer.get(id); if (r) r.overdueFollowUps += 1; }
+  accepted.forEach((g) => add(g.toDealerId, "accepted", g._count));
+  rejected.forEach((g) => add(g.toDealerId, "rejected", g._count));
+  contacted.forEach((g) => add(g.dealerId, "contacted", g._count));
+  tdAll.forEach((g) => add(g.dealerId, "testDrives", g._count));
+  tdDone.forEach((g) => add(g.dealerId, "testDrivesCompleted", g._count));
+  quotesShared.forEach((g) => add(g.dealerId, "quotationsShared", g._count));
+  bookings.forEach((g) => add(g.dealerId, "bookings", g._count));
+  deliveries.forEach((g) => add(g.dealerId, "deliveries", g._count));
+  fuDone.forEach((f) => add(f.lead.dealerId, "followUpsCompleted", 1));
+  overdue.forEach((f) => add(f.lead.dealerId, "overdueFollowUps", 1));
+
+  const resp = new Map<string, number[]>();
+  for (const r of responses) {
+    if (!r.toDealerId || !r.respondedAt) continue;
+    const list = resp.get(r.toDealerId) ?? [];
+    list.push((r.respondedAt.getTime() - r.at.getTime()) / 3600_000);
+    resp.set(r.toDealerId, list);
+  }
+  for (const [id, list] of resp) {
+    const r = perDealer.get(id);
+    if (r) r.avgResponseHours = round1(list.reduce((a, b) => a + b, 0) / list.length);
   }
   for (const t of targets) {
     const r = perDealer.get(t.dealerId);
     if (r) r.target = { leads: t.leads, testDrives: t.testDrives, bookings: t.bookings, deliveries: t.deliveries };
   }
 
-  const dealerRows = [...perDealer.values()].map((r) => {
+  const rows = [...perDealer.values()].map((r) => {
     r.open = r.leads - r.converted - r.lost;
     r.conversionPct = r.leads > 0 ? round1((r.converted / r.leads) * 100) : 0;
     return r;
   });
-  // Only show dealers with activity or a target set.
-  const active = dealerRows.filter((r) => r.leads > 0 || r.testDrives > 0 || r.bookings > 0 || r.target);
+  const active = rows.filter((r) => r.leads > 0 || r.testDrives > 0 || r.bookings > 0 || r.target);
   active.sort((a, b) => b.leads - a.leads);
 
-  const totLeads = active.reduce((s, r) => s + r.leads, 0);
-  const totConv = active.reduce((s, r) => s + r.converted, 0);
+  const sum = (k: keyof DealerPerfRow) => active.reduce((acc, r) => acc + (r[k] as number), 0);
+  const totLeads = sum("leads");
+  const totConv = sum("converted");
   return {
     period,
+    canSetTargets: s.level === "central",
     totals: {
       leads: totLeads,
       converted: totConv,
       conversionPct: totLeads > 0 ? round1((totConv / totLeads) * 100) : 0,
-      bookings: active.reduce((s, r) => s + r.bookings, 0),
-      testDrives: active.reduce((s, r) => s + r.testDrives, 0),
+      bookings: sum("bookings"),
+      testDrives: sum("testDrives"),
+      deliveries: sum("deliveries"),
       activeDealers: active.length,
     },
     dealers: active,
   };
 }
 
-export async function setTarget(v: TargetValues) {
+export async function setTarget(s: CrmScope, v: TargetValues) {
+  requireCentral(s);
+  const d = await prisma.dealer.findUnique({ where: { id: v.dealerId }, select: { name: true } });
+  if (!d) throw new HttpError(404, "Dealer not found");
   await prisma.dealerTarget.upsert({
     where: { dealerId_period: { dealerId: v.dealerId, period: v.period } },
     update: { leads: v.leads, testDrives: v.testDrives, bookings: v.bookings, deliveries: v.deliveries },
     create: { ...v },
   });
+  await recordAudit(prisma, { entity: "DealerTarget", entityId: v.dealerId, entityLabel: `${d.name} ${v.period}`, action: "TARGET_SET", actor: s.userName, detail: { ...v } });
 }

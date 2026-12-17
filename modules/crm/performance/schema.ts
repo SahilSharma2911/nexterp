@@ -14,17 +14,26 @@ export type DealerPerfRow = {
   dealerId: string;
   dealer: string;
   leads: number;
+  accepted: number;
+  rejected: number; // rejected or timed out
+  avgResponseHours: number | null; // routed → accepted / rejected
+  contacted: number;
   converted: number;
   lost: number;
   open: number;
   conversionPct: number;
   testDrives: number;
+  testDrivesCompleted: number;
+  quotationsShared: number;
   bookings: number;
+  deliveries: number;
+  followUpsCompleted: number;
   overdueFollowUps: number;
   target: { leads: number; testDrives: number; bookings: number; deliveries: number } | null;
 };
 export type CrmPerformance = {
   period: string;
-  totals: { leads: number; converted: number; conversionPct: number; bookings: number; testDrives: number; activeDealers: number };
+  canSetTargets: boolean;
+  totals: { leads: number; converted: number; conversionPct: number; bookings: number; testDrives: number; deliveries: number; activeDealers: number };
   dealers: DealerPerfRow[];
 };

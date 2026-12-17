@@ -1,10 +1,10 @@
-export type FulfilStage = { label: string; state: "done" | "pending" | "na" };
+export type FulfilStage = { label: string; state: "done" | "pending" | "na" | "blocked"; note?: string };
 
 export type BookingFulfilment = {
   booking: {
     id: string; name: string; model: string; variant: string | null;
-    status: string; customer: string; dealer: string | null;
-    amount: number; expectedDeliveryAt: string | null;
+    status: string; customer: string; dealer: string | null; paymentStatus: string | null;
+    amount: number; expectedDeliveryAt: string | null; notes: string | null;
   };
   vehicle: {
     id: string; vin: string; status: string; statusLabel: string;

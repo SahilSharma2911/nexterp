@@ -22,12 +22,8 @@ type Region = { id: string; code: string; name: string; manager: string | null; 
 type Territory = { id: string; code: string; name: string; regionId: string | null; region: string | null; active: boolean };
 type Pin = { id: string; pinCode: string; dealerId: string; dealer: string; territory: string | null; isPrimary: boolean; active: boolean };
 
-function errMsg(e: unknown) {
-  return (
-    (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-    "Something went wrong"
-  );
-}
+import { Textarea } from "@/components/ui/textarea";
+import { errMsg } from "@/modules/crm/use-crm-me";
 
 export function NetworkCoverage() {
   const { data: dealers = [] } = useDealerOptions();
@@ -48,6 +44,8 @@ export function NetworkCoverage() {
   const [pDealer, setPDealer] = useState("");
   const [pTerr, setPTerr] = useState("");
   const [pPrimary, setPPrimary] = useState(true);
+  const [csv, setCsv] = useState("");
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     api.get<Region[]>("/crm/regions").then(({ data }) => setRegions(data));
@@ -84,6 +82,20 @@ export function NetworkCoverage() {
   }
   async function delPin(id: string) {
     try { const { data } = await api.delete<Pin[]>(`/crm/pin-codes?id=${id}`); setPins(data); } catch (e) { toast.error(errMsg(e)); }
+  }
+  async function makePrimary(id: string) {
+    try { const { data } = await api.patch<Pin[]>(`/crm/pin-codes?id=${id}`); setPins(data); toast.success("Primary dealer changed"); } catch (e) { toast.error(errMsg(e)); }
+  }
+  async function importCsv() {
+    setImporting(true);
+    try {
+      const { data } = await api.post<{ added: number; errors: string[]; rows: Pin[] }>("/crm/pin-codes", { csv });
+      setPins(data.rows);
+      if (data.errors.length) toast.warning(`${data.added} added · ${data.errors.length} skipped: ${data.errors.slice(0, 3).join("; ")}`);
+      else toast.success(`${data.added} PIN mappings added`);
+      if (!data.errors.length) setCsv("");
+    } catch (e) { toast.error(errMsg(e)); }
+    finally { setImporting(false); }
   }
 
   return (
@@ -162,6 +174,14 @@ export function NetworkCoverage() {
             </label>
             <Button size="sm" onClick={addPin} disabled={!pPin || !pDealer}><Plus className="size-4" /> Map</Button>
           </div>
+          <details className="rounded-md border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Bulk import PIN codes</summary>
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-muted-foreground">One mapping per line: <code>PIN,dealer code,primary</code> — e.g. <code>411001,DLR-PUNE-01,yes</code>. A header row is skipped.</p>
+              <Textarea rows={5} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"pin,dealer,primary · 411001,DLR-PUNE-01,yes"} />
+              <Button size="sm" disabled={!csv.trim() || importing} onClick={importCsv}>{importing ? "Importing…" : "Import"}</Button>
+            </div>
+          </details>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -180,7 +200,10 @@ export function NetworkCoverage() {
                     <td className="p-2">{p.dealer}</td>
                     <td className="p-2 text-muted-foreground">{p.territory ?? "—"}</td>
                     <td className="p-2">{p.isPrimary ? <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"><Star className="mr-1 size-3" />Primary</Badge> : <span className="text-muted-foreground">—</span>}</td>
-                    <td className="p-2 text-right"><Button size="icon" variant="ghost" className="size-7" onClick={() => delPin(p.id)}><Trash2 className="size-3.5" /></Button></td>
+                    <td className="p-2 text-right whitespace-nowrap">
+                      {!p.isPrimary && <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => makePrimary(p.id)}>Make primary</Button>}
+                      <Button size="icon" variant="ghost" className="size-7" onClick={() => delPin(p.id)} aria-label="Remove mapping"><Trash2 className="size-3.5" /></Button>
+                    </td>
                   </tr>
                 ))}
                 {pins.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No PIN mappings yet — map PINs to dealers to enable lead routing.</td></tr>}

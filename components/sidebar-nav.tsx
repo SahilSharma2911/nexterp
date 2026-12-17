@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
+  SlidersHorizontal,
   ArrowLeftRight,
   BookOpen,
   BookOpenCheck,
@@ -69,6 +70,7 @@ const HEADING_AREA: Record<string, Area | null> = {
   // Group shows for everyone; the deep-dashboard items inside are gated per area.
   Dashboards: null,
   "My Dealership": "portal",
+  "My CRM": "portal",
   Stock: "stock",
   Manufacturing: "manufacturing",
   // Stock Trade spans buying + selling — gated per item, so leave it open.
@@ -86,6 +88,7 @@ const HEADING_AREA: Record<string, Area | null> = {
 const HEADING_MODULE: Record<string, ModuleId | null> = {
   Dashboards: null,
   "My Dealership": null,
+  "My CRM": "dms",
   Stock: "erp",
   Manufacturing: "erp",
   "Stock Trade": "erp",
@@ -117,6 +120,18 @@ const NAV: NavGroup[] = [
       { href: "/portal/stock", label: "My Stock", icon: Boxes },
       { href: "/portal/parts", label: "Spare Parts", icon: Wrench },
       { href: "/portal/requests", label: "My Requests", icon: ClipboardList },
+    ],
+  },
+  // Dealer CRM workspace — DEALER logins only; data scoped to their dealership.
+  {
+    heading: "My CRM",
+    items: [
+      { href: "/crm/leads", label: "My Leads", icon: Users },
+      { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
+      { href: "/crm/test-drives", label: "Test Drives", icon: Car },
+      { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
+      { href: "/crm/customers", label: "Customers", icon: Contact },
+      { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
     ],
   },
   {
@@ -197,6 +212,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/analytics", label: "CRM Analytics", icon: BarChart3 },
       { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
       { href: "/crm/coverage", label: "Network Coverage", icon: Workflow },
+      { href: "/crm/settings", label: "CRM Settings", icon: SlidersHorizontal },
     ],
   },
   {
@@ -274,7 +290,11 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
   const s = { role, n: nav };
   // Dealer-portal logins only ever see their own portal section.
   if (role === "DEALER") {
-    return NAV.filter((g) => HEADING_AREA[g.heading] === "portal");
+    return NAV.filter((g) => {
+      if (HEADING_AREA[g.heading] !== "portal") return false;
+      const mod = HEADING_MODULE[g.heading];
+      return !mod || isModuleEnabled(mod);
+    });
   }
   return NAV.filter((g) => {
     if (HIDDEN_HEADINGS.has(g.heading)) return false;
