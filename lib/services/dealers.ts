@@ -62,6 +62,10 @@ function toItem(r: Row): Dealer {
     country: r.country,
     postalCode: r.postalCode,
     disabled: r.disabled,
+    regionId: r.regionId,
+    leadCapacity: r.leadCapacity,
+    authorizedModels: r.authorizedModels,
+    routingPriority: r.routingPriority,
     vehicleCount: r._count.vehicles,
   };
 }
@@ -85,6 +89,10 @@ function toData(v: DealerFormValues) {
     country: v.country?.trim() || null,
     postalCode: v.postalCode?.trim() || null,
     disabled: v.disabled,
+    regionId: v.regionId || null,
+    leadCapacity: v.leadCapacity ? Number(v.leadCapacity) : null,
+    authorizedModels: v.authorizedModels?.trim() || null,
+    routingPriority: v.routingPriority ? Number(v.routingPriority) : 0,
   };
 }
 
@@ -343,6 +351,10 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     country: d.country,
     postalCode: d.postalCode,
     disabled: d.disabled,
+    regionId: d.regionId,
+    leadCapacity: d.leadCapacity,
+    authorizedModels: d.authorizedModels,
+    routingPriority: d.routingPriority,
     vehicleCount: d.vehicles.length,
     createdAt: d.createdAt.toISOString(),
     assigned: d.vehicles.length,

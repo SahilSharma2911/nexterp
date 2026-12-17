@@ -27,6 +27,13 @@ model User {
   // Set only for DEALER-role logins — scopes the portal to one dealer.
   dealerId     String?  @db.Uuid
   dealer       Dealer?  @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  // CRM hierarchy role (PRD §3): CENTRAL_ADMIN / CRM_SUPPORT / REGIONAL_MANAGER /
+  // DEALER_OWNER / DEALER_MANAGER / SALES_MANAGER / SALES_EXECUTIVE. Drives
+  // record-level CRM scoping (lib/crm-scope.ts). null = by login role.
+  crmRole      String?
+  regionId     String?  @db.Uuid // regional manager's region
+  region       Region?  @relation("UserRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  salesLeads   Lead[]   @relation("LeadSalesperson")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -1989,6 +1996,13 @@ model Dealer {
   bookings           Booking[]
   crmTargets         DealerTarget[]
   users              User[] // dealer-portal logins scoped to this dealer
+  // CRM routing (PRD §9.1): region, open-lead capacity, authorised models
+  // (comma-separated; empty = all) and a priority used to break ties.
+  regionId         String? @db.Uuid
+  region           Region? @relation("DealerRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  leadCapacity     Int? // max open leads at a time; null = unlimited
+  authorizedModels String?
+  routingPriority  Int     @default(0)
 }
 
 // CRM PRD Phase 7 — in-app notification log (external channels wire in later).
@@ -2063,6 +2077,8 @@ model Region {
 
   territories Territory[]
 
+  users   User[]   @relation("UserRegion")
+  dealers Dealer[] @relation("DealerRegion")
   @@index([active])
 }
 
@@ -2136,6 +2152,9 @@ model Quotation {
   total             Decimal         @default(0) @db.Decimal(18, 2)
   validUntil        DateTime?
   status            QuotationStatus @default(DRAFT)
+  priceRefId        String?         @db.Uuid // CrmVehiclePrice the base price came from
+  approvedBy        String?
+  approvedAt        DateTime?
   notes             String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
@@ -2270,6 +2289,9 @@ model TestDrive {
   dealerId     String?         @db.Uuid
   model        String
   scheduledAt  DateTime
+  endAt        DateTime? // slot end (conflict check)
+  vehicleRef   String? // demo vehicle reg / VIN used for the drive
+  appointmentType String? // DEALERSHIP / HOME / CUSTOMER_LOCATION / EVENT
   status       TestDriveStatus @default(SCHEDULED)
   feedback     String?
   satisfaction Int? // 1–5
@@ -2323,6 +2345,24 @@ model Lead {
   temperature      LeadTemperature?
   dealerId         String?          @db.Uuid // assigned dealer (null = unassigned queue)
   salesperson      String?
+  salespersonId    String?          @db.Uuid // dealer user working the lead
+  // Dealer acceptance (PRD §9.6): PENDING → ACCEPTED / REJECTED / TIMED_OUT.
+  acceptanceStatus String?
+  assignedAt       DateTime?
+  acceptedAt       DateTime?
+  // Attribution (PRD §7.2)
+  referralName     String?
+  landingPage      String?
+  utmSource        String?
+  utmMedium        String?
+  utmCampaign      String?
+  externalRef      String? // idempotency key from the public capture API
+  // Qualification (PRD §10.3)
+  budgetRange      String?
+  intendedUsage    String?
+  financeRequired  Boolean?
+  decisionMaker    String?
+  objections       String?
   message          String?
   lostReason       String?
   createdAt        DateTime         @default(now())
@@ -2330,6 +2370,7 @@ model Lead {
 
   customer    CrmCustomer      @relation(fields: [customerId], references: [id])
   dealer      Dealer?          @relation(fields: [dealerId], references: [id])
+  salesUser   User?            @relation("LeadSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
   assignments LeadAssignment[]
   activities  CrmActivity[]
   followUps   FollowUp[]
@@ -2340,6 +2381,9 @@ model Lead {
   @@index([status])
   @@index([dealerId])
   @@index([customerId])
+  @@index([createdAt])
+  @@index([salespersonId])
+  @@index([externalRef])
 }
 
 // Immutable assignment history — every (re)assignment is a separate record.
@@ -2351,6 +2395,10 @@ model LeadAssignment {
   type         String // AUTO / MANUAL / REASSIGN / UNASSIGNED
   reason       String?
   assignedBy   String?
+  response     String? // ACCEPTED / REJECTED / TIMED_OUT
+  responseNote String?
+  respondedBy  String?
+  respondedAt  DateTime?
   at           DateTime @default(now())
 
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
@@ -3302,4 +3350,44 @@ model ItemRequestLine {
 
   @@index([requestId])
   @@index([itemId])
+}
+
+// Per-user read state for notifications (a broadcast read by one person stays
+// unread for everyone else).
+model NotificationRead {
+  id             String   @id @default(uuid()) @db.Uuid
+  notificationId String   @db.Uuid
+  userId         String   @db.Uuid
+  readAt         DateTime @default(now())
+
+  @@unique([notificationId, userId])
+  @@index([userId])
+}
+
+// API keys for the public lead-capture endpoint (website, ad platforms).
+// Only a SHA-256 hash is stored; the key is shown once on creation.
+model CrmApiKey {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String // e.g. "Website", "Meta Lead Ads"
+  prefix     String // first chars, to recognise a key in the list
+  keyHash    String    @unique
+  source     String    @default("Website") // lead source stamped on captured leads
+  active     Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+// Authorised vehicle price master for quotations (PRD §15.1): quotations take
+// the ex-showroom price from here; a discount above maxDiscount needs approval.
+model CrmVehiclePrice {
+  id          String   @id @default(uuid()) @db.Uuid
+  model       String
+  variant     String   @default("")
+  exShowroom  Decimal  @db.Decimal(18, 2)
+  maxDiscount Decimal  @default(0) @db.Decimal(18, 2)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([model, variant])
 }

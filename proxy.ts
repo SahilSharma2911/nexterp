@@ -9,11 +9,25 @@ import {
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+// CRM screens a dealer-portal login may open (its own leads, customers, etc.).
+const DEALER_CRM_PAGES = [
+  "/crm/leads",
+  "/crm/customers",
+  "/crm/follow-ups",
+  "/crm/test-drives",
+  "/crm/bookings",
+  "/crm/notifications",
+];
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isAuthApi = pathname.startsWith("/api/auth/");
   const isLogin = pathname === "/login";
+
+  // Machine endpoints authenticate themselves (API key / cron secret).
+  if (pathname.startsWith("/api/public/") || pathname.startsWith("/api/cron/"))
+    return NextResponse.next();
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
@@ -53,6 +67,10 @@ export async function proxy(req: NextRequest) {
       pathname === "/portal" ||
       pathname.startsWith("/portal/") ||
       pathname.startsWith("/api/portal/") ||
+      // Dealer CRM workspace — every /api/crm record is scoped to the dealer
+      // server-side (lib/crm-scope.ts); network config stays central-only.
+      DEALER_CRM_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+      pathname.startsWith("/api/crm/") ||
       // Self-service account page is available to every role, dealers included.
       pathname === "/account" ||
       pathname.startsWith("/api/me") ||
@@ -118,9 +136,17 @@ export async function proxy(req: NextRequest) {
       return NextResponse.redirect(url);
     }
 
+    // CRM APIs carry customer personal data — reads need CRM access too.
+    if (area === "crm" && isApi && !sessionCanNav(session, "crm")) {
+      return NextResponse.json(
+        { message: "You don't have access to the CRM." },
+        { status: 403 },
+      );
+    }
+
     // Read-gate for PAGE navigation: can't browse to a module you can't view,
-    // even by direct URL. (API GETs stay open so cross-module reference reads —
-    // e.g. item options on an invoice form — keep working.)
+    // even by direct URL. (Other API GETs stay open so cross-module reference
+    // reads — e.g. item options on an invoice form — keep working.)
     if (area && !isApi && !MUTATING.has(req.method) && !sessionCanNav(session, area)) {
       const url = req.nextUrl.clone();
       url.pathname = "/";

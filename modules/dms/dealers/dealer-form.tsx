@@ -39,6 +39,14 @@ import {
 } from "./schema";
 import { useCreateDealer, useDealer, useUpdateDealer } from "./queries";
 import { TileSelect } from "@/components/tile-select";
+import { api } from "@/lib/axios";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type FieldName = Exclude<keyof DealerFormValues, "disabled">;
 
@@ -110,12 +118,20 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
         country: existing.country ?? "",
         postalCode: existing.postalCode ?? "",
         disabled: existing.disabled,
+        regionId: existing.regionId ?? "",
+        leadCapacity: existing.leadCapacity != null ? String(existing.leadCapacity) : "",
+        authorizedModels: existing.authorizedModels ?? "",
+        routingPriority: String(existing.routingPriority ?? 0),
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
   const isAdmin = useIsAdmin();
+  const [regions, setRegions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
+  }, []);
   // Optional: spin up a dealer-portal login alongside a new dealer (admin only —
   // creating users is admin-gated). The password is generated and shown once.
   const [createLogin, setCreateLogin] = useState(true);
@@ -337,6 +353,41 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
             <TextField form={form} name="state" label="State / Province" />
             <TextField form={form} name="postalCode" label="Postal Code" />
             <TextField form={form} name="country" label="Country" />
+          </CardContent>
+        </Card>
+
+        {/* CRM lead routing (PRD §9): who this dealer can receive leads for. */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">CRM lead routing</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <FormField
+              control={form.control}
+              name="regionId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Region</FormLabel>
+                  <Select value={field.value || "none"} onValueChange={(v) => field.onChange(v === "none" ? "" : v)}>
+                    <FormControl>
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="none">No region</SelectItem>
+                      {regions.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <TextField form={form} name="leadCapacity" label="Max open leads" placeholder="Blank = no limit" />
+            <TextField form={form} name="routingPriority" label="Routing priority" placeholder="0" />
+            <TextField form={form} name="authorizedModels" label="Authorised models" placeholder="Blank = all models" />
+            <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-4">
+              Leads route only to active dealers that sell the model and have room under their open-lead limit;
+              between two dealers for the same PIN the higher priority wins. List models comma-separated.
+            </p>
           </CardContent>
         </Card>
 

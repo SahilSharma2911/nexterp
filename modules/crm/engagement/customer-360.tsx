@@ -7,8 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { Users, Car, Activity as ActivityIcon, Bell } from "lucide-react";
-import { fmtDateTime } from "@/lib/format";
+import { Users, Car, ClipboardList, Bell } from "lucide-react";
+import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
+import { STATUS_LABELS } from "@/modules/crm/leads/schema";
+import { errMsg } from "@/modules/crm/use-crm-me";
 import { TD_STATUS_LABELS, type Customer360 } from "./schema";
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -17,13 +20,17 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function Customer360View({ customerId }: { customerId: string }) {
   const [d, setD] = useState<Customer360 | null>(null);
-  useEffect(() => { api.get<Customer360>(`/crm/customers/${customerId}`).then(({ data }) => setD(data)); }, [customerId]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<Customer360>(`/crm/customers/${customerId}`).then(({ data }) => setD(data)).catch((e) => setError(errMsg(e, "Customer not found")));
+  }, [customerId]);
+  if (error) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{error}</p>;
   if (!d) return <Skeleton className="h-64 w-full" />;
 
   const kpis: StatItem[] = [
     { label: "Leads", value: d.counts.leads, icon: Users, color: "blue" },
     { label: "Test drives", value: d.counts.testDrives, icon: Car, color: "violet" },
-    { label: "Activities", value: d.counts.activities, icon: ActivityIcon, color: "teal" },
+    { label: "Bookings", value: d.counts.bookings, icon: ClipboardList, color: "teal", sub: `${d.counts.vehicles} vehicle${d.counts.vehicles === 1 ? "" : "s"} delivered` },
     { label: "Open follow-ups", value: d.counts.openFollowUps, icon: Bell, tone: d.counts.openFollowUps > 0 ? "warning" : "default" },
   ];
 
@@ -33,10 +40,12 @@ export function Customer360View({ customerId }: { customerId: string }) {
         <CardHeader><CardTitle className="text-sm">{d.customer.name} · {d.customer.code}</CardTitle></CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           <Field label="Mobile" value={d.customer.mobile} />
+          {d.customer.altMobile && <Field label="Alternate mobile" value={d.customer.altMobile} />}
           <Field label="Email" value={d.customer.email} />
           <Field label="City / PIN" value={[d.customer.city, d.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
           <Field label="Acquisition source" value={d.customer.source} />
           <Field label="Since" value={fmtDateTime(d.customer.createdAt)} />
+          <Field label="Communication consent" value={d.customer.consent ? "Yes" : "Not recorded"} />
         </CardContent>
       </Card>
 
@@ -50,7 +59,10 @@ export function Customer360View({ customerId }: { customerId: string }) {
               {d.leads.map((l) => (
                 <li key={l.id} className="flex items-center justify-between px-4 py-2">
                   <Link href={`/crm/leads/${l.id}`} className="font-mono text-xs text-primary hover:underline">{l.name}</Link>
-                  <span className="flex items-center gap-2 text-muted-foreground">{l.source} · {l.dealer ?? "—"} <Badge variant="outline" className="text-[10px]">{l.status}</Badge></span>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    {l.source} · {l.dealer ?? "Unassigned"}{l.salesperson ? ` · ${l.salesperson}` : ""}
+                    <Badge variant="outline" className="text-[10px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>
+                  </span>
                 </li>
               ))}
               {d.leads.length === 0 && <li className="px-4 py-3 text-muted-foreground">No leads.</li>}
@@ -74,6 +86,51 @@ export function Customer360View({ customerId }: { customerId: string }) {
         </Card>
       </div>
 
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Quotations</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y text-sm">
+              {d.quotations.map((q) => (
+                <li key={q.id} className="flex items-center justify-between px-4 py-2">
+                  <span><span className="font-mono text-xs">{q.name}</span> · {q.model}<span className="block text-[11px] text-muted-foreground">{fmtMoney(q.total)}</span></span>
+                  <Badge variant="outline" className="text-[10px]">{QT_STATUS_LABELS[q.status] ?? q.status}</Badge>
+                </li>
+              ))}
+              {d.quotations.length === 0 && <li className="px-4 py-3 text-muted-foreground">No quotations.</li>}
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Bookings</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y text-sm">
+              {d.bookings.map((b) => (
+                <li key={b.id} className="flex items-center justify-between px-4 py-2">
+                  <span><Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link> · {b.model}<span className="block text-[11px] text-muted-foreground">{b.dealer ?? "—"}{b.paymentStatus ? ` · ${b.paymentStatus}` : ""}</span></span>
+                  <Badge variant="outline" className="text-[10px]">{BK_STATUS_LABELS[b.status] ?? b.status}</Badge>
+                </li>
+              ))}
+              {d.bookings.length === 0 && <li className="px-4 py-3 text-muted-foreground">No bookings.</li>}
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Vehicles owned</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y text-sm">
+              {d.vehicles.map((v) => (
+                <li key={v.vin} className="px-4 py-2">
+                  <span className="font-mono text-xs">{v.vin}</span> · {v.model}
+                  <span className="block text-[11px] text-muted-foreground">{v.deliveredAt ? `Delivered ${fmtDateTime(v.deliveredAt)}` : "Allocated, not delivered"}{v.dealer ? ` · ${v.dealer}` : ""}</span>
+                </li>
+              ))}
+              {d.vehicles.length === 0 && <li className="px-4 py-3 text-muted-foreground">No vehicles yet.</li>}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+
       <Card>
         <CardHeader><CardTitle className="text-sm">Timeline</CardTitle></CardHeader>
         <CardContent className="p-0">
@@ -81,7 +138,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
             {d.timeline.map((e, i) => (
               <li key={i} className="flex items-start justify-between gap-3 px-4 py-2">
                 <span><Badge variant="outline" className="mr-2 text-[10px]">{e.kind}</Badge>{e.text}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{fmtDateTime(e.at)}</span>
+                <span className="shrink-0 text-right text-xs text-muted-foreground">{fmtDateTime(e.at)}{e.by && <span className="block">{e.by}</span>}</span>
               </li>
             ))}
             {d.timeline.length === 0 && <li className="px-4 py-3 text-muted-foreground">No activity yet.</li>}

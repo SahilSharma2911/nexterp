@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ROLE_VALUES, type Role } from "@/lib/permissions";
+import { CRM_ROLES } from "@/lib/crm-access";
 
 export { ROLES } from "@/lib/permissions";
 
@@ -19,6 +20,9 @@ const base = {
   // Required only for DEALER logins — scopes the portal to one dealer. Enforced
   // in the service (a DEALER with no dealer is rejected).
   dealerId: z.string().uuid().optional().or(z.literal("")),
+  // CRM hierarchy role + region (PRD §3). Omitted = keep what's stored.
+  crmRole: z.enum(CRM_ROLES).optional().nullable().or(z.literal("")),
+  regionId: z.string().uuid().optional().nullable().or(z.literal("")),
 };
 
 export const userCreateSchema = z.object({
@@ -53,6 +57,8 @@ export const emptyUser: UserFormValues = {
   password: "",
   disabled: false,
   dealerId: "",
+  crmRole: "",
+  regionId: "",
 };
 
 export type UserRow = {
@@ -63,6 +69,8 @@ export type UserRow = {
   disabled: boolean;
   dealerId: string | null;
   dealerName?: string | null;
+  crmRole?: string | null;
+  regionId?: string | null;
   avatarUrl: string | null;
   bannerUrl: string | null;
   // False for a dealership that has no portal login yet (shown as a mapped row).

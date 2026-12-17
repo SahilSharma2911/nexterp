@@ -15,8 +15,12 @@ export async function POST(req: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { email: String(email).toLowerCase().trim() },
+    include: { dealer: { select: { disabled: true } } },
   });
   if (!user || user.disabled) return invalid();
+  // A dealer login can't be used once its dealership is deactivated.
+  if (user.role === "DEALER" && (!user.dealerId || user.dealer?.disabled))
+    return NextResponse.json({ message: "This dealership's access is inactive." }, { status: 403 });
   if (!(await verifyPassword(String(password), user.passwordHash))) return invalid();
 
   const perms = await effectivePerms(user.role);

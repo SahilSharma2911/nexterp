@@ -28,6 +28,11 @@ export const dealerFormSchema = z.object({
   country: z.string().trim().optional(),
   postalCode: pincodeField,
   disabled: z.boolean(),
+  // CRM lead routing (PRD §9.1)
+  regionId: z.string().uuid().optional().nullable().or(z.literal("")),
+  leadCapacity: z.string().trim().regex(/^\d*$/, "Whole number").optional(),
+  authorizedModels: z.string().trim().optional(),
+  routingPriority: z.string().trim().regex(/^-?\d*$/, "Whole number").optional(),
 });
 
 export type DealerFormValues = z.infer<typeof dealerFormSchema>;
@@ -50,6 +55,10 @@ export const emptyDealer: DealerFormValues = {
   country: "",
   postalCode: "",
   disabled: false,
+  regionId: "",
+  leadCapacity: "",
+  authorizedModels: "",
+  routingPriority: "0",
 };
 
 export type Dealer = {
@@ -71,6 +80,10 @@ export type Dealer = {
   country: string | null;
   postalCode: string | null;
   disabled: boolean;
+  regionId: string | null;
+  leadCapacity: number | null;
+  authorizedModels: string | null;
+  routingPriority: number;
   vehicleCount: number;
   loginEmail?: string | null; // portal login attached to this dealer (if any)
   loginId?: string | null;
