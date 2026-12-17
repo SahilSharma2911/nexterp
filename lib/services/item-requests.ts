@@ -12,7 +12,10 @@ import {
   createDeliveryNote,
   submitDeliveryNote,
 } from "@/lib/services/delivery-note";
-import { createSalesInvoice } from "@/lib/services/sales-invoice";
+import {
+  createSalesInvoice,
+  submitSalesInvoice,
+} from "@/lib/services/sales-invoice";
 import type {
   ItemRequest,
   ItemRequestAnalytics,
@@ -458,6 +461,8 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
             rate: rateByItem.get(l.itemId) ?? 0,
           })),
         });
+        // Post it so it's a live receivable ready for payment, not a draft.
+        await submitSalesInvoice(inv.id);
         entryName = `${dn.name} · ${inv.name}`;
       } catch {
         /* delivery stands; invoice can be raised manually from Selling */
