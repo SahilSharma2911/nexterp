@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Wallet } from "lucide-react";
+import { Pencil, Printer, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,6 +67,12 @@ export function SalesInvoiceDetail({ invoiceId }: { invoiceId: string }) {
         actions={
           <div className="flex items-center gap-2">
             <DocStatusBadge status={si.status} />
+            <Button asChild variant="outline">
+              <Link href={`/accounts/sales-invoice/${si.id}/print`}>
+                <Printer className="size-4" />
+                Print
+              </Link>
+            </Button>
             {canWrite && isSubmitted && si.outstanding > 0 && (
               <Button asChild>
                 <Link href={`/accounts/payment-entry/new?si=${si.id}`}>
