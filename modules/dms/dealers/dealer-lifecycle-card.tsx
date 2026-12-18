@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { FileText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
   ADMIN_STEPS, DEALER_DOC_LABELS, DEALER_DOC_TYPES, DEALER_STATUS_LABELS, REASON_STEPS,
   REQUIRED_FOR_APPROVAL, type DealerStatus,
 } from "@/lib/dealer-lifecycle";
+import { dealerKeys } from "./queries";
 
 type Lifecycle = {
   status: DealerStatus;
@@ -46,6 +48,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : "Something went
 // Dealer onboarding workflow + documents (PRD §4.2). Only an ACTIVE dealer
 // receives leads and can use its portal login.
 export function DealerLifecycleCard({ dealerId, onChange }: { dealerId: string; onChange?: () => void }) {
+  const qc = useQueryClient();
   const [d, setD] = useState<Lifecycle | null>(null);
   const [target, setTarget] = useState<DealerStatus | null>(null);
   const [reason, setReason] = useState("");
@@ -61,6 +64,8 @@ export function DealerLifecycleCard({ dealerId, onChange }: { dealerId: string; 
       const { data } = await api.post<Lifecycle>(`/dealers/${dealerId}/lifecycle`, { to, reason: reason || null });
       setD(data); setTarget(null); setReason("");
       toast.success(`Dealer ${DEALER_STATUS_LABELS[to].toLowerCase()}`);
+      // The status also flips the dealer's enabled flag — refresh the header/list.
+      qc.invalidateQueries({ queryKey: dealerKeys.all });
       onChange?.();
     } catch (e) { toast.error(errMsg(e)); }
   }

@@ -43,6 +43,24 @@ export async function linkBookingVehicle(s: CrmScope, bookingId: string, vehicle
   });
 }
 
+// ERP vehicles that can be linked to a booking: the booking dealer's (or
+// unassigned) stock of the booked model, not delivered and not on another
+// open booking. Scoped through the booking, so dealers never need ERP access.
+export async function linkableVehicles(s: CrmScope, bookingId: string) {
+  const b = await assertBooking(s, bookingId);
+  const rows = await prisma.vehicle.findMany({
+    where: {
+      status: { notIn: ["DELIVERED", "IN_SERVICE"] },
+      ...(b.dealerId ? { OR: [{ dealerId: b.dealerId }, { dealerId: null }] } : {}),
+      crmBookings: { none: { id: { not: bookingId }, status: { in: [...OPEN_BOOKING] as never[] } } },
+    },
+    select: { id: true, vin: true, model: true },
+    orderBy: { vin: "asc" },
+    take: 500,
+  });
+  return rows.filter((v) => modelMatches(v.model, b.model));
+}
+
 // Read-only fulfilment view: the CRM booking + the ERP vehicle's delivery
 // progress (allocation, PDI, delivery). A failed PDI blocks "Ready for delivery".
 export async function bookingFulfilment(s: CrmScope, bookingId: string): Promise<BookingFulfilment> {

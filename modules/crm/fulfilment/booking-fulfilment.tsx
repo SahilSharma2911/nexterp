@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
-import { useVehicleOptions } from "@/modules/dms/vehicles/queries";
 import { BK_STATUS_LABELS } from "@/modules/crm/sales/schema";
 import { errMsg } from "@/modules/crm/use-crm-me";
+import { useSession } from "@/components/session-context";
+import { sessionCanNav } from "@/lib/permissions";
 import type { BookingFulfilment } from "./schema";
 
 const STAGE_ICON = {
@@ -28,16 +29,24 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
-  const { data: vehicles = [] } = useVehicleOptions();
+  // Dealer logins can't open ERP pages — show the VIN as text for them.
+  const canOpenErp = sessionCanNav(useSession(), "dms");
+  const [vehicles, setVehicles] = useState<{ id: string; vin: string; model: string }[]>([]);
   const [d, setD] = useState<BookingFulfilment | null>(null);
   const [vehicleId, setVehicleId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const load = () =>
+  const load = () => {
     api
       .get<BookingFulfilment>(`/crm/bookings/${bookingId}/fulfilment`)
       .then(({ data }) => setD(data))
       .catch((e) => setError(errMsg(e, "Booking not found")));
+    // Linkable ERP stock comes through the booking, so dealer users see it too.
+    api
+      .get<{ id: string; vin: string; model: string }[]>(`/crm/bookings/${bookingId}/vehicle`)
+      .then(({ data }) => setVehicles(data))
+      .catch(() => setVehicles([]));
+  };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [bookingId]);
 
@@ -52,12 +61,8 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
   if (error) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{error}</p>;
   if (!d) return <Skeleton className="h-64 w-full" />;
   const open = !["CANCELLED", "COMPLETED"].includes(d.booking.status);
-  // Only offer VINs of the booked model (the server re-validates dealer & status).
-  const m = d.booking.model.trim().toLowerCase();
-  const matching = vehicles.filter((v) => {
-    const vm = v.model.trim().toLowerCase();
-    return vm.includes(m) || m.includes(vm);
-  });
+  // Server already narrows to the booked model, dealer and free stock.
+  const matching = vehicles;
 
   return (
     <div className="space-y-4">
@@ -112,7 +117,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
             <p className="text-sm text-muted-foreground">No vehicle allocated yet. Link the ERP VIN to track PDI &amp; delivery.</p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              <Field label="VIN" value={<Link href={`/dms/vehicles/${d.vehicle.id}`} className="text-primary hover:underline">{d.vehicle.vin}</Link>} />
+              <Field label="VIN" value={canOpenErp ? <Link href={`/dms/vehicles/${d.vehicle.id}`} className="text-primary hover:underline">{d.vehicle.vin}</Link> : d.vehicle.vin} />
               <Field label="Vehicle status" value={<Badge variant="outline">{d.vehicle.statusLabel}</Badge>} />
               <Field label="Delivered" value={d.vehicle.deliveredAt ? fmtDateTime(d.vehicle.deliveredAt) : "Not yet"} />
               <Field label="Battery SoH" value={d.vehicle.batterySoH != null ? `${d.vehicle.batterySoH}%` : "—"} />

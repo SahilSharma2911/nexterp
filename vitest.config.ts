@@ -13,7 +13,9 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     env: {
-      DATABASE_URL: "postgresql://sahilsharma@127.0.0.1:5432/nexterp_test",
+      // Override with TEST_DATABASE_URL (still must point at a nexterp_test db).
+      DATABASE_URL:
+        process.env.TEST_DATABASE_URL ?? "postgresql://sahilsharma@127.0.0.1:5432/nexterp_test",
     },
   },
 });
