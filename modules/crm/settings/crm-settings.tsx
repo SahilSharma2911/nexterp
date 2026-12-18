@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
@@ -87,6 +87,8 @@ function PriceMaster() {
   );
 }
 
+const noopSubscribe = () => () => {};
+
 function ApiKeys() {
   const [rows, setRows] = useState<ApiKey[]>([]);
   const [name, setName] = useState("");
@@ -107,7 +109,10 @@ function ApiKeys() {
     try { const { data } = await api.delete<ApiKey[]>(`/crm/api-keys?id=${id}`); setRows(data); toast.success("Key revoked"); } catch (e) { toast.error(errMsg(e)); }
   }
 
-  const endpoint = typeof window !== "undefined" ? `${window.location.origin}/api/public/crm/leads` : "/api/public/crm/leads";
+  // Origin is only known in the browser; the server snapshot keeps SSR and
+  // hydration in agreement (no mismatch), then React swaps in the full URL.
+  const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => "");
+  const endpoint = `${origin}/api/public/crm/leads`;
 
   return (
     <Card>

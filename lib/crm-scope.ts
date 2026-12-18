@@ -52,10 +52,16 @@ export function requireCentral(s: CrmScope) {
 }
 
 const notFound = (what: string) => new HttpError(404, `${what} not found`);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A malformed id can't exist — answer 404 rather than leak a database error. */
+function ensureId(id: string, what: string) {
+  if (!UUID.test(id)) throw notFound(what);
+}
 
 // Each assert loads the record only through the scope filter, so a record from
 // another dealership looks exactly like one that doesn't exist (no IDOR).
 export async function assertLead(s: CrmScope, id: string) {
+  ensureId(id, "Lead");
   const r = await prisma.lead.findFirst({
     where: { id, ...leadWhere(s) },
     select: { id: true, dealerId: true, salespersonId: true, status: true, customerId: true },
@@ -65,6 +71,7 @@ export async function assertLead(s: CrmScope, id: string) {
 }
 
 export async function assertCustomer(s: CrmScope, id: string) {
+  ensureId(id, "Customer");
   const r = await prisma.crmCustomer.findFirst({
     where: { id, ...customerWhere(s) },
     select: { id: true },
@@ -74,6 +81,7 @@ export async function assertCustomer(s: CrmScope, id: string) {
 }
 
 export async function assertTestDrive(s: CrmScope, id: string) {
+  ensureId(id, "Test drive");
   const r = await prisma.testDrive.findFirst({
     where: { id, ...dealerRecordWhere(s) },
     select: { id: true, leadId: true, status: true },
@@ -83,6 +91,7 @@ export async function assertTestDrive(s: CrmScope, id: string) {
 }
 
 export async function assertQuotation(s: CrmScope, id: string) {
+  ensureId(id, "Quotation");
   const r = await prisma.quotation.findFirst({
     where: { id, ...dealerRecordWhere(s) },
     select: { id: true, status: true, leadId: true },
@@ -92,6 +101,7 @@ export async function assertQuotation(s: CrmScope, id: string) {
 }
 
 export async function assertBooking(s: CrmScope, id: string) {
+  ensureId(id, "Booking");
   const r = await prisma.booking.findFirst({
     where: { id, ...dealerRecordWhere(s) },
     select: { id: true, status: true, leadId: true, dealerId: true, model: true },
@@ -101,6 +111,7 @@ export async function assertBooking(s: CrmScope, id: string) {
 }
 
 export async function assertFollowUp(s: CrmScope, id: string) {
+  ensureId(id, "Follow-up");
   const r = await prisma.followUp.findFirst({
     where: { id, ...followUpWhere(s) },
     select: { id: true, status: true },

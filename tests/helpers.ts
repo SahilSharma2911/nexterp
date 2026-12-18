@@ -3,6 +3,24 @@ import { postStockLedger } from "@/lib/stock-ledger";
 
 // Wipe everything the DMS + the core engines it uses can touch, in FK order.
 export async function resetDb() {
+  // CRM (references dealers / users / vehicles) — cleared first.
+  await prisma.notificationRead.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.communicationLog.deleteMany();
+  await prisma.crmDuplicateDismissal.deleteMany();
+  await prisma.crmApiKey.deleteMany();
+  await prisma.crmVehiclePrice.deleteMany();
+  await prisma.followUp.deleteMany();
+  await prisma.testDrive.deleteMany();
+  await prisma.booking.deleteMany();
+  await prisma.quotation.deleteMany();
+  await prisma.crmActivity.deleteMany();
+  await prisma.leadAssignment.deleteMany();
+  await prisma.lead.deleteMany();
+  await prisma.crmCustomer.deleteMany();
+  await prisma.dealerPinCode.deleteMany();
+  await prisma.dealerTarget.deleteMany();
+  await prisma.user.deleteMany();
   await prisma.subsidyClaim.deleteMany();
   await prisma.subsidyScheme.deleteMany();
   await prisma.creditNote.deleteMany(); // FK to claim (set null)
@@ -53,6 +71,8 @@ export async function resetDb() {
   await prisma.storageBin.deleteMany(); // physical bins (FK to rack + warehouse)
   await prisma.rack.deleteMany(); // physical racks (FK to warehouse)
   await prisma.warehouse.deleteMany();
+  await prisma.territory.deleteMany();
+  await prisma.region.deleteMany();
 }
 
 export function makeWarehouse(name = "Test Store") {
