@@ -6,6 +6,7 @@ import {
 } from "@/lib/services/rbac";
 import { createUser } from "@/lib/services/users";
 import { prisma } from "@/lib/prisma";
+import { AREA_VALUES } from "@/lib/permissions";
 import { resetDb } from "./helpers";
 
 describe("editable role matrix (RBAC)", () => {
@@ -15,7 +16,7 @@ describe("editable role matrix (RBAC)", () => {
     const p = await effectivePerms("ADMIN");
     expect(p.w).toContain("accounts");
     expect(p.w).toContain("dms");
-    expect(p.n.length).toBe(6);
+    expect(p.n.length).toBe(AREA_VALUES.length);
   });
 
   it("falls back to role defaults when nothing is stored", async () => {

@@ -33,6 +33,7 @@ import { StatusBadge } from "@/modules/dms/vehicles/columns";
 import { ALLOCATION_STATUS_LABELS } from "@/modules/dms/allocation/schema";
 import type { DealerDemandRow, DealerVehicleRow } from "./schema";
 import { useDealerDetail, useDeleteDealer } from "./queries";
+import { DealerLifecycleCard } from "./dealer-lifecycle-card";
 
 function compactMoney(v: number) {
   if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
@@ -160,6 +161,8 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
           )}
         </div>
       </div>
+
+      <DealerLifecycleCard dealerId={dealerId} />
 
       <StatCards items={stats} />
 

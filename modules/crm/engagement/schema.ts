@@ -22,8 +22,10 @@ export const addActivitySchema = z.object({
   customerId: z.string().min(1),
   leadId: z.string().optional().nullable(),
   type: z.enum(ACTIVITY_TYPES),
+  title: z.string().trim().optional().nullable(),
   summary: z.string().trim().min(1, "Summary is required"),
   outcome: z.string().trim().optional().nullable(),
+  nextFollowUpAt: z.string().optional().nullable(),
 });
 
 export const followUpSchema = z.object({
@@ -35,12 +37,25 @@ export const followUpSchema = z.object({
   description: z.string().trim().optional().nullable(),
 });
 
+export const TD_APPOINTMENT_TYPES = ["DEALERSHIP", "HOME", "CUSTOMER_LOCATION", "EVENT"] as const;
+export const TD_APPOINTMENT_LABELS: Record<string, string> = {
+  DEALERSHIP: "At dealership", HOME: "Home test drive", CUSTOMER_LOCATION: "Customer's location", EVENT: "Event",
+};
+
 export const testDriveSchema = z.object({
   customerId: z.string().min(1),
   leadId: z.string().optional().nullable(),
-  dealerId: z.string().optional().nullable(),
   model: z.string().trim().min(1, "Model is required"),
   scheduledAt: z.string().min(1, "Date is required"),
+  endAt: z.string().optional().nullable(),
+  vehicleRef: z.string().trim().optional().nullable(),
+  appointmentType: z.enum(TD_APPOINTMENT_TYPES).optional().nullable(),
+});
+
+export const followUpUpdateSchema = z.object({
+  action: z.enum(["complete", "reschedule", "cancel"]),
+  scheduledAt: z.string().optional().nullable(),
+  outcome: z.string().trim().optional().nullable(),
 });
 
 export const tdUpdateSchema = z.object({
@@ -48,16 +63,19 @@ export const tdUpdateSchema = z.object({
   feedback: z.string().trim().optional().nullable(),
   satisfaction: z.number().int().min(1).max(5).optional().nullable(),
   outcome: z.string().trim().optional().nullable(),
+  scheduledAt: z.string().optional().nullable(), // for RESCHEDULED
+  temperature: z.enum(["HOT", "WARM", "COLD"]).optional().nullable(),
 });
 
-export type ActivityRow = { id: string; type: string; summary: string | null; outcome: string | null; at: string };
+export type ActivityRow = { id: string; type: string; title: string | null; summary: string | null; outcome: string | null; by: string | null; at: string };
 export type FollowUpRow = {
-  id: string; leadId: string; leadName: string; customer: string; type: string | null;
-  scheduledAt: string; status: string; priority: string; description: string | null; overdue: boolean;
+  id: string; leadId: string; leadName: string; customer: string; dealer: string | null; owner: string | null; type: string | null;
+  scheduledAt: string; status: string; priority: string; description: string | null; overdue: boolean; escalated: boolean;
 };
 export type TestDriveRow = {
-  id: string; name: string; customer: string; model: string; dealer: string | null;
-  scheduledAt: string; status: string; satisfaction: number | null;
+  id: string; name: string; leadId: string | null; customer: string; model: string; dealer: string | null;
+  scheduledAt: string; endAt: string | null; vehicleRef: string | null; appointmentType: string | null;
+  status: string; satisfaction: number | null; feedback: string | null;
 };
 export type LeadEngagement = {
   activities: ActivityRow[];
@@ -65,9 +83,12 @@ export type LeadEngagement = {
   testDrives: TestDriveRow[];
 };
 export type Customer360 = {
-  customer: { id: string; code: string; name: string; mobile: string; email: string | null; city: string | null; state: string | null; pinCode: string | null; source: string | null; createdAt: string };
-  counts: { leads: number; testDrives: number; activities: number; openFollowUps: number };
-  leads: { id: string; name: string; status: string; source: string; dealer: string | null; createdAt: string }[];
+  customer: { id: string; code: string; name: string; mobile: string; altMobile: string | null; email: string | null; city: string | null; state: string | null; pinCode: string | null; source: string | null; consent: boolean; createdAt: string };
+  counts: { leads: number; testDrives: number; activities: number; openFollowUps: number; quotations: number; bookings: number; vehicles: number };
+  leads: { id: string; name: string; status: string; source: string; dealer: string | null; salesperson: string | null; createdAt: string }[];
   testDrives: TestDriveRow[];
-  timeline: { at: string; kind: string; text: string }[];
+  quotations: { id: string; name: string; model: string; variant: string | null; total: number; status: string; createdAt: string }[];
+  bookings: { id: string; name: string; model: string; status: string; dealer: string | null; paymentStatus: string | null; createdAt: string }[];
+  vehicles: { vin: string; model: string; status: string; deliveredAt: string | null; dealer: string | null }[];
+  timeline: { at: string; kind: string; text: string; by: string | null }[];
 };

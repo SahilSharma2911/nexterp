@@ -22,6 +22,8 @@ function toRow(r: Row): UserRow {
     disabled: r.disabled,
     dealerId: r.dealerId ?? null,
     dealerName: r.dealer?.name ?? null,
+    crmRole: r.crmRole ?? null,
+    regionId: r.regionId ?? null,
     avatarUrl: r.avatarUrl ?? null,
     bannerUrl: r.bannerUrl ?? null,
     hasLogin: true,
@@ -37,6 +39,51 @@ function resolveDealerId(role: Role, dealerId?: string): string | null {
     return dealerId;
   }
   return null;
+}
+
+const DEALER_CRM_ROLES = new Set(["DEALER_OWNER", "DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"]);
+
+// CRM role ↔ login role / dealer / region must agree (PRD §3.2):
+// dealership roles only on dealer logins, a regional manager needs a region.
+function resolveCrm(
+  role: Role,
+  v: { crmRole?: string | null; regionId?: string | null },
+  current?: { crmRole: string | null; regionId: string | null },
+): { crmRole: string | null; regionId: string | null } {
+  let crmRole = v.crmRole === undefined ? (current?.crmRole ?? null) : v.crmRole || null;
+  const regionId = v.regionId === undefined ? (current?.regionId ?? null) : v.regionId || null;
+  // A kept-over CRM role that no longer fits the new login role is dropped
+  // (e.g. a dealer login moved to staff), rather than blocking the save.
+  if (v.crmRole === undefined && crmRole && DEALER_CRM_ROLES.has(crmRole) !== (role === "DEALER")) crmRole = null;
+  if (!crmRole) return { crmRole: null, regionId: null };
+  if (DEALER_CRM_ROLES.has(crmRole) && role !== "DEALER")
+    throw new Error("Dealership CRM roles (owner / manager / sales) need a Dealer Portal login");
+  if (!DEALER_CRM_ROLES.has(crmRole) && role === "DEALER")
+    throw new Error("A Dealer Portal login can only hold a dealership CRM role");
+  if (crmRole === "REGIONAL_MANAGER") {
+    if (!regionId) throw new Error("Pick the region this manager looks after");
+    return { crmRole, regionId };
+  }
+  return { crmRole, regionId: null };
+}
+
+// When a salesperson leaves (disabled / deleted / moved), their open leads go
+// back to the dealership to reassign — history stays (PRD §6.5).
+async function releaseLeadsOf(userId: string) {
+  const leads = await prisma.lead.findMany({
+    where: { salespersonId: userId, status: { notIn: ["CONVERTED", "LOST"] } },
+    select: { id: true, dealerId: true },
+  });
+  if (!leads.length) return;
+  await prisma.lead.updateMany({ where: { id: { in: leads.map((l) => l.id) } }, data: { salespersonId: null } });
+  const byDealer = new Map<string, number>();
+  for (const l of leads) if (l.dealerId) byDealer.set(l.dealerId, (byDealer.get(l.dealerId) ?? 0) + 1);
+  const { notify } = await import("@/lib/services/crm-notifications");
+  for (const [dealerId, n] of byDealer)
+    await notify({
+      event: "LeadsNeedReassignment", dealerId, central: false, severity: "ACTION",
+      message: `${n} open lead${n === 1 ? "" : "s"} lost their salesperson — reassign them from My Leads`,
+    });
 }
 
 export async function listUsers(
@@ -102,6 +149,7 @@ export async function createUser(v: UserCreateValues): Promise<UserCreated> {
       role: v.role,
       disabled: v.disabled,
       dealerId: resolveDealerId(v.role, v.dealerId || undefined),
+      ...resolveCrm(v.role, v),
       passwordHash: await hashPassword(password),
     },
     include: WITH_DEALER,
@@ -132,12 +180,18 @@ export async function updateUser(
         ? { connect: { id: resolveDealerId(v.role, v.dealerId || undefined)! } }
         : { disconnect: true },
   };
+  const crm = resolveCrm(v.role, v, existing);
+  data.crmRole = crm.crmRole;
+  data.region = crm.regionId ? { connect: { id: crm.regionId } } : { disconnect: true };
   if (v.password) data.passwordHash = await hashPassword(v.password);
 
   const r = await prisma.user.update({ where: { id }, data, include: WITH_DEALER });
+  const newDealer = v.role === "DEALER" ? (v.dealerId || null) : null;
+  if (v.disabled || newDealer !== existing.dealerId) await releaseLeadsOf(id);
   return toRow(r);
 }
 
 export async function deleteUser(id: string): Promise<void> {
+  await releaseLeadsOf(id);
   await prisma.user.delete({ where: { id } });
 }

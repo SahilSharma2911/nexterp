@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { errMsg } from "@/modules/crm/use-crm-me";
 import {
   LEAD_SOURCES,
   captureLeadSchema,
@@ -37,7 +38,8 @@ export function LeadCaptureForm() {
   const form = useForm<CaptureLeadValues>({
     resolver: zodResolver(captureLeadSchema),
     defaultValues: {
-      name: "", mobile: "", email: "", city: "", state: "", pinCode: "",
+      name: "", mobile: "", altMobile: "", email: "", city: "", state: "", pinCode: "",
+      referralName: "", campaign: "", consent: false,
       source: "Website", interestedModel: "", purchaseTimeline: "", priority: "NORMAL", message: "",
     },
   });
@@ -45,11 +47,16 @@ export function LeadCaptureForm() {
   async function onSubmit(v: CaptureLeadValues) {
     setPending(true);
     try {
-      const { data } = await api.post<{ id: string; name: string; dealer: string | null }>("/crm/leads", v);
-      toast.success(data.dealer ? `${data.name} → routed to ${data.dealer}` : `${data.name} → unassigned queue`);
+      const { data } = await api.post<{
+        id: string; name: string; dealer: string | null;
+        existingCustomer: { code: string; name: string } | null;
+      }>("/crm/leads", v);
+      if (data.existingCustomer)
+        toast.info(`Existing customer ${data.existingCustomer.name} (${data.existingCustomer.code}) — the inquiry was added to their history.`);
+      toast.success(data.dealer ? `${data.name} → ${data.dealer}` : `${data.name} → unassigned queue`);
       router.push(`/crm/leads/${data.id}`);
     } catch (e) {
-      toast.error((e as { response?: { data?: { message?: string } } })?.response?.data?.message ?? "Capture failed");
+      toast.error(errMsg(e, "Capture failed"));
       setPending(false);
     }
   }
@@ -67,6 +74,9 @@ export function LeadCaptureForm() {
               <FormItem><FormLabel>Mobile</FormLabel><FormControl><Input {...field} /></FormControl>
                 <FormDescription>Used to detect an existing customer.</FormDescription><FormMessage /></FormItem>
             )} />
+            <FormField control={form.control} name="altMobile" render={({ field }) => (
+              <FormItem><FormLabel>Alternate mobile</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+            )} />
             <FormField control={form.control} name="email" render={({ field }) => (
               <FormItem><FormLabel>Email</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
             )} />
@@ -75,6 +85,12 @@ export function LeadCaptureForm() {
             )} />
             <FormField control={form.control} name="state" render={({ field }) => (
               <FormItem><FormLabel>State</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="consent" render={({ field }) => (
+              <FormItem className="flex flex-row items-center gap-2 space-y-0 self-end rounded-lg border bg-muted/30 p-3">
+                <FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl>
+                <FormLabel className="!mt-0 font-normal">Customer agrees to WhatsApp / SMS / email updates</FormLabel>
+              </FormItem>
             )} />
             <FormField control={form.control} name="pinCode" render={({ field }) => (
               <FormItem><FormLabel>PIN code</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl>
@@ -92,6 +108,14 @@ export function LeadCaptureForm() {
                   <FormControl><SelectTrigger className="w-full"><SelectValue /></SelectTrigger></FormControl>
                   <SelectContent>{LEAD_SOURCES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                 </Select><FormMessage /></FormItem>
+            )} />
+            {/referral/i.test(form.watch("source")) && (
+              <FormField control={form.control} name="referralName" render={({ field }) => (
+                <FormItem><FormLabel>Referred by</FormLabel><FormControl><Input placeholder="Name / customer code" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+              )} />
+            )}
+            <FormField control={form.control} name="campaign" render={({ field }) => (
+              <FormItem><FormLabel>Campaign</FormLabel><FormControl><Input placeholder="Optional — ad / event name" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="interestedModel" render={({ field }) => (
               <FormItem><FormLabel>Interested model</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
@@ -114,7 +138,7 @@ export function LeadCaptureForm() {
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-          <Button type="submit" disabled={pending}>{pending ? "Capturing…" : "Capture & route"}</Button>
+          <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Capture lead"}</Button>
         </div>
       </form>
     </Form>

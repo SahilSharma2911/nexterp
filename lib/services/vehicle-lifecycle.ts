@@ -1,3 +1,4 @@
+import { completeBookingsForVehicle } from "@/lib/services/crm-sales";
 import type { Prisma, VehicleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postGL, getAccountId } from "@/lib/gl";
@@ -319,6 +320,10 @@ export async function deliverVehicle(
       by,
     });
   });
+
+  // CRM: the booking this vehicle was allocated to completes and its lead
+  // converts (idempotent; never fails the delivery itself).
+  await completeBookingsForVehicle(id).catch(() => {});
 }
 
 // Fit an accessory onto a vehicle at any stage before delivery. Recorded on the

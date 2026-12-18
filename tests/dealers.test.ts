@@ -55,12 +55,26 @@ describe("dealers service", () => {
     await expect(deleteDealer(d.id)).rejects.toThrow(/can't delete/i);
   });
 
-  it("updates and exposes options (active only)", async () => {
+  it("a new dealer starts submitted (inactive) until approved and activated", async () => {
     const d = await createDealer(form());
+    const row = await prisma.dealer.findUniqueOrThrow({ where: { id: d.id } });
+    expect(row.lifecycleStatus).toBe("SUBMITTED");
+    expect(row.disabled).toBe(true);
+    expect((await dealerOptions()).find((o) => o.id === d.id)).toBeUndefined();
+    const events = await prisma.dealerStatusEvent.findMany({ where: { dealerId: d.id } });
+    expect(events.map((e) => e.toStatus)).toEqual(["SUBMITTED"]);
+  });
+
+  it("updates and exposes options (active only); edits never flip active state", async () => {
+    const d = await createDealer(form());
+    await prisma.dealer.update({ where: { id: d.id }, data: { lifecycleStatus: "ACTIVE", disabled: false } });
     await updateDealer(d.id, form({ name: "Renamed" }));
     const active = await dealerOptions();
     expect(active.find((o) => o.id === d.id)?.name).toBe("Renamed");
+    // The edit form's "disabled" flag is ignored — the lifecycle owns it.
     await updateDealer(d.id, form({ name: "Renamed", disabled: true }));
+    expect((await dealerOptions()).find((o) => o.id === d.id)?.name).toBe("Renamed");
+    await prisma.dealer.update({ where: { id: d.id }, data: { lifecycleStatus: "INACTIVE", disabled: true } });
     expect((await dealerOptions()).find((o) => o.id === d.id)).toBeUndefined();
   });
 });

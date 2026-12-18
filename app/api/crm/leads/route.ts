@@ -1,25 +1,35 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseListParams } from "@/lib/api-list";
 import { errorResponse } from "@/lib/api-server";
+import { getCrmScope } from "@/lib/crm-scope";
+import { parseListParams } from "@/lib/api-list";
 import { captureLeadSchema } from "@/modules/crm/leads/schema";
 import { captureLead, listLeads } from "@/lib/services/crm-leads";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const sp = req.nextUrl.searchParams;
-  const data = await listLeads(parseListParams(sp), {
-    status: sp.get("status") ?? undefined,
-    dealerId: sp.get("dealer") ?? undefined,
-    unassigned: sp.get("unassigned") === "1",
-  });
-  return NextResponse.json(data);
+  try {
+    const s = await getCrmScope();
+    const sp = req.nextUrl.searchParams;
+    return NextResponse.json(
+      await listLeads(s, parseListParams(sp), {
+        status: sp.get("status") ?? undefined,
+        dealerId: sp.get("dealer") ?? undefined,
+        unassigned: sp.get("unassigned") === "1",
+        mine: sp.get("mine") === "1",
+        pending: sp.get("pending") === "1",
+      }),
+    );
+  } catch (e) {
+    return errorResponse(e);
+  }
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const s = await getCrmScope();
     const values = captureLeadSchema.parse(await req.json());
-    const row = await captureLead(values);
+    const row = await captureLead(values, { scope: s, createdBy: s.userName });
     return NextResponse.json(row, { status: 201 });
   } catch (e) {
     return errorResponse(e);

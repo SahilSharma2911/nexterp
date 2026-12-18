@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, Flame, Users, Inbox, CheckCircle2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass } from "lucide-react";
+import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import type { ListResponse } from "@/lib/api-list";
 import {
+  ACCEPTANCE_LABELS,
   LEAD_STATUSES,
   STATUS_LABELS,
   type LeadRow,
@@ -31,11 +34,16 @@ const TEMP_STYLE: Record<string, string> = {
 };
 
 export function LeadsView() {
+  const sp = useSearchParams();
+  const { data: me } = useCrmMe();
   const [stats, setStats] = useState<LeadStats | null>(null);
   const [rows, setRows] = useState<LeadRow[]>([]);
-  const [status, setStatus] = useState("all");
-  const [unassigned, setUnassigned] = useState(false);
-  const [q, setQ] = useState("");
+  // Deep links from the overview / notifications land pre-filtered.
+  const [status, setStatus] = useState(sp.get("status") ?? "all");
+  const [unassigned, setUnassigned] = useState(sp.get("unassigned") === "1");
+  const [pending, setPending] = useState(sp.get("pending") === "1");
+  const [mine, setMine] = useState(sp.get("mine") === "1");
+  const [q, setQ] = useState(sp.get("q") ?? "");
 
   useEffect(() => {
     api.get<LeadStats>("/crm/leads/stats").then(({ data }) => setStats(data));
@@ -46,16 +54,20 @@ export function LeadsView() {
       const params = new URLSearchParams({ page: "1", limit: "50", sort: "createdAt:desc" });
       if (status !== "all") params.set("status", status);
       if (unassigned) params.set("unassigned", "1");
+      if (pending) params.set("pending", "1");
+      if (mine) params.set("mine", "1");
       if (q) params.set("q", q);
-      api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows));
+      api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([]));
     }, 250);
     return () => clearTimeout(t);
-  }, [status, unassigned, q]);
+  }, [status, unassigned, pending, mine, q]);
 
   const kpis: StatItem[] = stats
     ? [
         { label: "Total leads", value: stats.total, icon: Users, color: "blue" },
-        { label: "Unassigned", value: stats.unassigned, icon: Inbox, tone: stats.unassigned > 0 ? "warning" : "default", href: undefined },
+        me?.level === "central"
+          ? { label: "Unassigned", value: stats.unassigned, icon: Inbox, tone: stats.unassigned > 0 ? "warning" : "default", sub: "no eligible dealer yet" }
+          : { label: "Awaiting acceptance", value: stats.pendingAcceptance, icon: Hourglass, tone: stats.pendingAcceptance > 0 ? "warning" : "default", sub: "accept or reject within 24h" },
         { label: "Hot", value: stats.hot, icon: Flame, tone: "negative", sub: `${stats.warm} warm · ${stats.cold} cold` },
         { label: "Converted", value: stats.converted, icon: CheckCircle2, tone: "positive" },
       ]
@@ -77,9 +89,19 @@ export function LeadsView() {
             {LEAD_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}
           </SelectContent>
         </Select>
+        {me?.level === "central" && (
+          <label className="flex items-center gap-1.5 text-sm">
+            <input type="checkbox" checked={unassigned} onChange={(e) => setUnassigned(e.target.checked)} /> Unassigned only
+          </label>
+        )}
         <label className="flex items-center gap-1.5 text-sm">
-          <input type="checkbox" checked={unassigned} onChange={(e) => setUnassigned(e.target.checked)} /> Unassigned only
+          <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} /> Awaiting acceptance
         </label>
+        {me && me.level !== "central" && (
+          <label className="flex items-center gap-1.5 text-sm">
+            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My leads
+          </label>
+        )}
       </div>
 
       <Card>
@@ -96,7 +118,7 @@ export function LeadsView() {
                   <th className="p-3 font-medium">Model</th>
                   <th className="p-3 font-medium">Status</th>
                   <th className="p-3 font-medium">Temp</th>
-                  <th className="p-3 font-medium">Dealer</th>
+                  <th className="p-3 font-medium">Dealer · salesperson</th>
                 </tr>
               </thead>
               <tbody>
@@ -110,7 +132,12 @@ export function LeadsView() {
                     <td className="p-3 text-muted-foreground">{r.interestedModel ?? "—"}</td>
                     <td className="p-3"><Badge variant="outline">{STATUS_LABELS[r.status as LeadStatus] ?? r.status}</Badge></td>
                     <td className="p-3">{r.temperature ? <Badge variant="outline" className={TEMP_STYLE[r.temperature]}>{r.temperature}</Badge> : "—"}</td>
-                    <td className="p-3">{r.dealer ?? <span className="text-amber-600">Unassigned</span>}</td>
+                    <td className="p-3">
+                      {r.dealer ?? <span className="text-amber-600">Unassigned</span>}
+                      <span className="block text-xs text-muted-foreground">
+                        {r.acceptanceStatus === "PENDING" ? ACCEPTANCE_LABELS.PENDING : r.salesperson ?? ""}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
