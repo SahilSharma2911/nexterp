@@ -10,6 +10,7 @@ export type ScanHit = {
   kind: "item" | "unit" | "batch";
   href: string;
   label: string;
+  itemId: string; // the item the code resolves to (for scan-to-add flows)
 };
 
 export async function resolveScan(code: string): Promise<ScanHit | null> {
@@ -22,6 +23,7 @@ export async function resolveScan(code: string): Promise<ScanHit | null> {
       kind: "item",
       href: `/stock/items/${item.id}`,
       label: `${item.itemCode} — ${item.itemName}`,
+      itemId: item.id,
     };
   }
 
@@ -31,6 +33,7 @@ export async function resolveScan(code: string): Promise<ScanHit | null> {
       kind: "unit",
       href: `/stock/items/${unit.itemId}/units/${unit.id}`,
       label: `Unit ${unit.serialNo} · ${unit.itemCode}`,
+      itemId: unit.itemId,
     };
   }
 
@@ -40,6 +43,7 @@ export async function resolveScan(code: string): Promise<ScanHit | null> {
       kind: "batch",
       href: `/stock/items/${batch.itemId}/batches/${batch.id}`,
       label: `Batch ${batch.batchNo} · ${batch.itemCode}`,
+      itemId: batch.itemId,
     };
   }
 

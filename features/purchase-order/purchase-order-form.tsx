@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, ScanLine, Camera } from "lucide-react";
+import { toast } from "sonner";
+import { BarcodeCameraScanner } from "@/components/barcode-scanner";
 import {
   Form,
   FormControl,
@@ -68,6 +70,39 @@ export function PurchaseOrderForm({
     control: form.control,
     name: "items",
   });
+
+  // Scan-based PO entry: scan an item / unit / batch barcode to drop it on the
+  // order — a new row, or +1 qty if it's already there (MoM #10).
+  const [scanCode, setScanCode] = useState("");
+  const [scanOpen, setScanOpen] = useState(false);
+  async function scanAdd(raw?: string) {
+    const code = (raw ?? scanCode).trim();
+    if (!code) return;
+    try {
+      const r = await fetch(`/api/scan?code=${encodeURIComponent(code)}`, {
+        cache: "no-store",
+      });
+      const hit = (await r.json()) as { itemId?: string; label?: string } | null;
+      if (!hit?.itemId) {
+        toast.error(`No item found for "${code}"`);
+        return;
+      }
+      const rows = form.getValues("items") ?? [];
+      const idx = rows.findIndex((x) => x.itemId === hit.itemId);
+      if (idx >= 0) {
+        form.setValue(`items.${idx}.qty`, Number(rows[idx].qty || 0) + 1, {
+          shouldDirty: true,
+        });
+      } else {
+        const opt = itemOptions.find((o) => o.id === hit.itemId);
+        append({ itemId: hit.itemId, qty: 1, rate: opt?.valuationRate ?? 0 });
+      }
+      toast.success(`Added ${hit.label ?? "item"}`);
+      setScanCode("");
+    } catch {
+      toast.error("Scan lookup failed");
+    }
+  }
 
   useEffect(() => {
     if (isEdit && existing) {
@@ -260,18 +295,56 @@ export function PurchaseOrderForm({
         </Card>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-medium">Items</h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => append({ ...emptyPoItem })}
-            >
-              <Plus className="size-4" />
-              Add row
-            </Button>
+            <div className="flex items-center gap-2">
+              {/* Scan-based entry: scanner gun types + Enter, or camera. */}
+              <div className="relative">
+                <ScanLine className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+                <Input
+                  value={scanCode}
+                  onChange={(e) => setScanCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      scanAdd();
+                    }
+                  }}
+                  placeholder="Scan item barcode…"
+                  className="h-9 w-48 pl-8 font-mono"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                title="Scan with camera"
+                onClick={() => setScanOpen(true)}
+              >
+                <Camera className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => append({ ...emptyPoItem })}
+              >
+                <Plus className="size-4" />
+                Add row
+              </Button>
+            </div>
           </div>
+
+          {scanOpen && (
+            <BarcodeCameraScanner
+              title="Scan an item barcode"
+              onClose={() => setScanOpen(false)}
+              onDetected={(c) => {
+                setScanOpen(false);
+                scanAdd(c);
+              }}
+            />
+          )}
 
           <Card>
             <CardContent className="overflow-x-auto p-0">
