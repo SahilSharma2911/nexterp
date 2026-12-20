@@ -29,7 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useCanWrite } from "@/components/session-context";
+import { useCanWrite, useIsAdmin } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
@@ -62,6 +62,9 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function BomDetail({ bomId }: { bomId: string }) {
   const canWrite = useCanWrite("manufacturing");
+  // Approval is super-admin-only (MoM #5): Production/R&D draft + submit,
+  // only the admin approves & releases.
+  const isAdmin = useIsAdmin();
   const router = useRouter();
   const { data: b, isLoading } = useBom(bomId);
   const submit = useSubmitBom();
@@ -151,10 +154,16 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                <Button disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>
-                  <CheckCircle2 className="size-4" />
-                  {approve.isPending ? "Approving…" : "Approve & release"}
-                </Button>
+                {isAdmin ? (
+                  <Button disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>
+                    <CheckCircle2 className="size-4" />
+                    {approve.isPending ? "Approving…" : "Approve & release"}
+                  </Button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Awaiting super-admin approval
+                  </span>
+                )}
               </>
             )}
 
