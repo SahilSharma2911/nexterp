@@ -652,66 +652,6 @@ export function ItemForm({
                 </div>
               )}
             </div>
-            {/* Spare Part / Accessory / General is a PART sub-type — hidden for
-                a finished product (a product can't be a spare or accessory). */}
-            {!isProduct && (
-            <FormField
-              control={form.control}
-              name="itemGroup"
-              render={({ field }) => {
-                // Mutually-exclusive classification; clicking the selected tile
-                // clears it (unclassified). Unknown legacy values show as none.
-                const selected = COMMON_ITEM_GROUPS.includes(field.value ?? "")
-                  ? (field.value ?? "")
-                  : "";
-                return (
-                  <FormItem className="sm:col-span-2 lg:col-span-3">
-                    <FormLabel>Classification</FormLabel>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {ITEM_CLASSIFICATIONS.map((c) => {
-                        const checked = selected === c.value;
-                        return (
-                          <label
-                            key={c.value}
-                            className={cn(
-                              "flex cursor-pointer flex-row items-start gap-3 rounded-lg border p-3 transition-colors",
-                              checked
-                                ? "border-primary bg-primary/5"
-                                : "bg-muted/60 dark:bg-input/30 hover:border-primary/40",
-                            )}
-                          >
-                            <Checkbox
-                              className="mt-0.5"
-                              checked={checked}
-                              onCheckedChange={() =>
-                                field.onChange(checked ? "" : c.value)
-                              }
-                            />
-                            <div className="space-y-0.5">
-                              <p className="text-sm leading-none font-medium">
-                                {c.label}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {c.description}
-                              </p>
-                            </div>
-                          </label>
-                        );
-                      })}
-                    </div>
-                    <FormDescription>
-                      How the item is sold / stocked. Spare Part is ticked by
-                      default; Spare Part &amp; Accessory also appear in the
-                      Dealership › Parts module. What the item <em>is</em>{" "}
-                      (raw material, component, finished good…) is set under
-                      Item type below.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                );
-              }}
-            />
-            )}
             <FormField
               control={form.control}
               name="brand"
@@ -927,6 +867,67 @@ export function ItemForm({
                 );
               }}
             />
+
+            {/* Classification (Spare Part / Accessory / General) is a PART
+                sub-type, so it sits directly under the toggle and only shows
+                when "Part / material" is chosen — a finished product can't be
+                a spare or accessory, so it's hidden (and cleared) for products. */}
+            {!isProduct && (
+              <FormField
+                control={form.control}
+                name="itemGroup"
+                render={({ field }) => {
+                  // Mutually-exclusive classification; clicking the selected tile
+                  // clears it (unclassified). Unknown legacy values show as none.
+                  const selected = COMMON_ITEM_GROUPS.includes(field.value ?? "")
+                    ? (field.value ?? "")
+                    : "";
+                  return (
+                    <FormItem>
+                      <FormLabel>Classification</FormLabel>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {ITEM_CLASSIFICATIONS.map((c) => {
+                          const checked = selected === c.value;
+                          return (
+                            <label
+                              key={c.value}
+                              className={cn(
+                                "flex cursor-pointer flex-row items-start gap-3 rounded-lg border p-3 transition-colors",
+                                checked
+                                  ? "border-primary bg-primary/5"
+                                  : "bg-muted/60 dark:bg-input/30 hover:border-primary/40",
+                              )}
+                            >
+                              <Checkbox
+                                className="mt-0.5"
+                                checked={checked}
+                                onCheckedChange={() =>
+                                  field.onChange(checked ? "" : c.value)
+                                }
+                              />
+                              <div className="space-y-0.5">
+                                <p className="text-sm leading-none font-medium">
+                                  {c.label}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {c.description}
+                                </p>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <FormDescription>
+                        What kind of part this is. Spare Part is ticked by
+                        default; Spare Part &amp; Accessory also appear in the
+                        Dealership › Parts module.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
+              />
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <FormField
