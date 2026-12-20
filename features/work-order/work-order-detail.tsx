@@ -180,7 +180,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             <WorkOrderStatusBadge status={w.status} />
             {w.materialsReserved && (
               <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                <Lock className="size-3" /> Reserved
+                <Lock className="size-3" /> Allocated
               </span>
             )}
             {canWrite && canProduce && hasSource && !w.materialsReserved && (
@@ -190,7 +190,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 onClick={() => release.mutate(w.id)}
               >
                 <Lock className="size-4" />
-                {release.isPending ? "Reserving…" : "Release & reserve"}
+                {release.isPending ? "Allocating…" : "Release & allocate"}
               </Button>
             )}
             {canWrite && canProduce && hasSource && outstandingToIssue && (
@@ -366,7 +366,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 text-right font-medium">Required</th>
-                <th className="p-3 text-right font-medium">Reserved</th>
+                <th className="p-3 text-right font-medium">Allocated</th>
                 <th className="p-3 text-right font-medium">Issued</th>
                 <th className="p-3 text-right font-medium">Consumed</th>
                 <th className="p-3 text-right font-medium">Returned</th>

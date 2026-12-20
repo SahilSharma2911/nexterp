@@ -21,7 +21,7 @@ const SPLIT_PARTS: {
   { key: "available", label: "free", className: "text-emerald-600 dark:text-emerald-400" },
   { key: "production", label: "production", className: "text-blue-600 dark:text-blue-400" },
   { key: "sale", label: "sale", className: "text-violet-600 dark:text-violet-400" },
-  { key: "otherReserved", label: "reserved", className: "text-slate-500" },
+  { key: "otherReserved", label: "allocated", className: "text-slate-500" },
   { key: "onHold", label: "on hold", className: "text-amber-600 dark:text-amber-400" },
   { key: "damaged", label: "damaged", className: "text-rose-600 dark:text-rose-400" },
 ];

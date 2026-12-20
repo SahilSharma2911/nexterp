@@ -134,7 +134,7 @@ export function StockBalanceSummary({ rows }: { rows: BalanceRow[] }) {
       sub: "units on hand, all warehouses",
     },
     {
-      label: "Reserved",
+      label: "Allocated",
       value: n(reserved),
       icon: Lock,
       href: "/stock/balance",
@@ -307,7 +307,7 @@ export function ReservationOverview({ s }: { s: ReservationSummary }) {
     s.byPurpose.filter((p) => keys.includes(p.purpose)).reduce((a, p) => a + p.qty, 0);
   const items: StatItem[] = [
     {
-      label: "Reserved now",
+      label: "Allocated now",
       value: n(s.activeQty),
       icon: Lock,
       sub: `${s.activeCount} active reservation${s.activeCount === 1 ? "" : "s"}`,
@@ -467,7 +467,7 @@ export function StockOverview({
       sub: "free to allocate (− reserved − held)",
     },
     {
-      label: "Reserved / Held",
+      label: "Allocated / held",
       value: `${n(health.reserved)} / ${n(health.held)}`,
       icon: Lock,
       href: "/stock/balance",

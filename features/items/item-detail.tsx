@@ -237,7 +237,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                     href: `/stock/items/${it.id}?tab=inventory`,
                   },
                   {
-                    label: "Reserved / held",
+                    label: "Allocated / held",
                     value: fmtQty(inv.reserved + inv.held),
                     icon: Lock,
                     sub:
@@ -270,7 +270,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                 title="Stock composition"
                 data={[
                   { name: "Available", value: inv.available },
-                  { name: "Reserved", value: inv.reserved },
+                  { name: "Allocated", value: inv.reserved },
                   { name: "Held / damaged", value: inv.held },
                 ]}
                 colors={["#10b981", "#f59e0b", "#94a3b8"]}

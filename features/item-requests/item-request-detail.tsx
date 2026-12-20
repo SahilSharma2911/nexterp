@@ -286,7 +286,7 @@ export function ItemRequestDetail({ id }: { id: string }) {
                 }
               >
                 <Check className="size-4" />
-                {shortage > 0 ? "Approve partly & reserve" : "Approve & reserve"}
+                {shortage > 0 ? "Approve partly & allocate" : "Approve & allocate"}
               </Button>
             </div>
           )}

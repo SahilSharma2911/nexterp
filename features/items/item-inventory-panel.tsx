@@ -80,11 +80,11 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
       value: qty(s.available),
       icon: CheckCircle2,
       tone: s.available > 0 ? "positive" : "negative",
-      sub: "physical − reserved − held",
+      sub: "physical − allocated − held",
       href: "/stock/balance",
     },
     {
-      label: "Reserved",
+      label: "Allocated",
       value: qty(s.reserved),
       icon: Lock,
       sub: s.held ? `+ ${qty(s.held)} on hold` : "held for orders / production",
@@ -263,7 +263,7 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
 
         <Card className="gap-3">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm">Reserved for</CardTitle>
+            <CardTitle className="text-sm">Allocated for</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2">
             {s.reservedFor.length === 0 ? (

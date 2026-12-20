@@ -155,7 +155,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                     ? "Approving…"
                     : so.creditExceeded
                       ? "Approve (credit override)"
-                      : "Approve & reserve"}
+                      : "Approve & allocate"}
                 </Button>
               </>
             )}
@@ -379,7 +379,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                   : confirm === "approve"
                     ? so.creditExceeded
                       ? "Approve (override)"
-                      : "Approve & reserve"
+                      : "Approve & allocate"
                     : "Cancel Order"}
             </AlertDialogAction>
           </AlertDialogFooter>

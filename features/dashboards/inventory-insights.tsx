@@ -43,7 +43,7 @@ export function InventoryInsights({ d }: { d: InventoryInsightsData }) {
           title="Stock composition"
           data={[
             { name: "Available", value: d.composition.available },
-            { name: "Reserved", value: d.composition.reserved },
+            { name: "Allocated", value: d.composition.reserved },
             { name: "Held (QI/blocked)", value: d.composition.held },
           ]}
           colors={["#10b981", "#f59e0b", "#94a3b8"]}

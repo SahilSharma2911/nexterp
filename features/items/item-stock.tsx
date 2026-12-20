@@ -136,7 +136,7 @@ export function ItemStock({ itemId }: { itemId: string }) {
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Warehouse</th>
                 <th className="p-3 text-right font-medium">On hand</th>
-                <th className="p-3 text-right font-medium">Reserved</th>
+                <th className="p-3 text-right font-medium">Allocated</th>
                 <th className="p-3 text-right font-medium">Held</th>
                 <th className="p-3 text-right font-medium">Available</th>
                 <th className="p-3 text-right font-medium">Ordered</th>
