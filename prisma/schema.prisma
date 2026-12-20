@@ -60,6 +60,10 @@ enum Role {
   BUYING // purchasing
   SELLING // sales
   ACCOUNTS // invoices, payments, ledgers
+  PRODUCTION // manufacturing/BoM — builds from existing stock, can't approve
+  STORE // inventory/stores — stock, receipts, damage, replacements
+  DIRECTOR // oversight — read-only across all modules
+  RND // R&D — product design + purchasing
   VIEWER // read-only everywhere
   DEALER // dealer self-service portal — scoped to their own dealer only
 }

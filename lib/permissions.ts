@@ -1,9 +1,10 @@
 // Simple role-per-user access model. Pure (edge-safe) — no imports.
 //
-// NOTE: a finer-grained RBAC expansion (the ~11-role manufacturing matrix) is
-// planned but PAUSED pending Seeka team sign-off on the final role list. See
-// docs/roadmap.md § "B6 — RBAC expansion". Until then manufacturing writes are
-// gated by the STOCK/ADMIN roles via canWrite("manufacturing").
+// Roles map to the per-module matrix (editable at /settings/roles). The Seeka
+// team's org roles are modelled directly: PRODUCTION (builds BoMs/work orders
+// from existing stock), STORE (inventory/stores), DIRECTOR (read-only oversight)
+// and RND (product design + purchasing). ADMIN/super-admin still approves &
+// releases BoMs. The defaults below seed the matrix; admins can fine-tune.
 
 export type Role =
   | "ADMIN"
@@ -11,6 +12,10 @@ export type Role =
   | "BUYING"
   | "SELLING"
   | "ACCOUNTS"
+  | "PRODUCTION"
+  | "STORE"
+  | "DIRECTOR"
+  | "RND"
   | "VIEWER"
   | "DEALER";
 export type Area =
@@ -29,6 +34,10 @@ export const ROLE_VALUES = [
   "BUYING",
   "SELLING",
   "ACCOUNTS",
+  "PRODUCTION",
+  "STORE",
+  "DIRECTOR",
+  "RND",
   "VIEWER",
   "DEALER",
 ] as const;
@@ -39,6 +48,10 @@ export const ROLES: { value: Role; label: string; hint: string }[] = [
   { value: "BUYING", label: "Buying", hint: "Purchasing" },
   { value: "SELLING", label: "Selling", hint: "Sales" },
   { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Payments, invoices, ledgers & financial data" },
+  { value: "PRODUCTION", label: "Production", hint: "Manufacturing & BoMs — builds from existing stock (can't approve)" },
+  { value: "STORE", label: "Store / Inventory", hint: "Stock, receipts, damage & replacements" },
+  { value: "DIRECTOR", label: "Director", hint: "Oversight — read-only across all modules" },
+  { value: "RND", label: "R&D", hint: "Product design + purchasing" },
   { value: "VIEWER", label: "Viewer", hint: "Read-only everywhere" },
   { value: "DEALER", label: "Dealer Portal", hint: "External dealer login — sees only their own dealership" },
 ];
@@ -50,6 +63,10 @@ const WRITE: Record<Role, Area[] | "all"> = {
   BUYING: ["buying"],
   SELLING: ["selling", "crm"],
   ACCOUNTS: ["accounts"],
+  PRODUCTION: ["manufacturing"], // builds BoMs/work orders; ADMIN approves/releases
+  STORE: ["stock"], // inventory: opening stock, receipts, damage, replacements
+  DIRECTOR: [], // oversight — read-only everywhere
+  RND: ["manufacturing", "buying"], // designs products + raises purchases
   VIEWER: [],
   DEALER: [], // portal is read-only in v1
 };
@@ -62,6 +79,10 @@ const NAV: Record<Role, Area[] | "all"> = {
   BUYING: ["buying", "stock"],
   SELLING: ["selling", "stock", "crm"],
   ACCOUNTS: ["accounts", "buying", "selling"],
+  PRODUCTION: ["manufacturing", "stock"], // picks existing stock items into BoMs
+  STORE: ["stock", "manufacturing", "buying", "dms"], // issues against WOs, receives POs
+  DIRECTOR: ["stock", "manufacturing", "buying", "selling", "accounts", "dms", "crm"],
+  RND: ["manufacturing", "buying", "stock"],
   DEALER: ["portal"], // confined to their own portal — see proxy.ts
 };
 
