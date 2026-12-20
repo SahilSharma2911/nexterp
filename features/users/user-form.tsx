@@ -77,10 +77,7 @@ const ROLE_GROUPS: {
   {
     label: "Dealer (external)",
     options: [
-      { value: "DEALER|DEALER_OWNER", label: "Dealer Owner", hint: "Their own dealership" },
-      { value: "DEALER|DEALER_MANAGER", label: "Dealer Manager", hint: "Their own dealership" },
-      { value: "DEALER|SALES_MANAGER", label: "Sales Manager", hint: "Their dealership's sales" },
-      { value: "DEALER|SALES_EXECUTIVE", label: "Sales Executive", hint: "Only their own leads" },
+      { value: "DEALER", label: "Dealer Portal", hint: "External login — sees only their own dealership" },
     ],
   },
 ];
