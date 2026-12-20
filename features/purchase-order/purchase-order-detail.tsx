@@ -101,14 +101,18 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         subtitle={po.supplier}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex rounded px-2 py-0.5 text-xs font-medium",
-                APPROVAL_STYLE[ap],
-              )}
-            >
-              {PO_APPROVAL_LABELS[ap]}
-            </span>
+            {/* Only show the approval chip once it's meaningful — a DRAFT PO
+                already reads "Draft" from the status badge (no double chip). */}
+            {ap !== "DRAFT" && (
+              <span
+                className={cn(
+                  "inline-flex rounded px-2 py-0.5 text-xs font-medium",
+                  APPROVAL_STYLE[ap],
+                )}
+              >
+                {PO_APPROVAL_LABELS[ap]}
+              </span>
+            )}
             <OrderStatusBadge status={po.status} />
 
             <Button asChild variant="outline">

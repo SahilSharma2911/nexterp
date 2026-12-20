@@ -14,13 +14,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -203,20 +196,16 @@ export function BomForm({ bomId }: { bomId?: string }) {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Finished Item</FormLabel>
-                  <Select value={field.value || undefined} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select item…" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {itemOptions.map((o) => (
-                        <SelectItem key={o.id} value={o.id}>
-                          {o.itemCode} — {o.itemName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Combobox
+                    options={itemOptions.map((o) => ({
+                      value: o.id,
+                      label: `${o.itemCode} — ${o.itemName}`,
+                    }))}
+                    value={field.value}
+                    onChange={field.onChange}
+                    placeholder="Select item…"
+                    searchPlaceholder="Search items…"
+                  />
                   <FormMessage />
                 </FormItem>
               )}
@@ -321,9 +310,13 @@ export function BomForm({ bomId }: { bomId?: string }) {
                           name={`items.${i}.itemId`}
                           render={({ field }) => (
                             <FormItem>
-                              <Select
-                                value={field.value || undefined}
-                                onValueChange={(v) => {
+                              <Combobox
+                                options={itemOptions.map((o) => ({
+                                  value: o.id,
+                                  label: `${o.itemCode} — ${o.itemName}`,
+                                }))}
+                                value={field.value}
+                                onChange={(v) => {
                                   field.onChange(v);
                                   const opt = itemOptions.find((o) => o.id === v);
                                   const cur = form.getValues(`items.${i}.rate`);
@@ -334,20 +327,9 @@ export function BomForm({ bomId }: { bomId?: string }) {
                                     );
                                   }
                                 }}
-                              >
-                                <FormControl>
-                                  <SelectTrigger className="w-full">
-                                    <SelectValue placeholder="Select item…" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {itemOptions.map((o) => (
-                                    <SelectItem key={o.id} value={o.id}>
-                                      {o.itemCode} — {o.itemName}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
+                                placeholder="Select item…"
+                                searchPlaceholder="Search items…"
+                              />
                               <FormMessage />
                             </FormItem>
                           )}

@@ -219,7 +219,16 @@ export function BomDetail({ bomId }: { bomId: string }) {
           <Meta label="Quantity" value={`${fmtQty(b.quantity)} ${b.uom}`} />
           <Meta label="Version" value={`v${b.version}`} />
           <Meta label="Total Cost" value={fmtMoney(b.totalCost)} />
-          <Meta label="Active" value={b.isActive ? "Yes" : "No (Inactive)"} />
+          <Meta
+            label="Active"
+            value={
+              b.status === "SUBMITTED" && b.isActive
+                ? "Yes"
+                : b.status === "DRAFT"
+                  ? "No (draft)"
+                  : "No (Inactive)"
+            }
+          />
           {b.effectiveFrom && (
             <Meta
               label="Effective From"

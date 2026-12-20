@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useItemOptions } from "@/features/items/queries";
@@ -370,9 +371,13 @@ export function PurchaseOrderForm({
                             name={`items.${i}.itemId`}
                             render={({ field }) => (
                               <FormItem>
-                                <Select
-                                  value={field.value || undefined}
-                                  onValueChange={(v) => {
+                                <Combobox
+                                  options={itemOptions.map((o) => ({
+                                    value: o.id,
+                                    label: `${o.itemCode} — ${o.itemName}`,
+                                  }))}
+                                  value={field.value}
+                                  onChange={(v) => {
                                     field.onChange(v);
                                     const opt = itemOptions.find((o) => o.id === v);
                                     const cur = form.getValues(`items.${i}.rate`);
@@ -383,20 +388,9 @@ export function PurchaseOrderForm({
                                       );
                                     }
                                   }}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger className="w-full">
-                                      <SelectValue placeholder="Select item…" />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {itemOptions.map((o) => (
-                                      <SelectItem key={o.id} value={o.id}>
-                                        {o.itemCode} — {o.itemName}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
+                                  placeholder="Select item…"
+                                  searchPlaceholder="Search items…"
+                                />
                                 <FormMessage />
                               </FormItem>
                             )}
