@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
+import { getSession } from "@/lib/auth";
 import { dispatchSchema } from "@/features/delivery-note/schema";
 import { dispatchDeliveryNote } from "@/lib/services/delivery-note";
 
@@ -12,7 +13,8 @@ export async function POST(
   try {
     const { id } = await params;
     const t = dispatchSchema.parse(await req.json().catch(() => ({})));
-    await dispatchDeliveryNote(id, t);
+    const session = await getSession();
+    await dispatchDeliveryNote(id, t, session?.role);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

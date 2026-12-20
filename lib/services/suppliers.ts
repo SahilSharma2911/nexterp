@@ -261,6 +261,20 @@ export async function approveSupplier(
 ) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
+  // Maker-checker (Stock-Trade PRD): Procurement creates, the Procurement
+  // Manager (Director) approves; a supplier with bank details needs Finance
+  // (Accounts) to verify them. Admin can always approve.
+  const needsFinance = !!(s.bankAccountNo || s.ifsc);
+  const ar = approverRole ?? "";
+  const mayApprove =
+    ar === "ADMIN" ||
+    (needsFinance ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
+  if (!mayApprove)
+    throw new Error(
+      needsFinance
+        ? "This supplier has bank details — Finance (Accounts) or Admin must verify & approve."
+        : "Only the Director, Finance or Admin can approve a supplier.",
+    );
   assertDifferentApprover(s.createdBy, approver, approverRole);
   await prisma.$transaction(async (tx) => {
     await tx.supplier.update({

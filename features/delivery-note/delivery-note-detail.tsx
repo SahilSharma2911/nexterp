@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
-import { useCanWrite } from "@/components/session-context";
+import { useCanWrite, useSession } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import {
@@ -74,6 +74,10 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 export function DeliveryNoteDetail({ noteId }: { noteId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("selling");
+  // Maker-checker: the warehouse prepares the note, but only the Director (or
+  // Admin) authorizes the actual dispatch — the point goods leave.
+  const { role } = useSession();
+  const canAuthorizeDispatch = role === "ADMIN" || role === "DIRECTOR";
   const { data: dn, isLoading } = useDeliveryNote(noteId);
   const submit = useSubmitDeliveryNote();
   const cancel = useCancelDeliveryNote();
@@ -171,14 +175,22 @@ export function DeliveryNoteDetail({ noteId }: { noteId: string }) {
               </>
             )}
 
+            {/* Authorize dispatch is the manager step — Director/Admin only. */}
+            {isSubmitted &&
+              ds === "NOT_DISPATCHED" &&
+              (canAuthorizeDispatch ? (
+                <Button onClick={openDispatch}>
+                  <Truck className="size-4" />
+                  Dispatch
+                </Button>
+              ) : canWrite ? (
+                <span className="text-xs text-muted-foreground">
+                  Awaiting Director to authorize dispatch
+                </span>
+              ) : null)}
+
             {canWrite && isSubmitted && (
               <>
-                {ds === "NOT_DISPATCHED" && (
-                  <Button onClick={openDispatch}>
-                    <Truck className="size-4" />
-                    Dispatch
-                  </Button>
-                )}
                 {ds === "DISPATCHED" && (
                   <Button
                     variant="outline"

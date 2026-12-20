@@ -752,7 +752,13 @@ export async function dispatchDeliveryNote(
     driverName?: string | null;
     destination?: string | null;
   },
+  approverRole?: string,
 ) {
+  // Maker-checker (Stock-Trade PRD): the warehouse prepares the delivery, but
+  // the Dispatch/Warehouse Manager (Director) authorizes the actual dispatch —
+  // the point goods leave. Admin can always authorize.
+  if (approverRole !== "ADMIN" && approverRole !== "DIRECTOR")
+    throw new Error("Only the Director (or Admin) can authorize dispatch.");
   const dn = await liveNote(id);
   if (dn.deliveryStatus !== "NOT_DISPATCHED")
     throw new Error("Already dispatched");
