@@ -35,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useCanWrite } from "@/components/session-context";
+import { useCanWrite, useSession } from "@/components/session-context";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
@@ -196,6 +196,7 @@ function DocumentsCard({ customerId }: { customerId: string }) {
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const canWrite = useCanWrite("selling");
+  const { role } = useSession();
   const router = useRouter();
   const { data: c, isLoading } = useCustomer(customerId);
   const approve = useApproveCustomer();
@@ -220,6 +221,12 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   }
 
   const ap = c.approvalStatus;
+  // Maker-checker: Sales creates, Director approves; a customer with a credit
+  // limit needs Finance (Accounts) for the credit terms. Admin always can.
+  const needsFinance = (c.creditLimit ?? 0) > 0;
+  const canApproveThis =
+    role === "ADMIN" ||
+    (needsFinance ? role === "ACCOUNTS" : role === "DIRECTOR" || role === "ACCOUNTS");
   const addr = [
     c.addressLine1,
     c.addressLine2,
@@ -247,25 +254,32 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
               {PARTY_APPROVAL_LABELS[ap]}
             </span>
 
-            {canWrite && (ap === "DRAFT" || ap === "REJECTED") && (
-              <>
-                <Button
-                  variant="outline"
-                  className="text-destructive"
-                  onClick={() => {
-                    setReason("");
-                    setConfirm("reject");
-                  }}
-                >
-                  <XCircle className="size-4" />
-                  Reject
-                </Button>
-                <Button disabled={approve.isPending} onClick={() => setAct("approve")}>
-                  <CheckCircle2 className="size-4" />
-                  Approve
-                </Button>
-              </>
-            )}
+            {(ap === "DRAFT" || ap === "REJECTED") &&
+              (canWrite || canApproveThis) && (
+                <>
+                  <Button
+                    variant="outline"
+                    className="text-destructive"
+                    onClick={() => {
+                      setReason("");
+                      setConfirm("reject");
+                    }}
+                  >
+                    <XCircle className="size-4" />
+                    Reject
+                  </Button>
+                  {canApproveThis ? (
+                    <Button disabled={approve.isPending} onClick={() => setAct("approve")}>
+                      <CheckCircle2 className="size-4" />
+                      Approve
+                    </Button>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      Awaiting {needsFinance ? "Finance" : "Director"} approval
+                    </span>
+                  )}
+                </>
+              )}
             {canWrite && ap === "APPROVED" && (
               <Button
                 variant="outline"

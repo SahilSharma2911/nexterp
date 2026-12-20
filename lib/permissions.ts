@@ -155,7 +155,9 @@ export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
 // Document-approval endpoints that are gated by approver ROLE (above) instead of
 // the module write-gate — so the Director (read-only) can still approve.
 export function isApprovalPath(path: string): boolean {
-  return /^\/api\/purchase-orders\/[^/]+\/approve$/.test(path);
+  return /^\/api\/(purchase-orders|sales-orders|customers)\/[^/]+\/approve$/.test(
+    path,
+  );
 }
 
 // Admin-only sections (user management). Fully gated — non-admins can neither

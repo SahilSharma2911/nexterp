@@ -564,6 +564,23 @@ export async function approveSalesOrder(
   const { creditLimit, outstanding } = await creditSnapshot(head.customerId, id);
   const exposure = round2(outstanding + Number(head.grandTotal));
   const exceeded = creditLimit != null && exposure > creditLimit + 1e-9;
+
+  // Maker-checker (Stock-Trade PRD): the Director approves a sales order; a
+  // credit-over-limit or large-discount EXCEPTION needs Finance (Accounts).
+  // Admin can always approve.
+  const DISCOUNT_EXCEPTION_PCT = 10;
+  const isException = exceeded || (head.discountPct ?? 0) > DISCOUNT_EXCEPTION_PCT;
+  const ar = opts.approverRole ?? "";
+  const mayApprove =
+    ar === "ADMIN" ||
+    (isException ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
+  if (!mayApprove)
+    throw new Error(
+      isException
+        ? "This order has a credit / discount exception — Finance (Accounts) or Admin must approve."
+        : "Only the Director, Finance or Admin can approve a sales order.",
+    );
+
   if (exceeded && !opts.override)
     throw new Error(
       `Over credit limit — exposure ${exposure} exceeds ${creditLimit}. Finance override required.`,

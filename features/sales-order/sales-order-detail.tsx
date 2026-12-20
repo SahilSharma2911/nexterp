@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import { OrderStatusBadge } from "@/components/order-status-badge";
-import { useCanWrite } from "@/components/session-context";
+import { useCanWrite, useSession } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import {
@@ -61,6 +61,7 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 export function SalesOrderDetail({ orderId }: { orderId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("selling");
+  const { role } = useSession();
   const { data: so, isLoading } = useSalesOrder(orderId);
   const submit = useSubmitSalesOrder();
   const approve = useApproveSalesOrder();
@@ -85,6 +86,12 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
   const ap = so.approvalStatus;
   const isDraftLike = so.status === "DRAFT" && ap !== "PENDING";
   const isPending = ap === "PENDING";
+  // Maker-checker: Director approves; a credit-over-limit or >10% discount
+  // exception needs Finance (Accounts). Admin can always approve.
+  const isException = so.creditExceeded || (so.discountPct ?? 0) > 10;
+  const canApproveThis =
+    role === "ADMIN" ||
+    (isException ? role === "ACCOUNTS" : role === "DIRECTOR" || role === "ACCOUNTS");
   const isOpen = so.status === "TO_FULFILL";
 
   return (
@@ -133,7 +140,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
               </>
             )}
 
-            {canWrite && isPending && (
+            {isPending && (canWrite || canApproveThis) && (
               <>
                 <Button
                   variant="outline"
@@ -146,17 +153,23 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                <Button
-                  disabled={approve.isPending}
-                  onClick={() => setConfirm("approve")}
-                >
-                  <CheckCircle2 className="size-4" />
-                  {approve.isPending
-                    ? "Approving…"
-                    : so.creditExceeded
-                      ? "Approve (credit override)"
-                      : "Approve & allocate"}
-                </Button>
+                {canApproveThis ? (
+                  <Button
+                    disabled={approve.isPending}
+                    onClick={() => setConfirm("approve")}
+                  >
+                    <CheckCircle2 className="size-4" />
+                    {approve.isPending
+                      ? "Approving…"
+                      : so.creditExceeded
+                        ? "Approve (credit override)"
+                        : "Approve & allocate"}
+                  </Button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Awaiting {isException ? "Finance" : "Director"} approval
+                  </span>
+                )}
               </>
             )}
 

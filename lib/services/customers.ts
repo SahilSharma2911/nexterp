@@ -241,6 +241,20 @@ export async function approveCustomer(
 ) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
+  // Maker-checker (Stock-Trade PRD): Sales creates, the Director approves;
+  // a customer with a credit limit needs Finance (Accounts) to sign off the
+  // credit terms. Admin can always approve.
+  const needsFinance = c.creditLimit != null && Number(c.creditLimit) > 0;
+  const ar = approverRole ?? "";
+  const mayApprove =
+    ar === "ADMIN" ||
+    (needsFinance ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
+  if (!mayApprove)
+    throw new Error(
+      needsFinance
+        ? "This customer has a credit limit — Finance (Accounts) or Admin must approve the credit terms."
+        : "Only the Director, Finance or Admin can approve a customer.",
+    );
   assertDifferentApprover(c.createdBy, approver, approverRole);
   await prisma.$transaction(async (tx) => {
     await tx.customer.update({
