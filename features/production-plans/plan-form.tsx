@@ -31,7 +31,8 @@ export function PlanForm({ planId }: { planId?: string }) {
   const sp = useSearchParams();
   const isEdit = !!planId;
   const { data: existing } = usePlan(planId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // A production plan builds products — only offer finished goods.
+  const { data: itemOptions = [] } = useItemOptions("product");
   const create = useCreatePlan();
   const update = useUpdatePlan();
 

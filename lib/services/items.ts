@@ -423,9 +423,29 @@ export async function listItems(
   };
 }
 
-export async function itemOptions() {
+// A picker's "role" narrows the options to items that can actually play that
+// part — so a BoM's Finished Item list shows only products (BoM outputs), the
+// component list only BoM components, sales docs only sellable items, etc.
+// Mirrors the server-side guards (assertBomItemsAllowed / party-guards) so the
+// UI never offers a choice the backend would reject.
+export type ItemOptionRole = "product" | "bomComponent" | "sell" | "purchase";
+
+export async function itemOptions(role?: ItemOptionRole) {
+  const where: Prisma.ItemWhereInput = {
+    disabled: false,
+    isStockItem: true,
+    hasVariants: false,
+  };
+  // "product" = a finished good (what a BoM builds / what you sell as a complete
+  // unit). It's the same marker the Products page and item form use, so every
+  // product-scoped picker stays in sync with /stock/products.
+  if (role === "product") where.operationalType = "FINISHED_GOOD";
+  else if (role === "bomComponent") where.canBeBomComponent = true;
+  else if (role === "sell") where.canSell = true;
+  else if (role === "purchase") where.canPurchase = true;
+
   const rows = await prisma.item.findMany({
-    where: { disabled: false, isStockItem: true, hasVariants: false },
+    where,
     orderBy: { itemCode: "asc" },
     select: {
       id: true,

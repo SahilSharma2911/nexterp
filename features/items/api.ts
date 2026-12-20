@@ -38,8 +38,10 @@ export async function fetchItems(params: ItemsQuery) {
   return data;
 }
 
-export async function fetchItemOptions() {
-  const { data } = await api.get<ItemOption[]>("/items/options");
+export async function fetchItemOptions(role?: string) {
+  const { data } = await api.get<ItemOption[]>("/items/options", {
+    params: role ? { role } : undefined,
+  });
   return data;
 }
 

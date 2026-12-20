@@ -55,7 +55,8 @@ export function PurchaseOrderForm({
   const isEdit = !!orderId;
   const isRevise = mode === "revise";
   const { data: existing } = usePurchaseOrder(orderId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // Purchase docs only offer purchasable items.
+  const { data: itemOptions = [] } = useItemOptions("purchase");
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: supplierOptions = [] } = useSupplierOptions();
   const create = useCreatePurchaseOrder();

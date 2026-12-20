@@ -51,7 +51,8 @@ export function DeliveryNoteForm({
   const isEdit = !!noteId;
   const { data: existing } = useDeliveryNote(noteId);
   const { data: prefill } = useSalesOrderPrefill(soId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // A delivery note ships sold goods — only offer sellable items.
+  const { data: itemOptions = [] } = useItemOptions("sell");
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: customerOptions = [] } = useCustomerOptions();
   const create = useCreateDeliveryNote();

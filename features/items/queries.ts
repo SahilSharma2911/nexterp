@@ -26,10 +26,12 @@ export function useItems(params: itemsApi.ItemsQuery) {
   });
 }
 
-export function useItemOptions() {
+// role narrows the list to items valid for that picker ("bomOutput" → products
+// only, "sell" → sellable, etc.). Omit for every-item behaviour.
+export function useItemOptions(role?: string) {
   return useQuery({
-    queryKey: [...itemKeys.all, "options"] as const,
-    queryFn: () => itemsApi.fetchItemOptions(),
+    queryKey: [...itemKeys.all, "options", role ?? "all"] as const,
+    queryFn: () => itemsApi.fetchItemOptions(role),
     staleTime: 5 * 60_000,
   });
 }

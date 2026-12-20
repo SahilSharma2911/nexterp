@@ -135,7 +135,11 @@ export function BomForm({ bomId }: { bomId?: string }) {
   const router = useRouter();
   const isEdit = !!bomId;
   const { data: existing } = useBom(bomId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // Finished Item = a product (BoM output); components/alternatives = items that
+  // can be a BoM component. Two scoped lists so each picker only offers valid
+  // choices (matches the server's assertBomItemsAllowed guard).
+  const { data: fgOptions = [] } = useItemOptions("product");
+  const { data: itemOptions = [] } = useItemOptions("bomComponent");
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const create = useCreateBom();
   const update = useUpdateBom();
@@ -197,14 +201,14 @@ export function BomForm({ bomId }: { bomId?: string }) {
                 <FormItem>
                   <FormLabel>Finished Item</FormLabel>
                   <Combobox
-                    options={itemOptions.map((o) => ({
+                    options={fgOptions.map((o) => ({
                       value: o.id,
                       label: `${o.itemCode} — ${o.itemName}`,
                     }))}
                     value={field.value}
                     onChange={field.onChange}
-                    placeholder="Select item…"
-                    searchPlaceholder="Search items…"
+                    placeholder="Select product…"
+                    searchPlaceholder="Search products…"
                   />
                   <FormMessage />
                 </FormItem>

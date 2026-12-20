@@ -43,7 +43,8 @@ export function SalesOrderForm({ orderId }: { orderId?: string }) {
   const router = useRouter();
   const isEdit = !!orderId;
   const { data: existing } = useSalesOrder(orderId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // Sales docs only offer sellable items (products, spares, accessories).
+  const { data: itemOptions = [] } = useItemOptions("sell");
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: customerOptions = [] } = useCustomerOptions();
   const create = useCreateSalesOrder();

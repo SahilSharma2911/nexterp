@@ -52,7 +52,8 @@ export function SalesInvoiceForm({
   const isEdit = !!invoiceId;
   const { data: existing } = useSalesInvoice(invoiceId);
   const { data: fromDn } = useDeliveryNote(!isEdit ? dnId : undefined);
-  const { data: itemOptions = [] } = useItemOptions();
+  // Sales docs only offer sellable items (products, spares, accessories).
+  const { data: itemOptions = [] } = useItemOptions("sell");
   const { data: customerOptions = [] } = useCustomerOptions();
   const create = useCreateSalesInvoice();
   const update = useUpdateSalesInvoice();

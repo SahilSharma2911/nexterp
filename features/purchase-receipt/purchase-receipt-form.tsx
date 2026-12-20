@@ -55,7 +55,8 @@ export function PurchaseReceiptForm({
   const isEdit = !!receiptId;
   const { data: existing } = usePurchaseReceipt(receiptId);
   const { data: prefill } = usePurchaseOrderPrefill(poId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // Purchase docs only offer purchasable items.
+  const { data: itemOptions = [] } = useItemOptions("purchase");
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: supplierOptions = [] } = useSupplierOptions();
   const create = useCreatePurchaseReceipt();
