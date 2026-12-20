@@ -307,7 +307,7 @@ function uomCreate(v: ItemFormValues) {
 
 export async function listItems(
   p: ListParams,
-  filters: { group?: string } = {},
+  filters: { group?: string; operationalType?: string; excludeType?: string } = {},
 ): Promise<ListResponse<ItemListItem>> {
   const and: Prisma.ItemWhereInput[] = [];
   if (p.search)
@@ -325,6 +325,17 @@ export async function listItems(
     and.push({ OR: [{ itemGroup: null }, { itemGroup: "" }] });
   else if (filters.group)
     and.push({ itemGroup: { equals: filters.group, mode: "insensitive" } });
+  // Products ↔ parts split: a finished product is an Item with operationalType
+  // FINISHED_GOOD. The Products page locks to it; the Items page excludes it.
+  if (filters.operationalType)
+    and.push({ operationalType: filters.operationalType as never });
+  if (filters.excludeType)
+    and.push({
+      OR: [
+        { operationalType: null },
+        { operationalType: { not: filters.excludeType as never } },
+      ],
+    });
   const where: Prisma.ItemWhereInput = and.length ? { AND: and } : {};
   const orderBy = parseSort(p.sort, SORTABLE, { itemCode: "asc" });
 

@@ -27,6 +27,8 @@ export type ItemsQuery = {
   q: string;
   sort: string;
   group?: string;
+  operationalType?: string;
+  excludeType?: string;
 };
 
 export async function fetchItems(params: ItemsQuery) {

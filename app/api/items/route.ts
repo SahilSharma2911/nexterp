@@ -10,9 +10,13 @@ import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const params = parseListParams(req.nextUrl.searchParams);
-  const group = req.nextUrl.searchParams.get("group") ?? undefined;
-  const data = await listItems(params, { group });
+  const sp = req.nextUrl.searchParams;
+  const params = parseListParams(sp);
+  const data = await listItems(params, {
+    group: sp.get("group") ?? undefined,
+    operationalType: sp.get("operationalType") ?? undefined,
+    excludeType: sp.get("excludeType") ?? undefined,
+  });
   return NextResponse.json(data);
 }
 

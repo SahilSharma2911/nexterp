@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
@@ -153,12 +153,24 @@ export function ItemForm({
   const { data: warehouses = [] } = useWarehouseOptions();
   const create = useCreateItem();
   const update = useUpdateItem();
+  // "New Product" links here as ?type=FINISHED_GOOD so the form opens ready to
+  // make a finished product (it's still an Item — same form, keeps every link).
+  const typeParam = useSearchParams().get("type");
+  const presetType = OPERATIONAL_TYPES.includes(
+    typeParam as (typeof OPERATIONAL_TYPES)[number],
+  )
+    ? (typeParam as ItemFormValues["operationalType"])
+    : null;
 
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
     // Client rule: almost every item is a spare part, so new items start with
     // Spare Part ticked (a ?group= link, e.g. from Accessories, overrides it).
-    defaultValues: { ...emptyItem, itemGroup: defaultGroup ?? SPARE_PART_GROUP },
+    defaultValues: {
+      ...emptyItem,
+      itemGroup: defaultGroup ?? SPARE_PART_GROUP,
+      operationalType: presetType ?? emptyItem.operationalType,
+    },
   });
   const specs = useFieldArray({ control: form.control, name: "specifications" });
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });

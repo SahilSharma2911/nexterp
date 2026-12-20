@@ -22,7 +22,16 @@ import { useItems } from "./queries";
 import { COMMON_ITEM_GROUPS, UNCLASSIFIED_LABEL } from "./item-groups";
 import type { ItemsTableMeta } from "./schema";
 
-export function ItemsTable({ group }: { group?: string } = {}) {
+export function ItemsTable({
+  group,
+  operationalType,
+  excludeType,
+}: {
+  group?: string;
+  // Lock to one role (Products page → FINISHED_GOOD) or hide one (Items page).
+  operationalType?: string;
+  excludeType?: string;
+} = {}) {
   const [params, setParams] = useListParams();
   const [search, setSearch] = useState(params.q);
   // User-selectable group filter — only used when a group isn't locked by the page.
@@ -44,6 +53,8 @@ export function ItemsTable({ group }: { group?: string } = {}) {
     q: params.q,
     sort: params.sort,
     group: activeGroup,
+    operationalType,
+    excludeType,
   });
 
   // Debounce the search box into the URL (and reset to page 1).

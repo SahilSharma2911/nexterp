@@ -16,7 +16,7 @@ export default function ItemsPage() {
     <>
       <PageHeader
         title="Items"
-        subtitle="Product and material master"
+        subtitle="Parts, components & materials — finished products live under Products"
         actions={
           <div className="flex items-center gap-2">
             <Button asChild variant="outline">
@@ -46,7 +46,7 @@ export default function ItemsPage() {
       <div className="space-y-6">
         <ItemAnalytics />
         <ItemScanPanel />
-        <ItemsTable />
+        <ItemsTable excludeType="FINISHED_GOOD" />
       </div>
     </>
   );
