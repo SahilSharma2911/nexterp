@@ -97,6 +97,10 @@ export function classifyMovement(m: MovementInput): MovementCategory {
           return m.receiptType === "OPENING_STOCK" ? "OPENING_STOCK" : "DIRECT_RECEIPT";
         case "MATERIAL_ISSUE":
           if (m.workOrder) return inward ? "MANUFACTURING_RETURN" : "MANUFACTURING_ISSUE";
+          // Issue raised against a manufacturing item request (no specific work
+          // order) — still a production consumption, not a generic "other issue".
+          if (m.receiptType === "MANUFACTURING")
+            return inward ? "MANUFACTURING_RETURN" : "MANUFACTURING_ISSUE";
           return inward ? "OTHER_RECEIPT" : "OTHER_ISSUE";
         case "MANUFACTURE":
           return inward ? "PRODUCED" : "MANUFACTURING_ISSUE";

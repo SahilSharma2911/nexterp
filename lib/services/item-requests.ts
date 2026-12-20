@@ -487,6 +487,14 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
         })),
       });
       draftId = entry.id;
+      // Tag a manufacturing issue so it's booked as production consumption,
+      // not a generic "other issue" (keeps the production / sale split right).
+      if (r.channel === "MANUFACTURING" && !isTransfer) {
+        await prisma.stockEntry.update({
+          where: { id: entry.id },
+          data: { receiptType: "MANUFACTURING" },
+        });
+      }
       await submitStockEntry(entry.id);
       entryName = entry.name;
     }
