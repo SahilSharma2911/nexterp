@@ -1432,6 +1432,72 @@ export const DOCS: Doc[] = [
       },
     ],
   },
+  // ---------------- Platform ----------------
+  {
+    slug: "roles-access",
+    title: "Roles & Access",
+    area: "Platform",
+    open: "/settings/roles",
+    summary:
+      "Who can do what — the roles, the maker-checker approval chains, and who signs off on whom.",
+    sections: [
+      {
+        heading: "Two kinds of role (they're separate on purpose)",
+        body: [
+          "Every user has an Access role — what modules they can open and change. People who work in the CRM or at a dealer also get a CRM visibility tier — which CRM records they can see. The two are independent: two Sales people can share the same access role but see very different CRM records.",
+        ],
+      },
+      {
+        heading: "Access roles — who does what",
+        list: [
+          "Super Admin — full access and user management; the only role that approves & releases a BOM; can approve anything (owner override).",
+          "Director — read-only oversight across every module, and the approver for all Stock-Trade documents (POs, sales orders, customers, suppliers, dispatch).",
+          "Production — builds BOMs and work orders from existing stock. Drafts & submits a BOM but cannot approve it.",
+          "Store / Inventory — opening stock, receipts, bins, damage/replacements; prepares deliveries.",
+          "R&D — product design plus purchasing: creates suppliers and purchase orders.",
+          "Sales — customers, sales orders and deliveries (the ERP sales desk).",
+          "Finance / Accounts — invoices, payments and ledgers; signs off credit/discount/value exceptions; the only non-admin role that sees financial PII (bank / PAN) in full.",
+          "CRM — owns the CRM: leads, follow-ups, test drives and customer records.",
+          "Dealer Portal — external dealer login, scoped to their own dealership only.",
+        ],
+      },
+      {
+        heading: "CRM visibility tiers (the second axis)",
+        list: [
+          "CRM Manager / CRM Support (central) — every dealer and the unassigned queue.",
+          "Regional Manager — only the dealers in their region.",
+          "Dealer Owner / Manager — their own dealership.",
+          "Sales Executive — only the leads assigned to them.",
+        ],
+      },
+      {
+        heading: "Maker-checker — who creates vs who approves",
+        body: [
+          "Stock-Trade documents follow a maker-checker chain: one person creates, a different person approves, and Finance signs off exceptions. The approver must be a DIFFERENT person than the creator (Admin is exempt).",
+        ],
+        list: [
+          "Supplier — R&D creates → Director approves → Finance (Accounts) verifies & approves when bank details are present.",
+          "Purchase Order — R&D creates → Director approves under ₹5,00,000 → Finance (Accounts) approves at/above ₹5,00,000.",
+          "Customer — Sales creates → Director approves → Finance (Accounts) approves when a credit limit is set.",
+          "Sales Order — Sales creates → Director approves → Finance (Accounts) approves a credit-over-limit or a discount above 10%.",
+          "Delivery — the warehouse prepares the note → Director (or Admin) authorizes the actual dispatch → the dealer confirms receipt.",
+          "Bill of Materials — Production / R&D draft & submit → Super Admin approves & releases.",
+        ],
+      },
+      {
+        heading: "How it's enforced",
+        body: [
+          "Approval rights are checked on the server (a wrong role gets a 403), not just by hiding buttons — so a direct API call can't bypass them. Because approving is treated as a manager action separate from module write-access, the read-only Director can approve and reject without being able to create or edit the underlying documents. The maker sees an “Awaiting Director / Finance approval” note instead of the approve button.",
+        ],
+      },
+      {
+        heading: "Where to manage it",
+        body: [
+          "Assign a person's Access role (and CRM tier, if relevant) when you create or edit a user under Settings → Users. The per-module access for each role is editable in Settings → Role Access; changes take effect on the user's next login.",
+        ],
+      },
+    ],
+  },
 ];
 
 export function getDoc(slug: string) {

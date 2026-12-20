@@ -298,7 +298,15 @@ export function UserForm({ userId }: { userId?: string }) {
                   <FormLabel>Role</FormLabel>
                   <Select
                     // Composite: a CRM/Dealer pick carries its tier as "ROLE|TIER".
-                    value={crmRole ? `${field.value}|${crmRole}` : field.value}
+                    // Dealer collapses to a single option (ignore any legacy
+                    // tier); CRM carries its tier; ERP is just the role.
+                    value={
+                      field.value === "DEALER"
+                        ? "DEALER"
+                        : crmRole
+                          ? `${field.value}|${crmRole}`
+                          : field.value
+                    }
                     onValueChange={(v) => {
                       const [r, tier] = v.split("|");
                       field.onChange(r as UserFormValues["role"]);

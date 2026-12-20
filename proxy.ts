@@ -125,13 +125,17 @@ export async function proxy(req: NextRequest) {
     const area = areaForPath(pathname);
     const isApi = pathname.startsWith("/api/");
 
-    // Approval endpoints are gated by approver ROLE (manager-checker), not the
-    // module write-gate — so the read-only Director can approve. The specific
-    // route then refines (e.g. Finance sign-off for a high-value PO).
+    // Approval endpoints (approve / reject / authorize dispatch) are reachable
+    // by an approver (Director / Finance / Admin) OR a module writer — so the
+    // read-only Director can approve/reject AND the maker can retract/reject.
+    // The specific route then refines (e.g. only Finance over a PO threshold).
     if (isApi && MUTATING.has(req.method) && isApprovalPath(pathname)) {
-      if (!canApprove(session.role as Role)) {
+      const allowed =
+        canApprove(session.role as Role) ||
+        (area != null && sessionCanWrite(session, area));
+      if (!allowed) {
         return NextResponse.json(
-          { message: "Only an approver (Director / Finance / Admin) can approve this." },
+          { message: "You don't have permission to approve or reject this." },
           { status: 403 },
         );
       }

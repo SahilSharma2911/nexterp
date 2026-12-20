@@ -156,7 +156,7 @@ export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
 // the module write-gate — so the Director (read-only) can still approve.
 export function isApprovalPath(path: string): boolean {
   return (
-    /^\/api\/(purchase-orders|sales-orders|customers|suppliers)\/[^/]+\/approve$/.test(
+    /^\/api\/(purchase-orders|sales-orders|customers|suppliers)\/[^/]+\/(approve|reject)$/.test(
       path,
     ) || /^\/api\/delivery-notes\/[^/]+\/dispatch$/.test(path)
   );
