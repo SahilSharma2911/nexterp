@@ -173,6 +173,8 @@ export function ItemForm({
     },
   });
   const specs = useFieldArray({ control: form.control, name: "specifications" });
+  // "More manufacturing types" expander under the Part/Product toggle.
+  const [showMoreTypes, setShowMoreTypes] = useState(false);
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
   // Alternate units are rarely needed (most stock is counted in its base
   // unit), so keep the section tucked away unless the item actually uses one.
@@ -797,46 +799,82 @@ export function ItemForm({
             <CardTitle className="text-sm">Item type &amp; governance</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <FormField
-                control={form.control}
-                name="operationalType"
-                render={({ field }) => (
+            {/* The only distinction most people need: is this a Product or a
+                Part? (This is the production role — separate from the commercial
+                Classification above.) Granular manufacturing roles sit under
+                "More", so "Finished product" is one obvious choice, not a long list. */}
+            <FormField
+              control={form.control}
+              name="operationalType"
+              render={({ field }) => {
+                const isProduct = field.value === "FINISHED_GOOD";
+                return (
                   <FormItem>
-                    <FormLabel>Item type</FormLabel>
-                    <Select
-                      value={field.value ?? "none"}
-                      onValueChange={(v) =>
-                        field.onChange(v === "none" ? null : v)
+                    <FormLabel>What is this item?</FormLabel>
+                    <TileSelect
+                      value={isProduct ? "PRODUCT" : "PART"}
+                      onChange={(v) =>
+                        field.onChange(v === "PRODUCT" ? "FINISHED_GOOD" : null)
                       }
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Unset" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Unset</SelectItem>
-                        {/* Spare Part / Accessory already live in the sales
-                            Classification above — don't repeat them here. */}
-                        {OPERATIONAL_TYPES.filter(
-                          (t) => t !== "SPARE_PART" && t !== "ACCESSORY",
-                        ).map((t) => (
-                          <SelectItem key={t} value={t}>
-                            {OPERATIONAL_TYPE_LABELS[t]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      Its production role — drives manufacturing &amp; finished
-                      goods. Leave <em>Unset</em> for plain dealership stock;
-                      this is separate from the sales Classification above.
-                    </FormDescription>
+                      columns={2}
+                      options={[
+                        {
+                          value: "PART",
+                          label: "Part / material",
+                          description:
+                            "A component, spare or material you stock or use to build.",
+                        },
+                        {
+                          value: "PRODUCT",
+                          label: "Finished product",
+                          description:
+                            "A complete product you sell / build — appears under Products.",
+                        },
+                      ]}
+                    />
+                    {!isProduct && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowMoreTypes((s) => !s)}
+                          className="text-xs text-primary hover:underline"
+                        >
+                          {showMoreTypes ? "Hide" : "More"} manufacturing types
+                        </button>
+                        {showMoreTypes && (
+                          <Select
+                            value={field.value ?? "none"}
+                            onValueChange={(v) =>
+                              field.onChange(v === "none" ? null : v)
+                            }
+                          >
+                            <SelectTrigger className="mt-1 w-full sm:max-w-xs">
+                              <SelectValue placeholder="Plain part (unset)" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Plain part (unset)</SelectItem>
+                              {OPERATIONAL_TYPES.filter(
+                                (t) =>
+                                  t !== "SPARE_PART" &&
+                                  t !== "ACCESSORY" &&
+                                  t !== "FINISHED_GOOD",
+                              ).map((t) => (
+                                <SelectItem key={t} value={t}>
+                                  {OPERATIONAL_TYPE_LABELS[t]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
+                    )}
                     <FormMessage />
                   </FormItem>
-                )}
-              />
+                );
+              }}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <FormField
                 control={form.control}
                 name="manufacturer"
