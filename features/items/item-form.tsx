@@ -170,11 +170,53 @@ export function ItemForm({
       ...emptyItem,
       itemGroup: defaultGroup ?? SPARE_PART_GROUP,
       operationalType: presetType ?? emptyItem.operationalType,
+      // "New Product" link → start with consistent finished-good permissions.
+      ...(presetType === "FINISHED_GOOD"
+        ? {
+            canBeBomOutput: true,
+            canBeBomComponent: false,
+            canBeSparePart: false,
+            canBeAccessory: false,
+            canManufacture: true,
+            canConsume: false,
+            canSell: true,
+          }
+        : {}),
     },
   });
   const specs = useFieldArray({ control: form.control, name: "specifications" });
   // "More manufacturing types" expander under the Part/Product toggle.
   const [showMoreTypes, setShowMoreTypes] = useState(false);
+
+  // Type drives the use-permission flags so they can never contradict: a
+  // finished product is a BoM OUTPUT that's sold/built — never a spare part,
+  // accessory or BoM component; a part is the reverse. Keeps the pickers honest.
+  function applyItemKind(kind: "PRODUCT" | "PART") {
+    const flags =
+      kind === "PRODUCT"
+        ? {
+            canBeBomOutput: true,
+            canBeBomComponent: false,
+            canBeSparePart: false,
+            canBeAccessory: false,
+            canManufacture: true,
+            canConsume: false,
+            canSell: true,
+          }
+        : {
+            canBeBomComponent: true,
+            canBeBomOutput: false,
+            canManufacture: false,
+            canConsume: true,
+            canPurchase: true,
+          };
+    form.setValue("operationalType", kind === "PRODUCT" ? "FINISHED_GOOD" : null, {
+      shouldDirty: true,
+    });
+    for (const [k, v] of Object.entries(flags)) {
+      form.setValue(k as keyof ItemFormValues, v, { shouldDirty: true });
+    }
+  }
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
   // Alternate units are rarely needed (most stock is counted in its base
   // unit), so keep the section tucked away unless the item actually uses one.
@@ -813,9 +855,7 @@ export function ItemForm({
                     <FormLabel>What is this item?</FormLabel>
                     <TileSelect
                       value={isProduct ? "PRODUCT" : "PART"}
-                      onChange={(v) =>
-                        field.onChange(v === "PRODUCT" ? "FINISHED_GOOD" : null)
-                      }
+                      onChange={(v) => applyItemKind(v as "PRODUCT" | "PART")}
                       columns={2}
                       options={[
                         {
@@ -832,6 +872,11 @@ export function ItemForm({
                         },
                       ]}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      {isProduct
+                        ? "Sold & built (BoM output). It won't show as a spare part, accessory, or a component of another BoM."
+                        : "Purchased, consumed & usable as a BoM component. It won't show as a finished product."}
+                    </p>
                     {!isProduct && (
                       <div className="pt-1">
                         <button

@@ -95,9 +95,11 @@ export const emptyItem: ItemFormValues = {
   canSell: true,
   canConsume: true,
   canBeBomComponent: true,
-  canBeBomOutput: true,
+  // Defaults describe a Part (the common case) — not a finished output, not an
+  // accessory. Picking "Finished product" flips these via applyItemKind.
+  canBeBomOutput: false,
   canBeSparePart: true,
-  canBeAccessory: true,
+  canBeAccessory: false,
   brand: "",
   barcode: "",
   taxCode: "",
