@@ -187,6 +187,9 @@ export function ItemForm({
   const specs = useFieldArray({ control: form.control, name: "specifications" });
   // "More manufacturing types" expander under the Part/Product toggle.
   const [showMoreTypes, setShowMoreTypes] = useState(false);
+  // A finished product has no spare/accessory classification — that's a part
+  // sub-type. Used to hide the Classification tiles when Product is chosen.
+  const isProduct = form.watch("operationalType") === "FINISHED_GOOD";
 
   // Type drives the use-permission flags so they can never contradict: a
   // finished product is a BoM OUTPUT that's sold/built — never a spare part,
@@ -213,6 +216,8 @@ export function ItemForm({
     form.setValue("operationalType", kind === "PRODUCT" ? "FINISHED_GOOD" : null, {
       shouldDirty: true,
     });
+    // A product carries no spare/accessory classification — clear any stale one.
+    if (kind === "PRODUCT") form.setValue("itemGroup", "", { shouldDirty: true });
     for (const [k, v] of Object.entries(flags)) {
       form.setValue(k as keyof ItemFormValues, v, { shouldDirty: true });
     }
@@ -647,6 +652,9 @@ export function ItemForm({
                 </div>
               )}
             </div>
+            {/* Spare Part / Accessory / General is a PART sub-type — hidden for
+                a finished product (a product can't be a spare or accessory). */}
+            {!isProduct && (
             <FormField
               control={form.control}
               name="itemGroup"
@@ -703,6 +711,7 @@ export function ItemForm({
                 );
               }}
             />
+            )}
             <FormField
               control={form.control}
               name="brand"
