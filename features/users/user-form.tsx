@@ -33,7 +33,10 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -41,10 +44,46 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLES } from "@/lib/permissions";
 import { api } from "@/lib/axios";
-import { CRM_ROLES, CRM_ROLE_LABELS } from "@/lib/crm-access";
-
-const DEALER_LEVEL = new Set<string>(["DEALER_OWNER", "DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"]);
 import { UserAvatar } from "@/components/user-avatar";
+
+// One grouped "Role" picker. A pick writes BOTH the login role (module access)
+// and, for CRM/Dealer people, the CRM tier (record scope). Value is either
+// "ROLE" (ERP) or "ROLE|CRM_TIER" (CRM & Dealer). The two underlying fields
+// (role + crmRole) stay separate so CRM's region/dealer scoping is unchanged.
+const ROLE_GROUPS: {
+  label: string;
+  options: { value: string; label: string; hint: string }[];
+}[] = [
+  {
+    label: "ERP",
+    options: [
+      { value: "ADMIN", label: "Super Admin", hint: "Full access; approves BoMs" },
+      { value: "DIRECTOR", label: "Director", hint: "Read-only oversight" },
+      { value: "PRODUCTION", label: "Production", hint: "Manufacturing & BoMs" },
+      { value: "STORE", label: "Store / Inventory", hint: "Stock, receipts, damage" },
+      { value: "RND", label: "R&D", hint: "Product design + purchasing" },
+      { value: "SELLING", label: "Sales", hint: "Sales orders & delivery" },
+      { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Invoices, payments, ledgers" },
+    ],
+  },
+  {
+    label: "CRM",
+    options: [
+      { value: "CRM|CENTRAL_ADMIN", label: "CRM Manager", hint: "Owns the CRM — every dealer & lead" },
+      { value: "CRM|CRM_SUPPORT", label: "CRM Support", hint: "Central CRM support" },
+      { value: "CRM|REGIONAL_MANAGER", label: "Regional Manager", hint: "Their region's dealers" },
+    ],
+  },
+  {
+    label: "Dealer (external)",
+    options: [
+      { value: "DEALER|DEALER_OWNER", label: "Dealer Owner", hint: "Their own dealership" },
+      { value: "DEALER|DEALER_MANAGER", label: "Dealer Manager", hint: "Their own dealership" },
+      { value: "DEALER|SALES_MANAGER", label: "Sales Manager", hint: "Their dealership's sales" },
+      { value: "DEALER|SALES_EXECUTIVE", label: "Sales Executive", hint: "Only their own leads" },
+    ],
+  },
+];
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
 import { useCreateUser, useUpdateUser, useUser } from "./queries";
@@ -84,15 +123,6 @@ export function UserForm({ userId }: { userId?: string }) {
   useEffect(() => {
     api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
   }, []);
-  const crmOptions = CRM_ROLES.filter((r) =>
-    role === "DEALER" ? DEALER_LEVEL.has(r) : !DEALER_LEVEL.has(r),
-  );
-  // CRM visibility is only meaningful for roles that actually touch the CRM —
-  // sales, dealers, and the oversight roles. Production/Store/R&D/Finance never
-  // see the CRM dropdown (it defaults to none). Keeps the form uncluttered.
-  const roleUsesCrm = (r: string) =>
-    r === "ADMIN" || r === "DIRECTOR" || r === "SELLING" || r === "DEALER";
-  const showCrm = roleUsesCrm(role);
   // A brand-new dealership's first login is created with the dealership. Extra
   // logins for an existing dealership (owner, manager, salespeople) are made
   // here once its dealership is picked.
@@ -268,17 +298,20 @@ export function UserForm({ userId }: { userId?: string }) {
               name="role"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Access role</FormLabel>
+                  <FormLabel>Role</FormLabel>
                   <Select
-                    value={field.value}
+                    // Composite: a CRM/Dealer pick carries its tier as "ROLE|TIER".
+                    value={crmRole ? `${field.value}|${crmRole}` : field.value}
                     onValueChange={(v) => {
-                      field.onChange(v);
-                      // Switching to a non-CRM role clears any CRM scope so a
-                      // stale tier isn't saved on e.g. a Production user.
-                      if (!roleUsesCrm(v)) {
-                        form.setValue("crmRole", "");
-                        form.setValue("regionId", "");
-                      }
+                      const [r, tier] = v.split("|");
+                      field.onChange(r as UserFormValues["role"]);
+                      form.setValue(
+                        "crmRole",
+                        (tier ?? "") as UserFormValues["crmRole"],
+                        { shouldDirty: true },
+                      );
+                      if (tier !== "REGIONAL_MANAGER")
+                        form.setValue("regionId", "", { shouldDirty: true });
                     }}
                   >
                     <FormControl>
@@ -287,15 +320,22 @@ export function UserForm({ userId }: { userId?: string }) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {ROLES.map((r) => (
-                        <SelectItem key={r.value} value={r.value}>
-                          {r.label} — {r.hint}
-                        </SelectItem>
+                      {ROLE_GROUPS.map((g, gi) => (
+                        <SelectGroup key={g.label}>
+                          {gi > 0 && <SelectSeparator />}
+                          <SelectLabel>{g.label}</SelectLabel>
+                          {g.options.map((o) => (
+                            <SelectItem key={o.value} value={o.value}>
+                              {o.label} — {o.hint}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    What modules this person can use.
+                    What this person does — an ERP module, the CRM, or an
+                    external dealer login.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -342,34 +382,6 @@ export function UserForm({ userId }: { userId?: string }) {
                   </FormItem>
                 )}
               />
-            )}
-            {showCrm && (
-            <FormField
-              control={form.control}
-              name="crmRole"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>CRM visibility</FormLabel>
-                  <Select value={field.value || "none"} onValueChange={(v) => field.onChange(v === "none" ? "" : v)}>
-                    <FormControl>
-                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="none">{role === "DEALER" ? "Dealer manager (default)" : "Central team (default)"}</SelectItem>
-                      {crmOptions.map((r) => (
-                        <SelectItem key={r} value={r}>{CRM_ROLE_LABELS[r]}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    {role === "DEALER"
-                      ? "A sales executive sees only the leads assigned to them."
-                      : "Controls which CRM records this person sees."}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             )}
             {crmRole === "REGIONAL_MANAGER" && (
               <FormField

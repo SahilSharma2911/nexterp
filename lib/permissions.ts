@@ -16,6 +16,7 @@ export type Role =
   | "STORE"
   | "DIRECTOR"
   | "RND"
+  | "CRM"
   | "VIEWER"
   | "DEALER";
 export type Area =
@@ -42,6 +43,7 @@ export const ROLE_VALUES = [
   "STORE",
   "DIRECTOR",
   "RND",
+  "CRM",
   "VIEWER",
   "DEALER",
 ] as const;
@@ -57,6 +59,7 @@ export const ROLES: { value: Role; label: string; hint: string }[] = [
   { value: "RND", label: "R&D", hint: "Product design + purchasing" },
   { value: "SELLING", label: "Sales", hint: "Sales orders, customers & delivery" },
   { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Payments, invoices, ledgers & financial data" },
+  { value: "CRM", label: "CRM", hint: "Owns the CRM — leads, follow-ups, test drives & customers" },
   { value: "DEALER", label: "Dealer Portal", hint: "External dealer login — sees only their own dealership" },
 ];
 
@@ -65,12 +68,13 @@ const WRITE: Record<Role, Area[] | "all"> = {
   ADMIN: "all",
   STOCK: ["stock", "manufacturing"],
   BUYING: ["buying"],
-  SELLING: ["selling", "crm"],
+  SELLING: ["selling"], // ERP sales — orders/delivery; CRM owned by the CRM role
   ACCOUNTS: ["accounts"],
   PRODUCTION: ["manufacturing"], // builds BoMs/work orders; ADMIN approves/releases
   STORE: ["stock"], // inventory: opening stock, receipts, damage, replacements
   DIRECTOR: [], // oversight — read-only everywhere
   RND: ["manufacturing", "buying"], // designs products + raises purchases
+  CRM: ["crm"], // owns the CRM: leads, follow-ups, test drives, customers
   VIEWER: [],
   DEALER: [], // portal is read-only in v1
 };
@@ -81,12 +85,13 @@ const NAV: Record<Role, Area[] | "all"> = {
   VIEWER: "all",
   STOCK: ["stock", "manufacturing"],
   BUYING: ["buying", "stock"],
-  SELLING: ["selling", "stock", "crm"],
+  SELLING: ["selling", "stock"],
   ACCOUNTS: ["accounts", "buying", "selling"],
   PRODUCTION: ["manufacturing", "stock"], // picks existing stock items into BoMs
   STORE: ["stock", "manufacturing", "buying", "dms"], // issues against WOs, receives POs
   DIRECTOR: ["stock", "manufacturing", "buying", "selling", "accounts", "dms", "crm"],
   RND: ["manufacturing", "buying", "stock"],
+  CRM: ["crm", "dms"], // CRM + dealer/vehicle context it works against
   DEALER: ["portal"], // confined to their own portal — see proxy.ts
 };
 

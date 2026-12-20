@@ -64,6 +64,7 @@ enum Role {
   STORE // inventory/stores — stock, receipts, damage, replacements
   DIRECTOR // oversight — read-only across all modules
   RND // R&D — product design + purchasing
+  CRM // owns the CRM — leads, follow-ups, test drives, customers
   VIEWER // read-only everywhere
   DEALER // dealer self-service portal — scoped to their own dealer only
 }
