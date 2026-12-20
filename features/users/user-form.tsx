@@ -87,6 +87,12 @@ export function UserForm({ userId }: { userId?: string }) {
   const crmOptions = CRM_ROLES.filter((r) =>
     role === "DEALER" ? DEALER_LEVEL.has(r) : !DEALER_LEVEL.has(r),
   );
+  // CRM visibility is only meaningful for roles that actually touch the CRM —
+  // sales, dealers, and the oversight roles. Production/Store/R&D/Finance never
+  // see the CRM dropdown (it defaults to none). Keeps the form uncluttered.
+  const roleUsesCrm = (r: string) =>
+    r === "ADMIN" || r === "DIRECTOR" || r === "SELLING" || r === "DEALER";
+  const showCrm = roleUsesCrm(role);
   // A brand-new dealership's first login is created with the dealership. Extra
   // logins for an existing dealership (owner, manager, salespeople) are made
   // here once its dealership is picked.
@@ -262,10 +268,18 @@ export function UserForm({ userId }: { userId?: string }) {
               name="role"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Role</FormLabel>
+                  <FormLabel>Access role</FormLabel>
                   <Select
                     value={field.value}
-                    onValueChange={field.onChange}
+                    onValueChange={(v) => {
+                      field.onChange(v);
+                      // Switching to a non-CRM role clears any CRM scope so a
+                      // stale tier isn't saved on e.g. a Production user.
+                      if (!roleUsesCrm(v)) {
+                        form.setValue("crmRole", "");
+                        form.setValue("regionId", "");
+                      }
+                    }}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -280,6 +294,9 @@ export function UserForm({ userId }: { userId?: string }) {
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormDescription>
+                    What modules this person can use.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -326,12 +343,13 @@ export function UserForm({ userId }: { userId?: string }) {
                 )}
               />
             )}
+            {showCrm && (
             <FormField
               control={form.control}
               name="crmRole"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>CRM role</FormLabel>
+                  <FormLabel>CRM visibility</FormLabel>
                   <Select value={field.value || "none"} onValueChange={(v) => field.onChange(v === "none" ? "" : v)}>
                     <FormControl>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
@@ -352,6 +370,7 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
+            )}
             {crmRole === "REGIONAL_MANAGER" && (
               <FormField
                 control={form.control}
