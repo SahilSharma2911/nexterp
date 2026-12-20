@@ -624,11 +624,31 @@ export async function approvePurchaseOrder(
 ) {
   const pre = await prisma.purchaseOrder.findUnique({
     where: { id },
-    select: { createdBy: true, supplierId: true, approvalStatus: true, name: true },
+    select: {
+      createdBy: true,
+      supplierId: true,
+      approvalStatus: true,
+      name: true,
+      grandTotal: true,
+    },
   });
   if (!pre) throw new Error("Purchase Order not found");
   if (pre.approvalStatus !== "PENDING")
     throw new Error("Only a pending order can be approved");
+  // Maker-checker (MoM / Stock-Trade PRD): the Director approves a PO; a
+  // high-value PO (≥ the finance threshold) needs Finance (Accounts) sign-off.
+  // Admin can always approve. Roles outside this set are rejected.
+  const needsFinance = Number(pre.grandTotal) >= PO_FINANCE_THRESHOLD;
+  const r = approverRole ?? "";
+  const allowed =
+    r === "ADMIN" ||
+    (needsFinance ? r === "ACCOUNTS" : r === "DIRECTOR" || r === "ACCOUNTS");
+  if (!allowed)
+    throw new Error(
+      needsFinance
+        ? `This PO is ₹${Number(pre.grandTotal).toLocaleString("en-IN")} — at or above ₹${PO_FINANCE_THRESHOLD.toLocaleString("en-IN")} it needs Finance (Accounts) or Admin approval.`
+        : "Only the Director, Finance or Admin can approve a purchase order.",
+    );
   assertDifferentApprover(pre.createdBy, approver, approverRole);
   await assertSupplierActive(pre.supplierId);
 

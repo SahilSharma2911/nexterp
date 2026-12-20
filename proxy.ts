@@ -5,6 +5,9 @@ import {
   sessionCanWrite,
   sessionCanNav,
   isAdminOnlyPath,
+  isApprovalPath,
+  canApprove,
+  type Role,
 } from "@/lib/permissions";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -121,6 +124,19 @@ export async function proxy(req: NextRequest) {
   if (!isAuthApi) {
     const area = areaForPath(pathname);
     const isApi = pathname.startsWith("/api/");
+
+    // Approval endpoints are gated by approver ROLE (manager-checker), not the
+    // module write-gate — so the read-only Director can approve. The specific
+    // route then refines (e.g. Finance sign-off for a high-value PO).
+    if (isApi && MUTATING.has(req.method) && isApprovalPath(pathname)) {
+      if (!canApprove(session.role as Role)) {
+        return NextResponse.json(
+          { message: "Only an approver (Director / Finance / Admin) can approve this." },
+          { status: 403 },
+        );
+      }
+      return NextResponse.next();
+    }
 
     // Write-gate: block mutations the role isn't allowed to make (API + pages).
     if (area && MUTATING.has(req.method) && !sessionCanWrite(session, area)) {

@@ -145,6 +145,19 @@ export function sessionCanNav(s: SessionLike, area: Area): boolean {
 
 export const isAdmin = (role: Role) => role === "ADMIN";
 
+// Maker-checker: approving a document is a manager action, not a general write.
+// These roles may approve (the specific route refines further, e.g. Finance is
+// required for a high-value PO). Lets the read-only Director act as the checker
+// without granting it blanket write access to the module.
+export const APPROVER_ROLES: Role[] = ["ADMIN", "DIRECTOR", "ACCOUNTS"];
+export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
+
+// Document-approval endpoints that are gated by approver ROLE (above) instead of
+// the module write-gate — so the Director (read-only) can still approve.
+export function isApprovalPath(path: string): boolean {
+  return /^\/api\/purchase-orders\/[^/]+\/approve$/.test(path);
+}
+
 // Admin-only sections (user management). Fully gated — non-admins can neither
 // read nor write here.
 export function isAdminOnlyPath(path: string): boolean {

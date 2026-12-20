@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
 import { OrderStatusBadge } from "@/components/order-status-badge";
-import { useCanWrite } from "@/components/session-context";
+import { useCanWrite, useSession } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import {
@@ -73,6 +73,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const cancel = useCancelPurchaseOrder();
   const del = useDeletePurchaseOrder();
   const canWrite = useCanWrite("buying");
+  const { role } = useSession();
   const [confirm, setConfirm] = useState<
     null | "cancel" | "delete" | "reject" | "close" | "approve"
   >(null);
@@ -91,6 +92,12 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const ap = po.approvalStatus;
   const isDraftLike = po.status === "DRAFT" && ap !== "PENDING";
   const isPending = ap === "PENDING";
+  // Maker-checker: the Director approves a PO; a high-value one (over the
+  // finance threshold) needs Finance (Accounts). Admin can always approve.
+  const needsFinance = po.requiresFinanceApproval;
+  const canApproveThis =
+    role === "ADMIN" ||
+    (needsFinance ? role === "ACCOUNTS" : role === "DIRECTOR" || role === "ACCOUNTS");
   const isOpen = po.status === "TO_FULFILL";
   const nothingReceived = po.items.every((i) => i.receivedQty <= 1e-6);
 
@@ -145,7 +152,7 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               </>
             )}
 
-            {canWrite && isPending && (
+            {isPending && (canWrite || canApproveThis) && (
               <>
                 <Button
                   variant="outline"
@@ -158,10 +165,16 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                <Button disabled={approve.isPending} onClick={() => setConfirm("approve")}>
-                  <CheckCircle2 className="size-4" />
-                  {approve.isPending ? "Approving…" : "Approve & open"}
-                </Button>
+                {canApproveThis ? (
+                  <Button disabled={approve.isPending} onClick={() => setConfirm("approve")}>
+                    <CheckCircle2 className="size-4" />
+                    {approve.isPending ? "Approving…" : "Approve & open"}
+                  </Button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Awaiting {needsFinance ? "Finance" : "Director"} approval
+                  </span>
+                )}
               </>
             )}
 
