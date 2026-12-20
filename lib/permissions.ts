@@ -28,6 +28,10 @@ export type Area =
   | "crm"
   | "portal";
 
+// Every enum value — kept for validation and so existing logins on a legacy
+// role keep working. ROLES (below) is the trimmed set actually offered in the
+// UI; STOCK/BUYING/VIEWER are legacy (superseded by the Seeka org roles) and
+// hidden from the dropdown + matrix, but still valid if already assigned.
 export const ROLE_VALUES = [
   "ADMIN",
   "STOCK",
@@ -42,17 +46,17 @@ export const ROLE_VALUES = [
   "DEALER",
 ] as const;
 
+// Assignable/visible roles — exactly the Seeka org roles (+ super-admin and the
+// external dealer login). STOCK→Production+Store, VIEWER→Director, BUYING→R&D
+// are intentionally omitted (legacy, still in ROLE_VALUES for existing users).
 export const ROLES: { value: Role; label: string; hint: string }[] = [
-  { value: "ADMIN", label: "Admin", hint: "Full access + user management" },
-  { value: "STOCK", label: "Stock", hint: "Stock & manufacturing" },
-  { value: "BUYING", label: "Buying", hint: "Purchasing" },
-  { value: "SELLING", label: "Selling", hint: "Sales" },
-  { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Payments, invoices, ledgers & financial data" },
+  { value: "ADMIN", label: "Super Admin", hint: "Full access + user management; approves & releases BoMs" },
+  { value: "DIRECTOR", label: "Director", hint: "Oversight — read-only across all modules" },
   { value: "PRODUCTION", label: "Production", hint: "Manufacturing & BoMs — builds from existing stock (can't approve)" },
   { value: "STORE", label: "Store / Inventory", hint: "Stock, receipts, damage & replacements" },
-  { value: "DIRECTOR", label: "Director", hint: "Oversight — read-only across all modules" },
   { value: "RND", label: "R&D", hint: "Product design + purchasing" },
-  { value: "VIEWER", label: "Viewer", hint: "Read-only everywhere" },
+  { value: "SELLING", label: "Sales", hint: "Sales orders, customers & delivery" },
+  { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Payments, invoices, ledgers & financial data" },
   { value: "DEALER", label: "Dealer Portal", hint: "External dealer login — sees only their own dealership" },
 ];
 

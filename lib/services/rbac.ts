@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   AREA_VALUES,
-  ROLE_VALUES,
+  ROLES,
   defaultNavAreas,
   defaultWriteAreas,
   type Area,
@@ -16,7 +16,11 @@ import {
 export type AreaPerm = { canNav: boolean; canWrite: boolean };
 export type RoleMatrix = Record<string, Record<string, AreaPerm>>;
 
-const EDITABLE_ROLES = ROLE_VALUES.filter((r) => r !== "ADMIN") as Role[];
+// Only the assignable roles appear in the editable matrix (ADMIN is always
+// full). Legacy/hidden roles still resolve via built-in defaults (defaultsFor).
+const EDITABLE_ROLES = ROLES.map((r) => r.value).filter(
+  (r) => r !== "ADMIN",
+) as Role[];
 
 let cache: { matrix: RoleMatrix; at: number } | null = null;
 const TTL_MS = 15_000;
