@@ -58,7 +58,16 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export function ItemDetail({ itemId }: { itemId: string }) {
+export function ItemDetail({
+  itemId,
+  // Section this detail renders under — "/stock/items" or "/stock/products".
+  // Keeps the breadcrumb + self-links (edit, tabs, delete) in the right section
+  // while reusing the exact same UI for both.
+  basePath = "/stock/items",
+}: {
+  itemId: string;
+  basePath?: string;
+}) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
   const { data: it, isLoading } = useItem(itemId);
@@ -92,7 +101,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
             {it.variantOfId && <Badge variant="outline">Variant</Badge>}
             {it.disabled && <Badge variant="secondary">Disabled</Badge>}
             <Button asChild variant="outline">
-              <Link href={`/stock/items/${it.id}/label`}>
+              <Link href={`${basePath}/${it.id}/label`}>
                 <Printer className="size-4" />
                 Print labels
               </Link>
@@ -118,7 +127,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                   </Button>
                 )}
                 <Button asChild variant="outline">
-                  <Link href={`/stock/items/${it.id}/edit`}>
+                  <Link href={`${basePath}/${it.id}/edit`}>
                     <Pencil className="size-4" />
                     Edit
                   </Link>
@@ -226,7 +235,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                     value: fmtQty(inv.physical),
                     icon: Boxes,
                     sub: `${it.stockUom} on hand`,
-                    href: `/stock/items/${it.id}?tab=inventory`,
+                    href: `${basePath}/${it.id}?tab=inventory`,
                   },
                   {
                     label: "Available",
@@ -234,7 +243,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                     icon: CheckCircle2,
                     tone: inv.available > 0 ? "positive" : "negative",
                     sub: "free to allocate",
-                    href: `/stock/items/${it.id}?tab=inventory`,
+                    href: `${basePath}/${it.id}?tab=inventory`,
                   },
                   {
                     label: "Allocated / held",
@@ -244,7 +253,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                       inv.held > 0
                         ? `${fmtQty(inv.reserved)} reserved · ${fmtQty(inv.held)} held`
                         : "for orders / production",
-                    href: `/stock/items/${it.id}?tab=inventory`,
+                    href: `${basePath}/${it.id}?tab=inventory`,
                   },
                   {
                     label: "Pending purchase",
@@ -276,7 +285,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                 colors={["#10b981", "#f59e0b", "#94a3b8"]}
                 valueFormatter={fmtQty}
                 emptyMessage="No stock on hand yet."
-                hrefFor={() => `/stock/items/${it.id}?tab=inventory`}
+                hrefFor={() => `${basePath}/${it.id}?tab=inventory`}
               />
               <CategoryBarChart
                 title="Lifetime movement"
@@ -305,7 +314,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
                 ].filter((d) => d.value > 0)}
                 valueFormatter={fmtQty}
                 emptyMessage="No movements yet."
-                hrefFor={() => `/stock/items/${it.id}?tab=movements`}
+                hrefFor={() => `${basePath}/${it.id}?tab=movements`}
               />
             </div>
           )}
@@ -486,7 +495,7 @@ export function ItemDetail({ itemId }: { itemId: string }) {
               undone.</>}
         onConfirm={async () => {
           await del.mutateAsync(it.id);
-          router.push("/stock/items");
+          router.push(basePath);
         }}
       />
     </div>

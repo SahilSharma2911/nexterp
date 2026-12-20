@@ -36,7 +36,7 @@ export default function ProductsPage() {
         }
       />
       <div className="space-y-6">
-        <ItemsTable operationalType="FINISHED_GOOD" />
+        <ItemsTable operationalType="FINISHED_GOOD" basePath="/stock/products" />
       </div>
     </>
   );

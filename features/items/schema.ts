@@ -239,6 +239,9 @@ export type ItemOption = {
 export type ItemsTableMeta = {
   sort: string;
   onSort: (field: string) => void;
+  // Section the rows belong to — row links point here ("/stock/items" by
+  // default, "/stock/products" on the Products page).
+  basePath: string;
 };
 
 export type ItemAnalytics = {

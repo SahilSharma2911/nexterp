@@ -17,7 +17,13 @@ import { useCanWrite } from "@/components/session-context";
 import { useDeleteItem } from "./queries";
 import type { ItemListItem } from "./schema";
 
-export function CellAction({ item }: { item: ItemListItem }) {
+export function CellAction({
+  item,
+  basePath = "/stock/items",
+}: {
+  item: ItemListItem;
+  basePath?: string;
+}) {
   const router = useRouter();
   const del = useDeleteItem();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -37,7 +43,7 @@ export function CellAction({ item }: { item: ItemListItem }) {
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Actions</DropdownMenuLabel>
           <DropdownMenuItem
-            onClick={() => router.push(`/stock/items/${item.id}/edit`)}
+            onClick={() => router.push(`${basePath}/${item.id}/edit`)}
           >
             <Pencil className="size-4" />
             Edit

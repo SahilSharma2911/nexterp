@@ -142,9 +142,13 @@ function NumberField({
 export function ItemForm({
   itemId,
   defaultGroup,
+  // Where to land after save — "/stock/items" or "/stock/products" so editing
+  // a product returns to the product detail, not the items list.
+  basePath = "/stock/items",
 }: {
   itemId?: string;
   defaultGroup?: string;
+  basePath?: string;
 }) {
   const router = useRouter();
   const isEdit = !!itemId;
@@ -297,11 +301,11 @@ export function ItemForm({
     if (isEdit && itemId) {
       update.mutate(
         { id: itemId, values },
-        { onSuccess: (r) => router.push(`/stock/items/${r.id}`) },
+        { onSuccess: (r) => router.push(`${basePath}/${r.id}`) },
       );
     } else {
       create.mutate(values, {
-        onSuccess: (r) => router.push(`/stock/items/${r.id}`),
+        onSuccess: (r) => router.push(`${basePath}/${r.id}`),
       });
     }
   }

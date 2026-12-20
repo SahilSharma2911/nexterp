@@ -8,7 +8,12 @@ import { sortableHeader } from "@/components/data-table/sortable-header";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { ItemThumb } from "@/components/item-art";
 import { CellAction } from "./cell-action";
-import type { ItemListItem, StockSplit } from "./schema";
+import type { ItemListItem, ItemsTableMeta, StockSplit } from "./schema";
+
+// Row links point into the section the table is rendered in (Items vs Products).
+function metaBase(meta: unknown) {
+  return (meta as ItemsTableMeta | undefined)?.basePath ?? "/stock/items";
+}
 
 // The bifurcation of on-hand (MoM #3): count leads, the split sits under it so
 // "4 in stock" is the headline and value is secondary. Only non-zero buckets
@@ -97,9 +102,9 @@ export const columns: ColumnDef<ItemListItem>[] = [
   {
     accessorKey: "itemCode",
     header: sortableHeader<ItemListItem>("itemCode", "Item Code"),
-    cell: ({ row }) => (
+    cell: ({ row, table }) => (
       <Link
-        href={`/stock/items/${row.original.id}`}
+        href={`${metaBase(table.options.meta)}/${row.original.id}`}
         className="font-mono text-xs font-medium text-primary hover:underline"
       >
         {row.original.itemCode}
@@ -170,6 +175,8 @@ export const columns: ColumnDef<ItemListItem>[] = [
   },
   {
     id: "actions",
-    cell: ({ row }) => <CellAction item={row.original} />,
+    cell: ({ row, table }) => (
+      <CellAction item={row.original} basePath={metaBase(table.options.meta)} />
+    ),
   },
 ];

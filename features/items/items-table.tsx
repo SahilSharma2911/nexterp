@@ -26,11 +26,14 @@ export function ItemsTable({
   group,
   operationalType,
   excludeType,
+  basePath = "/stock/items",
 }: {
   group?: string;
   // Lock to one role (Products page → FINISHED_GOOD) or hide one (Items page).
   operationalType?: string;
   excludeType?: string;
+  // Section the rows link into ("/stock/products" on the Products page).
+  basePath?: string;
 } = {}) {
   const [params, setParams] = useListParams();
   const [search, setSearch] = useState(params.q);
@@ -68,6 +71,7 @@ export function ItemsTable({
 
   const meta: ItemsTableMeta = {
     sort: params.sort,
+    basePath,
     onSort: (field) => {
       const [curField, curDir] = params.sort.split(":");
       let next = `${field}:asc`;
