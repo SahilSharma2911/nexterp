@@ -201,7 +201,9 @@ async function buildRows(items: BomFormValues["items"]) {
   const byId = new Map(comps.map((c) => [c.id, c]));
   return items.map((i) => {
     const c = byId.get(i.itemId);
-    const rate = i.rate != null ? i.rate : Number(c?.valuationRate ?? 0);
+    // Blank OR zero rate → fall back to the component's current cost (the form
+    // sends 0, not null, when left empty — so a 0 must trigger the fallback too).
+    const rate = i.rate ? i.rate : Number(c?.valuationRate ?? 0);
     return {
       itemId: i.itemId,
       qty: Number(i.qty),
@@ -444,6 +446,7 @@ export async function createBom(input: BomFormValues) {
   const count = await prisma.bom.count({ where: { itemId: input.itemId } });
   const name = `BOM-${item.itemCode}-${String(count + 1).padStart(3, "0")}`;
   const rows = await buildRows(input.items);
+  const totalCost = round2(rows.reduce((s, r) => s + r.amount, 0));
 
   const bom = await prisma.bom.create({
     data: {
@@ -452,6 +455,7 @@ export async function createBom(input: BomFormValues) {
       quantity: Number(input.quantity),
       uom: item.stockUom,
       version: count + 1,
+      totalCost,
       effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : null,
       effectiveUntil: input.effectiveUntil ? new Date(input.effectiveUntil) : null,
       remarks: input.remarks?.trim() || null,
@@ -471,6 +475,7 @@ export async function updateBom(id: string, input: BomFormValues) {
   if (bom.status !== "DRAFT")
     throw new Error("Only draft BOMs can be edited — revise to a new version instead");
   const rows = await buildRows(input.items);
+  const totalCost = round2(rows.reduce((s, r) => s + r.amount, 0));
   await prisma.$transaction([
     prisma.bomItem.deleteMany({ where: { bomId: id } }),
     prisma.bom.update({
@@ -478,6 +483,7 @@ export async function updateBom(id: string, input: BomFormValues) {
       data: {
         itemId: input.itemId,
         quantity: Number(input.quantity),
+        totalCost,
         effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : null,
         effectiveUntil: input.effectiveUntil ? new Date(input.effectiveUntil) : null,
         remarks: input.remarks?.trim() || null,
@@ -636,6 +642,7 @@ export async function reviseBom(id: string): Promise<{ id: string; name: string 
       quantity: src.quantity,
       uom: src.uom,
       version,
+      totalCost: src.totalCost,
       status: "DRAFT",
       approvalStatus: "DRAFT",
       effectiveFrom: src.effectiveFrom,

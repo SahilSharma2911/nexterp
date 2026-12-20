@@ -117,6 +117,16 @@ export async function postStockLedger(
     },
   });
 
+  // Keep the item master's cost current: on a valued receipt, sync its
+  // valuationRate to the new moving average so BOMs, reports and future
+  // consumption are costed from real receipt prices (not a stale/zero value).
+  if (p.actualQty > 0 && newRate > 0) {
+    await tx.item.update({
+      where: { id: p.itemId },
+      data: { valuationRate: newRate },
+    });
+  }
+
   // Issue that dipped on-hand below the reserved figure → settle the reserved
   // holds whose stock has physically left (keeps Available = actual − reserved ≥ 0).
   if (p.actualQty < 0 && reserved > 0 && qtyAfter < reserved - 1e-9) {

@@ -538,29 +538,34 @@ export async function receiveWorkOrderFG(
       completed: isFinal,
     });
 
-    // Final receipt → confirm consumption of all issued-but-unconsumed material
-    // and drop any leftover component holds.
-    if (isFinal) {
-      for (const it of wo.items) {
-        const toConsume = round6(
-          it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
+    // Consume the material that went into THIS batch of finished goods,
+    // proportional to the BOM — so "unused" is correct even on a partial build
+    // (MoM #7: plan 3, make 2 → only 2 batteries' worth is consumed, the 3rd
+    // stays unused to return). Capped at what's actually issued-but-unused.
+    for (const it of wo.items) {
+      const perUnit = wo.qty > 0 ? it.requiredQty / wo.qty : 0;
+      const available = Math.max(
+        0,
+        round6(it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty),
+      );
+      const toConsume = Math.min(round6(perUnit * qty), available);
+      if (toConsume > EPS) {
+        await tx.workOrderItem.update({
+          where: { id: it.id },
+          data: { consumedQty: { increment: toConsume } },
+        });
+      }
+      // On completion, drop leftover component holds. Any still-unused material
+      // is the user's to return/scrap — we no longer auto-consume it.
+      if (isFinal && it.reservedQty > EPS && wo.sourceWarehouseId) {
+        await releaseWoReservation(
+          tx,
+          wo.name,
+          it.id,
+          it.itemId,
+          wo.sourceWarehouseId,
+          it.reservedQty,
         );
-        if (toConsume > EPS) {
-          await tx.workOrderItem.update({
-            where: { id: it.id },
-            data: { consumedQty: { increment: toConsume } },
-          });
-        }
-        if (it.reservedQty > EPS && wo.sourceWarehouseId) {
-          await releaseWoReservation(
-            tx,
-            wo.name,
-            it.id,
-            it.itemId,
-            wo.sourceWarehouseId,
-            it.reservedQty,
-          );
-        }
       }
     }
    } else if (rejected > EPS) {
@@ -838,6 +843,17 @@ export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
   }
   if (!plan.length) throw new Error("Nothing to return");
 
+  // Value the return at the component's rate; if the BOM rate is 0/missing,
+  // fall back to the item's current cost so stock value isn't wiped out (Bug 2).
+  const valById = new Map(
+    (
+      await prisma.item.findMany({
+        where: { id: { in: plan.map((p) => p.it.itemId) } },
+        select: { id: true, valuationRate: true },
+      })
+    ).map((i) => [i.id, Number(i.valuationRate)]),
+  );
+
   const postingAt = new Date();
   await prisma.$transaction(async (tx) => {
     const seName = await nextStockEntryName(tx, postingAt);
@@ -853,7 +869,7 @@ export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
     });
     let returnedValue = 0;
     for (const { it, qty } of plan) {
-      const rate = Number(it.rate);
+      const rate = Number(it.rate) || valById.get(it.itemId) || 0;
       const res = await postStockLedger(tx, {
         itemId: it.itemId,
         warehouseId: source,
