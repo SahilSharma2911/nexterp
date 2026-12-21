@@ -79,6 +79,8 @@ export async function proxy(req: NextRequest) {
       pathname === "/account" ||
       pathname.startsWith("/api/me") ||
       pathname === "/api/uploads" ||
+      // Booking KYC / insurance / RC documents.
+      pathname === "/api/uploads/file" ||
       isAuthApi;
     if (!allowed) {
       if (pathname.startsWith("/api/")) {

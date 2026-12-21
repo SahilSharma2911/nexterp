@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Circle, MinusCircle, Pencil, XCircle } from "lucide-react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,13 +27,8 @@ import { errMsg } from "@/modules/crm/use-crm-me";
 import { useSession } from "@/components/session-context";
 import { sessionCanNav } from "@/lib/permissions";
 import type { BookingFulfilment } from "./schema";
+import { PipelineSections, PipelineTracker } from "./pipeline-sections";
 
-const STAGE_ICON = {
-  done: <CheckCircle2 className="size-5 text-emerald-600" />,
-  pending: <Circle className="size-5 text-muted-foreground" />,
-  na: <MinusCircle className="size-5 text-muted-foreground/50" />,
-  blocked: <XCircle className="size-5 text-rose-600" />,
-};
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return <div><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
@@ -127,7 +122,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
           )}
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          <Field label="Customer" value={d.booking.customer} />
+          <Field label="Customer" value={<Link href={`/crm/customers/${d.booking.customerId}`} className="text-primary hover:underline">{d.booking.customer}</Link>} />
           <Field label="Dealer" value={d.booking.dealer} />
           <Field label="Amount" value={fmtMoney(d.booking.amount)} />
           <Field label="Expected delivery" value={d.booking.expectedDeliveryAt ? fmtDateTime(d.booking.expectedDeliveryAt) : "—"} />
@@ -136,23 +131,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
         </CardContent>
       </Card>
 
-      {/* Delivery stage tracker */}
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Delivery progress</CardTitle></CardHeader>
-        <CardContent>
-          <ol className="flex flex-wrap gap-x-8 gap-y-3">
-            {d.stages.map((s) => (
-              <li key={s.label} className="flex items-center gap-2 text-sm">
-                {STAGE_ICON[s.state]}
-                <span>
-                  <span className={s.state === "done" ? "font-medium" : s.state === "blocked" ? "font-medium text-rose-600" : "text-muted-foreground"}>{s.label}</span>
-                  {s.note && <span className="block text-[11px] text-muted-foreground">{s.note}</span>}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
+      <PipelineTracker stages={d.stages} />
 
       {/* Allocated vehicle (ERP) */}
       <Card>
@@ -180,6 +159,8 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
           )}
         </CardContent>
       </Card>
+
+      <PipelineSections d={d} onChange={setD} />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-md">

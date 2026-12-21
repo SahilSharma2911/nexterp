@@ -233,14 +233,14 @@ describe("CRM — ERP vehicle link, PDI and delivery (PRD §16.5, §17)", () => 
     await expect(linkableVehicles(net.s.ownerB, bookingId)).rejects.toThrow(/not found/i);
   });
 
-  it("a failed PDI blocks Ready-for-delivery; a signed-off one clears it", async () => {
+  it("a failed PDI blocks Ready-for-handover; a signed-off one clears it", async () => {
     const { net, bookingId } = await bookedLead();
     const v = await makeVehicle("VIN-PDI", { model: "City", dealerId: net.dealerA.id });
     await linkBookingVehicle(net.s.ownerA, bookingId, v.id);
     const pdi = await prisma.pdi.create({ data: { name: "PDI-T-1", vehicleId: v.id, status: "FAILED", completedAt: new Date() } });
     let f = await bookingFulfilment(net.s.ownerA, bookingId);
     expect(f.stages.find((s) => s.label === "PDI")?.state).toBe("blocked");
-    expect(f.stages.find((s) => s.label === "Ready for delivery")?.state).toBe("blocked");
+    expect(f.stages.find((s) => s.label === "Ready for handover")?.state).toBe("blocked");
     await prisma.pdi.update({ where: { id: pdi.id }, data: { status: "SIGNED_OFF" } });
     f = await bookingFulfilment(net.s.ownerA, bookingId);
     expect(f.stages.find((s) => s.label === "PDI")?.state).toBe("done");

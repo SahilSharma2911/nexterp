@@ -1,11 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
-import { OPEN_BOOKING, pdiState } from "@/lib/crm-rules";
+import { OPEN_BOOKING } from "@/lib/crm-rules";
 import { assertBooking } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
 import { VEHICLE_STATUS_LABELS } from "@/modules/dms/vehicles/schema";
-import type { BookingFulfilment, FulfilStage } from "@/modules/crm/fulfilment/schema";
+import type { BookingFulfilment } from "@/modules/crm/fulfilment/schema";
+import { pipelineStages, readinessGaps, type HandoverChecklist } from "@/lib/booking-pipeline";
+import { canVerifyKyc, toPipelineInput } from "@/lib/services/crm-booking-pipeline";
 
 const modelMatches = (a: string, b: string) => {
   const x = a.trim().toLowerCase();
@@ -61,15 +63,17 @@ export async function linkableVehicles(s: CrmScope, bookingId: string) {
   return rows.filter((v) => modelMatches(v.model, b.model));
 }
 
-// Read-only fulfilment view: the CRM booking + the ERP vehicle's delivery
-// progress (allocation, PDI, delivery). A failed PDI blocks "Ready for delivery".
+// Booking fulfilment view: the CRM booking, its delivery pipeline (KYC, finance,
+// insurance, registration, subsidy, handover) and the ERP vehicle's progress
+// (allocation, PDI, delivery). A failed PDI or a rejected KYC / loan blocks handover.
 export async function bookingFulfilment(s: CrmScope, bookingId: string): Promise<BookingFulfilment> {
   await assertBooking(s, bookingId);
   const b = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: {
-      customer: { select: { name: true } },
+      customer: { select: { id: true, name: true } },
       dealer: { select: { name: true } },
+      documents: { orderBy: { createdAt: "desc" } },
       vehicle: {
         select: {
           id: true, vin: true, status: true, deliveredAt: true, batterySoH: true,
@@ -79,11 +83,8 @@ export async function bookingFulfilment(s: CrmScope, bookingId: string): Promise
     },
   });
   if (!b) throw new HttpError(404, "Booking not found");
-
   const v = b.vehicle;
   const pdi = v?.pdis[0] ?? null;
-  const pState = v ? pdiState(pdi?.status) : "na";
-  const delivered = !!v?.deliveredAt || v?.status === "DELIVERED";
 
   let cert: string | null = null;
   if (v) {
@@ -93,39 +94,41 @@ export async function bookingFulfilment(s: CrmScope, bookingId: string): Promise
     cert = reg?.certNo ?? null;
   }
 
-  const cancelled = b.status === "CANCELLED";
-  const bookingConfirmed = ["CONFIRMED", "UNDER_PROCESSING", "COMPLETED"].includes(b.status);
-  const paid = !!b.paymentStatus && !["Not received", "Refunded"].includes(b.paymentStatus);
-  const stages: FulfilStage[] = [
-    { label: "Booking confirmed", state: cancelled ? "na" : bookingConfirmed ? "done" : "pending" },
-    { label: "Payment", state: paid ? "done" : "pending", note: b.paymentStatus ?? undefined },
-    { label: "Vehicle allocated", state: v ? "done" : "pending", note: v?.vin },
-    {
-      label: "PDI",
-      state: pState === "na" ? (v ? "pending" : "na") : pState,
-      note: pState === "blocked" ? "PDI failed — fix the defects and re-inspect" : pdi?.name,
-    },
-    { label: "Ready for delivery", state: delivered || (pState === "done" && bookingConfirmed) ? "done" : pState === "blocked" ? "blocked" : "pending" },
-    { label: "Delivered", state: delivered ? "done" : "pending" },
-  ];
-
+  const input = toPipelineInput(b);
+  const num = (x: unknown) => (x == null ? null : Number(x));
+  const iso = (d: Date | null) => (d ? d.toISOString() : null);
   return {
     booking: {
       id: b.id, name: b.name, model: b.model, variant: b.variant, status: b.status,
-      customer: b.customer.name, dealer: b.dealer?.name ?? null, paymentStatus: b.paymentStatus,
-      amount: Number(b.amount), expectedDeliveryAt: b.expectedDeliveryAt ? b.expectedDeliveryAt.toISOString() : null,
-      notes: b.notes,
+      customer: b.customer.name, customerId: b.customer.id, dealer: b.dealer?.name ?? null, paymentStatus: b.paymentStatus,
+      amount: Number(b.amount), expectedDeliveryAt: iso(b.expectedDeliveryAt), notes: b.notes,
     },
     vehicle: v
       ? {
           id: v.id, vin: v.vin, status: v.status,
           statusLabel: VEHICLE_STATUS_LABELS[v.status] ?? v.status,
-          deliveredAt: v.deliveredAt ? v.deliveredAt.toISOString() : null,
-          batterySoH: v.batterySoH,
+          deliveredAt: iso(v.deliveredAt), batterySoH: v.batterySoH,
         }
       : null,
-    pdi: pdi ? { name: pdi.name, status: pdi.status, completedAt: pdi.completedAt ? pdi.completedAt.toISOString() : null } : null,
+    pdi: pdi ? { name: pdi.name, status: pdi.status, completedAt: iso(pdi.completedAt) } : null,
     warrantyCert: cert,
-    stages,
+    stages: pipelineStages(input),
+    pipeline: {
+      kycStatus: b.kycStatus, kycIdType: b.kycIdType, kycIdMasked: b.kycIdMasked, kycRemarks: b.kycRemarks,
+      kycVerifiedBy: b.kycVerifiedBy, kycVerifiedAt: iso(b.kycVerifiedAt),
+      paymentMode: b.paymentMode, financeStatus: b.financeStatus, financier: b.financier, loanAmount: num(b.loanAmount),
+      downPayment: num(b.downPayment), financeRef: b.financeRef, financeRemarks: b.financeRemarks,
+      insuranceStatus: b.insuranceStatus, insurer: b.insurer, policyNo: b.policyNo, insurancePremium: num(b.insurancePremium),
+      insuranceValidTill: iso(b.insuranceValidTill),
+      registrationStatus: b.registrationStatus, rtoApplicationNo: b.rtoApplicationNo, registrationNo: b.registrationNo,
+      registeredAt: iso(b.registeredAt),
+      subsidyApplicable: b.subsidyApplicable, subsidyStatus: b.subsidyStatus, subsidyScheme: b.subsidyScheme,
+      subsidyAmount: num(b.subsidyAmount), subsidyRef: b.subsidyRef,
+      handoverChecklist: ((b.handoverChecklist ?? {}) as HandoverChecklist) as Record<string, boolean>,
+      gaps: input.delivered ? [] : readinessGaps(input),
+    },
+    documents: b.documents.map((d) => ({ id: d.id, type: d.type, name: d.name, url: d.url, uploadedBy: d.uploadedBy, createdAt: d.createdAt.toISOString() })),
+    canVerifyKyc: canVerifyKyc(s),
+    editable: OPEN_BOOKING.has(b.status),
   };
 }
