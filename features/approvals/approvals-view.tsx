@@ -64,6 +64,35 @@ export function ApprovalsView() {
         </p>
       </div>
 
+      {/* Where requests come from — you raise one by submitting a document. */}
+      <Card className="border-primary/20 bg-primary/5">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <div className="flex items-start gap-3">
+            <Send className="mt-0.5 size-4 shrink-0 text-primary" />
+            <div>
+              <p className="text-sm font-medium">Raise a request</p>
+              <p className="text-xs text-muted-foreground">
+                Open a document and click{" "}
+                <b>Submit for approval</b> — it shows up here for the approver.
+                There&apos;s no separate form; a request is always about a
+                document.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/manufacturing/bom">BoM</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/buying/purchase-order">Purchase Order</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/stock/stock-entry">Stock Entry</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       <Tabs defaultValue="waiting">
         <TabsList>
           <TabsTrigger value="waiting">

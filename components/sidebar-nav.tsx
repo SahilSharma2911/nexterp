@@ -72,6 +72,7 @@ import {
 const HEADING_AREA: Record<string, Area | null> = {
   // Group shows for everyone; the deep-dashboard items inside are gated per area.
   Dashboards: null,
+  Approvals: null,
   "My Dealership": "portal",
   "My CRM": "portal",
   Stock: "stock",
@@ -90,6 +91,7 @@ const HEADING_AREA: Record<string, Area | null> = {
 // Which vertical module each nav group belongs to (null = always-on core).
 const HEADING_MODULE: Record<string, ModuleId | null> = {
   Dashboards: null,
+  Approvals: null,
   "My Dealership": null,
   "My CRM": "dms",
   Stock: "erp",
@@ -145,12 +147,17 @@ const NAV: NavGroup[] = [
     // gated on its module area, so a role only sees the dashboards it can access.
     items: [
       { href: "/", label: "Overview", icon: LayoutDashboard },
-      { href: "/approvals", label: "Approvals", icon: Inbox },
       { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge, area: "stock" },
       { href: "/dashboards/manufacturing", label: "Manufacturing", icon: Factory, area: "manufacturing" },
       { href: "/dashboards/vehicles", label: "Vehicle Lifecycle", icon: Car, area: "dms" },
       { href: "/dashboards/network", label: "Dealer & Aftersales", icon: Building2, area: "dms" },
     ],
+  },
+  {
+    // Maker-checker inbox — raised when any document is submitted for approval.
+    // Open to everyone (everyone can raise/track requests; approvers also act).
+    heading: "Approvals",
+    items: [{ href: "/approvals", label: "My Inbox", icon: Inbox }],
   },
   {
     // One Stock section, ordered along the manager's flow: masters →
