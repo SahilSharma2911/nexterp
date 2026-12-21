@@ -107,7 +107,13 @@ export function LeadsView() {
       <Card>
         <CardContent className="overflow-x-auto p-0">
           {rows.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No leads match.</p>
+            <p className="p-6 text-center text-sm text-muted-foreground">
+              No leads match.{" "}
+              <Link href="/crm/leads/new" className="text-primary hover:underline">
+                Capture a lead
+              </Link>
+              .
+            </p>
           ) : (
             <table className="w-full text-sm">
               <thead>

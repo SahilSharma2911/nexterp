@@ -645,6 +645,31 @@ export async function updateLead(
     });
 }
 
+// Delete a spam / invalid lead. Blocked once it has a booking (that's a real
+// lead — mark it Lost instead). FollowUps/assignments cascade; quotations and
+// test drives are just unlinked (onDelete: SetNull).
+export async function deleteLead(s: CrmScope, id: string): Promise<void> {
+  await assertLead(s, id);
+  const booking = await prisma.booking.findFirst({
+    where: { leadId: id },
+    select: { name: true },
+  });
+  if (booking)
+    throw new HttpError(
+      409,
+      `This lead has a booking (${booking.name}) — mark it Lost instead of deleting.`,
+    );
+  const named = await prisma.lead.findUnique({ where: { id }, select: { name: true } });
+  await prisma.lead.delete({ where: { id } });
+  await recordAudit(prisma, {
+    entity: "Lead",
+    entityId: id,
+    entityLabel: named?.name ?? id,
+    action: "DELETED",
+    actor: s.userName,
+  });
+}
+
 export async function listCrmCustomers(
   s: CrmScope,
   p: ListParams,

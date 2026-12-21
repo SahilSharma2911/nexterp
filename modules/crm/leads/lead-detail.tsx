@@ -4,8 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, X } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 import { api } from "@/lib/axios";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
 import { LeadSalesPanel } from "@/modules/crm/sales/lead-sales";
 import { LeadCommunications } from "@/modules/crm/engagement/lead-communications";
@@ -57,6 +58,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
   const [assignReason, setAssignReason] = useState("");
   const [lostReason, setLostReason] = useState("");
   const [pendingLost, setPendingLost] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const [rejectNote, setRejectNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
@@ -170,7 +172,18 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
               Score {lead.score} · {lead.scoreBand}
             </Badge>
           </CardTitle>
-          <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 text-destructive"
+              title="Delete this lead (spam / invalid)"
+              onClick={() => setConfirmDel(true)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           <Field
@@ -353,6 +366,29 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
       <LeadEngagementPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
       <LeadSalesPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
       <LeadCommunications leadId={lead.id} customerId={lead.customer.id} />
+
+      <ConfirmDialog
+        open={confirmDel}
+        onOpenChange={setConfirmDel}
+        title={<>Delete {lead.name}?</>}
+        description={
+          <>
+            This permanently removes the lead and its follow-ups. Use this for
+            spam / invalid leads only — a real lead with a booking can&apos;t be
+            deleted (mark it Lost instead).
+          </>
+        }
+        confirmLabel="Delete lead"
+        onConfirm={async () => {
+          try {
+            await api.delete(`/crm/leads/${leadId}`);
+            toast.success("Lead deleted");
+            router.push("/crm/leads");
+          } catch (e) {
+            toast.error(errMsg(e, "Delete failed"));
+          }
+        }}
+      />
     </div>
   );
 }
