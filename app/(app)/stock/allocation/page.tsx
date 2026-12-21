@@ -5,6 +5,7 @@ import {
   AllocationAnalytics,
   type AllocationStats,
 } from "@/features/allocation/allocation-analytics";
+import { AllocationFilter } from "@/features/allocation/allocation-filter";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +17,22 @@ export const dynamic = "force-dynamic";
 
 // Allocation history — every stock transfer to a dealer (and returns back),
 // whether raised from the Allocate/Return form or a dealer item-request.
-export default async function AllocationPage() {
-  const rows = await listDealerAllocations();
+export default async function AllocationPage(props: {
+  searchParams: Promise<{ dealer?: string }>;
+}) {
+  const { dealer } = await props.searchParams;
+  const all = await listDealerAllocations();
+
+  // Dealer dropdown is built from every dealer that appears in the history.
+  const dealerMap = new Map<string, string>();
+  for (const r of all) {
+    if (r.dealerId) dealerMap.set(r.dealerId, r.dealerName ?? r.dealerId);
+  }
+  const dealerOpts = [...dealerMap]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const rows = dealer ? all.filter((r) => r.dealerId === dealer) : all;
 
   const allocated = rows.filter((r) => r.direction === "ALLOCATE");
   const returned = rows.filter((r) => r.direction === "RETURN");
@@ -46,12 +61,15 @@ export default async function AllocationPage() {
         title="Allocation"
         subtitle="Stock allocated to dealers (and returns) — who got what, when"
         actions={
-          <Button asChild size="sm">
-            <Link href="/dms/dealer-stock/allocate">
-              <ArrowLeftRight className="size-4" />
-              Allocate / Return
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <AllocationFilter dealers={dealerOpts} value={dealer ?? ""} />
+            <Button asChild size="sm">
+              <Link href="/dms/dealer-stock/allocate">
+                <ArrowLeftRight className="size-4" />
+                Allocate / Return
+              </Link>
+            </Button>
+          </div>
         }
       />
       <div className="mb-6">
@@ -60,13 +78,26 @@ export default async function AllocationPage() {
       <Card>
         <CardContent className="overflow-x-auto p-0">
           {rows.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">
-              No allocations yet.{" "}
-              <Link href="/dms/dealer-stock/allocate" className="text-primary hover:underline">
-                Allocate stock to a dealer
-              </Link>
-              .
-            </p>
+            dealer ? (
+              <p className="p-6 text-center text-sm text-muted-foreground">
+                No allocations for{" "}
+                <span className="font-medium">
+                  {dealerMap.get(dealer) ?? "this dealer"}
+                </span>
+                .{" "}
+                <Link href="/stock/allocation" className="text-primary hover:underline">
+                  Clear filter
+                </Link>
+              </p>
+            ) : (
+              <p className="p-6 text-center text-sm text-muted-foreground">
+                No allocations yet.{" "}
+                <Link href="/dms/dealer-stock/allocate" className="text-primary hover:underline">
+                  Allocate stock to a dealer
+                </Link>
+                .
+              </p>
+            )
           ) : (
             <table className="w-full text-sm">
               <thead>
