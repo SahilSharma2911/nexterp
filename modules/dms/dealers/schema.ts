@@ -93,6 +93,7 @@ export type DealerOption = {
   id: string;
   code: string;
   name: string;
+  warehouseId: string | null; // the dealer's own warehouse (for allocation)
 };
 
 export type DealersTableMeta = {

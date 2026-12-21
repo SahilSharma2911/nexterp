@@ -383,9 +383,20 @@ export async function dealerOptions() {
   const rows = await prisma.dealer.findMany({
     where: { disabled: false },
     orderBy: { name: "asc" },
-    select: { id: true, code: true, name: true },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      // The dealer's own warehouse — allocation moves stock into it.
+      warehouses: { select: { id: true }, take: 1, orderBy: { warehouseName: "asc" } },
+    },
   });
-  return rows;
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    warehouseId: r.warehouses[0]?.id ?? null,
+  }));
 }
 
 export async function getDealerById(id: string): Promise<Dealer | null> {
@@ -410,8 +421,34 @@ export async function createDealer(values: DealerFormValues): Promise<Dealer> {
     data: { ...toData(values), lifecycleStatus: "SUBMITTED", disabled: true },
     include: { _count: { select: { vehicles: true } } },
   });
+  // Every dealer gets its own warehouse so stock can be allocated to it.
+  await ensureDealerWarehouse(r.id, r.name, r.code);
   await recordDealerCreated(r.id, null);
   return toItem(r);
+}
+
+// Create the dealer's stock location if it doesn't have one yet. Idempotent.
+export async function ensureDealerWarehouse(
+  dealerId: string,
+  dealerName: string,
+  dealerCode: string,
+): Promise<string> {
+  const existing = await prisma.warehouse.findFirst({
+    where: { dealerId },
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+  // warehouseName is unique — suffix with the code to avoid clashes.
+  const wh = await prisma.warehouse.create({
+    data: {
+      warehouseName: `${dealerName} — Dealer Store (${dealerCode})`,
+      warehouseKind: "Dealer",
+      warehouseType: "Finished Goods",
+      dealerId,
+    },
+    select: { id: true },
+  });
+  return wh.id;
 }
 
 export async function updateDealer(

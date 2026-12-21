@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import {
   createStockEntry,
   submitStockEntry,
@@ -39,7 +40,7 @@ import {
 const schema = z
   .object({
     direction: z.enum(["allocate", "return"]),
-    dealerWarehouseId: z.string().min(1, "Select the dealer warehouse"),
+    dealerWarehouseId: z.string().min(1, "Select a dealer"),
     counterpartyWarehouseId: z
       .string()
       .min(1, "Select the source / destination warehouse"),
@@ -93,6 +94,7 @@ export function DealerAllocationForm({
   const router = useRouter();
   const { data: items = [] } = useItemOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
+  const { data: dealers = [] } = useDealerOptions();
   const [done, setDone] = useState<string | null>(null);
 
   const form = useForm<Values>({
@@ -113,6 +115,21 @@ export function DealerAllocationForm({
     direction === "allocate" ? "counterpartyWarehouseId" : "dealerWarehouseId",
   );
   const lineItems = form.watch("items");
+
+  // Dealers with a warehouse — picking one sets the dealer-warehouse directly.
+  const dealerOpts = dealers
+    .filter((d) => d.warehouseId)
+    .map((d) => ({ value: d.warehouseId as string, label: `${d.name} · ${d.code}` }));
+
+  // The items already live somewhere — auto-suggest the source/destination
+  // warehouse from the first selected item's home warehouse (still editable).
+  useEffect(() => {
+    if (!items.length || form.getValues("counterpartyWarehouseId")) return;
+    const first = (form.getValues("items") ?? []).find((l) => l.itemId);
+    const wh = items.find((it) => it.id === first?.itemId)?.defaultWarehouseId;
+    if (wh) form.setValue("counterpartyWarehouseId", wh, { shouldDirty: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
 
   const run = useMutation({
     mutationFn: async (v: Values) => {
@@ -215,18 +232,20 @@ export function DealerAllocationForm({
               name="dealerWarehouseId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Dealer warehouse</FormLabel>
+                  <FormLabel>Dealer</FormLabel>
                   <FormControl>
                     <Combobox
-                      options={whOpts}
+                      options={dealerOpts}
                       value={field.value}
                       onChange={field.onChange}
-                      placeholder="Dealer warehouse…"
-                      searchPlaceholder="Search warehouses…"
+                      placeholder="Select a dealer…"
+                      searchPlaceholder="Search dealers…"
                     />
                   </FormControl>
                   <FormDescription>
-                    A warehouse of kind “Dealer”.
+                    {dealerOpts.length === 0
+                      ? "No dealer has a warehouse yet — add one on the Dealer first."
+                      : "Stock moves into this dealer's warehouse."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
