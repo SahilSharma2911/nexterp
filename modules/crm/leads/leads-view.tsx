@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { InitialsAvatar } from "@/modules/crm/ui";
+import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass } from "lucide-react";
@@ -133,9 +135,9 @@ export function LeadsView() {
                     <td className="p-3">
                       <Link href={`/crm/leads/${r.id}`} className="font-mono text-xs font-medium text-primary hover:underline">{r.name}</Link>
                     </td>
-                    <td className="p-3">{r.customer}<span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={r.customer} className="size-8" /><span>{r.customer}<span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></span></span></td>
                     <td className="p-3 text-muted-foreground">{r.source}</td>
-                    <td className="p-3 text-muted-foreground">{r.interestedModel ?? "—"}</td>
+                    <td className="p-3 text-muted-foreground">{r.interestedModel ? <span className="flex items-center gap-2"><VehicleThumb model={r.interestedModel} className="size-8" />{r.interestedModel}</span> : "—"}</td>
                     <td className="p-3"><Badge variant="outline">{STATUS_LABELS[r.status as LeadStatus] ?? r.status}</Badge></td>
                     <td className="p-3">{r.temperature ? <Badge variant="outline" className={TEMP_STYLE[r.temperature]}>{r.temperature}</Badge> : "—"}</td>
                     <td className="p-3">

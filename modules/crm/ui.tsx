@@ -1,0 +1,138 @@
+"use client";
+
+import {
+  Banknote, BadgeCheck, CheckCircle2, ClipboardCheck, FileText, Gift, IdCard, Mail, MessageCircle, MessageSquare,
+  Phone, ShieldCheck, Wrench,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+// Shared CRM visuals (dmsjoy-style): initials avatars, the booking → delivery
+// stage pipeline, the customer-journey steps and channel icons.
+
+const AVATAR = [
+  "bg-blue-100 text-blue-700", "bg-violet-100 text-violet-700", "bg-emerald-100 text-emerald-700",
+  "bg-orange-100 text-orange-700", "bg-cyan-100 text-cyan-700", "bg-rose-100 text-rose-700",
+];
+
+export function InitialsAvatar({ name, className }: { name: string; className?: string }) {
+  const parts = name.trim().split(/\s+/);
+  const initials = ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : parts[0]?.[1] ?? "")).toUpperCase();
+  const hue = [...name].reduce((t, c) => t + c.charCodeAt(0), 0) % AVATAR.length;
+  return (
+    <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold", AVATAR[hue], className)}>
+      {initials || "?"}
+    </span>
+  );
+}
+
+/** "5 min ago", "3 h ago", "2 d ago". */
+export function timeAgo(iso: string): string {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
+
+const STAGE_ICON: Record<string, React.ElementType> = {
+  CONFIRMED: ClipboardCheck, KYC: IdCard, FINANCE: Banknote, INSURANCE: ShieldCheck, REGISTRATION: FileText,
+  PDI: Wrench, READY: Gift, DELIVERED: CheckCircle2,
+};
+const STAGE_TINT = [
+  "bg-blue-50 text-blue-600 ring-blue-100", "bg-emerald-50 text-emerald-600 ring-emerald-100",
+  "bg-cyan-50 text-cyan-600 ring-cyan-100", "bg-orange-50 text-orange-500 ring-orange-100",
+  "bg-violet-50 text-violet-600 ring-violet-100", "bg-indigo-50 text-indigo-600 ring-indigo-100",
+  "bg-pink-50 text-pink-600 ring-pink-100", "bg-emerald-50 text-emerald-600 ring-emerald-100",
+];
+
+/** Booking → delivery stages as round icons on a dashed line, with counts and share. */
+export function StagePipeline({ stages, total }: { stages: { key: string; label: string; count: number }[]; total: number }) {
+  return (
+    <div className="relative">
+      <div className="absolute top-5 right-[6%] left-[6%] hidden border-t border-dashed border-muted-foreground/30 sm:block" />
+      <ol className="relative grid grid-cols-4 gap-y-4 sm:grid-cols-8">
+        {stages.map((s, i) => {
+          const Icon = STAGE_ICON[s.key] ?? BadgeCheck;
+          return (
+            <li key={s.key} className="flex flex-col items-center text-center">
+              <span className={cn("flex size-10 items-center justify-center rounded-full ring-4", STAGE_TINT[i % STAGE_TINT.length])}>
+                <Icon className="size-5" />
+              </span>
+              <span className="mt-2 text-[11px] leading-tight text-muted-foreground">{s.label}</span>
+              <span className="text-base font-semibold tabular-nums">{s.count}</span>
+              <span className="text-[10px] text-muted-foreground">{total ? `${Math.round((s.count / total) * 1000) / 10}%` : "—"}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+const STATE_RING: Record<string, string> = {
+  done: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+  pending: "bg-muted text-muted-foreground ring-muted",
+  na: "bg-muted/50 text-muted-foreground/50 ring-transparent",
+  blocked: "bg-rose-50 text-rose-600 ring-rose-100",
+};
+
+/** One booking's progress: the same round stage icons, coloured by state. */
+export function StageTracker({ stages }: { stages: { key: string; label: string; state: string; note?: string }[] }) {
+  return (
+    <div className="relative">
+      <div className="absolute top-5 right-[6%] left-[6%] hidden border-t border-dashed border-muted-foreground/30 sm:block" />
+      <ol className="relative grid grid-cols-4 gap-y-4 sm:grid-cols-8">
+        {stages.map((s) => {
+          const Icon = STAGE_ICON[s.key] ?? BadgeCheck;
+          return (
+            <li key={s.key} className="flex flex-col items-center px-1 text-center">
+              <span className={cn("flex size-10 items-center justify-center rounded-full ring-4", STATE_RING[s.state] ?? STATE_RING.pending)}>
+                <Icon className="size-5" />
+              </span>
+              <span className={cn("mt-2 text-[11px] leading-tight", s.state === "done" ? "font-medium" : s.state === "blocked" ? "font-medium text-rose-600" : "text-muted-foreground")}>
+                {s.label}
+              </span>
+              {s.note && <span className="line-clamp-2 text-[10px] text-muted-foreground">{s.note}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/** Customer journey as connected steps — each bar shows what share of leads got that far. */
+export function JourneySteps({ steps }: { steps: { key: string; label: string; count: number; pct: number }[] }) {
+  return (
+    <ol className="grid gap-2 sm:grid-cols-7">
+      {steps.map((s, i) => (
+        <li key={s.key} className="rounded-xl border bg-card p-3">
+          <p className="text-[11px] text-muted-foreground">{i + 1}. {s.label}</p>
+          <p className="text-xl font-semibold tabular-nums">{s.count}</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(s.pct, s.count ? 3 : 0)}%` }} />
+          </div>
+          <p className="mt-1 text-[10px] text-muted-foreground">{i === 0 ? "all leads" : `${s.pct}% of leads`}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const CHANNEL: Record<string, { icon: React.ElementType; tint: string; label: string }> = {
+  WHATSAPP: { icon: MessageCircle, tint: "bg-emerald-50 text-emerald-600", label: "WhatsApp" },
+  SMS: { icon: MessageSquare, tint: "bg-violet-50 text-violet-600", label: "SMS" },
+  EMAIL: { icon: Mail, tint: "bg-rose-50 text-rose-600", label: "Email" },
+  CALL: { icon: Phone, tint: "bg-amber-50 text-amber-600", label: "Call" },
+};
+
+export function ChannelIcon({ channel, className }: { channel: string; className?: string }) {
+  const c = CHANNEL[channel.toUpperCase()] ?? CHANNEL.CALL;
+  const Icon = c.icon;
+  return (
+    <span title={c.label} className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", c.tint, className)}>
+      <Icon className="size-4" />
+    </span>
+  );
+}

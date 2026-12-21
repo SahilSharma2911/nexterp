@@ -7,7 +7,7 @@ export type RoutingDashboard = {
     accepted: number; rejected: number; timedOut: number; avgResponse: string;
   };
   regions: { name: string; count: number }[];
-  dealers: { name: string; count: number }[];
+  dealers: { id: string; name: string; city: string | null; state: string | null; count: number }[];
   criteria: { title: string; text: string }[];
   recent: {
     id: string; leadId: string; lead: string; customer: string; model: string | null; type: string;

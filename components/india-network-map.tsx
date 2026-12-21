@@ -96,9 +96,12 @@ const PIN_COLORS = ["#2563eb", "#f97316", "#7c3aed", "#10b981", "#06b6d4", "#ec4
 export function IndiaNetworkMap({
   dealers,
   className,
+  unit = "vehicle",
 }: {
   dealers: MapDealer[];
   className?: string;
+  /** What the pin count means, singular — e.g. "lead". Defaults to "vehicle". */
+  unit?: string;
 }) {
   const [hover, setHover] = useState<string | null>(null);
 
@@ -213,7 +216,7 @@ export function IndiaNetworkMap({
         <div className="pointer-events-none absolute top-2 left-2 rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
           <p className="font-semibold">{hovered.name}</p>
           <p className="text-muted-foreground">
-            {[hovered.city, hovered.state].filter(Boolean).join(", ")} · {hovered.vehicles} vehicle
+            {[hovered.city, hovered.state].filter(Boolean).join(", ")} · {hovered.vehicles} {unit}
             {hovered.vehicles === 1 ? "" : "s"}
           </p>
         </div>

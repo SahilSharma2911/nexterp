@@ -13,6 +13,8 @@ import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtDateTime } from "@/lib/format";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
+import { IndiaNetworkMap } from "@/components/india-network-map";
+import { InitialsAvatar, timeAgo } from "@/modules/crm/ui";
 import type { RoutingDashboard } from "./schema";
 
 const TYPE_LABEL: Record<string, string> = { AUTO: "Auto assigned", MANUAL: "Manual", REASSIGN: "Reassigned", UNASSIGNED: "Unassigned" };
@@ -70,7 +72,21 @@ export function RoutingDashboardView() {
       <StatCards items={kpis} count={5} />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <CategoryBarChart title="Lead distribution by region" data={d.regions.map((r) => ({ name: r.name, value: r.count }))} emptyMessage="No leads in this period." />
+        <Card className="lg:col-span-2">
+          <CardHeader><CardTitle className="text-sm">Lead distribution by geography</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {d.regions.map((r) => (
+                <span key={r.name} className="rounded-lg border px-3 py-1.5 text-xs">
+                  <span className="text-muted-foreground">{r.name}</span> <span className="ml-1 font-semibold tabular-nums">{r.count}</span>
+                </span>
+              ))}
+            </div>
+            {d.dealers.some((x) => x.city || x.state)
+              ? <IndiaNetworkMap unit="lead" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.count }))} />
+              : <CategoryBarChart title="Leads by region" data={d.regions.map((r) => ({ name: r.name, value: r.count }))} emptyMessage="No leads in this period." />}
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
             <CardTitle className="text-sm">Routing criteria</CardTitle>
@@ -109,7 +125,8 @@ export function RoutingDashboardView() {
           <ul className="divide-y text-sm">
             {d.recent.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3 px-4 py-2">
-                <span>
+                <InitialsAvatar name={r.customer} className="size-8" />
+                <span className="min-w-0 flex-1">
                   <Link href={`/crm/leads/${r.leadId}`} className="font-medium hover:underline">{r.customer}</Link>
                   <span className="text-muted-foreground"> · {r.lead}{r.model ? ` · ${r.model}` : ""}</span>
                   <span className="block text-[11px] text-muted-foreground">
@@ -118,7 +135,7 @@ export function RoutingDashboardView() {
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <Badge variant="outline" className={TYPE_TONE[r.type] ?? ""}>{TYPE_LABEL[r.type] ?? r.type}</Badge>
-                  <span className="text-[11px] text-muted-foreground">{fmtDateTime(r.at)}</span>
+                  <span className="text-[11px] text-muted-foreground" title={fmtDateTime(r.at)}>{timeAgo(r.at)}</span>
                 </span>
               </li>
             ))}
