@@ -29,6 +29,75 @@ export type DealerStockSummaryRow = {
   stockValue: number;
 };
 
+// One row of allocation history — a stock transfer to a dealer (ALLOCATE) or
+// back from one (RETURN). Covers both the Allocate/Return form and dealer
+// item-request fulfilments (both post a MATERIAL_TRANSFER to a dealer warehouse).
+export type DealerAllocationRow = {
+  id: string;
+  ref: string; // stock-entry name
+  at: string;
+  direction: "ALLOCATE" | "RETURN";
+  dealerId: string | null;
+  dealerName: string | null;
+  counterparty: string | null; // the company warehouse side
+  items: number;
+  itemsLabel: string; // "Helmet +2 more"
+  qty: number;
+  value: number;
+  status: string;
+  remarks: string | null;
+};
+
+export async function listDealerAllocations(
+  dealerId?: string,
+): Promise<DealerAllocationRow[]> {
+  const rows = await prisma.stockEntry.findMany({
+    where: {
+      purpose: "MATERIAL_TRANSFER",
+      OR: [
+        { toWarehouse: { dealerId: { not: null } } },
+        { fromWarehouse: { dealerId: { not: null } } },
+      ],
+    },
+    orderBy: { postingAt: "desc" },
+    take: 300,
+    include: {
+      items: {
+        select: { qty: true, amount: true, item: { select: { itemCode: true, itemName: true } } },
+      },
+      fromWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true } } } },
+      toWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true } } } },
+    },
+  });
+
+  return rows
+    .map((se): DealerAllocationRow => {
+      const toDealer = !!se.toWarehouse?.dealerId;
+      const dealerWh = toDealer ? se.toWarehouse : se.fromWarehouse;
+      const companyWh = toDealer ? se.fromWarehouse : se.toWarehouse;
+      const first = se.items[0];
+      const itemsLabel = first
+        ? `${first.item.itemName}${se.items.length > 1 ? ` +${se.items.length - 1} more` : ""}`
+        : "—";
+      return {
+        id: se.id,
+        ref: se.name,
+        at: se.postingAt.toISOString(),
+        direction: toDealer ? "ALLOCATE" : "RETURN",
+        dealerId: dealerWh?.dealerId ?? null,
+        dealerName: dealerWh?.dealer?.name ?? null,
+        counterparty: companyWh?.warehouseName ?? null,
+        items: se.items.length,
+        itemsLabel,
+        qty: se.items.reduce((s, d) => s + d.qty, 0),
+        value: se.items.reduce((s, d) => s + Number(d.amount), 0),
+        status: se.status,
+        remarks: se.remarks ?? null,
+      };
+    })
+    .filter((r) => !dealerId || r.dealerId === dealerId);
+}
+
 async function dealerBins() {
   return prisma.bin.findMany({
     where: { warehouse: { dealerId: { not: null } } },

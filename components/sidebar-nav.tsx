@@ -30,6 +30,7 @@ import {
   ReceiptText,
   Scale,
   ScrollText,
+  Share2,
   // Send, ShoppingBag — used only by the hidden Delivery Note / Sales Order nav
   ShoppingCart,
   Truck,
@@ -156,6 +157,7 @@ const NAV: NavGroup[] = [
       // receipt), not as standalone masters — their pages still exist by URL.
       { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
       { href: "/stock/item-requests", label: "Item Requests", icon: ClipboardList },
+      { href: "/stock/allocation", label: "Allocation", icon: Share2 },
       { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
       { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
       { href: "/stock/rejections", label: "Rejections / Damage", icon: PackageX },
