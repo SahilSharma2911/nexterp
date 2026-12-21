@@ -1,8 +1,5 @@
-import Link from "next/link";
-import { Printer } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
-import { Button } from "@/components/ui/button";
 import { ItemsTable } from "@/features/items/items-table";
 import { ProductAnalytics } from "@/features/items/product-analytics";
 
@@ -21,19 +18,11 @@ export default function ProductsPage() {
         title="Products"
         subtitle="Finished goods — the complete products you sell / build"
         actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline">
-              <Link href="/stock/products/labels">
-                <Printer className="size-4" />
-                Print barcodes
-              </Link>
-            </Button>
-            <NewButton
-              href="/stock/products/new"
-              label="New Product"
-              area="stock"
-            />
-          </div>
+          <NewButton
+            href="/stock/products/new"
+            label="New Product"
+            area="stock"
+          />
         }
       />
       <div className="space-y-6">
