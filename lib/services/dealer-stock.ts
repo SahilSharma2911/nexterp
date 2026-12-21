@@ -48,6 +48,74 @@ export type DealerAllocationRow = {
   remarks: string | null;
 };
 
+export type DealerAllocationDetail = {
+  id: string;
+  ref: string;
+  at: string;
+  direction: "ALLOCATE" | "RETURN";
+  dealerId: string | null;
+  dealerName: string | null;
+  dealerWarehouse: string | null;
+  counterparty: string | null;
+  status: string;
+  remarks: string | null;
+  totalQty: number;
+  totalValue: number;
+  lines: {
+    itemId: string;
+    itemCode: string;
+    itemName: string;
+    uom: string;
+    qty: number;
+    rate: number;
+    amount: number;
+  }[];
+};
+
+export async function getDealerAllocation(
+  id: string,
+): Promise<DealerAllocationDetail | null> {
+  const se = await prisma.stockEntry.findUnique({
+    where: { id },
+    include: {
+      items: {
+        include: { item: { select: { itemCode: true, itemName: true, stockUom: true } } },
+      },
+      fromWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true } } } },
+      toWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true } } } },
+    },
+  });
+  if (!se || se.purpose !== "MATERIAL_TRANSFER") return null;
+  const toDealer = !!se.toWarehouse?.dealerId;
+  const dealerWh = toDealer ? se.toWarehouse : se.fromWarehouse;
+  const companyWh = toDealer ? se.fromWarehouse : se.toWarehouse;
+  if (!dealerWh?.dealerId) return null; // not a dealer allocation
+  const lines = se.items.map((d) => ({
+    itemId: d.itemId,
+    itemCode: d.item.itemCode,
+    itemName: d.item.itemName,
+    uom: d.item.stockUom,
+    qty: d.qty,
+    rate: Number(d.valuationRate ?? 0),
+    amount: Number(d.amount),
+  }));
+  return {
+    id: se.id,
+    ref: se.name,
+    at: se.postingAt.toISOString(),
+    direction: toDealer ? "ALLOCATE" : "RETURN",
+    dealerId: dealerWh.dealerId,
+    dealerName: dealerWh.dealer?.name ?? null,
+    dealerWarehouse: dealerWh.warehouseName,
+    counterparty: companyWh?.warehouseName ?? null,
+    status: se.status,
+    remarks: se.remarks ?? null,
+    totalQty: lines.reduce((s, l) => s + l.qty, 0),
+    totalValue: lines.reduce((s, l) => s + l.amount, 0),
+    lines,
+  };
+}
+
 export async function listDealerAllocations(
   dealerId?: string,
 ): Promise<DealerAllocationRow[]> {

@@ -77,7 +77,7 @@ export default async function AllocationPage() {
                     <td className="p-3 text-right tabular-nums">{fmtMoney(r.value)}</td>
                     <td className="p-3 text-muted-foreground">{r.counterparty ?? "—"}</td>
                     <td className="p-3">
-                      <Link href={`/stock/stock-entry/${r.id}`} className="font-mono text-xs text-primary hover:underline">{r.ref}</Link>
+                      <Link href={`/stock/allocation/${r.id}`} className="font-mono text-xs text-primary hover:underline">{r.ref}</Link>
                     </td>
                     <td className="p-3 text-muted-foreground">{r.status}</td>
                   </tr>
