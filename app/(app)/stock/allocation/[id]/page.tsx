@@ -70,62 +70,62 @@ export default async function AllocationDetailPage(props: {
         <ArrowLeft className="size-3.5" /> Allocation
       </Link>
 
-      {/* Hero — the dealer is the focal point. */}
-      <Card className="overflow-hidden">
-        <div
-          className={
-            "h-1.5 w-full " +
-            (allocate ? "bg-emerald-500/70" : "bg-amber-500/70")
-          }
-        />
-        <CardContent className="flex flex-wrap items-center justify-between gap-6 p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-bold text-primary ring-1 ring-primary/20">
-              {initials(a.dealerName)}
+      {/* Dealer cover hero — same look as the dealer's own detail page. */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="h-28">
+          {a.dealerBannerUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={a.dealerBannerUrl} alt="" className="size-full object-cover" />
+          ) : (
+            <div className="size-full bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
+          )}
+        </div>
+        <div className="-mt-10 flex flex-col gap-4 px-6 pb-4 sm:flex-row sm:items-end">
+          <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-background text-xl font-bold text-primary shadow-md ring-4 ring-background">
+            {a.dealerLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={a.dealerLogoUrl} alt="" className="size-full object-cover" />
+            ) : (
+              initials(a.dealerName)
+            )}
+          </span>
+          <div className="min-w-0 flex-1 pb-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className={
+                  allocate
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                }
+              >
+                {allocate ? "Allocated to" : "Returned from"}
+              </Badge>
+              <span className="font-mono text-xs text-muted-foreground">{a.ref}</span>
+              <span className="text-xs text-muted-foreground">· {fmtDateTime(a.at)}</span>
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className={
-                    allocate
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                      : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                  }
-                >
-                  {allocate ? "Allocated to" : "Returned from"}
-                </Badge>
-                <span className="font-mono text-xs text-muted-foreground">{a.ref}</span>
-                <span className="text-xs text-muted-foreground">· {fmtDateTime(a.at)}</span>
-              </div>
-              <h1 className="mt-1 truncate text-2xl font-bold tracking-tight sm:text-3xl">
-                {a.dealerId ? (
-                  <Link href={`/dms/dealers/${a.dealerId}`} className="hover:underline">
-                    {a.dealerName}
-                  </Link>
-                ) : (
-                  (a.dealerName ?? "—")
-                )}
-              </h1>
-            </div>
+            <h1 className="mt-1 truncate text-2xl font-bold tracking-tight sm:text-3xl">
+              {a.dealerId ? (
+                <Link href={`/dms/dealers/${a.dealerId}`} className="hover:underline">
+                  {a.dealerName}
+                </Link>
+              ) : (
+                (a.dealerName ?? "—")
+              )}
+            </h1>
           </div>
-
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-8 pb-1">
             <div className="text-right">
               <p className="text-xs text-muted-foreground">Total value</p>
-              <p className="text-2xl font-bold tabular-nums sm:text-3xl">
-                {fmtMoney(a.totalValue)}
-              </p>
+              <p className="text-2xl font-bold tabular-nums">{fmtMoney(a.totalValue)}</p>
             </div>
             <div className="text-right">
               <p className="text-xs text-muted-foreground">Quantity</p>
-              <p className="text-2xl font-bold tabular-nums sm:text-3xl">
-                {fmtQty(a.totalQty)}
-              </p>
+              <p className="text-2xl font-bold tabular-nums">{fmtQty(a.totalQty)}</p>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Movement flow + status + action */}
       <Card>

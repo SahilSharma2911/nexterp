@@ -55,6 +55,8 @@ export type DealerAllocationDetail = {
   direction: "ALLOCATE" | "RETURN";
   dealerId: string | null;
   dealerName: string | null;
+  dealerLogoUrl: string | null;
+  dealerBannerUrl: string | null;
   dealerWarehouse: string | null;
   counterparty: string | null;
   status: string;
@@ -81,8 +83,8 @@ export async function getDealerAllocation(
       items: {
         include: { item: { select: { itemCode: true, itemName: true, stockUom: true } } },
       },
-      fromWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true } } } },
-      toWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true } } } },
+      fromWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true, logoUrl: true, bannerUrl: true } } } },
+      toWarehouse: { select: { warehouseName: true, dealerId: true, dealer: { select: { name: true, logoUrl: true, bannerUrl: true } } } },
     },
   });
   if (!se || se.purpose !== "MATERIAL_TRANSFER") return null;
@@ -106,6 +108,8 @@ export async function getDealerAllocation(
     direction: toDealer ? "ALLOCATE" : "RETURN",
     dealerId: dealerWh.dealerId,
     dealerName: dealerWh.dealer?.name ?? null,
+    dealerLogoUrl: dealerWh.dealer?.logoUrl ?? null,
+    dealerBannerUrl: dealerWh.dealer?.bannerUrl ?? null,
     dealerWarehouse: dealerWh.warehouseName,
     counterparty: companyWh?.warehouseName ?? null,
     status: se.status,
