@@ -11,6 +11,7 @@ const schema = z.object({
   subject: z.string().trim().min(1, "Say what you need"),
   forTitle: z.string().trim().min(1, "Say what it's for"),
   details: z.string().trim().optional(),
+  refItemId: z.string().optional(), // product/item this is about
   // "role:PRODUCTION" (team), a userId (person), or "" (use the type's team).
   sendTo: z.string().optional(),
 });
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
       subject: b.subject,
       forTitle: b.forTitle,
       details: b.details,
+      refItemId: b.refItemId || null,
       assigneeRole,
       assigneeUserId,
       requestedById: session.id,

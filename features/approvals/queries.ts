@@ -16,6 +16,7 @@ export type ApprovalRow = {
   requestType: string | null;
   subject: string | null;
   details: string | null;
+  refItemId: string | null;
   resultDocType: string | null;
   resultDocId: string | null;
   requestedById: string | null;
@@ -213,6 +214,7 @@ export function useCreateActionRequest() {
       subject: string;
       forTitle: string;
       details?: string;
+      refItemId?: string;
       sendTo?: string;
     }) => {
       await api.post("/approvals/action", body);

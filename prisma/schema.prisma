@@ -2112,6 +2112,7 @@ model ApprovalRequest {
   requestType     String? // CREATE_BOM | RAISE_PURCHASE_ORDER | RAISE_STOCK_ENTRY | OTHER
   subject         String? // the ask headline
   details         String? // free-text description
+  refItemId       String?               @db.Uuid // the product/item the request is about (pre-fills the create form)
   resultDocType   String? // the doc created to fulfil it
   resultDocId     String?               @db.Uuid
   requestedById   String?               @db.Uuid

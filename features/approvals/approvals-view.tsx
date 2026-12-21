@@ -15,7 +15,6 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -39,14 +38,10 @@ import {
   useApproverUsers,
   useDecideApproval,
   useReassignApproval,
-  useTeamUsers,
-  useCreateActionRequest,
   useActOnRequest,
   DOC_LABEL,
-  ACTION_TYPES,
   ACTION_TYPE_LABEL,
   ACTION_CREATE_HREF,
-  REQUEST_TEAMS,
   ROLE_LABEL,
   type ApprovalRow,
 } from "./queries";
@@ -67,9 +62,18 @@ const ACTION_STATUS_LABEL: Record<string, string> = {
   CANCELLED: "Cancelled",
 };
 
+// Link to the real create-form, pre-filled with the request's product + a
+// requestId so creating the doc auto-fulfils and links back.
+function fulfilHref(r: ApprovalRow): string | null {
+  const base = r.requestType ? ACTION_CREATE_HREF[r.requestType] : null;
+  if (!base) return null;
+  const p = new URLSearchParams({ requestId: r.id });
+  if (r.refItemId) p.set("itemId", r.refItemId);
+  return `${base}?${p.toString()}`;
+}
+
 function RowHead({ r }: { r: ApprovalRow }) {
   if (r.kind === "ACTION") {
-    const href = r.requestType ? ACTION_CREATE_HREF[r.requestType] : null;
     return (
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -97,14 +101,6 @@ function RowHead({ r }: { r: ApprovalRow }) {
           )}
           {" · "}
           {fmtDateTime(r.createdAt)}
-          {href && (
-            <>
-              {" · "}
-              <Link href={href} className="text-primary hover:underline">
-                open create form <ExternalLink className="inline size-3" />
-              </Link>
-            </>
-          )}
         </p>
       </div>
     );
@@ -143,7 +139,6 @@ export function ApprovalsView() {
   const decide = useDecideApproval();
   const reassign = useReassignApproval();
   const act = useActOnRequest();
-  const createReq = useCreateActionRequest();
 
   const [reject, setReject] = useState<ApprovalRow | null>(null);
   const [reason, setReason] = useState("");
@@ -152,24 +147,7 @@ export function ApprovalsView() {
   const [declineRow, setDeclineRow] = useState<ApprovalRow | null>(null);
   const [declineNote, setDeclineNote] = useState("");
 
-  // New Request form
-  const [newOpen, setNewOpen] = useState(false);
-  const [rqType, setRqType] = useState("CREATE_BOM");
-  const [rqSubject, setRqSubject] = useState("");
-  const [rqFor, setRqFor] = useState("");
-  const [rqDetails, setRqDetails] = useState("");
-  const [rqSendTo, setRqSendTo] = useState("__default__");
-
   const approvers = useApproverUsers(forwardRow?.docType ?? undefined);
-  const teamUsers = useTeamUsers();
-
-  function resetNew() {
-    setRqType("CREATE_BOM");
-    setRqSubject("");
-    setRqFor("");
-    setRqDetails("");
-    setRqSendTo("__default__");
-  }
 
   return (
     <div className="space-y-6">
@@ -183,13 +161,10 @@ export function ApprovalsView() {
             and track what you raised.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            resetNew();
-            setNewOpen(true);
-          }}
-        >
-          <Plus className="size-4" /> New Request
+        <Button asChild>
+          <Link href="/approvals/new">
+            <Plus className="size-4" /> New Request
+          </Link>
         </Button>
       </div>
 
@@ -224,6 +199,13 @@ export function ApprovalsView() {
                   <div className="flex items-center gap-2">
                     {r.kind === "ACTION" ? (
                       <>
+                        {fulfilHref(r) && (
+                          <Button size="sm" variant="outline" asChild>
+                            <Link href={fulfilHref(r)!}>
+                              <ExternalLink className="size-4" /> Create it
+                            </Link>
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -338,106 +320,6 @@ export function ApprovalsView() {
           )}
         </TabsContent>
       </Tabs>
-
-      {/* New Request dialog */}
-      <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>New request</DialogTitle>
-            <DialogDescription>
-              Ask the team that has access to do something for you. It lands in
-              their inbox; you track it under My requests.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="grid gap-1.5">
-              <label className="text-sm font-medium">What do you need?</label>
-              <Select value={rqType} onValueChange={setRqType}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ACTION_TYPES.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      {t.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-sm font-medium">Subject</label>
-              <Input
-                placeholder="e.g. Need a BoM for the new scooter"
-                value={rqSubject}
-                onChange={(e) => setRqSubject(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-sm font-medium">For (product / item)</label>
-              <Input
-                placeholder="e.g. Seeka City EV"
-                value={rqFor}
-                onChange={(e) => setRqFor(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-sm font-medium">Details (optional)</label>
-              <Textarea
-                rows={2}
-                placeholder="Anything the team should know…"
-                value={rqDetails}
-                onChange={(e) => setRqDetails(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-sm font-medium">Send to</label>
-              <Select value={rqSendTo} onValueChange={setRqSendTo}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__default__">
-                    Default team for this request
-                  </SelectItem>
-                  {REQUEST_TEAMS.map((t) => (
-                    <SelectItem key={t.role} value={`role:${t.role}`}>
-                      {t.label} team
-                    </SelectItem>
-                  ))}
-                  {(teamUsers.data ?? []).map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.name} · {u.role}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNewOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={createReq.isPending || !rqSubject.trim() || !rqFor.trim()}
-              onClick={() =>
-                createReq.mutate(
-                  {
-                    requestType: rqType,
-                    subject: rqSubject.trim(),
-                    forTitle: rqFor.trim(),
-                    details: rqDetails.trim() || undefined,
-                    sendTo: rqSendTo === "__default__" ? undefined : rqSendTo,
-                  },
-                  { onSuccess: () => setNewOpen(false) },
-                )
-              }
-            >
-              {createReq.isPending ? "Sending…" : "Send request"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Decline (action request) dialog */}
       <Dialog open={!!declineRow} onOpenChange={(o) => !o && setDeclineRow(null)}>

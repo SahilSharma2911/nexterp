@@ -15,3 +15,4 @@ ALTER TABLE "ApprovalRequest" ALTER COLUMN "docId" DROP NOT NULL;
 ALTER TABLE "ApprovalRequest" ALTER COLUMN "docLabel" DROP NOT NULL;
 ALTER TABLE "ApprovalRequest" ALTER COLUMN "href" DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS "ApprovalRequest_kind_idx" ON "ApprovalRequest"("kind");
+ALTER TABLE "ApprovalRequest" ADD COLUMN IF NOT EXISTS "refItemId" uuid;

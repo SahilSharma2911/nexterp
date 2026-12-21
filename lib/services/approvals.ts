@@ -67,6 +67,7 @@ export type ApprovalRequestRow = {
   requestType: string | null;
   subject: string | null;
   details: string | null;
+  refItemId: string | null;
   resultDocType: string | null;
   resultDocId: string | null;
   requestedById: string | null;
@@ -244,6 +245,7 @@ async function withNames(
     requestType: r.requestType,
     subject: r.subject,
     details: r.details,
+    refItemId: r.refItemId,
     resultDocType: r.resultDocType,
     resultDocId: r.resultDocId,
     requestedById: r.requestedById,
@@ -315,6 +317,7 @@ type CreateActionInput = {
   subject: string;
   forTitle: string;
   details?: string | null;
+  refItemId?: string | null; // the product/item this is about (pre-fills the create form)
   // Exactly one of these targets it: a person, or a team role (shared queue).
   assigneeUserId?: string | null;
   assigneeRole?: string | null;
@@ -336,6 +339,7 @@ export async function createActionRequest(input: CreateActionInput) {
       requestType: input.requestType,
       subject: input.subject,
       details: input.details ?? null,
+      refItemId: input.refItemId ?? null,
       requestedById: input.requestedById ?? null,
       requestedByName: input.requestedByName ?? null,
       assigneeUserId: input.assigneeUserId ?? null,

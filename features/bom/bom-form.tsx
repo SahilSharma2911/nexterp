@@ -165,7 +165,10 @@ export function BomForm({ bomId }: { bomId?: string }) {
   const [prefilled, setPrefilled] = useState(false);
   const selectedItemId = form.watch("itemId");
   // "Create BoM" from a product pre-selects it (which triggers the auto-fill).
-  const presetItemId = useSearchParams().get("itemId");
+  const sp = useSearchParams();
+  const presetItemId = sp.get("itemId");
+  // When opened to fulfil an action request, link back + mark it fulfilled.
+  const fulfilRequestId = sp.get("requestId");
   useEffect(() => {
     if (!isEdit && presetItemId && !form.getValues("itemId"))
       form.setValue("itemId", presetItemId, { shouldDirty: true });
@@ -235,7 +238,19 @@ export function BomForm({ bomId }: { bomId?: string }) {
       );
     } else {
       create.mutate(values, {
-        onSuccess: (r) => router.push(`/manufacturing/bom/${r.id}`),
+        onSuccess: async (r) => {
+          // Creating the BoM fulfils the request that asked for it.
+          if (fulfilRequestId) {
+            await api
+              .post(`/approvals/${fulfilRequestId}/act`, {
+                action: "fulfil",
+                resultDocType: "Bom",
+                resultDocId: r.id,
+              })
+              .catch(() => {});
+          }
+          router.push(`/manufacturing/bom/${r.id}`);
+        },
       });
     }
   }
@@ -243,6 +258,12 @@ export function BomForm({ bomId }: { bomId?: string }) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {fulfilRequestId && !isEdit && (
+          <div className="rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200">
+            Fulfilling a request — creating this BoM marks the request as done and
+            links it back automatically.
+          </div>
+        )}
         <Card>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FormField
