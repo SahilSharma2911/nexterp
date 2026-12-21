@@ -105,7 +105,7 @@ export function StockEntryForm({
           }
         : emptyStockEntry,
   });
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
@@ -163,8 +163,7 @@ export function StockEntryForm({
             draft.purpose as StockEntryFormValues["purpose"],
           );
         if (draft?.remarks) form.setValue("remarks", draft.remarks);
-        form.setValue(
-          "items",
+        replace(
           items.map((it) => ({
             ...emptyStockEntryItem,
             itemId: it.itemId,

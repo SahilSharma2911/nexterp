@@ -69,7 +69,7 @@ export function PurchaseOrderForm({
     resolver: zodResolver(purchaseOrderFormSchema),
     defaultValues: emptyPurchaseOrder,
   });
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
@@ -143,8 +143,7 @@ export function PurchaseOrderForm({
         const items = draft?.items ?? [];
         if (!items.length) return;
         if (draft?.remarks) form.setValue("remarks", draft.remarks);
-        form.setValue(
-          "items",
+        replace(
           items.map((it) => ({
             itemId: it.itemId,
             qty: it.qty > 0 ? it.qty : 1,
