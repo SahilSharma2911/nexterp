@@ -170,16 +170,29 @@ export async function createWorkOrder(input: WorkOrderFormValues) {
   const source =
     multiLevel && bom.explosionItems.length ? bom.explosionItems : bom.items;
   const factor = qty / (bom.quantity || 1);
-  const required = source.map((i) => ({
-    itemId: i.itemId,
-    requiredQty: round6(i.qty * factor),
-    rate: Number(i.rate),
-    // Per-component source warehouse from the BOM line (single-level only;
-    // exploded raw materials have none and fall back to the WO source).
-    warehouseId: ("warehouseId" in i
+
+  // Each component is drawn from the BOM line's "Issue from" warehouse; when that
+  // is blank, fall back to the item's own Default Warehouse. The Work Order no
+  // longer carries a source warehouse — the parts already know where they live.
+  const itemDefaults = new Map(
+    (
+      await prisma.item.findMany({
+        where: { id: { in: source.map((i) => i.itemId) } },
+        select: { id: true, defaultWarehouseId: true },
+      })
+    ).map((i) => [i.id, i.defaultWarehouseId]),
+  );
+  const required = source.map((i) => {
+    const lineWh = ("warehouseId" in i
       ? (i.warehouseId as string | null)
-      : null) as string | null,
-  }));
+      : null) as string | null;
+    return {
+      itemId: i.itemId,
+      requiredQty: round6(i.qty * factor),
+      rate: Number(i.rate),
+      warehouseId: lineWh ?? itemDefaults.get(i.itemId) ?? null,
+    };
+  });
 
   const year = new Date().getFullYear();
   const count = await prisma.workOrder.count();
@@ -295,7 +308,7 @@ export async function releaseWorkOrder(
     const source = it.warehouseId ?? wo.sourceWarehouseId;
     if (!source)
       throw new Error(
-        `No source warehouse for ${it.item.itemCode}. Set it on the BOM line or pick a Source Warehouse on the Work Order.`,
+        `No source warehouse for ${it.item.itemCode}. Set 'Issue from' on the BOM line, or a Default Warehouse on the item.`,
       );
     const { available } = await availableQty(it.itemId, source);
     const toReserve = round6(Math.min(outstanding, Math.max(0, available)));
@@ -391,7 +404,7 @@ export async function issueWorkOrderMaterials(
       const source = woItem.warehouseId ?? wo.sourceWarehouseId;
       if (!source)
         throw new Error(
-          `No source warehouse for this component. Set it on the BOM line or pick a Source Warehouse on the Work Order.`,
+          `No source warehouse for this component. Set 'Issue from' on the BOM line, or a Default Warehouse on the item.`,
         );
       // Free our own hold first so the stock is available to issue.
       await releaseWoReservation(tx, wo.name, woItem.id, woItem.itemId, source, qty);
@@ -626,7 +639,7 @@ export async function finishWorkOrder(
   for (const it of wo.items) {
     if (!(it.warehouseId ?? wo.sourceWarehouseId))
       throw new Error(
-        "A component has no source warehouse. Set it on the BOM line or pick a Source Warehouse on the Work Order.",
+        "A component has no source warehouse. Set 'Issue from' on the BOM line, or a Default Warehouse on the item.",
       );
   }
 

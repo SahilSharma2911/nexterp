@@ -48,19 +48,16 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
   // stores — never a dealer's shop — so keep dealer warehouses out of both pickers.
   const storeOptions = warehouseOptions.filter((w) => w.warehouseKind !== "Dealer");
 
-  // Pre-fill sensible defaults so the user isn't faced with two blank required
-  // dropdowns: raw parts come from "Main Store", the vehicle lands in "Finished
-  // Goods". Only set when still empty so we never clobber a manual choice.
+  // Components already know their own warehouse (BOM "Issue from", else the item's
+  // Default Warehouse), so the Work Order only needs a destination. Pre-fill it to
+  // "Finished Goods" so the user isn't faced with a blank required dropdown.
   useEffect(() => {
     if (storeOptions.length === 0) return;
-    const byName = (needle: string) =>
-      storeOptions.find((w) => w.warehouseName.toLowerCase().includes(needle));
-    if (!form.getValues("sourceWarehouseId")) {
-      const src = byName("main store") ?? byName("store") ?? storeOptions[0];
-      if (src) form.setValue("sourceWarehouseId", src.id);
-    }
     if (!form.getValues("fgWarehouseId")) {
-      const fg = byName("finished") ?? storeOptions[0];
+      const fg =
+        storeOptions.find((w) =>
+          w.warehouseName.toLowerCase().includes("finished"),
+        ) ?? storeOptions[0];
       if (fg) form.setValue("fgWarehouseId", fg.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -146,38 +143,6 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
                   <FormLabel className="font-normal">
                     Use multi-level BOM (explode to raw materials)
                   </FormLabel>
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="sourceWarehouseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Default Source Warehouse</FormLabel>
-                  <Select
-                    value={field.value ?? undefined}
-                    onValueChange={field.onChange}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select…" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {storeOptions.map((w) => (
-                        <SelectItem key={w.id} value={w.id}>
-                          {w.warehouseName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    Fallback store — used only for components whose BOM line has
-                    no warehouse of its own.
-                  </FormDescription>
-                  <FormMessage />
                 </FormItem>
               )}
             />

@@ -154,7 +154,10 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
   const canProduce = w.status !== "COMPLETED" && w.status !== "CANCELLED";
   const canCancel = w.producedQty === 0 && w.status !== "CANCELLED";
-  const hasSource = !!w.sourceWarehouseId;
+  // Each component is sourced from its own warehouse (BOM "Issue from", else the
+  // item's Default Warehouse). Production is blocked only if some line has none.
+  const hasSource = w.items.length > 0 && w.items.every((it) => !!it.warehouseId);
+  const missingSource = w.items.filter((it) => !it.warehouseId);
   const hasFg = !!w.fgWarehouseId;
   const outstandingToIssue = w.items.some(
     (it) => round6(it.requiredQty - it.issuedQty) > 1e-6,
@@ -206,8 +209,19 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
       {!hasSource && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-          Set a <span className="font-medium">source warehouse</span> to reserve
-          and issue components.
+          {missingSource.length > 0 ? (
+            <>
+              No source warehouse for{" "}
+              <span className="font-medium">
+                {missingSource.map((it) => it.itemCode).join(", ")}
+              </span>
+              . Set an <span className="font-medium">Issue from</span> warehouse on
+              the BOM line, or a <span className="font-medium">Default Warehouse</span>{" "}
+              on the item.
+            </>
+          ) : (
+            "This Work Order has no components to produce."
+          )}
         </div>
       )}
 
@@ -257,18 +271,6 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <span title="Material value issued but not yet absorbed by finished goods">
                   {fmtMoney(wip)}
                 </span>
-              }
-            />
-            <Meta
-              label="Source"
-              value={
-                w.sourceWarehouseId ? (
-                  <Link href={`/stock/warehouses/${w.sourceWarehouseId}`} className="text-primary hover:underline">
-                    {w.sourceWarehouse}
-                  </Link>
-                ) : (
-                  "—"
-                )
               }
             />
             <Meta
@@ -575,8 +577,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           <DialogHeader>
             <DialogTitle>Issue materials to production</DialogTitle>
             <DialogDescription>
-              Posts a Material Issue from {w.sourceWarehouse}. Edit quantities to
-              issue less than the full outstanding requirement.
+              Posts a Material Issue, drawing each component from its own
+              warehouse. Edit quantities to issue less than the full outstanding
+              requirement.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -723,9 +726,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           <DialogHeader>
             <DialogTitle>Record production</DialogTitle>
             <DialogDescription>
-              How many did this run make? Materials are taken from{" "}
-              {w.sourceWarehouse} automatically and good units go to{" "}
-              {w.fgWarehouse}. {fmtQty(remaining)} {w.uom} still to make.
+              How many did this run make? Each component is taken from its own
+              warehouse automatically and good units go to {w.fgWarehouse}.{" "}
+              {fmtQty(remaining)} {w.uom} still to make.
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">

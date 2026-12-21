@@ -31,6 +31,15 @@ async function main() {
       console.log(`! ${itemCode} not found — skipping`);
       continue;
     }
+    // Give each component a Default Warehouse (Main Store) so a Work Order knows
+    // where to pull it from — the Work Order no longer asks for a source.
+    if (item.defaultWarehouseId !== MAIN_STORE) {
+      await prisma.item.update({
+        where: { id: item.id },
+        data: { defaultWarehouseId: MAIN_STORE },
+      });
+      console.log(`  ${itemCode}: default warehouse → Main Store`);
+    }
     const bin = await prisma.bin.findUnique({
       where: { itemId_warehouseId: { itemId: item.id, warehouseId: MAIN_STORE } },
     });
