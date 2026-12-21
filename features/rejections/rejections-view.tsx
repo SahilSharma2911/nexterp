@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtQty, fmtDateTime } from "@/lib/format";
 import { useRejections } from "./queries";
+import { RejectionAnalytics } from "./rejection-analytics";
 
 const ACTION_STYLE: Record<string, string> = {
   REPORTED:
@@ -44,6 +45,8 @@ export function RejectionsView() {
           </Link>
         </Button>
       </div>
+
+      <RejectionAnalytics />
 
       {/* Awaiting a decision */}
       <Card>

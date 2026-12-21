@@ -49,9 +49,20 @@ export async function itemGroupStats(group: string): Promise<ItemGroupStats> {
   };
 }
 
-export async function itemAnalytics(): Promise<ItemAnalytics> {
+export async function itemAnalytics(
+  opts?: { operationalType?: string },
+): Promise<ItemAnalytics> {
+  // Same analytics, optionally scoped to one lens (e.g. FINISHED_GOOD for the
+  // Products page) so the cards/chart count only those items + their stock.
+  const itemWhere = opts?.operationalType
+    ? { operationalType: opts.operationalType as never }
+    : {};
+  const binWhere = opts?.operationalType
+    ? { item: { operationalType: opts.operationalType as never } }
+    : {};
   const [allItems, stockVal, binSums] = await Promise.all([
     prisma.item.findMany({
+      where: itemWhere,
       select: {
         id: true,
         itemGroup: true,
@@ -61,8 +72,12 @@ export async function itemAnalytics(): Promise<ItemAnalytics> {
       },
     }),
     // Valuation of what is physically on hand across every warehouse.
-    prisma.bin.aggregate({ _sum: { stockValue: true } }),
-    prisma.bin.groupBy({ by: ["itemId"], _sum: { actualQty: true } }),
+    prisma.bin.aggregate({ _sum: { stockValue: true }, where: binWhere }),
+    prisma.bin.groupBy({
+      by: ["itemId"],
+      _sum: { actualQty: true },
+      where: binWhere,
+    }),
   ]);
 
   const onHand = new Map(

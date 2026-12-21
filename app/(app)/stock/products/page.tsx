@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { Button } from "@/components/ui/button";
 import { ItemsTable } from "@/features/items/items-table";
+import { ProductAnalytics } from "@/features/items/product-analytics";
 
 export const metadata = { title: "Products · Seeka Motor" };
 
@@ -36,6 +37,7 @@ export default function ProductsPage() {
         }
       />
       <div className="space-y-6">
+        <ProductAnalytics />
         <ItemsTable operationalType="FINISHED_GOOD" basePath="/stock/products" />
       </div>
     </>

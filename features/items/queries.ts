@@ -36,10 +36,10 @@ export function useItemOptions(role?: string) {
   });
 }
 
-export function useItemAnalytics() {
+export function useItemAnalytics(operationalType?: string) {
   return useQuery({
-    queryKey: [...itemKeys.all, "analytics"] as const,
-    queryFn: () => itemsApi.fetchItemAnalytics(),
+    queryKey: [...itemKeys.all, "analytics", operationalType ?? "all"] as const,
+    queryFn: () => itemsApi.fetchItemAnalytics(operationalType),
     staleTime: 60_000,
   });
 }

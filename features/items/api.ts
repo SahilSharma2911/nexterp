@@ -124,8 +124,10 @@ export async function fetchItemGroupStats(group: string) {
   return data;
 }
 
-export async function fetchItemAnalytics() {
-  const { data } = await api.get<ItemAnalytics>("/items/analytics");
+export async function fetchItemAnalytics(operationalType?: string) {
+  const { data } = await api.get<ItemAnalytics>("/items/analytics", {
+    params: operationalType ? { type: operationalType } : undefined,
+  });
   return data;
 }
 

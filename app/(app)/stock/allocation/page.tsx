@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { ArrowLeftRight } from "lucide-react";
 import { listDealerAllocations } from "@/lib/services/dealer-stock";
+import {
+  AllocationAnalytics,
+  type AllocationStats,
+} from "@/features/allocation/allocation-analytics";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +18,27 @@ export const dynamic = "force-dynamic";
 // whether raised from the Allocate/Return form or a dealer item-request.
 export default async function AllocationPage() {
   const rows = await listDealerAllocations();
+
+  const allocated = rows.filter((r) => r.direction === "ALLOCATE");
+  const returned = rows.filter((r) => r.direction === "RETURN");
+  const byDealerMap = new Map<string, number>();
+  for (const r of allocated) {
+    const k = r.dealerName ?? "—";
+    byDealerMap.set(k, (byDealerMap.get(k) ?? 0) + r.value);
+  }
+  const stats: AllocationStats = {
+    total: rows.length,
+    allocated: allocated.length,
+    returned: returned.length,
+    netQty:
+      allocated.reduce((s, r) => s + r.qty, 0) -
+      returned.reduce((s, r) => s + r.qty, 0),
+    allocatedValue: allocated.reduce((s, r) => s + r.value, 0),
+    byDealer: [...byDealerMap]
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 8),
+  };
 
   return (
     <>
@@ -29,6 +54,9 @@ export default async function AllocationPage() {
           </Button>
         }
       />
+      <div className="mb-6">
+        <AllocationAnalytics stats={stats} />
+      </div>
       <Card>
         <CardContent className="overflow-x-auto p-0">
           {rows.length === 0 ? (
