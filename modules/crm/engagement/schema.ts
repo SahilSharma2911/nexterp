@@ -83,12 +83,28 @@ export type LeadEngagement = {
   testDrives: TestDriveRow[];
 };
 export type Customer360 = {
-  customer: { id: string; code: string; name: string; mobile: string; altMobile: string | null; email: string | null; city: string | null; state: string | null; pinCode: string | null; source: string | null; consent: boolean; createdAt: string };
-  counts: { leads: number; testDrives: number; activities: number; openFollowUps: number; quotations: number; bookings: number; vehicles: number };
+  customer: {
+    id: string; code: string; name: string; mobile: string; altMobile: string | null; email: string | null; city: string | null;
+    state: string | null; pinCode: string | null; source: string | null; consent: boolean; createdAt: string;
+    preferredChannel: string | null; preferredContactTime: string | null;
+  };
+  counts: {
+    leads: number; testDrives: number; activities: number; openFollowUps: number; quotations: number; bookings: number;
+    vehicles: number; serviceVisits: number; warrantyClaims: number; openComplaints: number;
+  };
+  summary: {
+    totalSpent: number; purchaseValue: number; serviceSpend: number; lastPurchaseAt: string | null; lastServiceAt: string | null;
+    nextServiceDue: string | null; totalInteractions: number; preferredDealer: string | null;
+  };
+  service: { id: string; name: string; vin: string; date: string; odometer: number | null; total: number; status: string; complaint: string | null }[];
+  warrantyClaims: { id: string; name: string; vin: string; status: string; amount: number; issue: string | null; createdAt: string }[];
+  complaints: { id: string; name: string; subject: string; category: string; priority: string; status: string; dealer: string | null; dueAt: string | null; createdAt: string }[];
+  communications: { id: string; channel: string; body: string; status: string; template: string | null; sentBy: string | null; at: string }[];
+  documents: { id: string; type: string; name: string; url: string; booking: string; createdAt: string }[];
   leads: { id: string; name: string; status: string; source: string; dealer: string | null; salesperson: string | null; createdAt: string }[];
   testDrives: TestDriveRow[];
   quotations: { id: string; name: string; model: string; variant: string | null; total: number; status: string; createdAt: string }[];
   bookings: { id: string; name: string; model: string; status: string; dealer: string | null; paymentStatus: string | null; createdAt: string }[];
-  vehicles: { vin: string; model: string; status: string; deliveredAt: string | null; dealer: string | null }[];
+  vehicles: { id: string; vin: string; model: string; status: string; deliveredAt: string | null; dealer: string | null }[];
   timeline: { at: string; kind: string; text: string; by: string | null }[];
 };

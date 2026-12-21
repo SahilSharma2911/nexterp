@@ -28,6 +28,7 @@ const HREF: Record<string, (id?: string) => string> = {
   FollowUp: () => "/crm/follow-ups",
   TestDrive: () => "/crm/test-drives",
   Quotation: () => "/crm/leads",
+  Complaint: (id) => (id ? `/crm/complaints/${id}` : "/crm/complaints"),
 };
 
 function titleFor(event: string) {

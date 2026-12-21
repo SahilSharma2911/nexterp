@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Users, CalendarClock, Car, ClipboardList, BarChart3, Workflow, Bell, Contact, CheckCircle2, Flame, Inbox, Hourglass, Settings,
+  Users, CalendarClock, Car, ClipboardList, BarChart3, Workflow, Bell, Contact, CheckCircle2, Flame, Inbox, Hourglass, Settings, MessageSquareWarning, Route,
 } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,6 +18,8 @@ const LINKS = [
   { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock, desc: "Due & overdue" },
   { href: "/crm/test-drives", label: "Test Drives", icon: Car, desc: "Scheduled & done" },
   { href: "/crm/bookings", label: "Bookings", icon: ClipboardList, desc: "Pipeline & delivery" },
+  { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning, desc: "Customer issues & SLA" },
+  { href: "/crm/routing", label: "Lead Routing", icon: Route, desc: "Auto vs manual, assignment time" },
   { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, desc: "Targets & conversion" },
   { href: "/crm/analytics", label: "Analytics", icon: BarChart3, desc: "Funnel & attribution" },
   { href: "/crm/coverage", label: "Network Coverage", icon: Workflow, desc: "Regions & PIN routing" },

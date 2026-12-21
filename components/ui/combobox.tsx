@@ -17,6 +17,7 @@ export function Combobox({
   searchPlaceholder = "Search…",
   emptyText = "No match",
   className,
+  onQueryChange,
 }: {
   options: Array<string | ComboboxOption>;
   value?: string;
@@ -25,6 +26,8 @@ export function Combobox({
   searchPlaceholder?: string;
   emptyText?: string;
   className?: string;
+  /** Called as the user types — lets the caller fetch matching options server-side. */
+  onQueryChange?: (query: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -79,7 +82,7 @@ export function Combobox({
             <input
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); onQueryChange?.(e.target.value); }}
               placeholder={searchPlaceholder}
               className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />

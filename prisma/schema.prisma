@@ -34,6 +34,7 @@ model User {
   regionId     String?  @db.Uuid // regional manager's region
   region       Region?  @relation("UserRegion", fields: [regionId], references: [id], onDelete: SetNull)
   salesLeads   Lead[]   @relation("LeadSalesperson")
+  assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -2021,6 +2022,7 @@ model Dealer {
   testDrives         TestDrive[]
   quotations         Quotation[]
   bookings           Booking[]
+  complaints         CrmComplaint[]
   crmTargets         DealerTarget[]
   users              User[] // dealer-portal logins scoped to this dealer
   // CRM routing (PRD §9.1): region, open-lead capacity, authorised models
@@ -2145,9 +2147,12 @@ model CrmCustomer {
   address   String?
   source    String? // original acquisition source — never overwritten
   consent   Boolean  @default(false)
+  preferredChannel     String? // WHATSAPP / SMS / EMAIL / CALL
+  preferredContactTime String? // free text, e.g. "10 AM – 12 PM"
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  complaints CrmComplaint[]
   leads      Lead[]
   activities CrmActivity[]
   followUps  FollowUp[]
@@ -2228,6 +2233,35 @@ model Booking {
   status              BookingStatus @default(INITIATED)
   paymentStatus       String? // reference only — ERP owns actual payment
   notes               String?
+  // ── Booking → delivery pipeline (KYC, finance, insurance, RTO, subsidy, handover)
+  kycStatus           BookingKycStatus     @default(PENDING)
+  kycIdType           String? // AADHAAR / PAN / DRIVING_LICENCE / PASSPORT / VOTER_ID
+  kycIdMasked         String? // only the last 4 digits are kept (XXXX1234)
+  kycRemarks          String?
+  kycVerifiedBy       String?
+  kycVerifiedAt       DateTime?
+  paymentMode         String               @default("CASH") // CASH / FINANCE
+  financeStatus       BookingFinanceStatus @default(NOT_REQUIRED)
+  financier           String?
+  loanAmount          Decimal?             @db.Decimal(18, 2)
+  downPayment         Decimal?             @db.Decimal(18, 2)
+  financeRef          String?
+  financeRemarks      String?
+  insuranceStatus     BookingInsuranceStatus @default(PENDING)
+  insurer             String?
+  policyNo            String?
+  insurancePremium    Decimal?             @db.Decimal(18, 2)
+  insuranceValidTill  DateTime?
+  registrationStatus  BookingRegistrationStatus @default(NOT_STARTED)
+  rtoApplicationNo    String?
+  registrationNo      String?
+  registeredAt        DateTime?
+  subsidyApplicable   Boolean              @default(false)
+  subsidyStatus       BookingSubsidyStatus @default(NOT_APPLICABLE)
+  subsidyScheme       String?
+  subsidyAmount       Decimal?             @db.Decimal(18, 2)
+  subsidyRef          String?
+  handoverChecklist   Json? // { keys: true, charger: true, … } — see lib/booking-pipeline.ts
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
@@ -2236,9 +2270,60 @@ model Booking {
   dealer    Dealer?     @relation(fields: [dealerId], references: [id])
   quotation Quotation?  @relation(fields: [quotationId], references: [id])
   vehicle   Vehicle?    @relation(fields: [vehicleId], references: [id])
+  documents BookingDocument[]
 
   @@index([status])
   @@index([customerId])
+}
+
+enum BookingKycStatus {
+  PENDING
+  SUBMITTED
+  VERIFIED
+  REJECTED
+}
+
+enum BookingFinanceStatus {
+  NOT_REQUIRED
+  APPLIED
+  UNDER_REVIEW
+  APPROVED
+  DISBURSED
+  REJECTED
+}
+
+enum BookingInsuranceStatus {
+  PENDING
+  ISSUED
+}
+
+enum BookingRegistrationStatus {
+  NOT_STARTED
+  APPLIED
+  REGISTERED
+}
+
+enum BookingSubsidyStatus {
+  NOT_APPLICABLE
+  PENDING
+  APPROVED
+  DISBURSED
+  REJECTED
+}
+
+// Buyer documents captured on a booking (KYC, finance sanction, policy, RC…).
+model BookingDocument {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @db.Uuid
+  type       String // see BOOKING_DOC_TYPES in lib/booking-pipeline.ts
+  name       String
+  url        String
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
 }
 
 // CRM PRD Phase 3 — engagement: activities/comms, follow-ups, test drives.
@@ -3489,4 +3574,83 @@ model CommunicationLog {
   @@index([customerId])
   @@index([leadId])
   @@index([createdAt])
+}
+
+// ── CRM complaints (customer issues: product, service, delivery, dealer) ─────
+enum ComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+enum ComplaintPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model CrmComplaint {
+  id           String            @id @default(uuid()) @db.Uuid
+  name         String            @unique // CMP-2026-00001
+  customerId   String            @db.Uuid
+  dealerId     String?           @db.Uuid
+  vehicleId    String?           @db.Uuid // loose ref to the ERP vehicle (VIN) it is about
+  bookingId    String?           @db.Uuid // loose ref
+  category     String // PRODUCT / BATTERY / CHARGING / SERVICE / DELIVERY / DEALER / BILLING / OTHER
+  channel      String? // how it was raised: CALL / WALK_IN / WHATSAPP / EMAIL / OTHER
+  subject      String
+  description  String?
+  priority     ComplaintPriority @default(MEDIUM)
+  status       ComplaintStatus   @default(OPEN)
+  assignedToId String?           @db.Uuid
+  dueAt        DateTime? // SLA, from priority
+  escalatedAt  DateTime? // overdue escalation sent (once per SLA)
+  resolution   String?
+  resolvedAt   DateTime?
+  resolvedBy   String?
+  closedAt     DateTime?
+  reopenCount  Int               @default(0)
+  createdBy    String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  customer   CrmCustomer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  dealer     Dealer?            @relation(fields: [dealerId], references: [id])
+  assignedTo User?              @relation("ComplaintAssignee", fields: [assignedToId], references: [id])
+  notes      CrmComplaintNote[]
+
+  @@index([status])
+  @@index([customerId])
+  @@index([dealerId])
+}
+
+model CrmComplaintNote {
+  id          String   @id @default(uuid()) @db.Uuid
+  complaintId String   @db.Uuid
+  kind        String   @default("NOTE") // NOTE / STATUS
+  body        String
+  by          String?
+  at          DateTime @default(now())
+
+  complaint CrmComplaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  @@index([complaintId])
+}
+
+// Editable customer-message templates. System event templates (key = event,
+// e.g. BOOKING_CONFIRMED) override the built-in text; custom ones are offered
+// when sending a message by hand. {{name}}, {{model}}, {{ref}}… are filled in.
+model CrmMessageTemplate {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  name      String
+  body      String
+  isEvent   Boolean  @default(false)
+  active    Boolean  @default(true)
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

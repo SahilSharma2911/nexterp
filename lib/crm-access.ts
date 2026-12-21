@@ -123,6 +123,14 @@ export function customerWhere(s: CrmScope): Where {
   return { leads: { some: leadWhere(s) } };
 }
 
+/** Complaints: own dealership's, assigned to me, or about a customer I can see. */
+export function complaintWhere(s: CrmScope): Where {
+  if (s.dealerIds === null) return {};
+  const mine = [{ assignedToId: s.userId }, { customer: customerWhere(s) }];
+  if (s.level === "sales") return { OR: mine };
+  return { OR: [{ dealerId: { in: s.dealerIds } }, ...mine] };
+}
+
 /** Test drives / quotations / bookings: own dealer, or tied to a visible lead. */
 export function dealerRecordWhere(s: CrmScope): Where {
   if (s.dealerIds === null) return {};

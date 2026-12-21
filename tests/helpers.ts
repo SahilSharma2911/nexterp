@@ -4,6 +4,10 @@ import { postStockLedger } from "@/lib/stock-ledger";
 // Wipe everything the DMS + the core engines it uses can touch, in FK order.
 export async function resetDb() {
   // CRM (references dealers / users / vehicles) — cleared first.
+  await prisma.crmComplaintNote.deleteMany();
+  await prisma.crmComplaint.deleteMany();
+  await prisma.crmMessageTemplate.deleteMany();
+  await prisma.bookingDocument.deleteMany();
   await prisma.notificationRead.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.communicationLog.deleteMany();
