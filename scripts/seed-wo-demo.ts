@@ -1,0 +1,76 @@
+/**
+ * Seed opening stock for the Seeka City EV work-order walkthrough.
+ *
+ * Stocks the three BOM-SEEKA-V1 components into Main Store so a manager can
+ * exercise all four conditions on a Work Order:
+ *   - Build full    → enough stock, produce the whole plan
+ *   - Build less     → produce fewer than planned, leftover stays in store
+ *   - Shortage       → Controller is deliberately short (6) so a plan for 10 flags it
+ *   - Damaged unit   → record good + damaged on "Record production"
+ *
+ * Idempotent-ish: tops each component up to the target on-hand. Safe to re-run.
+ * Run:  npx tsx scripts/seed-wo-demo.ts
+ */
+import "dotenv/config";
+import { prisma } from "../lib/prisma";
+import { postStockLedger } from "../lib/stock-ledger";
+
+const MAIN_STORE = "44f18f1b-b8f0-443d-b9c7-e0b3e17b3fea"; // Main Store
+
+// Target on-hand per component. Controller is intentionally short.
+const TARGETS: Record<string, { qty: number; rate: number }> = {
+  "DEMO-BATT": { qty: 15, rate: 22000 },
+  "DEMO-FRAME": { qty: 15, rate: 4000 },
+  "DEMO-CTRL": { qty: 6, rate: 2500 },
+};
+
+async function main() {
+  for (const [itemCode, { qty, rate }] of Object.entries(TARGETS)) {
+    const item = await prisma.item.findUnique({ where: { itemCode } });
+    if (!item) {
+      console.log(`! ${itemCode} not found — skipping`);
+      continue;
+    }
+    const bin = await prisma.bin.findUnique({
+      where: { itemId_warehouseId: { itemId: item.id, warehouseId: MAIN_STORE } },
+    });
+    const current = bin?.actualQty ?? 0;
+    const delta = qty - current;
+    if (delta <= 0) {
+      console.log(`= ${itemCode}: already ${current} (target ${qty}) — no change`);
+      continue;
+    }
+    await prisma.$transaction(async (tx) => {
+      await postStockLedger(tx, {
+        itemId: item.id,
+        warehouseId: MAIN_STORE,
+        actualQty: delta,
+        incomingRate: rate,
+        voucherType: "Opening Stock",
+        voucherNo: `OPEN-WO-DEMO-${itemCode}`,
+        postingAt: new Date(),
+      });
+    });
+    console.log(`+ ${itemCode}: ${current} → ${qty} @ ₹${rate}`);
+  }
+
+  console.log("\nMain Store balances now:");
+  const rows = await prisma.bin.findMany({
+    where: {
+      warehouseId: MAIN_STORE,
+      item: { itemCode: { in: Object.keys(TARGETS) } },
+    },
+    include: { item: { select: { itemCode: true, itemName: true } } },
+  });
+  for (const r of rows) {
+    console.log(`  ${r.item.itemCode.padEnd(11)} ${String(r.actualQty).padStart(4)}  @ ₹${r.valuationRate}`);
+  }
+}
+
+main()
+  .then(() => prisma.$disconnect())
+  .catch(async (e) => {
+    console.error(e);
+    await prisma.$disconnect();
+    process.exit(1);
+  });

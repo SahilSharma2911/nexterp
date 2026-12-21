@@ -75,7 +75,7 @@ function AltRow({
               <Combobox
                 className="h-7 w-52"
                 options={[
-                  { value: "", label: "Default warehouse" },
+                  { value: "", label: "Use Work Order source" },
                   ...warehouseOptions.map((w) => ({
                     value: w.id,
                     label: w.warehouseName,

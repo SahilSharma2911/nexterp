@@ -92,6 +92,8 @@ export type WorkOrderItemRow = {
   variance: number;
   reservedQty: number;
   rate: number;
+  warehouseId: string | null;
+  warehouse: string | null;
 };
 
 export type WorkOrderDetail = {

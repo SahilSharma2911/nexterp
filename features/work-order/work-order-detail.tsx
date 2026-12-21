@@ -394,6 +394,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             <thead>
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
+                <th className="p-3 font-medium">Source</th>
                 <th className="p-3 text-right font-medium">Required</th>
                 <th className="p-3 text-right font-medium">Allocated</th>
                 <th className="p-3 text-right font-medium">Issued</th>
@@ -419,6 +420,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                       <span className="ml-2 text-muted-foreground">
                         {it.itemName}
                       </span>
+                    </td>
+                    <td className="p-3 text-xs text-muted-foreground">
+                      {it.warehouse ?? "—"}
                     </td>
                     <td className="p-3 text-right tabular-nums">
                       {fmtQty(it.requiredQty)}

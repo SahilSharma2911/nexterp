@@ -397,6 +397,7 @@ model Warehouse {
   sedTo              StockEntryDetail[]        @relation("SEDTo")
   woSource           WorkOrder[]               @relation("WoSource")
   woFg               WorkOrder[]               @relation("WoFg")
+  woItems            WorkOrderItem[]           @relation("WoItemWh")
   reconItems         StockReconciliationItem[] @relation("SRWh")
   purchaseReceipts   PurchaseReceipt[]         @relation("PRWh")
   quarantineReceipts PurchaseReceipt[]         @relation("PRQuarantineWh")
@@ -825,9 +826,11 @@ model WorkOrderItem {
   scrapQty    Float   @default(0) // issued material scrapped/lost
   reservedQty Float   @default(0) // currently soft-held at the source warehouse
   rate        Decimal @default(0) @db.Decimal(18, 6)
+  warehouseId String? @db.Uuid // per-component source; falls back to WO sourceWarehouse
 
-  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  item      Item      @relation("WoItem", fields: [itemId], references: [id])
+  workOrder WorkOrder  @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  item      Item       @relation("WoItem", fields: [itemId], references: [id])
+  warehouse Warehouse? @relation("WoItemWh", fields: [warehouseId], references: [id])
 
   @@index([workOrderId])
 }

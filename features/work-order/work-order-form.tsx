@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,6 +43,28 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
     resolver: zodResolver(workOrderFormSchema),
     defaultValues: { ...emptyWorkOrder, bomId: defaultBomId ?? "" },
   });
+
+  // Components are issued from, and finished goods received into, factory/company
+  // stores — never a dealer's shop — so keep dealer warehouses out of both pickers.
+  const storeOptions = warehouseOptions.filter((w) => w.warehouseKind !== "Dealer");
+
+  // Pre-fill sensible defaults so the user isn't faced with two blank required
+  // dropdowns: raw parts come from "Main Store", the vehicle lands in "Finished
+  // Goods". Only set when still empty so we never clobber a manual choice.
+  useEffect(() => {
+    if (storeOptions.length === 0) return;
+    const byName = (needle: string) =>
+      storeOptions.find((w) => w.warehouseName.toLowerCase().includes(needle));
+    if (!form.getValues("sourceWarehouseId")) {
+      const src = byName("main store") ?? byName("store") ?? storeOptions[0];
+      if (src) form.setValue("sourceWarehouseId", src.id);
+    }
+    if (!form.getValues("fgWarehouseId")) {
+      const fg = byName("finished") ?? storeOptions[0];
+      if (fg) form.setValue("fgWarehouseId", fg.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeOptions.length]);
 
   function onSubmit(values: WorkOrderFormValues) {
     create.mutate(values, {
@@ -132,7 +155,7 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
               name="sourceWarehouseId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Source Warehouse</FormLabel>
+                  <FormLabel>Default Source Warehouse</FormLabel>
                   <Select
                     value={field.value ?? undefined}
                     onValueChange={field.onChange}
@@ -143,13 +166,17 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {warehouseOptions.map((w) => (
+                      {storeOptions.map((w) => (
                         <SelectItem key={w.id} value={w.id}>
                           {w.warehouseName}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormDescription>
+                    Fallback store — used only for components whose BOM line has
+                    no warehouse of its own.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -160,7 +187,7 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
               name="fgWarehouseId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Finished Goods Warehouse</FormLabel>
+                  <FormLabel>Finished Goods Warehouse (put vehicle in)</FormLabel>
                   <Select
                     value={field.value ?? undefined}
                     onValueChange={field.onChange}
@@ -171,13 +198,16 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {warehouseOptions.map((w) => (
+                      {storeOptions.map((w) => (
                         <SelectItem key={w.id} value={w.id}>
                           {w.warehouseName}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormDescription>
+                    The finished vehicle is stocked here when you record production.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
