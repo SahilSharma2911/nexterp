@@ -59,7 +59,8 @@ export function VehicleLifecyclePanel({
   const { data } = useVehicleLifecycle(vehicleId);
   const { data: dealerOptions = [] } = useDealerOptions();
   const { data: customerOptions = [] } = useCustomerOptions();
-  const { data: itemOptions = [] } = useItemOptions();
+  // Vehicle add-ons are accessories (helmet, mat, seat cover) — not parts/raw.
+  const { data: itemOptions = [] } = useItemOptions("accessory");
 
   const allocate = useAllocateVehicle(vehicleId);
   const dispatch = useDispatchVehicle(vehicleId);

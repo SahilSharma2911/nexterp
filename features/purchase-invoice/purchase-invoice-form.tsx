@@ -52,7 +52,8 @@ export function PurchaseInvoiceForm({
   const isEdit = !!invoiceId;
   const { data: existing } = usePurchaseInvoice(invoiceId);
   const { data: fromPr } = usePurchaseReceipt(!isEdit ? prId : undefined);
-  const { data: itemOptions = [] } = useItemOptions();
+  // A supplier's bill is for purchasable items.
+  const { data: itemOptions = [] } = useItemOptions("purchase");
   const { data: supplierOptions = [] } = useSupplierOptions();
   const create = useCreatePurchaseInvoice();
   const update = useUpdatePurchaseInvoice();

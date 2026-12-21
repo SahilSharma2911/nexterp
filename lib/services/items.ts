@@ -428,7 +428,12 @@ export async function listItems(
 // component list only BoM components, sales docs only sellable items, etc.
 // Mirrors the server-side guards (assertBomItemsAllowed / party-guards) so the
 // UI never offers a choice the backend would reject.
-export type ItemOptionRole = "product" | "bomComponent" | "sell" | "purchase";
+export type ItemOptionRole =
+  | "product"
+  | "bomComponent"
+  | "sell"
+  | "purchase"
+  | "accessory";
 
 export async function itemOptions(role?: ItemOptionRole) {
   const where: Prisma.ItemWhereInput = {
@@ -443,6 +448,7 @@ export async function itemOptions(role?: ItemOptionRole) {
   else if (role === "bomComponent") where.canBeBomComponent = true;
   else if (role === "sell") where.canSell = true;
   else if (role === "purchase") where.canPurchase = true;
+  else if (role === "accessory") where.canBeAccessory = true;
 
   const rows = await prisma.item.findMany({
     where,

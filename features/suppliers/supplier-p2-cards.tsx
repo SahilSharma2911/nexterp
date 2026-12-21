@@ -35,7 +35,8 @@ function numOrNull(v: string) {
 export function SuppliedItemsCard({ supplierId }: { supplierId: string }) {
   const canWrite = useCanWrite("buying");
   const { data: rows = [] } = useSupplierItems(supplierId);
-  const { data: itemOptions = [] } = useItemOptions();
+  // Items a supplier supplies are purchasable items.
+  const { data: itemOptions = [] } = useItemOptions("purchase");
   const add = useAddSupplierItem();
   const remove = useRemoveSupplierItem();
   const createItem = useCreateItem();
