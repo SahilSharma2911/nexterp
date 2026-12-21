@@ -1,8 +1,18 @@
 "use client";
 
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
+import { api } from "@/lib/axios";
+
+type DefaultBomComponent = {
+  itemId: string;
+  qty: number;
+  rate: number;
+  warehouseId: string;
+  remarks: string;
+  alternativeItemIds: string[];
+};
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2, X } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
@@ -148,10 +158,44 @@ export function BomForm({ bomId }: { bomId?: string }) {
     resolver: zodResolver(bomFormSchema),
     defaultValues: emptyBom,
   });
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
+  const [prefilled, setPrefilled] = useState(false);
+  const selectedItemId = form.watch("itemId");
+
+  // New BoM: when a product is picked and no components are entered yet,
+  // pre-fill from that product's current default BoM (editable). Won't clobber
+  // rows the user already started.
+  useEffect(() => {
+    if (isEdit || !selectedItemId) return;
+    const cur = form.getValues("items");
+    const empty = cur.length <= 1 && !cur[0]?.itemId;
+    if (!empty) return;
+    let cancelled = false;
+    api
+      .get<DefaultBomComponent[]>(`/boms/default-components?itemId=${selectedItemId}`)
+      .then(({ data }) => {
+        if (cancelled || !data.length) return;
+        replace(
+          data.map((c) => ({
+            itemId: c.itemId,
+            qty: c.qty,
+            rate: c.rate,
+            warehouseId: c.warehouseId,
+            remarks: c.remarks,
+            alternativeItemIds: c.alternativeItemIds,
+          })),
+        );
+        setPrefilled(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedItemId, isEdit]);
 
   useEffect(() => {
     if (isEdit && existing) {
@@ -292,6 +336,12 @@ export function BomForm({ bomId }: { bomId?: string }) {
               Add component
             </Button>
           </div>
+          {prefilled && (
+            <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+              Pre-filled from this product&apos;s current BoM — edit, add or
+              remove components as needed.
+            </p>
+          )}
 
           <Card>
             <CardContent className="overflow-x-auto p-0">

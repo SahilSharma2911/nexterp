@@ -335,6 +335,39 @@ export async function listBoms(
   };
 }
 
+// The components of a product's current (default/active) BoM — used to pre-fill
+// a NEW BoM when that product is picked, so the "recipe" carries over and is
+// then editable. Returns [] if the product has no active BoM yet.
+export type DefaultBomComponent = {
+  itemId: string;
+  qty: number;
+  rate: number;
+  warehouseId: string;
+  remarks: string;
+  alternativeItemIds: string[];
+};
+
+export async function getDefaultBomComponents(
+  itemId: string,
+): Promise<DefaultBomComponent[]> {
+  const bom = await prisma.bom.findFirst({
+    where: { itemId, status: "SUBMITTED", isActive: true },
+    orderBy: [{ isDefault: "desc" }, { version: "desc" }],
+    include: {
+      items: { include: { alternatives: { select: { itemId: true } } } },
+    },
+  });
+  if (!bom) return [];
+  return bom.items.map((it) => ({
+    itemId: it.itemId,
+    qty: it.qty,
+    rate: Number(it.rate),
+    warehouseId: it.warehouseId ?? "",
+    remarks: it.remarks ?? "",
+    alternativeItemIds: it.alternatives.map((a) => a.itemId),
+  }));
+}
+
 export async function getBom(id: string): Promise<BomDetail | null> {
   const b = await prisma.bom.findUnique({
     where: { id },
