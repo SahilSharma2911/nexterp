@@ -30,7 +30,13 @@ export function BookingsView() {
       <Card>
         <CardContent className="overflow-x-auto p-0">
           {rows.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No bookings.</p>
+            <p className="p-6 text-center text-sm text-muted-foreground">
+              No bookings yet.{" "}
+              <Link href="/crm/bookings/new" className="text-primary hover:underline">
+                Create one
+              </Link>{" "}
+              or book from a lead&apos;s quotation.
+            </p>
           ) : (
             <table className="w-full text-sm">
               <thead>
