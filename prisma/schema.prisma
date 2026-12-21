@@ -2082,6 +2082,45 @@ model Notification {
   @@index([recipientUserId])
 }
 
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// Maker-checker inbox backbone. One row per "please approve document X" request,
+// so every approvable doc type (BoM, Purchase/Sales Order, Stock Entry…) shares a
+// single inbox. Mirrors the doc's approval lifecycle — the real approve/reject
+// still runs through each doc's own endpoint; this powers "waiting on me",
+// "my requests", direct-to-person routing and reassignment.
+model ApprovalRequest {
+  id              String                @id @default(uuid()) @db.Uuid
+  docType         String // "Bom" | "PurchaseOrder" | "SalesOrder" | "StockEntry"
+  docId           String                @db.Uuid
+  docLabel        String // e.g. "BOM-SEEKA-V2"
+  title           String // human context, e.g. "Seeka City EV"
+  area            String // manufacturing / buying / selling / stock
+  href            String // deep link to the document
+  requestedById   String?               @db.Uuid
+  requestedByName String?
+  assigneeUserId  String?               @db.Uuid // direct-to-person (null = shared queue)
+  assigneeRole    String? // role that may approve from the shared queue
+  status          ApprovalRequestStatus @default(PENDING)
+  note            String? // reject reason / approval note / reassign remark
+  decidedById     String?               @db.Uuid
+  decidedByName   String?
+  decidedAt       DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@unique([docType, docId])
+  @@index([status])
+  @@index([assigneeUserId])
+  @@index([assigneeRole])
+  @@index([requestedById])
+}
+
 // CRM PRD Phase 5 — monthly performance targets per dealer.
 model DealerTarget {
   id         String   @id @default(uuid()) @db.Uuid

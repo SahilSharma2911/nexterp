@@ -15,6 +15,7 @@ import {
   History,
   ChevronDown,
   ClipboardList,
+  Inbox,
   TriangleAlert,
   ClipboardCheck,
   Factory,
@@ -143,6 +144,7 @@ const NAV: NavGroup[] = [
     // gated on its module area, so a role only sees the dashboards it can access.
     items: [
       { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/approvals", label: "Approvals", icon: Inbox },
       { href: "/dashboards/inventory", label: "Inventory & Supply", icon: Gauge, area: "stock" },
       { href: "/dashboards/manufacturing", label: "Manufacturing", icon: Factory, area: "manufacturing" },
       { href: "/dashboards/vehicles", label: "Vehicle Lifecycle", icon: Car, area: "dms" },

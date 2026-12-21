@@ -85,10 +85,11 @@ export function useDeleteBom() {
 export function useSubmitBom() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => bomApi.submitBom(id),
-    onSuccess: (_d, id) => {
+    mutationFn: (args: { id: string; assigneeUserId?: string | null }) =>
+      bomApi.submitBom(args.id, args.assigneeUserId),
+    onSuccess: (_d, args) => {
       qc.invalidateQueries({ queryKey: bomKeys.all });
-      qc.invalidateQueries({ queryKey: bomKeys.detail(id) });
+      qc.invalidateQueries({ queryKey: bomKeys.detail(args.id) });
       toast.success(`Submitted for approval — awaiting ${APPROVER_LABELS.bom}`);
     },
     onError: (e: Error) => toast.error(e.message),

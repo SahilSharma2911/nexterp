@@ -19,7 +19,10 @@ export async function POST(
         { message: "Only a super-admin can approve & release a BoM." },
         { status: 403 },
       );
-    await approveBom(id, session.email ?? undefined);
+    await approveBom(id, session.email ?? undefined, {
+      id: session.id,
+      name: session.name,
+    });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

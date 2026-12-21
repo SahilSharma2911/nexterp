@@ -29,7 +29,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useCanWrite, useIsAdmin } from "@/components/session-context";
+import { useApproverUsers } from "@/features/approvals/queries";
 import { APPROVER_LABELS } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { ApprovalNotice } from "@/components/approval-notice";
@@ -79,6 +95,9 @@ export function BomDetail({ bomId }: { bomId: string }) {
     null,
   );
   const [reason, setReason] = useState("");
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [assignee, setAssignee] = useState("");
+  const approvers = useApproverUsers("Bom");
 
   if (isLoading || !b) {
     return (
@@ -136,7 +155,13 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <Trash2 className="size-4" />
                   Delete
                 </Button>
-                <Button disabled={submit.isPending} onClick={() => submit.mutate(b.id)}>
+                <Button
+                  disabled={submit.isPending}
+                  onClick={() => {
+                    setAssignee("");
+                    setSubmitOpen(true);
+                  }}
+                >
                   <Send className="size-4" />
                   {submit.isPending ? "Submitting…" : "Submit for approval"}
                 </Button>
@@ -457,6 +482,57 @@ export function BomDetail({ bomId }: { bomId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Submit for approval — optionally direct it to a specific approver */}
+      <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit {b.name} for approval</DialogTitle>
+            <DialogDescription>
+              Send to a specific approver, or leave it open for any{" "}
+              {APPROVER_LABELS.bom} to pick up.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Send to</label>
+            <Select value={assignee} onValueChange={setAssignee}>
+              <SelectTrigger>
+                <SelectValue placeholder={`Any ${APPROVER_LABELS.bom} (shared queue)`} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__any__">
+                  Any {APPROVER_LABELS.bom} (shared queue)
+                </SelectItem>
+                {(approvers.data ?? []).map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name} · {u.role}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSubmitOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={submit.isPending}
+              onClick={() =>
+                submit.mutate(
+                  {
+                    id: b.id,
+                    assigneeUserId:
+                      assignee && assignee !== "__any__" ? assignee : null,
+                  },
+                  { onSuccess: () => setSubmitOpen(false) },
+                )
+              }
+            >
+              {submit.isPending ? "Submitting…" : "Submit"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

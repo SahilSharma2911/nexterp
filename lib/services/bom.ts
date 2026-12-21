@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/notifications";
+import {
+  createApprovalRequest,
+  resolveApprovalRequest,
+} from "@/lib/services/approvals";
 import type {
   BomDetail,
   BomFormValues,
@@ -535,8 +539,18 @@ export async function deleteBom(id: string) {
 
 // Draft/Rejected → submit for review (Pending). Stays editable-as-draft until a
 // reviewer acts; a BOM Engineer does this.
-export async function submitBomForApproval(id: string) {
-  const bom = await prisma.bom.findUnique({ where: { id }, include: { items: true } });
+export async function submitBomForApproval(
+  id: string,
+  opts?: {
+    assigneeUserId?: string | null;
+    requestedById?: string | null;
+    requestedByName?: string | null;
+  },
+) {
+  const bom = await prisma.bom.findUnique({
+    where: { id },
+    include: { items: true, item: { select: { itemName: true } } },
+  });
   if (!bom) throw new Error("BOM not found");
   if (bom.approvalStatus === "PENDING")
     throw new Error("Already pending approval");
@@ -558,11 +572,26 @@ export async function submitBomForApproval(id: string) {
     entityId: id,
     href: `/manufacturing/bom/${id}`,
   });
+  await createApprovalRequest({
+    docType: "Bom",
+    docId: id,
+    docLabel: bom.name,
+    title: bom.item.itemName,
+    area: "manufacturing",
+    href: `/manufacturing/bom/${id}`,
+    requestedById: opts?.requestedById ?? null,
+    requestedByName: opts?.requestedByName ?? null,
+    assigneeUserId: opts?.assigneeUserId ?? null,
+  });
 }
 
 // Reviewer approves & releases: explode, cost, activate as the default version,
 // and supersede older active versions of the same finished item.
-export async function approveBom(id: string, approver?: string) {
+export async function approveBom(
+  id: string,
+  approver?: string,
+  actor?: { id?: string | null; name?: string | null },
+) {
   let bomName = "";
   await prisma.$transaction(async (tx) => {
     const bom = await tx.bom.findUnique({ where: { id }, include: { items: true } });
@@ -627,9 +656,21 @@ export async function approveBom(id: string, approver?: string) {
     entityId: id,
     href: `/manufacturing/bom/${id}`,
   });
+  await resolveApprovalRequest({
+    docType: "Bom",
+    docId: id,
+    status: "APPROVED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? approver ?? null,
+  });
 }
 
-export async function rejectBom(id: string, reason?: string, by?: string) {
+export async function rejectBom(
+  id: string,
+  reason?: string,
+  by?: string,
+  actor?: { id?: string | null; name?: string | null },
+) {
   const bom = await prisma.bom.findUnique({ where: { id } });
   if (!bom) throw new Error("BOM not found");
   if (bom.approvalStatus !== "PENDING")
@@ -651,6 +692,14 @@ export async function rejectBom(id: string, reason?: string, by?: string) {
       actor: by,
       reason,
     });
+  });
+  await resolveApprovalRequest({
+    docType: "Bom",
+    docId: id,
+    status: "REJECTED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? by ?? null,
+    note: reason?.trim() || null,
   });
 }
 
