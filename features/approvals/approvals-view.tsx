@@ -47,6 +47,7 @@ import {
   ACTION_TYPE_LABEL,
   ACTION_CREATE_HREF,
   REQUEST_TEAMS,
+  ROLE_LABEL,
   type ApprovalRow,
 } from "./queries";
 
@@ -92,7 +93,7 @@ function RowHead({ r }: { r: ApprovalRow }) {
           {r.assigneeUserId ? (
             <>to <b>{r.assigneeName}</b></>
           ) : (
-            <>to the <b>{r.assigneeRole}</b> team</>
+            <>to the <b>{ROLE_LABEL[r.assigneeRole ?? ""] ?? r.assigneeRole}</b> team</>
           )}
           {" · "}
           {fmtDateTime(r.createdAt)}
@@ -326,7 +327,8 @@ export function ApprovalsView() {
                       <span className="text-[11px] text-muted-foreground">
                         <Send className="mr-1 inline size-3" />
                         with{" "}
-                        {r.assigneeName ?? `the ${r.assigneeRole} team`}
+                        {r.assigneeName ??
+                          `the ${ROLE_LABEL[r.assigneeRole ?? ""] ?? r.assigneeRole} team`}
                       </span>
                     )}
                   </div>
@@ -399,8 +401,8 @@ export function ApprovalsView() {
                     Default team for this request
                   </SelectItem>
                   {REQUEST_TEAMS.map((t) => (
-                    <SelectItem key={t} value={`role:${t}`}>
-                      {t} team
+                    <SelectItem key={t.role} value={`role:${t.role}`}>
+                      {t.label} team
                     </SelectItem>
                   ))}
                   {(teamUsers.data ?? []).map((u) => (

@@ -63,17 +63,21 @@ export const ACTION_TYPE_LABEL: Record<string, string> = Object.fromEntries(
 export const ACTION_CREATE_HREF: Record<string, string | null> =
   Object.fromEntries(ACTION_TYPES.map((t) => [t.value, t.createHref]));
 
-export const REQUEST_TEAMS = [
-  "PRODUCTION",
-  "STORE",
-  "STOCK",
-  "BUYING",
-  "SELLING",
-  "ACCOUNTS",
-  "RND",
-  "DIRECTOR",
-  "ADMIN",
-] as const;
+// Real assignable roles (labels match lib/permissions ROLES).
+export const REQUEST_TEAMS: { role: string; label: string }[] = [
+  { role: "PRODUCTION", label: "Production" },
+  { role: "STORE", label: "Store / Inventory" },
+  { role: "RND", label: "R&D" },
+  { role: "SELLING", label: "Sales" },
+  { role: "ACCOUNTS", label: "Finance / Accounts" },
+  { role: "CRM", label: "CRM" },
+  { role: "DIRECTOR", label: "Director" },
+  { role: "ADMIN", label: "Super Admin" },
+];
+// Friendly label for a role shown in the inbox meta.
+export const ROLE_LABEL: Record<string, string> = Object.fromEntries(
+  REQUEST_TEAMS.map((t) => [t.role, t.label]),
+);
 
 // Map a doc type to its own approve/reject endpoints (the real decision still
 // runs through each document's handler; the inbox is just a shortcut to them).

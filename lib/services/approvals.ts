@@ -30,7 +30,7 @@ export const ACTION_REQUEST_TYPES: Record<
   RAISE_PURCHASE_ORDER: {
     label: "Raise a Purchase Order",
     area: "buying",
-    role: "BUYING",
+    role: "RND", // R&D raises purchases (MoM); no separate Buying role in use
     createHref: "/buying/purchase-order/new",
   },
   RAISE_STOCK_ENTRY: {
@@ -42,17 +42,17 @@ export const ACTION_REQUEST_TYPES: Record<
   OTHER: { label: "Other request", area: "system", role: null, createHref: null },
 };
 
-// Teams a request can be sent to (the shared-queue option in "Send to").
-export const REQUEST_TEAMS: Role[] = [
-  "PRODUCTION",
-  "STORE",
-  "STOCK",
-  "BUYING",
-  "SELLING",
-  "ACCOUNTS",
-  "RND",
-  "DIRECTOR",
-  "ADMIN",
+// Teams a request can be sent to (the shared-queue option in "Send to") — the
+// real, assignable roles only (external DEALER / read-only VIEWER excluded).
+export const REQUEST_TEAMS: { role: Role; label: string }[] = [
+  { role: "PRODUCTION", label: "Production" },
+  { role: "STORE", label: "Store / Inventory" },
+  { role: "RND", label: "R&D" },
+  { role: "SELLING", label: "Sales" },
+  { role: "ACCOUNTS", label: "Finance / Accounts" },
+  { role: "CRM", label: "CRM" },
+  { role: "DIRECTOR", label: "Director" },
+  { role: "ADMIN", label: "Super Admin" },
 ];
 
 export type ApprovalRequestRow = {
