@@ -28,7 +28,15 @@ const MAX_LABELS = 2000;
 // Bulk barcode printing for the item list. Every item prints its master
 // barcode; serialised items can also print one barcode per physical unit so
 // each piece is tracked by its own code.
-export function ItemLabelsBulk({ ids }: { ids: string[] }) {
+export function ItemLabelsBulk({
+  ids,
+  basePath = "/stock/items",
+  backLabel = "Back to items",
+}: {
+  ids: string[];
+  basePath?: string;
+  backLabel?: string;
+}) {
   const { data: items = [], isLoading } = useItemLabels(ids);
   const [layout, setLayout] = useState<"list" | "grid">("list");
   const [mode, setMode] = useState<CopiesMode>("one");
@@ -139,9 +147,9 @@ export function ItemLabelsBulk({ ids }: { ids: string[] }) {
           {labels.length > MAX_LABELS && ` (first ${MAX_LABELS} shown — print in smaller batches)`}
         </span>
         <Button asChild variant="outline" size="sm">
-          <Link href="/stock/items">
+          <Link href={basePath}>
             <ArrowLeft className="size-4" />
-            Back to items
+            {backLabel}
           </Link>
         </Button>
       </div>

@@ -18,9 +18,11 @@ import { useSerialsForItem } from "./queries";
 export function ItemSerials({
   itemId,
   serialTracked = true,
+  basePath = "/stock/items",
 }: {
   itemId: string;
   serialTracked?: boolean;
+  basePath?: string;
 }) {
   const { data, isLoading } = useSerialsForItem(itemId);
   const canWrite = useCanWrite("stock");
@@ -38,7 +40,7 @@ export function ItemSerials({
         <div className="flex items-center gap-2">
           {data && data.length > 0 && (
             <Button asChild variant="outline" size="sm">
-              <Link href={`/stock/items/${itemId}/labels`}>
+              <Link href={`${basePath}/${itemId}/labels`}>
                 <Printer className="size-4" />
                 Print labels
               </Link>
@@ -47,7 +49,7 @@ export function ItemSerials({
           {canWrite &&
             (serialTracked ? (
               <Button asChild variant="outline" size="sm">
-                <Link href={`/stock/items/${itemId}/units/new`}>
+                <Link href={`${basePath}/${itemId}/units/new`}>
                   <Plus className="size-4" />
                   New serial
                 </Link>
@@ -92,7 +94,7 @@ export function ItemSerials({
                 <tr key={s.id} className="border-b last:border-0">
                   <td className="p-3">
                     <Link
-                      href={`/stock/items/${itemId}/units/${s.id}`}
+                      href={`${basePath}/${itemId}/units/${s.id}`}
                       className="font-mono text-xs text-primary hover:underline"
                     >
                       {s.serialNo}

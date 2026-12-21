@@ -12,7 +12,13 @@ import { useBatchesForItem } from "./queries";
 
 // Batches for a single item, shown on the Item detail page when the item is
 // batch-tracked (Item.hasBatchNo).
-export function ItemBatches({ itemId }: { itemId: string }) {
+export function ItemBatches({
+  itemId,
+  basePath = "/stock/items",
+}: {
+  itemId: string;
+  basePath?: string;
+}) {
   const { data, isLoading } = useBatchesForItem(itemId);
   const canWrite = useCanWrite("stock");
 
@@ -25,7 +31,7 @@ export function ItemBatches({ itemId }: { itemId: string }) {
         </CardTitle>
         {canWrite && (
           <Button asChild variant="outline" size="sm">
-            <Link href={`/stock/items/${itemId}/batches/new`}>
+            <Link href={`${basePath}/${itemId}/batches/new`}>
               <Plus className="size-4" />
               New batch
             </Link>
@@ -59,7 +65,7 @@ export function ItemBatches({ itemId }: { itemId: string }) {
                 <tr key={b.id} className="border-b last:border-0">
                   <td className="p-3">
                     <Link
-                      href={`/stock/items/${itemId}/batches/${b.id}`}
+                      href={`${basePath}/${itemId}/batches/${b.id}`}
                       className="font-mono text-xs text-primary hover:underline"
                     >
                       {b.batchNo}
@@ -75,7 +81,7 @@ export function ItemBatches({ itemId }: { itemId: string }) {
                   <td className="p-3 text-right">
                     <Button asChild variant="ghost" size="sm">
                       <Link
-                        href={`/stock/items/${itemId}/batches/${b.id}/labels`}
+                        href={`${basePath}/${itemId}/batches/${b.id}/labels`}
                       >
                         <Printer className="size-4" />
                         <span className="sr-only">Print labels</span>

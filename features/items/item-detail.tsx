@@ -476,17 +476,21 @@ export function ItemDetail({
         )}
         {it.hasBatchNo && (
           <TabsContent value="batches">
-            <ItemBatches itemId={it.id} />
+            <ItemBatches itemId={it.id} basePath={basePath} />
           </TabsContent>
         )}
         {(it.hasSerialNo || (it.isStockItem && !it.hasBatchNo)) && (
           <TabsContent value="serials">
-            <ItemSerials itemId={it.id} serialTracked={it.hasSerialNo} />
+            <ItemSerials
+              itemId={it.id}
+              serialTracked={it.hasSerialNo}
+              basePath={basePath}
+            />
           </TabsContent>
         )}
         {it.operationalType === "FINISHED_GOOD" && (
           <TabsContent value="units">
-            <ItemVehicleUnits itemId={it.id} />
+            <ItemVehicleUnits itemId={it.id} basePath={basePath} />
           </TabsContent>
         )}
         <TabsContent value="storage">
