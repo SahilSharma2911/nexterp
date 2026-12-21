@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { adjustBinReservation } from "@/lib/bin";
 import { recordAudit } from "@/lib/services/audit-log";
 import {
+  createApprovalRequest,
+  resolveApprovalRequest,
+} from "@/lib/services/approvals";
+import {
   assertCustomerActive,
   assertDifferentApprover,
   assertItemsSellable,
@@ -538,8 +542,18 @@ export async function deleteSalesOrder(id: string) {
 }
 
 // DRAFT / REJECTED → PENDING (send for approval).
-export async function submitSalesOrder(id: string) {
-  const so = await prisma.salesOrder.findUnique({ where: { id } });
+export async function submitSalesOrder(
+  id: string,
+  opts?: {
+    assigneeUserId?: string | null;
+    requestedById?: string | null;
+    requestedByName?: string | null;
+  },
+) {
+  const so = await prisma.salesOrder.findUnique({
+    where: { id },
+    include: { customer: { select: { customerName: true } } },
+  });
   if (!so) throw new Error("Sales Order not found");
   if (so.status !== "DRAFT" || so.approvalStatus === "APPROVED")
     throw new Error("This order can't be submitted for approval");
@@ -547,12 +561,29 @@ export async function submitSalesOrder(id: string) {
     where: { id },
     data: { approvalStatus: "PENDING", rejectedReason: null },
   });
+  await createApprovalRequest({
+    docType: "SalesOrder",
+    docId: id,
+    docLabel: so.name,
+    title: so.customer?.customerName ?? "Sales Order",
+    area: "selling",
+    href: `/selling/sales-order/${id}`,
+    requestedById: opts?.requestedById ?? null,
+    requestedByName: opts?.requestedByName ?? null,
+    assigneeUserId: opts?.assigneeUserId ?? null,
+  });
 }
 
 // PENDING → APPROVED: credit check, reserve stock, snapshot backorder shortages.
 export async function approveSalesOrder(
   id: string,
-  opts: { override?: boolean; approver?: string; approverRole?: string } = {},
+  opts: {
+    override?: boolean;
+    approver?: string;
+    approverRole?: string;
+    actorId?: string | null;
+    actorName?: string | null;
+  } = {},
 ) {
   const head = await prisma.salesOrder.findUnique({ where: { id } });
   if (!head) throw new Error("Sales Order not found");
@@ -633,9 +664,21 @@ export async function approveSalesOrder(
         exceeded && opts.override ? { creditOverride: true, exposure } : undefined,
     });
   });
+  await resolveApprovalRequest({
+    docType: "SalesOrder",
+    docId: id,
+    status: "APPROVED",
+    decidedById: opts.actorId ?? null,
+    decidedByName: opts.actorName ?? opts.approver ?? null,
+  });
 }
 
-export async function rejectSalesOrder(id: string, reason?: string, by?: string) {
+export async function rejectSalesOrder(
+  id: string,
+  reason?: string,
+  by?: string,
+  actor?: { id?: string | null; name?: string | null },
+) {
   const so = await prisma.salesOrder.findUnique({ where: { id } });
   if (!so) throw new Error("Sales Order not found");
   if (so.approvalStatus !== "PENDING")
@@ -656,6 +699,14 @@ export async function rejectSalesOrder(id: string, reason?: string, by?: string)
       actor: by,
       reason,
     });
+  });
+  await resolveApprovalRequest({
+    docType: "SalesOrder",
+    docId: id,
+    status: "REJECTED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? by ?? null,
+    note: reason?.trim() || null,
   });
 }
 

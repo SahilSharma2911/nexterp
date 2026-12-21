@@ -17,6 +17,8 @@ export async function POST(
       override: !!body?.override,
       approver: session?.email,
       approverRole: session?.role,
+      actorId: session?.id,
+      actorName: session?.name,
     });
     return NextResponse.json({ ok: true });
   } catch (e) {

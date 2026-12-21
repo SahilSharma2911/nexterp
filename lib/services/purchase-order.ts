@@ -9,6 +9,10 @@ import {
 import { emitEvent } from "@/lib/services/outbox";
 import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/notifications";
+import {
+  createApprovalRequest,
+  resolveApprovalRequest,
+} from "@/lib/services/approvals";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
   PurchaseOrderDetail,
@@ -596,8 +600,18 @@ export async function deletePurchaseOrder(id: string) {
 }
 
 // DRAFT / REJECTED → PENDING (send for approval).
-export async function submitPurchaseOrder(id: string) {
-  const po = await prisma.purchaseOrder.findUnique({ where: { id } });
+export async function submitPurchaseOrder(
+  id: string,
+  opts?: {
+    assigneeUserId?: string | null;
+    requestedById?: string | null;
+    requestedByName?: string | null;
+  },
+) {
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: { supplier: { select: { supplierName: true } } },
+  });
   if (!po) throw new Error("Purchase Order not found");
   if (po.status !== "DRAFT" || po.approvalStatus === "APPROVED")
     throw new Error("This order can't be submitted for approval");
@@ -615,6 +629,17 @@ export async function submitPurchaseOrder(id: string) {
     entityId: id,
     href: `/buying/purchase-order/${id}`,
   });
+  await createApprovalRequest({
+    docType: "PurchaseOrder",
+    docId: id,
+    docLabel: po.name,
+    title: po.supplier?.supplierName ?? "Purchase Order",
+    area: "buying",
+    href: `/buying/purchase-order/${id}`,
+    requestedById: opts?.requestedById ?? null,
+    requestedByName: opts?.requestedByName ?? null,
+    assigneeUserId: opts?.assigneeUserId ?? null,
+  });
 }
 
 // PENDING → APPROVED, and open the order (reserve ordered qty, status TO_FULFILL).
@@ -622,6 +647,7 @@ export async function approvePurchaseOrder(
   id: string,
   approver?: string,
   approverRole?: string,
+  actor?: { id?: string | null; name?: string | null },
 ) {
   const pre = await prisma.purchaseOrder.findUnique({
     where: { id },
@@ -701,9 +727,21 @@ export async function approvePurchaseOrder(
     entityId: id,
     href: `/buying/purchase-order/${id}`,
   });
+  await resolveApprovalRequest({
+    docType: "PurchaseOrder",
+    docId: id,
+    status: "APPROVED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? approver ?? null,
+  });
 }
 
-export async function rejectPurchaseOrder(id: string, reason?: string, by?: string) {
+export async function rejectPurchaseOrder(
+  id: string,
+  reason?: string,
+  by?: string,
+  actor?: { id?: string | null; name?: string | null },
+) {
   const po = await prisma.purchaseOrder.findUnique({ where: { id } });
   if (!po) throw new Error("Purchase Order not found");
   if (po.approvalStatus !== "PENDING")
@@ -734,6 +772,14 @@ export async function rejectPurchaseOrder(id: string, reason?: string, by?: stri
     entityType: "PurchaseOrder",
     entityId: id,
     href: `/buying/purchase-order/${id}`,
+  });
+  await resolveApprovalRequest({
+    docType: "PurchaseOrder",
+    docId: id,
+    status: "REJECTED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? by ?? null,
+    note: reason?.trim() || null,
   });
 }
 

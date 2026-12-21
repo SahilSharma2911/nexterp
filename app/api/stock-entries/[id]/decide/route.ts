@@ -17,7 +17,10 @@ export async function POST(
     const { id } = await params;
     const decision = body.parse(await req.json());
     const session = await getSession();
-    await decideStockEntry(id, decision, session?.name);
+    await decideStockEntry(id, decision, session?.name, {
+      id: session?.id,
+      name: session?.name,
+    });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

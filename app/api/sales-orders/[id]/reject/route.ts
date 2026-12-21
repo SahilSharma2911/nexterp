@@ -17,6 +17,7 @@ export async function POST(
       id,
       typeof body?.reason === "string" ? body.reason : undefined,
       session?.email,
+      { id: session?.id, name: session?.name },
     );
     return NextResponse.json({ ok: true });
   } catch (e) {
