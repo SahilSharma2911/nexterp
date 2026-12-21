@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { Printer, Search, Store, X } from "lucide-react";
+import { Search, Store, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { parseAsString, useQueryState } from "nuqs";
 import { useListParams } from "@/hooks/use-list-params";
@@ -128,12 +128,6 @@ export function ItemsTable({
               <Link href={`/dms/dealer-stock/allocate?items=${selectedIds.join(",")}`}>
                 <Store className="size-4" />
                 Allocate to dealer
-              </Link>
-            </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/stock/items/labels?ids=${selectedIds.join(",")}`}>
-                <Printer className="size-4" />
-                Print barcodes
               </Link>
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelection({})}>
