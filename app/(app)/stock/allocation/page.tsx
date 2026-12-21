@@ -6,11 +6,10 @@ import {
   type AllocationStats,
 } from "@/features/allocation/allocation-analytics";
 import { AllocationFilter } from "@/features/allocation/allocation-filter";
+import { AllocationRow } from "@/features/allocation/allocation-row";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Allocation · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -115,31 +114,7 @@ export default async function AllocationPage(props: {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-b last:border-0">
-                    <td className="p-3">
-                      <Link href={`/stock/allocation/${r.id}`} className="font-mono text-xs text-primary hover:underline">{r.ref}</Link>
-                    </td>
-                    <td className="p-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(r.at)}</td>
-                    <td className="p-3">
-                      {r.direction === "ALLOCATE" ? (
-                        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">Allocated</Badge>
-                      ) : (
-                        <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400">Returned</Badge>
-                      )}
-                    </td>
-                    <td className="p-3">
-                      {r.dealerId ? (
-                        <Link href={`/dms/dealers/${r.dealerId}`} className="text-primary hover:underline">{r.dealerName}</Link>
-                      ) : (
-                        r.dealerName ?? "—"
-                      )}
-                    </td>
-                    <td className="p-3">{r.itemsLabel}</td>
-                    <td className="p-3 text-right tabular-nums">{fmtQty(r.qty)}</td>
-                    <td className="p-3 text-right tabular-nums">{fmtMoney(r.value)}</td>
-                    <td className="p-3 text-muted-foreground">{r.counterparty ?? "—"}</td>
-                    <td className="p-3 text-muted-foreground">{r.status}</td>
-                  </tr>
+                  <AllocationRow key={r.id} row={r} />
                 ))}
               </tbody>
             </table>
