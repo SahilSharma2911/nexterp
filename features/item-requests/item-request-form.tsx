@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -75,6 +76,20 @@ export function ItemRequestForm() {
   const isDealer = channel === "DEALER" || channel === "DISTRIBUTOR";
 
   const whOpts = warehouses.map((w) => ({ value: w.id, label: w.warehouseName }));
+  const whName = new Map(warehouses.map((w) => [w.id, w.warehouseName]));
+  const homeWhById = new Map(items.map((it) => [it.id, it.defaultWarehouseId]));
+
+  // Supply source isn't picked — it's the first requested item's home (default)
+  // warehouse. One warehouse per request (its reservation/fulfilment is keyed on
+  // it), so we follow the first line's item.
+  useEffect(() => {
+    const firstItemId = (lineValues ?? []).find((l) => l.itemId)?.itemId;
+    const home = firstItemId ? (homeWhById.get(firstItemId) ?? "") : "";
+    if (home && home !== form.getValues("sourceWarehouseId")) {
+      form.setValue("sourceWarehouseId", home, { shouldValidate: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lineValues, items]);
 
   function onSubmit(v: ItemRequestFormValues) {
     create.mutate(v, {
@@ -251,25 +266,20 @@ export function ItemRequestForm() {
             <CardTitle className="text-sm">Supply</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="sourceWarehouseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Supply from warehouse</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={whOpts}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Central / factory warehouse…"
-                      searchPlaceholder="Search warehouses…"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Source isn't picked — it's the first item's home warehouse. */}
+            <FormItem>
+              <FormLabel>Supply from</FormLabel>
+              <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+                {source ? (
+                  <span className="font-medium">{whName.get(source) ?? "—"}</span>
+                ) : (
+                  <span className="text-amber-600">
+                    Add an item with a default warehouse — that's where it&apos;s supplied from.
+                  </span>
+                )}
+              </div>
+              <FormMessage />
+            </FormItem>
             {isDealer && (
               <FormField
                 control={form.control}
