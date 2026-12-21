@@ -303,6 +303,19 @@ export async function listMyRequests(
   return withNames(rows);
 }
 
+// Requests this user decided — their own record of what they approved/fulfilled
+// or rejected/declined (with the reason).
+export async function listHandledByMe(
+  userId: string,
+): Promise<ApprovalRequestRow[]> {
+  const rows = await prisma.approvalRequest.findMany({
+    where: { decidedById: userId, status: { in: ["APPROVED", "REJECTED"] } },
+    orderBy: { decidedAt: "desc" },
+    take: 100,
+  });
+  return withNames(rows);
+}
+
 // Single request (with its optional draft) — used by a create-form to pre-fill.
 export async function getApprovalRequest(
   id: string,

@@ -119,7 +119,7 @@ export const approvalKeys = {
   approvers: (docType?: string) => ["approvals", "approvers", docType] as const,
 };
 
-export function useApprovals(scope: "waiting" | "mine") {
+export function useApprovals(scope: "waiting" | "mine" | "handled") {
   return useQuery({
     queryKey: approvalKeys.list(scope),
     queryFn: async () => {

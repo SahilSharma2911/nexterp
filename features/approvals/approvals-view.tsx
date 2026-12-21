@@ -10,7 +10,6 @@ import {
   Send,
   Plus,
   ExternalLink,
-  PlayCircle,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -136,6 +135,7 @@ function RowHead({ r }: { r: ApprovalRow }) {
 export function ApprovalsView() {
   const waiting = useApprovals("waiting");
   const mine = useApprovals("mine");
+  const handled = useApprovals("handled");
   const decide = useDecideApproval();
   const reassign = useReassignApproval();
   const act = useActOnRequest();
@@ -179,6 +179,7 @@ export function ApprovalsView() {
             )}
           </TabsTrigger>
           <TabsTrigger value="mine">My requests</TabsTrigger>
+          <TabsTrigger value="handled">History</TabsTrigger>
         </TabsList>
 
         {/* Waiting on me */}
@@ -217,16 +218,6 @@ export function ApprovalsView() {
                         >
                           <XCircle className="size-4" /> Decline
                         </Button>
-                        {r.status === "PENDING" && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={act.isPending}
-                            onClick={() => act.mutate({ id: r.id, action: "start" })}
-                          >
-                            <PlayCircle className="size-4" /> Start
-                          </Button>
-                        )}
                         <Button
                           size="sm"
                           disabled={act.isPending}
@@ -313,6 +304,44 @@ export function ApprovalsView() {
                           `the ${ROLE_LABEL[r.assigneeRole ?? ""] ?? r.assigneeRole} team`}
                       </span>
                     )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </TabsContent>
+
+        {/* History — what I decided (approved/fulfilled or rejected/declined). */}
+        <TabsContent value="handled" className="space-y-3">
+          {handled.isLoading ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+          ) : !handled.data?.length ? (
+            <Card>
+              <CardContent className="py-12 text-center text-sm text-muted-foreground">
+                You haven&apos;t decided any requests yet.
+              </CardContent>
+            </Card>
+          ) : (
+            handled.data.map((r) => (
+              <Card key={r.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+                  <RowHead r={r} />
+                  <div className="flex flex-col items-end gap-1">
+                    <span
+                      className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[r.status] ?? ""}`}
+                    >
+                      {r.status === "APPROVED"
+                        ? r.kind === "ACTION"
+                          ? "You fulfilled"
+                          : "You approved"
+                        : r.kind === "ACTION"
+                          ? "You declined"
+                          : "You rejected"}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {r.decidedAt ? fmtDateTime(r.decidedAt) : ""}
+                      {r.note ? ` · "${r.note}"` : ""}
+                    </span>
                   </div>
                 </CardContent>
               </Card>
