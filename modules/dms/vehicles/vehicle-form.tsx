@@ -50,7 +50,9 @@ export function VehicleForm({
   const { data: existing, isLoading } = useVehicle(vehicleId);
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: dealerOptions = [] } = useDealerOptions();
-  const { data: itemOptions = [] } = useItemOptions();
+  // A vehicle is a unit of a finished product — only offer products (finished
+  // goods), not spare parts / raw materials.
+  const { data: itemOptions = [] } = useItemOptions("product");
   const create = useCreateVehicle();
   const update = useUpdateVehicle();
 
