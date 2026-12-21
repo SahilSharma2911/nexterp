@@ -2084,28 +2084,40 @@ model Notification {
 
 enum ApprovalRequestStatus {
   PENDING
+  IN_PROGRESS
   APPROVED
   REJECTED
   CANCELLED
 }
 
-// Maker-checker inbox backbone. One row per "please approve document X" request,
-// so every approvable doc type (BoM, Purchase/Sales Order, Stock Entry…) shares a
-// single inbox. Mirrors the doc's approval lifecycle — the real approve/reject
-// still runs through each doc's own endpoint; this powers "waiting on me",
-// "my requests", direct-to-person routing and reassignment.
+// Request/approval inbox backbone. Two kinds share one table + one inbox:
+//   • APPROVAL — "please approve document X" (BoM, PO, SO, Stock Entry). Mirrors
+//     the doc's approval lifecycle; real approve/reject runs through the doc's
+//     own endpoint. PENDING → APPROVED/REJECTED.
+//   • ACTION — "please create/do X for me" (e.g. a user without BoM access asks
+//     Production to make a BoM). Stands alone, no document yet. PENDING →
+//     IN_PROGRESS → APPROVED(fulfilled)/REJECTED(declined). When fulfilled it can
+//     link the document that was created (resultDoc*).
+// Both support direct-to-person routing, a shared team/role queue, reassignment.
 model ApprovalRequest {
   id              String                @id @default(uuid()) @db.Uuid
-  docType         String // "Bom" | "PurchaseOrder" | "SalesOrder" | "StockEntry"
-  docId           String                @db.Uuid
-  docLabel        String // e.g. "BOM-SEEKA-V2"
-  title           String // human context, e.g. "Seeka City EV"
+  kind            String                @default("APPROVAL") // APPROVAL | ACTION
+  docType         String? // APPROVAL: the doc type being approved
+  docId           String?               @db.Uuid
+  docLabel        String? // e.g. "BOM-SEEKA-V2"
+  title           String // APPROVAL: finished item · ACTION: what it's "for"
   area            String // manufacturing / buying / selling / stock
-  href            String // deep link to the document
+  href            String? // deep link to the document (null for an ACTION with no doc yet)
+  // ACTION-request fields
+  requestType     String? // CREATE_BOM | RAISE_PURCHASE_ORDER | RAISE_STOCK_ENTRY | OTHER
+  subject         String? // the ask headline
+  details         String? // free-text description
+  resultDocType   String? // the doc created to fulfil it
+  resultDocId     String?               @db.Uuid
   requestedById   String?               @db.Uuid
   requestedByName String?
   assigneeUserId  String?               @db.Uuid // direct-to-person (null = shared queue)
-  assigneeRole    String? // role that may approve from the shared queue
+  assigneeRole    String? // role/team that may act from the shared queue
   status          ApprovalRequestStatus @default(PENDING)
   note            String? // reject reason / approval note / reassign remark
   decidedById     String?               @db.Uuid
@@ -2115,6 +2127,7 @@ model ApprovalRequest {
   updatedAt       DateTime              @updatedAt
 
   @@unique([docType, docId])
+  @@index([kind])
   @@index([status])
   @@index([assigneeUserId])
   @@index([assigneeRole])

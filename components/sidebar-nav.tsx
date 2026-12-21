@@ -72,7 +72,7 @@ import {
 const HEADING_AREA: Record<string, Area | null> = {
   // Group shows for everyone; the deep-dashboard items inside are gated per area.
   Dashboards: null,
-  Approvals: null,
+  Requests: null,
   "My Dealership": "portal",
   "My CRM": "portal",
   Stock: "stock",
@@ -91,7 +91,7 @@ const HEADING_AREA: Record<string, Area | null> = {
 // Which vertical module each nav group belongs to (null = always-on core).
 const HEADING_MODULE: Record<string, ModuleId | null> = {
   Dashboards: null,
-  Approvals: null,
+  Requests: null,
   "My Dealership": null,
   "My CRM": "dms",
   Stock: "erp",
@@ -154,9 +154,9 @@ const NAV: NavGroup[] = [
     ],
   },
   {
-    // Maker-checker inbox — raised when any document is submitted for approval.
-    // Open to everyone (everyone can raise/track requests; approvers also act).
-    heading: "Approvals",
+    // Requests & approvals inbox — ask a team to do something, approve what's
+    // waiting on you, track what you raised. Open to everyone.
+    heading: "Requests",
     items: [{ href: "/approvals", label: "My Inbox", icon: Inbox }],
   },
   {

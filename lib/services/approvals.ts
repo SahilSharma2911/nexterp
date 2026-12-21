@@ -15,14 +15,60 @@ export function approverRolesFor(docType: string): Role[] {
   return APPROVER_ROLES_BY_DOC[docType] ?? APPROVER_ROLES;
 }
 
+// ACTION requests: "please create/do X for me". Each type maps to the team that
+// owns it + a quick link to the create-form the assignee uses to fulfil it.
+export const ACTION_REQUEST_TYPES: Record<
+  string,
+  { label: string; area: string; role: Role | null; createHref: string | null }
+> = {
+  CREATE_BOM: {
+    label: "Create a BoM",
+    area: "manufacturing",
+    role: "PRODUCTION",
+    createHref: "/manufacturing/bom/new",
+  },
+  RAISE_PURCHASE_ORDER: {
+    label: "Raise a Purchase Order",
+    area: "buying",
+    role: "BUYING",
+    createHref: "/buying/purchase-order/new",
+  },
+  RAISE_STOCK_ENTRY: {
+    label: "Raise a Stock Entry",
+    area: "stock",
+    role: "STORE",
+    createHref: "/stock/stock-entry/new",
+  },
+  OTHER: { label: "Other request", area: "system", role: null, createHref: null },
+};
+
+// Teams a request can be sent to (the shared-queue option in "Send to").
+export const REQUEST_TEAMS: Role[] = [
+  "PRODUCTION",
+  "STORE",
+  "STOCK",
+  "BUYING",
+  "SELLING",
+  "ACCOUNTS",
+  "RND",
+  "DIRECTOR",
+  "ADMIN",
+];
+
 export type ApprovalRequestRow = {
   id: string;
-  docType: string;
-  docId: string;
-  docLabel: string;
+  kind: string;
+  docType: string | null;
+  docId: string | null;
+  docLabel: string | null;
   title: string;
   area: string;
-  href: string;
+  href: string | null;
+  requestType: string | null;
+  subject: string | null;
+  details: string | null;
+  resultDocType: string | null;
+  resultDocId: string | null;
   requestedById: string | null;
   requestedByName: string | null;
   assigneeUserId: string | null;
@@ -135,9 +181,9 @@ export async function resolveApprovalRequest(args: {
         args.decidedByName ? ` by ${args.decidedByName}` : ""
       }`,
       severity: args.status === "APPROVED" ? "SUCCESS" : "WARNING",
-      entityType: existing.docType,
-      entityId: existing.docId,
-      href: existing.href,
+      entityType: existing.docType ?? undefined,
+      entityId: existing.docId ?? undefined,
+      href: existing.href ?? undefined,
       recipientUserId: existing.requestedById,
     });
   }
@@ -162,11 +208,11 @@ export async function reassignApprovalRequest(
       area: req.area,
       event: "APPROVAL_ASSIGNED",
       title: "Approval request assigned to you",
-      message: `${by.name ?? "A colleague"} forwarded ${req.docLabel} to you`,
+      message: `${by.name ?? "A colleague"} forwarded ${req.docLabel ?? "a request"} to you`,
       severity: "ACTION",
-      entityType: req.docType,
-      entityId: req.docId,
-      href: req.href,
+      entityType: req.docType ?? undefined,
+      entityId: req.docId ?? undefined,
+      href: req.href ?? undefined,
       recipientUserId: assigneeUserId,
     });
   }
@@ -188,12 +234,18 @@ async function withNames(
   const nameBy = new Map(users.map((u) => [u.id, u.name]));
   return rows.map((r) => ({
     id: r.id,
+    kind: r.kind,
     docType: r.docType,
     docId: r.docId,
     docLabel: r.docLabel,
     title: r.title,
     area: r.area,
     href: r.href,
+    requestType: r.requestType,
+    subject: r.subject,
+    details: r.details,
+    resultDocType: r.resultDocType,
+    resultDocId: r.resultDocId,
     requestedById: r.requestedById,
     requestedByName: r.requestedByName,
     assigneeUserId: r.assigneeUserId,
@@ -216,17 +268,18 @@ export async function listWaitingOnMe(
 ): Promise<ApprovalRequestRow[]> {
   const rows = await prisma.approvalRequest.findMany({
     where: {
-      status: "PENDING",
+      status: { in: ["PENDING", "IN_PROGRESS"] },
       OR: [{ assigneeUserId: user.id }, { assigneeUserId: null }],
     },
     orderBy: { createdAt: "asc" },
   });
-  const mine = rows.filter(
-    (r) =>
-      r.assigneeUserId === user.id ||
-      user.role === "ADMIN" ||
-      approverRolesFor(r.docType).includes(user.role),
-  );
+  const mine = rows.filter((r) => {
+    if (user.role === "ADMIN") return true; // super-user sees every open item
+    if (r.assigneeUserId) return r.assigneeUserId === user.id; // directed to me
+    // shared queue: ACTION → my team role; APPROVAL → a role that may approve it
+    if (r.kind === "ACTION") return r.assigneeRole === user.role;
+    return approverRolesFor(r.docType ?? "").includes(user.role);
+  });
   return withNames(mine);
 }
 
@@ -244,4 +297,153 @@ export async function listMyRequests(
     take: 100,
   });
   return withNames(rows);
+}
+
+// ---- ACTION requests ("please create/do X for me") ----
+
+// Everyone who can be a request recipient — for the "Send to a person" picker.
+export async function listTeamUsers() {
+  return prisma.user.findMany({
+    where: { disabled: false, role: { notIn: ["DEALER", "VIEWER"] as never[] } },
+    select: { id: true, name: true, email: true, role: true },
+    orderBy: [{ role: "asc" }, { name: "asc" }],
+  });
+}
+
+type CreateActionInput = {
+  requestType: string;
+  subject: string;
+  forTitle: string;
+  details?: string | null;
+  // Exactly one of these targets it: a person, or a team role (shared queue).
+  assigneeUserId?: string | null;
+  assigneeRole?: string | null;
+  requestedById?: string | null;
+  requestedByName?: string | null;
+};
+
+export async function createActionRequest(input: CreateActionInput) {
+  const cfg = ACTION_REQUEST_TYPES[input.requestType] ?? ACTION_REQUEST_TYPES.OTHER;
+  // Fall back to the type's default team when no explicit target is given.
+  const role = input.assigneeUserId
+    ? null
+    : (input.assigneeRole ?? cfg.role ?? null);
+  const row = await prisma.approvalRequest.create({
+    data: {
+      kind: "ACTION",
+      title: input.forTitle,
+      area: cfg.area,
+      requestType: input.requestType,
+      subject: input.subject,
+      details: input.details ?? null,
+      requestedById: input.requestedById ?? null,
+      requestedByName: input.requestedByName ?? null,
+      assigneeUserId: input.assigneeUserId ?? null,
+      assigneeRole: role,
+      status: "PENDING",
+    },
+  });
+  const msg = `${input.requestedByName ?? "A colleague"}: ${input.subject}`;
+  if (input.assigneeUserId) {
+    await notify({
+      area: cfg.area,
+      event: "ACTION_REQUEST",
+      title: "New request for you",
+      message: msg,
+      severity: "ACTION",
+      entityType: "ActionRequest",
+      entityId: row.id,
+      href: "/approvals",
+      recipientUserId: input.assigneeUserId,
+    });
+  } else if (role) {
+    await notify({
+      area: cfg.area,
+      event: "ACTION_REQUEST",
+      title: `New request for the ${role} team`,
+      message: msg,
+      severity: "ACTION",
+      entityType: "ActionRequest",
+      entityId: row.id,
+      href: "/approvals",
+      recipientRole: role,
+    });
+  }
+  return { id: row.id };
+}
+
+// The assignee works an action request: start it, fulfil it (optionally linking
+// the document they created), or decline it.
+export async function actOnActionRequest(
+  id: string,
+  action: "start" | "fulfil" | "decline",
+  by: Viewer,
+  opts?: { note?: string | null; resultDocType?: string; resultDocId?: string },
+) {
+  const req = await prisma.approvalRequest.findUnique({ where: { id } });
+  if (!req) throw new Error("Request not found");
+  if (req.kind !== "ACTION") throw new Error("Not an action request");
+  if (req.status === "APPROVED" || req.status === "REJECTED")
+    throw new Error("This request is already closed");
+
+  const status =
+    action === "start"
+      ? "IN_PROGRESS"
+      : action === "fulfil"
+        ? "APPROVED"
+        : "REJECTED";
+  await prisma.approvalRequest.update({
+    where: { id },
+    data: {
+      status,
+      // Starting claims it to the actor so others know who's on it.
+      assigneeUserId:
+        action === "start" ? by.id : (req.assigneeUserId ?? by.id),
+      ...(action === "fulfil"
+        ? {
+            resultDocType: opts?.resultDocType ?? null,
+            resultDocId: opts?.resultDocId ?? null,
+            href: opts?.resultDocId
+              ? hrefForDoc(opts.resultDocType, opts.resultDocId)
+              : req.href,
+          }
+        : {}),
+      ...(action !== "start"
+        ? { decidedById: by.id, decidedByName: by.name ?? null, decidedAt: new Date(), note: opts?.note ?? req.note }
+        : {}),
+    },
+  });
+  // Keep the requester informed.
+  if (req.requestedById) {
+    const label =
+      action === "start" ? "picked up" : action === "fulfil" ? "fulfilled" : "declined";
+    await notify({
+      area: req.area,
+      event: `ACTION_REQUEST_${status}`,
+      title: `Your request was ${label}`,
+      message: `${req.subject ?? "Request"} — ${label}${by.name ? ` by ${by.name}` : ""}`,
+      severity: action === "decline" ? "WARNING" : "SUCCESS",
+      entityType: "ActionRequest",
+      entityId: req.id,
+      href: "/approvals",
+      recipientUserId: req.requestedById,
+    });
+  }
+  return { ok: true };
+}
+
+function hrefForDoc(docType?: string, id?: string): string | null {
+  if (!docType || !id) return null;
+  switch (docType) {
+    case "Bom":
+      return `/manufacturing/bom/${id}`;
+    case "PurchaseOrder":
+      return `/buying/purchase-order/${id}`;
+    case "SalesOrder":
+      return `/selling/sales-order/${id}`;
+    case "StockEntry":
+      return `/stock/stock-entry/${id}`;
+    default:
+      return null;
+  }
 }

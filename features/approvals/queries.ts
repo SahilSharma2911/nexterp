@@ -6,12 +6,18 @@ import { api } from "@/lib/axios";
 
 export type ApprovalRow = {
   id: string;
-  docType: string;
-  docId: string;
-  docLabel: string;
+  kind: string; // APPROVAL | ACTION
+  docType: string | null;
+  docId: string | null;
+  docLabel: string | null;
   title: string;
   area: string;
-  href: string;
+  href: string | null;
+  requestType: string | null;
+  subject: string | null;
+  details: string | null;
+  resultDocType: string | null;
+  resultDocId: string | null;
   requestedById: string | null;
   requestedByName: string | null;
   assigneeUserId: string | null;
@@ -30,6 +36,44 @@ export type ApproverUser = {
   email: string;
   role: string;
 };
+
+// Action-request types (client copy — the service holds the authoritative map).
+export const ACTION_TYPES: {
+  value: string;
+  label: string;
+  createHref: string | null;
+}[] = [
+  { value: "CREATE_BOM", label: "Create a BoM", createHref: "/manufacturing/bom/new" },
+  {
+    value: "RAISE_PURCHASE_ORDER",
+    label: "Raise a Purchase Order",
+    createHref: "/buying/purchase-order/new",
+  },
+  {
+    value: "RAISE_STOCK_ENTRY",
+    label: "Raise a Stock Entry",
+    createHref: "/stock/stock-entry/new",
+  },
+  { value: "OTHER", label: "Other request", createHref: null },
+];
+
+export const ACTION_TYPE_LABEL: Record<string, string> = Object.fromEntries(
+  ACTION_TYPES.map((t) => [t.value, t.label]),
+);
+export const ACTION_CREATE_HREF: Record<string, string | null> =
+  Object.fromEntries(ACTION_TYPES.map((t) => [t.value, t.createHref]));
+
+export const REQUEST_TEAMS = [
+  "PRODUCTION",
+  "STORE",
+  "STOCK",
+  "BUYING",
+  "SELLING",
+  "ACCOUNTS",
+  "RND",
+  "DIRECTOR",
+  "ADMIN",
+] as const;
 
 // Map a doc type to its own approve/reject endpoints (the real decision still
 // runs through each document's handler; the inbox is just a shortcut to them).
@@ -104,6 +148,8 @@ export function useDecideApproval() {
       decision: "approve" | "reject";
       reason?: string;
     }) => {
+      if (!args.row.docType || !args.row.docId)
+        throw new Error("This request has no document");
       const ep = endpoints(args.row.docType, args.row.docId);
       if (!ep) throw new Error("Unsupported document type");
       if (args.row.docType === "StockEntry") {
@@ -139,6 +185,64 @@ export function useReassignApproval() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: approvalKeys.all });
       toast.success("Reassigned");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useTeamUsers() {
+  return useQuery({
+    queryKey: ["approvals", "team-users"],
+    queryFn: async () => {
+      const { data } = await api.get<ApproverUser[]>("/approvals/team-users");
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateActionRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: {
+      requestType: string;
+      subject: string;
+      forTitle: string;
+      details?: string;
+      sendTo?: string;
+    }) => {
+      await api.post("/approvals/action", body);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: approvalKeys.all });
+      toast.success("Request sent");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useActOnRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      id: string;
+      action: "start" | "fulfil" | "decline";
+      note?: string;
+    }) => {
+      await api.post(`/approvals/${args.id}/act`, {
+        action: args.action,
+        note: args.note,
+      });
+    },
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: approvalKeys.all });
+      toast.success(
+        v.action === "fulfil"
+          ? "Marked fulfilled"
+          : v.action === "decline"
+            ? "Declined"
+            : "Picked up",
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });
