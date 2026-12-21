@@ -48,9 +48,11 @@ export function NetworkCoverage() {
   const [importing, setImporting] = useState(false);
 
   useEffect(() => {
-    api.get<Region[]>("/crm/regions").then(({ data }) => setRegions(data));
-    api.get<Territory[]>("/crm/territories").then(({ data }) => setTerritories(data));
-    api.get<Pin[]>("/crm/pin-codes").then(({ data }) => setPins(data));
+    // Network config is central/region only; swallow a 403 rather than leaving
+    // the lists silently empty with no feedback.
+    api.get<Region[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
+    api.get<Territory[]>("/crm/territories").then(({ data }) => setTerritories(data)).catch(() => setTerritories([]));
+    api.get<Pin[]>("/crm/pin-codes").then(({ data }) => setPins(data)).catch(() => setPins([]));
   }, []);
 
   async function addRegion() {

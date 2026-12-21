@@ -9,6 +9,7 @@ import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { CrmAnalytics } from "@/lib/services/crm-analytics";
 
 const LINKS = [
@@ -40,7 +41,15 @@ export function CrmOverview() {
 
   return (
     <div className="space-y-4">
-      {a && <StatCards items={kpis} count={5} className="lg:grid-cols-5" />}
+      {a ? (
+        <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-24" />
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {LINKS.map((l) => {

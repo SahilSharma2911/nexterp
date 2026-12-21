@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -37,7 +38,18 @@ export function CrmAnalyticsView() {
     Object.entries(f).forEach(([k, v]) => v && p.set(k, v));
     api.get<CrmAnalytics>(`/crm/analytics?${p}`).then(({ data }) => setD(data)).catch(() => setD(null));
   }, [f]);
-  if (!d) return null;
+  if (!d)
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-9 w-full max-w-lg" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24" />
+          ))}
+        </div>
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
 
   const set = (k: keyof Filters) => (v: string) => setF((cur) => ({ ...cur, [k]: v }));
   const kpis: StatItem[] = [

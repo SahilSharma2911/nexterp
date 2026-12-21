@@ -161,7 +161,11 @@ function ApiKeys() {
 
 export function CrmSettings() {
   const { data: me } = useCrmMe();
-  if (me && !me.canConfigure)
+  // Wait for the permission check before rendering the child fetchers —
+  // otherwise PriceMaster/ApiKeys fire their APIs and 403 for non-central users.
+  if (!me)
+    return <p className="rounded-lg border p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (!me.canConfigure)
     return <p className="rounded-lg border p-6 text-sm text-muted-foreground">CRM settings are managed by the Sika central team.</p>;
   return (
     <div className="space-y-4">

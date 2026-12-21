@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { errMsg } from "@/modules/crm/use-crm-me";
@@ -46,7 +47,18 @@ export function PerformanceView() {
     } catch (e) { toast.error(errMsg(e)); }
   }
 
-  if (!data) return null;
+  if (!data)
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-9 w-full max-w-md" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24" />
+          ))}
+        </div>
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
   const t = data.totals;
   const kpis: StatItem[] = [
     { label: "Leads", value: t.leads, icon: Users, color: "blue", sub: `received in ${period}` },
