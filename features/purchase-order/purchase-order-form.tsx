@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2, ScanLine, Camera } from "lucide-react";
 import { toast } from "sonner";
+import { api } from "@/lib/axios";
 import { BarcodeCameraScanner } from "@/components/barcode-scanner";
 import {
   Form,
@@ -72,6 +73,8 @@ export function PurchaseOrderForm({
     control: form.control,
     name: "items",
   });
+  // Opened to fulfil an action request → link back + pre-fill from its draft.
+  const fulfilRequestId = useSearchParams().get("requestId");
 
   // Scan-based PO entry: scan an item / unit / batch barcode to drop it on the
   // order — a new row, or +1 qty if it's already there (MoM #10).
@@ -125,6 +128,37 @@ export function PurchaseOrderForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
+  // Fulfilling a request: pre-fill item lines + remarks from the requester's
+  // optional draft. Rates default from each item's valuation (editable).
+  useEffect(() => {
+    if (isEdit || !fulfilRequestId || itemOptions.length === 0) return;
+    let cancelled = false;
+    api
+      .get<{ draft?: { remarks?: string; items?: { itemId: string; qty: number }[] } | null }>(
+        `/approvals/${fulfilRequestId}`,
+      )
+      .then(({ data }) => {
+        if (cancelled) return;
+        const draft = data?.draft ?? null;
+        const items = draft?.items ?? [];
+        if (!items.length) return;
+        if (draft?.remarks) form.setValue("remarks", draft.remarks);
+        form.setValue(
+          "items",
+          items.map((it) => ({
+            itemId: it.itemId,
+            qty: it.qty > 0 ? it.qty : 1,
+            rate: itemOptions.find((o) => o.id === it.itemId)?.valuationRate ?? 0,
+          })),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fulfilRequestId, isEdit, itemOptions.length]);
+
   const watched = form.watch("items");
   const taxPercent = form.watch("taxPercent");
   const net = (watched ?? []).reduce(
@@ -146,13 +180,32 @@ export function PurchaseOrderForm({
     } else if (isEdit && orderId) {
       update.mutate({ id: orderId, values }, { onSuccess: go });
     } else {
-      create.mutate(values, { onSuccess: go });
+      create.mutate(values, {
+        onSuccess: async (r) => {
+          if (fulfilRequestId) {
+            await api
+              .post(`/approvals/${fulfilRequestId}/act`, {
+                action: "fulfil",
+                resultDocType: "PurchaseOrder",
+                resultDocId: r.id,
+              })
+              .catch(() => {});
+          }
+          go(r);
+        },
+      });
     }
   }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {fulfilRequestId && !isEdit && (
+          <div className="rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200">
+            Fulfilling a request — creating this purchase order marks it done and
+            links it back automatically.
+          </div>
+        )}
         <Card>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <FormField

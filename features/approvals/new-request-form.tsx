@@ -38,31 +38,48 @@ export function NewRequestForm() {
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
   const [sendTo, setSendTo] = useState("__default__");
-  // Optional BoM draft the requester can pre-fill.
+  // Optional document draft the requester can pre-fill (shared across types).
   const [bomQty, setBomQty] = useState(1);
-  const [bomRemarks, setBomRemarks] = useState("");
-  const [comps, setComps] = useState<{ itemId: string; qty: number }[]>([]);
+  const [sePurpose, setSePurpose] = useState("MATERIAL_RECEIPT");
+  const [draftRemarks, setDraftRemarks] = useState("");
+  const [lines, setLines] = useState<{ itemId: string; qty: number }[]>([]);
 
   const isBom = type === "CREATE_BOM";
+  const isPo = type === "RAISE_PURCHASE_ORDER";
+  const isSe = type === "RAISE_STOCK_ENTRY";
+  const hasDraft = type !== "OTHER";
+  // BoM uses a product picker; PO / Stock Entry use free-text "For".
   const productName =
     products.find((p) => p.id === productId)?.itemName ?? "";
   const forTitle = isBom ? productName : forText.trim();
   const canSubmit = !!subject.trim() && !!forTitle && (!isBom || !!productId);
 
+  // What the draft box calls itself per type.
+  const draftLabel = isBom
+    ? "BoM"
+    : isPo
+      ? "Purchase Order"
+      : isSe
+        ? "Stock Entry"
+        : "";
+  const linesLabel = isBom
+    ? "Components"
+    : isPo
+      ? "Items to buy"
+      : "Items";
+
   function submit() {
-    const filledComps = comps.filter((c) => c.itemId);
-    // Only attach a draft when the requester actually filled something in.
-    const draft =
-      isBom && (filledComps.length > 0 || bomRemarks.trim() || bomQty !== 1)
-        ? {
-            quantity: bomQty > 0 ? bomQty : 1,
-            remarks: bomRemarks.trim() || undefined,
-            components: filledComps.map((c) => ({
-              itemId: c.itemId,
-              qty: c.qty > 0 ? c.qty : 1,
-            })),
-          }
-        : undefined;
+    const filled = lines.filter((c) => c.itemId);
+    const items = filled.map((c) => ({ itemId: c.itemId, qty: c.qty > 0 ? c.qty : 1 }));
+    const remarks = draftRemarks.trim() || undefined;
+    let draft: Record<string, unknown> | undefined;
+    if (isBom && (items.length || remarks || bomQty !== 1)) {
+      draft = { quantity: bomQty > 0 ? bomQty : 1, remarks, components: items };
+    } else if (isPo && (items.length || remarks)) {
+      draft = { remarks, items };
+    } else if (isSe && (items.length || remarks)) {
+      draft = { purpose: sePurpose, remarks, items };
+    }
     create.mutate(
       {
         requestType: type,
@@ -129,44 +146,61 @@ export function NewRequestForm() {
           </div>
         )}
 
-        {/* OPTIONAL BoM draft — pre-fill the actual BoM fields if you know them.
-            Totally optional; Production can edit everything when they build it. */}
-        {isBom && (
+        {/* OPTIONAL draft — pre-fill the actual document fields if you know them.
+            Totally optional; the team can edit everything when they build it. */}
+        {hasDraft && (
           <div className="space-y-3 rounded-lg border border-dashed border-primary/40 bg-primary/[0.03] p-4">
             <div>
-              <p className="text-sm font-medium">Draft the BoM (optional)</p>
+              <p className="text-sm font-medium">Draft the {draftLabel} (optional)</p>
               <p className="text-xs text-muted-foreground">
-                Optional — fill in what you already know (quantity, components,
-                notes). Leave it blank and Production will build it from scratch.
-                Either way they can edit everything before submitting.
+                Optional — fill in what you already know. Leave it blank and the
+                team will build it from scratch. Either way they can edit
+                everything before submitting.
               </p>
             </div>
             <div className="flex flex-wrap items-end gap-3">
-              <div className="grid gap-1.5">
-                <label className="text-xs font-medium">BoM quantity</label>
-                <Input
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="w-28"
-                  value={bomQty}
-                  onChange={(e) =>
-                    setBomQty(e.target.value === "" ? 1 : Number(e.target.value))
-                  }
-                />
-              </div>
+              {isBom && (
+                <div className="grid gap-1.5">
+                  <label className="text-xs font-medium">BoM quantity</label>
+                  <Input
+                    type="number"
+                    min="1"
+                    step="1"
+                    className="w-28"
+                    value={bomQty}
+                    onChange={(e) =>
+                      setBomQty(e.target.value === "" ? 1 : Number(e.target.value))
+                    }
+                  />
+                </div>
+              )}
+              {isSe && (
+                <div className="grid gap-1.5">
+                  <label className="text-xs font-medium">Purpose</label>
+                  <Select value={sePurpose} onValueChange={setSePurpose}>
+                    <SelectTrigger className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MATERIAL_RECEIPT">Material Receipt</SelectItem>
+                      <SelectItem value="MATERIAL_ISSUE">Material Issue</SelectItem>
+                      <SelectItem value="MATERIAL_TRANSFER">Material Transfer</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="grid flex-1 gap-1.5">
                 <label className="text-xs font-medium">Remarks</label>
                 <Input
-                  placeholder="Optional notes for Production…"
-                  value={bomRemarks}
-                  onChange={(e) => setBomRemarks(e.target.value)}
+                  placeholder="Optional notes for the team…"
+                  value={draftRemarks}
+                  onChange={(e) => setDraftRemarks(e.target.value)}
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-medium">Components (optional)</label>
-              {comps.map((row, i) => (
+              <label className="text-xs font-medium">{linesLabel} (optional)</label>
+              {lines.map((row, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <Combobox
@@ -178,11 +212,11 @@ export function NewRequestForm() {
                         }))}
                       value={row.itemId}
                       onChange={(v) =>
-                        setComps((arr) =>
+                        setLines((arr) =>
                           arr.map((x, j) => (j === i ? { ...x, itemId: v } : x)),
                         )
                       }
-                      placeholder="Pick a component item…"
+                      placeholder="Pick an item…"
                       searchPlaceholder="Search items…"
                     />
                   </div>
@@ -193,7 +227,7 @@ export function NewRequestForm() {
                     className="w-24"
                     value={row.qty}
                     onChange={(e) =>
-                      setComps((arr) =>
+                      setLines((arr) =>
                         arr.map((x, j) =>
                           j === i
                             ? { ...x, qty: e.target.value === "" ? 0 : Number(e.target.value) }
@@ -207,7 +241,7 @@ export function NewRequestForm() {
                     variant="ghost"
                     size="icon"
                     className="size-9"
-                    onClick={() => setComps((arr) => arr.filter((_, j) => j !== i))}
+                    onClick={() => setLines((arr) => arr.filter((_, j) => j !== i))}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -217,9 +251,9 @@ export function NewRequestForm() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setComps((arr) => [...arr, { itemId: "", qty: 1 }])}
+                onClick={() => setLines((arr) => [...arr, { itemId: "", qty: 1 }])}
               >
-                <Plus className="size-4" /> Add component
+                <Plus className="size-4" /> Add item
               </Button>
             </div>
           </div>
