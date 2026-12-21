@@ -12,8 +12,8 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
-    const { qty } = finishWorkOrderSchema.parse(body ?? {});
-    await finishWorkOrder(id, qty);
+    const { qty, rejectedQty } = finishWorkOrderSchema.parse(body ?? {});
+    await finishWorkOrder(id, qty, rejectedQty);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

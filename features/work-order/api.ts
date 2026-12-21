@@ -29,8 +29,15 @@ export async function createWorkOrder(values: WorkOrderFormValues) {
   return data;
 }
 
-export async function finishWorkOrder(id: string, qty?: number) {
-  await api.post(`/work-orders/${id}/finish`, qty != null ? { qty } : {});
+export async function finishWorkOrder(
+  id: string,
+  qty?: number,
+  rejectedQty?: number,
+) {
+  await api.post(`/work-orders/${id}/finish`, {
+    ...(qty != null ? { qty } : {}),
+    ...(rejectedQty != null ? { rejectedQty } : {}),
+  });
 }
 
 export type MatLine = { itemId: string; qty: number };

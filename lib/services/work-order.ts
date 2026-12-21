@@ -589,7 +589,11 @@ export async function receiveWorkOrderFG(
   });
 }
 
-export async function finishWorkOrder(id: string, finishQty?: number) {
+export async function finishWorkOrder(
+  id: string,
+  finishQty?: number,
+  rejectedQty?: number,
+) {
   const wo = await prisma.workOrder.findUnique({
     where: { id },
     include: { items: true },
@@ -602,6 +606,8 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
 
   const remaining = round6(wo.qty - wo.producedQty);
   const produceQty = finishQty != null ? Number(finishQty) : remaining;
+  // Damaged units made in this batch — recorded for the reject rate, not stocked.
+  const rejected = rejectedQty != null ? round6(Math.max(0, Number(rejectedQty))) : 0;
   if (!(produceQty > 0)) throw new Error("Nothing left to produce");
   if (produceQty > remaining + 1e-6)
     throw new Error(`Only ${remaining} left to produce`);
@@ -721,6 +727,7 @@ export async function finishWorkOrder(id: string, finishQty?: number) {
         receivedValue: { increment: round2(fgValue) },
         status: isFinal ? "COMPLETED" : "IN_PROCESS",
         ...(isFinal ? { materialsReserved: false } : {}),
+        ...(rejected > EPS ? { rejectedQty: { increment: rejected } } : {}),
       },
     });
 

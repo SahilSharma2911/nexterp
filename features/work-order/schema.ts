@@ -22,6 +22,7 @@ export const emptyWorkOrder: WorkOrderFormValues = {
 
 export const finishWorkOrderSchema = z.object({
   qty: z.number().positive().optional(),
+  rejectedQty: z.number().min(0).optional(),
 });
 
 export type FinishWorkOrderValues = z.infer<typeof finishWorkOrderSchema>;

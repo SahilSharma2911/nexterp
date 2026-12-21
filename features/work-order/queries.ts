@@ -49,8 +49,15 @@ export function useCreateWorkOrder() {
 export function useFinishWorkOrder() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, qty }: { id: string; qty?: number }) =>
-      woApi.finishWorkOrder(id, qty),
+    mutationFn: ({
+      id,
+      qty,
+      rejectedQty,
+    }: {
+      id: string;
+      qty?: number;
+      rejectedQty?: number;
+    }) => woApi.finishWorkOrder(id, qty, rejectedQty),
     onSuccess: (_d, { id }) => {
       qc.invalidateQueries({ queryKey: workOrderKeys.all });
       qc.invalidateQueries({ queryKey: workOrderKeys.detail(id) });

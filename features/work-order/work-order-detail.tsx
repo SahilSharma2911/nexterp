@@ -70,6 +70,8 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const [receiveQty, setReceiveQty] = useState(0);
   const [rejectQty, setRejectQty] = useState(0);
   const [finishQty, setFinishQty] = useState(0);
+  const [dmgQty, setDmgQty] = useState(0);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   // null = closed; "return" | "scrap" = which material action modal is open
   const [matAction, setMatAction] = useState<null | "return" | "scrap">(null);
   const [matQtys, setMatQtys] = useState<Record<string, number>>({});
@@ -136,6 +138,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
   function openFinish() {
     setFinishQty(remaining);
+    setDmgQty(0);
     setFinishOpen(true);
   }
 
@@ -183,32 +186,13 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <Lock className="size-3" /> Allocated
               </span>
             )}
-            {canWrite && canProduce && hasSource && !w.materialsReserved && (
-              <Button
-                variant="outline"
-                disabled={release.isPending}
-                onClick={() => release.mutate(w.id)}
-              >
-                <Lock className="size-4" />
-                {release.isPending ? "Allocating…" : "Release & allocate"}
-              </Button>
-            )}
-            {canWrite && canProduce && hasSource && outstandingToIssue && (
-              <Button variant="outline" onClick={openIssue}>
-                <PackageMinus className="size-4" />
-                Issue materials
-              </Button>
-            )}
-            {canWrite && canProduce && hasFg && remaining > 1e-6 && (
-              <Button onClick={openReceive}>
-                <PackageCheck className="size-4" />
-                Receive FG
-              </Button>
-            )}
+            {/* One simple action: record what the run produced (good + damaged).
+                Materials are consumed from stock automatically; unmade units'
+                material simply stays in stock — no separate issue/return step. */}
             {canWrite && canProduce && hasSource && hasFg && remaining > 1e-6 && (
-              <Button variant="outline" onClick={openFinish}>
+              <Button onClick={openFinish}>
                 <Factory className="size-4" />
-                Backflush finish
+                Record production
               </Button>
             )}
             {canWrite && canCancel && (
@@ -315,6 +299,51 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      {/* Advanced: formal issue/reserve before producing. Most shops don't need
+          this — "Record production" consumes materials on the spot. Kept for
+          teams that want to reserve or issue components up front. */}
+      {canWrite && canProduce && hasSource && (
+        <div className="text-sm">
+          <button
+            type="button"
+            onClick={() => setAdvancedOpen((o) => !o)}
+            className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+          >
+            {advancedOpen ? "Hide advanced" : "Advanced — reserve / issue materials manually"}
+          </button>
+          {advancedOpen && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-3">
+              {!w.materialsReserved && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={release.isPending}
+                  onClick={() => release.mutate(w.id)}
+                >
+                  <Lock className="size-4" />
+                  {release.isPending ? "Allocating…" : "Release & allocate"}
+                </Button>
+              )}
+              {outstandingToIssue && (
+                <Button size="sm" variant="outline" onClick={openIssue}>
+                  <PackageMinus className="size-4" />
+                  Issue materials
+                </Button>
+              )}
+              {hasFg && remaining > 1e-6 && (
+                <Button size="sm" variant="outline" onClick={openReceive}>
+                  <PackageCheck className="size-4" />
+                  Receive issued (from WIP)
+                </Button>
+              )}
+              <span className="text-xs text-muted-foreground">
+                Only needed if you issue components before production.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
@@ -682,40 +711,59 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         </DialogContent>
       </Dialog>
 
-      {/* Backflush finish dialog */}
+      {/* Record production — the one simple action. Consumes the materials for
+          the units made (straight from the store) and stocks the good ones;
+          damaged units are recorded, not stocked. */}
       <Dialog open={finishOpen} onOpenChange={setFinishOpen}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Backflush finish</DialogTitle>
+            <DialogTitle>Record production</DialogTitle>
             <DialogDescription>
-              One-shot: consumes outstanding materials and receives finished
-              goods together. {fmtQty(remaining)} {w.uom} remaining.
+              How many did this run make? Materials are taken from{" "}
+              {w.sourceWarehouse} automatically and good units go to{" "}
+              {w.fgWarehouse}. {fmtQty(remaining)} {w.uom} still to make.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="finish-qty">Quantity to produce now</Label>
-            <Input
-              id="finish-qty"
-              type="number"
-              step="0.001"
-              min="0"
-              max={remaining}
-              value={finishQty}
-              onChange={(e) =>
-                setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
-              }
-            />
-            {unusedIssued && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  <strong>{fmtQty(unusedTotal)} {w.uom}</strong> already issued
-                  but unused will be booked as consumed. Return it to the store
-                  first if it isn&apos;t going into this run.
-                </span>
-              </div>
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="finish-qty" className="text-emerald-700 dark:text-emerald-400">
+                Good units made
+              </Label>
+              <Input
+                id="finish-qty"
+                type="number"
+                step="0.001"
+                min="0"
+                max={remaining}
+                value={finishQty}
+                onChange={(e) =>
+                  setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dmg-qty" className="text-red-700 dark:text-red-400">
+                Damaged (optional)
+              </Label>
+              <Input
+                id="dmg-qty"
+                type="number"
+                step="0.001"
+                min="0"
+                value={dmgQty}
+                onChange={(e) =>
+                  setDmgQty(e.target.value === "" ? 0 : Number(e.target.value))
+                }
+              />
+            </div>
           </div>
+          {finishQty > 0 && finishQty < remaining - 1e-6 && (
+            <p className="text-xs text-muted-foreground">
+              Made fewer than planned? That&apos;s fine — the material for the{" "}
+              {fmtQty(round6(remaining - finishQty))} unmade {w.uom} just stays
+              in the store. Nothing to return.
+            </p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setFinishOpen(false)}>
               Cancel
@@ -728,12 +776,12 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               }
               onClick={() =>
                 finish.mutate(
-                  { id: w.id, qty: finishQty },
+                  { id: w.id, qty: finishQty, rejectedQty: dmgQty || undefined },
                   { onSuccess: () => setFinishOpen(false) },
                 )
               }
             >
-              {finish.isPending ? "Posting…" : "Produce"}
+              {finish.isPending ? "Posting…" : "Record production"}
             </Button>
           </DialogFooter>
         </DialogContent>
