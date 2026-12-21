@@ -2,12 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { Users, Car, ClipboardList, Bell } from "lucide-react";
+import { Users, Car, ClipboardList, Bell, ArrowLeft, Pencil } from "lucide-react";
 import { fmtDateTime, fmtMoney } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
 import { STATUS_LABELS } from "@/modules/crm/leads/schema";
@@ -21,9 +33,35 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export function Customer360View({ customerId }: { customerId: string }) {
   const [d, setD] = useState<Customer360 | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", altMobile: "", city: "", state: "", pinCode: "" });
   useEffect(() => {
     api.get<Customer360>(`/crm/customers/${customerId}`).then(({ data }) => setD(data)).catch((e) => setError(errMsg(e, "Customer not found")));
   }, [customerId]);
+
+  function openEdit() {
+    if (!d) return;
+    const c = d.customer;
+    setForm({
+      name: c.name, email: c.email ?? "", altMobile: c.altMobile ?? "",
+      city: c.city ?? "", state: c.state ?? "", pinCode: c.pinCode ?? "",
+    });
+    setEditOpen(true);
+  }
+  async function saveEdit() {
+    setSaving(true);
+    try {
+      const { data } = await api.patch<Customer360>(`/crm/customers/${customerId}`, form);
+      setD(data);
+      setEditOpen(false);
+      toast.success("Customer updated");
+    } catch (e) {
+      toast.error(errMsg(e, "Update failed"));
+    } finally {
+      setSaving(false);
+    }
+  }
   if (error) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{error}</p>;
   if (!d) return <Skeleton className="h-64 w-full" />;
 
@@ -36,8 +74,19 @@ export function Customer360View({ customerId }: { customerId: string }) {
 
   return (
     <div className="space-y-4">
+      <Link
+        href="/crm/customers"
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-3.5" /> Customers
+      </Link>
       <Card>
-        <CardHeader><CardTitle className="text-sm">{d.customer.name} · {d.customer.code}</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+          <CardTitle className="text-sm">{d.customer.name} · {d.customer.code}</CardTitle>
+          <Button size="sm" variant="outline" onClick={openEdit}>
+            <Pencil className="size-4" /> Edit
+          </Button>
+        </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           <Field label="Mobile" value={d.customer.mobile} />
           {d.customer.altMobile && <Field label="Alternate mobile" value={d.customer.altMobile} />}
@@ -164,6 +213,50 @@ export function Customer360View({ customerId }: { customerId: string }) {
           </ul>
         </CardContent>
       </Card>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Edit customer</DialogTitle>
+            <DialogDescription>
+              Fix the customer&apos;s details. Mobile is the identity key — change
+              it via the duplicates / merge flow, not here.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="c-name">Name</Label>
+              <Input id="c-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="c-email">Email</Label>
+              <Input id="c-email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="c-alt">Alternate mobile</Label>
+              <Input id="c-alt" value={form.altMobile} onChange={(e) => setForm((f) => ({ ...f, altMobile: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="c-city">City</Label>
+              <Input id="c-city" value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="c-state">State</Label>
+              <Input id="c-state" value={form.state} onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="c-pin">PIN code</Label>
+              <Input id="c-pin" value={form.pinCode} onChange={(e) => setForm((f) => ({ ...f, pinCode: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button disabled={saving || !form.name.trim()} onClick={saveEdit}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

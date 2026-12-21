@@ -186,3 +186,31 @@ export async function setConsent(s: CrmScope, customerId: string, consent: boole
   await assertCustomer(s, customerId);
   await prisma.crmCustomer.update({ where: { id: customerId }, data: { consent } });
 }
+
+// Edit a customer's details (fix typos). Mobile is the dedup identity key and
+// isn't edited here — use the duplicates/merge flow for that.
+export async function updateCrmCustomer(
+  s: CrmScope,
+  id: string,
+  v: {
+    name?: string;
+    email?: string | null;
+    altMobile?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pinCode?: string | null;
+    address?: string | null;
+  },
+) {
+  await assertCustomer(s, id);
+  const data: Record<string, string | null> = {};
+  if (v.name !== undefined) {
+    const n = v.name.trim();
+    if (!n) throw new HttpError(422, "Name is required.");
+    data.name = n;
+  }
+  for (const k of ["email", "altMobile", "city", "state", "pinCode", "address"] as const)
+    if (v[k] !== undefined) data[k] = v[k]?.trim() || null;
+  if (Object.keys(data).length)
+    await prisma.crmCustomer.update({ where: { id }, data });
+}

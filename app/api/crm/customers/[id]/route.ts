@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-server";
 import { getCrmScope } from "@/lib/crm-scope";
 import { z } from "zod";
 import { customer360 } from "@/lib/services/crm-engagement";
-import { setConsent } from "@/lib/services/crm-comms";
+import { setConsent, updateCrmCustomer } from "@/lib/services/crm-comms";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +19,26 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   }
 }
 
-const patchBody = z.object({ consent: z.boolean() });
+const patchBody = z.object({
+  consent: z.boolean().optional(),
+  name: z.string().optional(),
+  email: z.string().optional().nullable(),
+  altMobile: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
+  state: z.string().optional().nullable(),
+  pinCode: z.string().optional().nullable(),
+  address: z.string().optional().nullable(),
+});
 
-// Record / withdraw the customer's communication consent.
+// Record consent (body { consent }) or edit the customer's details.
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   try {
     const s = await getCrmScope();
     const { id } = await params;
-    await setConsent(s, id, patchBody.parse(await req.json()).consent);
+    const { consent, ...fields } = patchBody.parse(await req.json());
+    if (consent !== undefined) await setConsent(s, id, consent);
+    if (Object.values(fields).some((v) => v !== undefined))
+      await updateCrmCustomer(s, id, fields);
     return NextResponse.json(await customer360(s, id));
   } catch (e) {
     return errorResponse(e);
