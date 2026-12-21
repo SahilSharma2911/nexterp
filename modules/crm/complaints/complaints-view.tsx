@@ -103,14 +103,14 @@ export function ComplaintsView() {
                   <tr key={c.id} className="border-b last:border-0">
                     <td className="p-3">
                       <Link href={`/crm/complaints/${c.id}`} className="font-mono text-xs text-primary hover:underline">{c.name}</Link>
-                      <span className="block text-[11px] text-muted-foreground">{fmtDateTime(c.createdAt)}</span>
+                      <span className="block text-xs text-muted-foreground">{fmtDateTime(c.createdAt)}</span>
                     </td>
                     <td className="p-3"><Link href={`/crm/customers/${c.customerId}`} className="hover:underline">{c.customer}</Link></td>
-                    <td className="p-3">{c.subject}<span className="block text-[11px] text-muted-foreground">{COMPLAINT_CATEGORY_LABELS[c.category] ?? c.category}</span></td>
+                    <td className="p-3">{c.subject}<span className="block text-xs text-muted-foreground">{COMPLAINT_CATEGORY_LABELS[c.category] ?? c.category}</span></td>
                     <td className="p-3 text-muted-foreground">{c.dealer ?? "Central"}{c.assignedTo ? ` · ${c.assignedTo}` : ""}</td>
                     <td className="p-3"><Badge variant="outline" className={PRIORITY_TONE[c.priority]}>{COMPLAINT_PRIORITY_LABELS[c.priority]}</Badge></td>
                     <td className={`p-3 whitespace-nowrap ${c.overdue ? "font-medium text-rose-600" : "text-muted-foreground"}`}>
-                      {c.dueAt ? fmtDateTime(c.dueAt) : "—"}{c.overdue && <span className="block text-[11px]">Past SLA</span>}
+                      {c.dueAt ? fmtDateTime(c.dueAt) : "—"}{c.overdue && <span className="block text-xs">Past SLA</span>}
                     </td>
                     <td className="p-3"><Badge variant="outline" className={STATUS_TONE[c.status]}>{COMPLAINT_STATUS_LABELS[c.status]}</Badge></td>
                   </tr>

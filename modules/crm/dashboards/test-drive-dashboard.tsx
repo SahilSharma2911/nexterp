@@ -69,7 +69,7 @@ export function TestDriveDashboardView() {
       </div>
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle className="text-sm">Upcoming test drives</CardTitle></CardHeader>
           <CardContent className="p-0">
@@ -79,12 +79,12 @@ export function TestDriveDashboardView() {
                   <DateTile iso={t.at} />
                   <span className="min-w-0 flex-1">
                     {t.leadId ? <Link href={`/crm/leads/${t.leadId}`} className="font-medium hover:underline">{t.customer}</Link> : <span className="font-medium">{t.customer}</span>}
-                    <span className="block truncate text-[11px] text-muted-foreground">{t.model} · {fmtDateTime(t.at).split(", ").pop()}{t.dealer ? ` · ${t.dealer}` : ""}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{t.model} · {fmtDateTime(t.at).split(", ").pop()}{t.dealer ? ` · ${t.dealer}` : ""}</span>
                   </span>
-                  <Badge variant="outline" className="text-[10px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
+                  <Badge variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
                 </li>
               ))}
-              {d.upcoming.length === 0 && <li className="px-4 py-3 text-muted-foreground">Nothing scheduled.</li>}
+              {d.upcoming.length === 0 && <li className="px-4 py-6 text-center text-muted-foreground">Nothing scheduled.</li>}
             </ul>
           </CardContent>
         </Card>
@@ -98,7 +98,7 @@ export function TestDriveDashboardView() {
                   <ChannelIcon channel={channelOf(f.type)} />
                   <span className="min-w-0 flex-1">
                     <Link href={`/crm/leads/${f.leadId}`} className="font-medium hover:underline">{f.customer}</Link>
-                    <span className="block text-[11px] text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
+                    <span className="block text-xs text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
                   </span>
                   <Badge variant="outline" className={f.overdue ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}>
                     {f.overdue ? "Overdue" : "Due soon"}
@@ -119,8 +119,8 @@ export function TestDriveDashboardView() {
                 className={`mx-auto rounded-md px-3 py-2 text-center ${FUNNEL_TONE[i]}`}
                 style={{ width: `${100 - i * 14}%`, clipPath: "polygon(0 0, 100% 0, 94% 100%, 6% 100%)" }}
               >
-                <p className="text-[11px]">{f.label}</p>
-                <p className="text-sm font-semibold tabular-nums">{f.count}{i > 0 && <span className="ml-1 text-[11px] font-normal">({f.pct}%)</span>}</p>
+                <p className="text-xs">{f.label}</p>
+                <p className="text-sm font-semibold tabular-nums">{f.count}{i > 0 && <span className="ml-1 text-xs font-normal">({f.pct}%)</span>}</p>
               </div>
             ))}
             <p className="border-t pt-2 text-xs text-muted-foreground">
@@ -149,7 +149,7 @@ export function TestDriveDashboardView() {
               <tbody>
                 {d.recentComms.map((m) => (
                   <tr key={m.id} className="border-b last:border-0">
-                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={m.customer} className="size-7 text-[10px]" />{m.leadId ? <Link href={`/crm/leads/${m.leadId}`} className="hover:underline">{m.customer}</Link> : m.customer}</span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={m.customer} className="size-7 text-[11px]" />{m.leadId ? <Link href={`/crm/leads/${m.leadId}`} className="hover:underline">{m.customer}</Link> : m.customer}</span></td>
                     <td className="p-3"><ChannelIcon channel={m.channel} className="size-7" /></td>
                     <td className="max-w-md p-3"><span className="line-clamp-1">{m.body}</span></td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(m.at)}</td>

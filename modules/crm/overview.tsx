@@ -93,22 +93,32 @@ export function CrmOverview() {
           <CardTitle className="text-sm">Needs your attention</CardTitle>
         </CardHeader>
         <CardContent>
-          {actionable.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+          {actionable.length === 0 && (
+            <p className="mb-3 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="size-4" /> All caught up — nothing is waiting on you.
             </p>
-          ) : (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {actionable.map((a) => (
-                <Link key={a.key} href={a.href} className={cn("group flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-colors hover:brightness-95", ATTENTION_TONE[a.tone])}>
-                  <span className="text-sm">{a.label}</span>
-                  <span className="flex items-center gap-1 text-lg font-semibold tabular-nums">
-                    {a.count}<ArrowRight className="size-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </Link>
-              ))}
-            </div>
           )}
+          {/* Every check is shown — clear ones in green — so the row reads as a full checklist, not a lone box. */}
+          <div className="flex flex-wrap gap-2">
+            {d.attention.map((a) => (
+              <Link
+                key={a.key}
+                href={a.href}
+                className={cn(
+                  "group flex min-w-0 flex-1 basis-60 items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-colors hover:brightness-95",
+                  a.count > 0 ? ATTENTION_TONE[a.tone] : "border-border bg-muted/40 text-muted-foreground",
+                )}
+              >
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  {a.count === 0 && <CheckCircle2 className="size-4 text-emerald-600" />}
+                  {a.label}
+                </span>
+                <span className="flex items-center gap-1 text-lg font-semibold tabular-nums">
+                  {a.count}<ArrowRight className="size-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
         </CardContent>
       </Card>
 
@@ -139,7 +149,7 @@ export function CrmOverview() {
       </Card>
 
       {/* 5. Today + recent activity */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
             <CardTitle className="text-sm">Today&apos;s test drives</CardTitle>
@@ -152,12 +162,12 @@ export function CrmOverview() {
                   <InitialsAvatar name={t.customer} className="size-8" />
                   <span className="min-w-0 flex-1">
                     {t.leadId ? <Link href={`/crm/leads/${t.leadId}`} className="font-medium hover:underline">{t.customer}</Link> : <span className="font-medium">{t.customer}</span>}
-                    <span className="block truncate text-[11px] text-muted-foreground">{t.model}{t.dealer ? ` · ${t.dealer}` : ""}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{t.model}{t.dealer ? ` · ${t.dealer}` : ""}</span>
                   </span>
                   <span className="text-xs tabular-nums text-muted-foreground">{fmtDateTime(t.at).split(", ").pop()}</span>
                 </li>
               ))}
-              {d.today.testDrives.length === 0 && <li className="px-4 py-3 text-muted-foreground">No test drives today.</li>}
+              {d.today.testDrives.length === 0 && <li className="flex flex-col items-center gap-1 px-4 py-6 text-center text-muted-foreground"><Car className="size-5 opacity-60" />No test drives today.<Link href="/crm/test-drives" className="text-xs font-medium text-primary hover:underline">Schedule one</Link></li>}
             </ul>
           </CardContent>
         </Card>
@@ -174,14 +184,14 @@ export function CrmOverview() {
                   <InitialsAvatar name={f.customer} className="size-8" />
                   <span className="min-w-0 flex-1">
                     <Link href={`/crm/leads/${f.leadId}`} className="font-medium hover:underline">{f.customer}</Link>
-                    <span className="block text-[11px] text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
+                    <span className="block text-xs text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
                   </span>
-                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", f.overdue ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")}>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", f.overdue ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")}>
                     {f.overdue ? "Overdue" : "Today"}
                   </span>
                 </li>
               ))}
-              {d.today.followUps.length === 0 && <li className="px-4 py-3 text-muted-foreground">No follow-ups due.</li>}
+              {d.today.followUps.length === 0 && <li className="flex flex-col items-center gap-1 px-4 py-6 text-center text-muted-foreground"><CheckCircle2 className="size-5 text-emerald-600" />No follow-ups due.</li>}
             </ul>
           </CardContent>
         </Card>
@@ -196,9 +206,9 @@ export function CrmOverview() {
                     <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", ACTIVITY_DOT[a.kind])} />
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">{a.who}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{ACTIVITY_LABEL[a.kind]} · {a.text}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{ACTIVITY_LABEL[a.kind]} · {a.text}</span>
                     </span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">{timeAgo(a.at)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(a.at)}</span>
                   </Link>
                 </li>
               ))}

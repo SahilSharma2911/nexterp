@@ -129,8 +129,8 @@ export function FollowUpsQueue() {
                   <span>
                     <Link href={`/crm/leads/${f.leadId}`} className="font-medium text-primary hover:underline">{f.customer}</Link>
                     <span className="ml-2 text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.scheduledAt)}</span>
-                    {f.overdue && <Badge variant="outline" className="ml-2 border-rose-500/30 bg-rose-500/10 text-[10px] text-rose-700 dark:text-rose-400">Overdue</Badge>}
-                    {f.escalated && <Badge variant="outline" className="ml-1 border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400">Escalated</Badge>}
+                    {f.overdue && <Badge variant="outline" className="ml-2 border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-400">Overdue</Badge>}
+                    {f.escalated && <Badge variant="outline" className="ml-1 border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-400">Escalated</Badge>}
                     <span className="block text-xs text-muted-foreground">
                       {[f.leadName, f.dealer, f.owner].filter(Boolean).join(" · ")}
                       {f.description ? ` — ${f.description}` : ""}

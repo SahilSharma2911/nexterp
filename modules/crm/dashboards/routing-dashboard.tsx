@@ -129,13 +129,13 @@ export function RoutingDashboardView() {
                 <span className="min-w-0 flex-1">
                   <Link href={`/crm/leads/${r.leadId}`} className="font-medium hover:underline">{r.customer}</Link>
                   <span className="text-muted-foreground"> · {r.lead}{r.model ? ` · ${r.model}` : ""}</span>
-                  <span className="block text-[11px] text-muted-foreground">
+                  <span className="block text-xs text-muted-foreground">
                     {r.dealer ? `→ ${r.dealer}` : "→ unassigned queue"}{r.by ? ` · by ${r.by}` : ""}{r.reason ? ` · ${r.reason}` : ""}{r.response ? ` · ${r.response.toLowerCase().replace("_", " ")}` : ""}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <Badge variant="outline" className={TYPE_TONE[r.type] ?? ""}>{TYPE_LABEL[r.type] ?? r.type}</Badge>
-                  <span className="text-[11px] text-muted-foreground" title={fmtDateTime(r.at)}>{timeAgo(r.at)}</span>
+                  <span className="text-xs text-muted-foreground" title={fmtDateTime(r.at)}>{timeAgo(r.at)}</span>
                 </span>
               </li>
             ))}

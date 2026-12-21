@@ -31,7 +31,7 @@ import { PipelineSections, PipelineTracker } from "./pipeline-sections";
 
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
+  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
 }
 
 export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {

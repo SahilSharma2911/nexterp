@@ -51,7 +51,7 @@ export function MessageTemplates() {
     <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
       {!t?.isEvent && <Input placeholder="Template name, e.g. Festive offer" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />}
       <Textarea rows={3} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Placeholders: {(t?.vars ?? ["name"]).map((v) => `{{${v}}}`).join(", ")} — filled in automatically.
       </p>
       <div className="flex items-center justify-between gap-2">
@@ -89,8 +89,8 @@ export function MessageTemplates() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 font-medium">
                         {t.name}
-                        {!t.active && <Badge variant="outline" className="text-[10px]">Off</Badge>}
-                        {t.customized && <Badge variant="outline" className="text-[10px]">Edited</Badge>}
+                        {!t.active && <Badge variant="outline" className="text-[11px]">Off</Badge>}
+                        {t.customized && <Badge variant="outline" className="text-[11px]">Edited</Badge>}
                       </p>
                       <p className="text-xs text-muted-foreground">{t.body}</p>
                     </div>
@@ -112,7 +112,7 @@ export function MessageTemplates() {
                 {editing === t.key ? editor(t) : (
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="flex items-center gap-2 font-medium">{t.name}{!t.active && <Badge variant="outline" className="text-[10px]">Hidden</Badge>}</p>
+                      <p className="flex items-center gap-2 font-medium">{t.name}{!t.active && <Badge variant="outline" className="text-[11px]">Hidden</Badge>}</p>
                       <p className="text-xs text-muted-foreground">{t.body}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">

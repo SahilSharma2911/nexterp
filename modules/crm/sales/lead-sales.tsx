@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -36,7 +37,7 @@ function BookingLine({ b, onDone }: { b: BookingRow; onDone: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link> · {b.model} · <span className="font-medium">{fmtMoney(b.amount)}</span>
-          <Badge variant="outline" className="ml-2 text-[10px]">{BK_STATUS_LABELS[b.status]}</Badge>
+          <Badge variant="outline" className="ml-2 text-[11px]">{BK_STATUS_LABELS[b.status]}</Badge>
         </span>
         {open && (
           <span className="flex flex-wrap items-center gap-1.5">
@@ -54,7 +55,7 @@ function BookingLine({ b, onDone }: { b: BookingRow; onDone: () => void }) {
           </span>
         )}
       </div>
-      {b.notes && <p className="text-[11px] text-muted-foreground">{b.notes}</p>}
+      {b.notes && <p className="text-xs text-muted-foreground">{b.notes}</p>}
       {cancelling && (
         <div className="flex gap-2">
           <Input placeholder="Why is the customer cancelling?" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -137,18 +138,30 @@ export function LeadSalesPanel({
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap items-end gap-2">
-                <Select value={priceId} onValueChange={setPriceId}>
-                  <SelectTrigger className="w-48"><SelectValue placeholder="Model / variant" /></SelectTrigger>
-                  <SelectContent>{prices.map((p) => <SelectItem key={p.id} value={p.id}>{p.model}{p.variant ? ` · ${p.variant}` : ""}</SelectItem>)}</SelectContent>
-                </Select>
-                <Input className="w-24" type="number" min={0} placeholder="Discount" value={disc} onChange={(e) => setDisc(e.target.value)} />
-                <Input className="w-24" type="number" min={0} placeholder="Add'l" value={addl} onChange={(e) => setAddl(e.target.value)} />
-                <span className="text-sm font-bold tabular-nums">{fmtMoney(total)}</span>
-                <Button size="icon" className="size-9" disabled={!price} onClick={createQuotation} aria-label="Create quotation"><Plus className="size-4" /></Button>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-2">
+                  <Label>Model / variant</Label>
+                  <Select value={priceId} onValueChange={setPriceId}>
+                    <SelectTrigger className="w-48"><SelectValue placeholder="Pick a model" /></SelectTrigger>
+                    <SelectContent>{prices.map((p) => <SelectItem key={p.id} value={p.id}>{p.model}{p.variant ? ` · ${p.variant}` : ""}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="qt-disc">Discount ₹</Label>
+                  <Input id="qt-disc" className="w-28" type="number" min={0} placeholder="0" value={disc} onChange={(e) => setDisc(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="qt-addl">Additional charges ₹</Label>
+                  <Input id="qt-addl" className="w-36" type="number" min={0} placeholder="0" value={addl} onChange={(e) => setAddl(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Quotation total</p>
+                  <p className="h-9 text-lg leading-9 font-bold tabular-nums">{fmtMoney(total)}</p>
+                </div>
+                <Button className="h-9" disabled={!price} onClick={createQuotation}><Plus className="size-4" />Create quotation</Button>
               </div>
               {price && (
-                <p className={"text-[11px] " + (overLimit ? "text-amber-600" : "text-muted-foreground")}>
+                <p className={"text-xs " + (overLimit ? "text-amber-600" : "text-muted-foreground")}>
                   Ex-showroom {fmtMoney(price.exShowroom)} · discount allowed up to {fmtMoney(price.maxDiscount)}
                   {overLimit && " — this quotation will need approval"}
                 </p>
@@ -166,8 +179,8 @@ export function LeadSalesPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
                       <span className="font-mono text-xs">{q.name}</span> · {q.model}{q.variant ? ` ${q.variant}` : ""} · <span className="font-medium">{fmtMoney(q.total)}</span>
-                      <Badge variant="outline" className="ml-2 text-[10px]">{QT_STATUS_LABELS[q.status]}</Badge>
-                      {q.discount > 0 && <span className="ml-1 text-[11px] text-muted-foreground">−{fmtMoney(q.discount)}</span>}
+                      <Badge variant="outline" className="ml-2 text-[11px]">{QT_STATUS_LABELS[q.status]}</Badge>
+                      {q.discount > 0 && <span className="ml-1 text-xs text-muted-foreground">−{fmtMoney(q.discount)}</span>}
                     </span>
                     <span className="flex items-center gap-1.5">
                       {next.length > 0 && (
@@ -185,7 +198,7 @@ export function LeadSalesPanel({
                     </span>
                   </div>
                   {q.status === "PENDING_APPROVAL" && !data.canApprove && (
-                    <p className="text-[11px] text-amber-600">Waiting for a manager to approve the discount.</p>
+                    <p className="text-xs text-amber-600">Waiting for a manager to approve the discount.</p>
                   )}
                   {revising === q.id && (
                     <div className="flex gap-2">
@@ -208,7 +221,7 @@ export function LeadSalesPanel({
             {data.bookings.map((b) => <BookingLine key={b.id} b={b} onDone={refresh} />)}
             {data.bookings.length === 0 && <li className="py-2 text-muted-foreground">No bookings — share or approve a quotation, then “Book”.</li>}
           </ul>
-          <p className="mt-2 text-[11px] text-muted-foreground">A booking completes and the lead converts automatically when the ERP delivers the allocated vehicle.</p>
+          <p className="mt-2 text-xs text-muted-foreground">A booking completes and the lead converts automatically when the ERP delivers the allocated vehicle.</p>
         </CardContent>
       </Card>
     </div>

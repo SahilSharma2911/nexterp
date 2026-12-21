@@ -36,7 +36,7 @@ import { TD_STATUS_LABELS, type Customer360 } from "./schema";
 const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", CALL: "Phone call" };
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
+  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
 }
 
 export function Customer360View({ customerId }: { customerId: string }) {
@@ -157,7 +157,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
                   <Link href={`/crm/leads/${l.id}`} className="font-mono text-xs text-primary hover:underline">{l.name}</Link>
                   <span className="flex items-center gap-2 text-muted-foreground">
                     {l.source} · {l.dealer ?? "Unassigned"}{l.salesperson ? ` · ${l.salesperson}` : ""}
-                    <Badge variant="outline" className="text-[10px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>
+                    <Badge variant="outline" className="text-[11px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>
                   </span>
                 </li>
               ))}
@@ -172,8 +172,8 @@ export function Customer360View({ customerId }: { customerId: string }) {
             <ul className="divide-y text-sm">
               {d.testDrives.map((t) => (
                 <li key={t.id} className="flex items-center justify-between px-4 py-2">
-                  <span>{t.model}<span className="block text-[11px] text-muted-foreground">{fmtDateTime(t.scheduledAt)}</span></span>
-                  <Badge variant="outline" className="text-[10px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
+                  <span>{t.model}<span className="block text-xs text-muted-foreground">{fmtDateTime(t.scheduledAt)}</span></span>
+                  <Badge variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
                 </li>
               ))}
               {d.testDrives.length === 0 && <li className="px-4 py-3 text-muted-foreground">No test drives.</li>}
@@ -192,8 +192,8 @@ export function Customer360View({ customerId }: { customerId: string }) {
                   <VehicleThumb model={v.model} className="size-12" />
                   <span className="min-w-0 flex-1">
                     <span className="font-medium">{v.model}</span>
-                    <span className="block font-mono text-[11px] text-muted-foreground">VIN {v.vin}</span>
-                    <span className="block text-[11px] text-muted-foreground">{v.deliveredAt ? `Delivered ${date(v.deliveredAt)}` : "Allocated, not delivered"}{v.dealer ? ` · ${v.dealer}` : ""}</span>
+                    <span className="block font-mono text-xs text-muted-foreground">VIN {v.vin}</span>
+                    <span className="block text-xs text-muted-foreground">{v.deliveredAt ? `Delivered ${date(v.deliveredAt)}` : "Allocated, not delivered"}{v.dealer ? ` · ${v.dealer}` : ""}</span>
                   </span>
                   <Badge variant="outline" className={v.deliveredAt ? "border-emerald-200 bg-emerald-50 text-emerald-700" : ""}>{v.deliveredAt ? "Active" : "On order"}</Badge>
                 </li>
@@ -233,14 +233,14 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <SimpleTable
                 empty="No service visits yet."
                 head={["Job card", "Vehicle", "Date", "Km", "Amount", "Status"]}
-                rows={d.service.map((j) => [j.name, j.vin, date(j.date), j.odometer ?? "—", fmtMoney(j.total), <Badge key="s" variant="outline" className="text-[10px]">{j.status}</Badge>])}
+                rows={d.service.map((j) => [j.name, j.vin, date(j.date), j.odometer ?? "—", fmtMoney(j.total), <Badge key="s" variant="outline" className="text-[11px]">{j.status}</Badge>])}
               />
             </TabsContent>
             <TabsContent value="warranty">
               <SimpleTable
                 empty="No warranty claims."
                 head={["Claim", "Vehicle", "Issue", "Claimed on", "Amount", "Status"]}
-                rows={d.warrantyClaims.map((w) => [w.name, w.vin, w.issue ?? "—", date(w.createdAt), fmtMoney(w.amount), <Badge key="s" variant="outline" className="text-[10px]">{w.status}</Badge>])}
+                rows={d.warrantyClaims.map((w) => [w.name, w.vin, w.issue ?? "—", date(w.createdAt), fmtMoney(w.amount), <Badge key="s" variant="outline" className="text-[11px]">{w.status}</Badge>])}
               />
             </TabsContent>
             <TabsContent value="complaints">
@@ -263,11 +263,11 @@ export function Customer360View({ customerId }: { customerId: string }) {
                   ...d.bookings.map((b) => [
                     <Link key="n" href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>,
                     b.model, `${b.dealer ?? "—"}${b.paymentStatus ? ` · ${b.paymentStatus}` : ""}`, "—",
-                    <Badge key="s" variant="outline" className="text-[10px]">{BK_STATUS_LABELS[b.status] ?? b.status}</Badge>,
+                    <Badge key="s" variant="outline" className="text-[11px]">{BK_STATUS_LABELS[b.status] ?? b.status}</Badge>,
                   ]),
                   ...d.quotations.map((q) => [
                     <span key="n" className="font-mono text-xs">{q.name}</span>, q.model, "Quotation", fmtMoney(q.total),
-                    <Badge key="s" variant="outline" className="text-[10px]">{QT_STATUS_LABELS[q.status] ?? q.status}</Badge>,
+                    <Badge key="s" variant="outline" className="text-[11px]">{QT_STATUS_LABELS[q.status] ?? q.status}</Badge>,
                   ]),
                 ]}
               />
@@ -276,7 +276,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <SimpleTable
                 empty="No messages yet."
                 head={["When", "Channel", "Message", "By", "Status"]}
-                rows={d.communications.map((m) => [fmtDateTime(m.at), m.channel, <span key="b" className="line-clamp-2">{m.body}</span>, m.sentBy ?? "—", <Badge key="s" variant="outline" className="text-[10px]">{m.status}</Badge>])}
+                rows={d.communications.map((m) => [fmtDateTime(m.at), m.channel, <span key="b" className="line-clamp-2">{m.body}</span>, m.sentBy ?? "—", <Badge key="s" variant="outline" className="text-[11px]">{m.status}</Badge>])}
               />
             </TabsContent>
             <TabsContent value="docs">
@@ -299,7 +299,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
           <ul className="divide-y text-sm">
             {d.timeline.map((e, i) => (
               <li key={i} className="flex items-start justify-between gap-3 px-4 py-2">
-                <span><Badge variant="outline" className="mr-2 text-[10px]">{e.kind}</Badge>{e.text}</span>
+                <span><Badge variant="outline" className="mr-2 text-[11px]">{e.kind}</Badge>{e.text}</span>
                 <span className="shrink-0 text-right text-xs text-muted-foreground">{fmtDateTime(e.at)}{e.by && <span className="block">{e.by}</span>}</span>
               </li>
             ))}

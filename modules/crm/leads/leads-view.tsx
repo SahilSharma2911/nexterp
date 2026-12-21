@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { InitialsAvatar } from "@/modules/crm/ui";
+import { InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
 import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -40,6 +40,7 @@ export function LeadsView() {
   const { data: me } = useCrmMe();
   const [stats, setStats] = useState<LeadStats | null>(null);
   const [rows, setRows] = useState<LeadRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
   // Deep links from the overview / notifications land pre-filtered.
   const [status, setStatus] = useState(sp.get("status") ?? "all");
   const [unassigned, setUnassigned] = useState(sp.get("unassigned") === "1");
@@ -59,7 +60,7 @@ export function LeadsView() {
       if (pending) params.set("pending", "1");
       if (mine) params.set("mine", "1");
       if (q) params.set("q", q);
-      api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([]));
+      api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([])).finally(() => setLoaded(true));
     }, 250);
     return () => clearTimeout(t);
   }, [status, unassigned, pending, mine, q]);
@@ -108,7 +109,7 @@ export function LeadsView() {
 
       <Card>
         <CardContent className="overflow-x-auto p-0">
-          {rows.length === 0 ? (
+          {!loaded ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               No leads match.{" "}
               <Link href="/crm/leads/new" className="text-primary hover:underline">

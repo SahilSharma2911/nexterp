@@ -92,7 +92,7 @@ export function CrmCalendar() {
                           href={e.href}
                           title={`${e.title}${e.subtitle ? ` — ${e.subtitle}` : ""}`}
                           className={cn(
-                            "block truncate rounded px-1.5 py-0.5 text-[11px] hover:opacity-80",
+                            "block truncate rounded px-1.5 py-0.5 text-xs hover:opacity-80",
                             e.overdue ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
                               : e.kind === "TEST_DRIVE" ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
                               : e.status === "COMPLETED" ? "bg-muted text-muted-foreground line-through"
@@ -103,7 +103,7 @@ export function CrmCalendar() {
                         </Link>
                       </li>
                     ))}
-                    {list.length > 4 && <li className="px-1.5 text-[11px] text-muted-foreground">+{list.length - 4} more</li>}
+                    {list.length > 4 && <li className="px-1.5 text-xs text-muted-foreground">+{list.length - 4} more</li>}
                   </ul>
                 </div>
               );

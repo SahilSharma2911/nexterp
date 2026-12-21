@@ -42,7 +42,7 @@ const MANUAL_STATUSES = LEAD_STATUSES.filter((s) => !["NEW", "ASSIGNED", "ACCEPT
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-sm font-medium">{value ?? "—"}</p>
     </div>
   );
@@ -319,12 +319,12 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
             ["objections", "Objections"],
           ] as const).map(([k, label]) => (
             <div key={k} className="space-y-1">
-              <p className="text-[11px] text-muted-foreground">{label}</p>
+              <p className="text-xs text-muted-foreground">{label}</p>
               <Input value={qual[k] ?? ""} onChange={(e) => setQual({ ...qual, [k]: e.target.value })} />
             </div>
           ))}
           <div className="space-y-1">
-            <p className="text-[11px] text-muted-foreground">Finance needed?</p>
+            <p className="text-xs text-muted-foreground">Finance needed?</p>
             <Select
               value={qual.financeRequired == null ? "" : qual.financeRequired ? "yes" : "no"}
               onValueChange={(v) => setQual({ ...qual, financeRequired: v === "yes" })}
@@ -349,9 +349,9 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
               {lead.assignments.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                   <span>
-                    <Badge variant="outline" className="mr-2 text-[11px]">{a.type}</Badge>
+                    <Badge variant="outline" className="mr-2 text-xs">{a.type}</Badge>
                     {a.from ? `${a.from} → ` : ""}<span className="font-medium">{a.to ?? "Unassigned queue"}</span>
-                    {a.response && <Badge variant="outline" className="ml-2 text-[11px]">{ACCEPTANCE_LABELS[a.response] ?? a.response}</Badge>}
+                    {a.response && <Badge variant="outline" className="ml-2 text-xs">{ACCEPTANCE_LABELS[a.response] ?? a.response}</Badge>}
                     {a.reason && <span className="ml-2 text-xs text-muted-foreground">{a.reason}</span>}
                     {a.responseNote && <span className="ml-2 text-xs text-muted-foreground">· “{a.responseNote}”</span>}
                   </span>
