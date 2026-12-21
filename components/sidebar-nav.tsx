@@ -54,6 +54,8 @@ import {
   FileWarning,
   UserCog,
   Workflow,
+  MessageSquareWarning,
+  Route,
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -130,6 +132,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/test-drives", label: "Test Drives", icon: Car },
       { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
       { href: "/crm/customers", label: "Customers", icon: Contact },
+      { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning },
       { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
     ],
   },
@@ -210,6 +213,8 @@ const NAV: NavGroup[] = [
       { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
       { href: "/crm/test-drives", label: "Test Drives", icon: Car },
       { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
+      { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning },
+      { href: "/crm/routing", label: "Lead Routing", icon: Route },
       { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3 },
       { href: "/crm/analytics", label: "CRM Analytics", icon: BarChart3 },
       { href: "/crm/notifications", label: "Notifications", icon: Megaphone },

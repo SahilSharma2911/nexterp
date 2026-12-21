@@ -3,12 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/crm-notifications";
+import { notifyCustomer } from "@/lib/services/crm-comms";
 import { OPEN_BOOKING } from "@/lib/crm-rules";
 import { assertBooking } from "@/lib/crm-scope";
 import { canApproveDiscount, dealerRecordWhere, type CrmScope } from "@/lib/crm-access";
 import {
   BOOKING_DOC_LABELS, STAGE_ORDER, STAGE_LABELS, currentStage, financeError, insuranceError, kycError,
-  maskId, pipelineStages, registrationError, subsidyError, type HandoverChecklist, type PipelineInput,
+  maskId, pipelineStages, readinessGaps, registrationError, subsidyError, type HandoverChecklist, type PipelineInput,
 } from "@/lib/booking-pipeline";
 import type { PipelineSummary, PipelineUpdate } from "@/modules/crm/fulfilment/schema";
 
@@ -27,6 +28,7 @@ async function openBooking(s: CrmScope, id: string) {
 
 export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate) {
   const b = await openBooking(s, id);
+  const gapsBefore = await bookingGaps(id);
   const cur = await prisma.booking.findUniqueOrThrow({
     where: { id },
     select: {
@@ -125,6 +127,26 @@ export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate)
     detail: { ...v, ...(v.section === "kyc" ? { idNumber: undefined } : {}) },
   });
   if (event) await notify({ ...event, entityType: "Booking", entityId: id, dealerId: b.dealerId, central: !b.dealerId });
+  await customerEvents(id, v, gapsBefore);
+}
+
+async function bookingGaps(id: string) {
+  const r = await prisma.booking.findUniqueOrThrow({ where: { id }, select: pipelineSelect });
+  return readinessGaps(toPipelineInput(r));
+}
+
+/** Tell the customer when their loan is approved or the vehicle becomes ready for handover. */
+async function customerEvents(id: string, v: PipelineUpdate, gapsBefore: string[]) {
+  const b = await prisma.booking.findUniqueOrThrow({
+    where: { id }, select: { name: true, model: true, customerId: true, leadId: true, dealerId: true, financier: true },
+  });
+  const data = { model: b.model, ref: b.name };
+  if (v.section === "finance" && v.financeStatus === "APPROVED")
+    await notifyCustomer("LOAN_APPROVED", { customerId: b.customerId, leadId: b.leadId, bookingId: id, dedupeKey: id, data: { ...data, financier: b.financier ?? "the bank" } });
+  if (gapsBefore.length > 0 && (await bookingGaps(id)).length === 0) {
+    await notifyCustomer("READY_FOR_HANDOVER", { customerId: b.customerId, leadId: b.leadId, bookingId: id, dedupeKey: id, data });
+    await notify({ event: "ReadyForHandover", entityType: "Booking", entityId: id, dealerId: b.dealerId, central: !b.dealerId, severity: "SUCCESS", message: `${b.name}: every step is done — ready for handover` });
+  }
 }
 
 export async function addBookingDocument(s: CrmScope, id: string, v: { type: string; name: string; url: string }) {

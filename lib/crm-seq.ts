@@ -7,7 +7,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 // highest existing number of the year + 1 — never a row count, which collides
 // after a delete or when two records are created at the same moment.
 export async function nextCrmCode(
-  kind: "lead" | "customer" | "testDrive" | "quotation" | "booking",
+  kind: "lead" | "customer" | "testDrive" | "quotation" | "booking" | "complaint",
   db: Db = prisma,
 ): Promise<string> {
   const prefix = {
@@ -16,6 +16,7 @@ export async function nextCrmCode(
     testDrive: "TD",
     quotation: "QT",
     booking: "BKG",
+    complaint: "CMP",
   }[kind];
   const start = `${prefix}-${new Date().getFullYear()}-`;
   let last: string | undefined;

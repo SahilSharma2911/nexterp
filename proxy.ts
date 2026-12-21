@@ -20,6 +20,7 @@ const DEALER_CRM_PAGES = [
   "/crm/follow-ups",
   "/crm/test-drives",
   "/crm/bookings",
+  "/crm/complaints",
   "/crm/notifications",
 ];
 

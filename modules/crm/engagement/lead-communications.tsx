@@ -32,6 +32,12 @@ export function LeadCommunications({ leadId, customerId }: { leadId: string; cus
   const [channel, setChannel] = useState("WHATSAPP");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [templates, setTemplates] = useState<{ key: string; name: string; body: string }[]>([]);
+  useEffect(() => {
+    api.get<{ key: string; name: string; body: string; active: boolean; isEvent: boolean }[]>("/crm/templates")
+      .then(({ data }) => setTemplates(data.filter((t) => !t.isEvent && t.active)))
+      .catch(() => setTemplates([]));
+  }, []);
 
   const load = () => api.get<Comms>(`/crm/communications?lead=${leadId}`).then(({ data }) => setD(data)).catch(() => setD(null));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,7 +69,13 @@ export function LeadCommunications({ leadId, customerId }: { leadId: string; cus
               {d.channels.map((c) => <SelectItem key={c.channel} value={c.channel}>{LABEL[c.channel]}{c.configured ? "" : " (not set up)"}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Textarea rows={2} className="min-w-60 flex-1" placeholder="Message…" value={body} onChange={(e) => setBody(e.target.value)} />
+          {templates.length > 0 && (
+            <Select value="" onValueChange={(k) => setBody(templates.find((t) => t.key === k)?.body ?? "")}>
+              <SelectTrigger className="w-40"><SelectValue placeholder="Use a template…" /></SelectTrigger>
+              <SelectContent>{templates.map((t) => <SelectItem key={t.key} value={t.key}>{t.name}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
+          <Textarea rows={2} className="min-w-60 flex-1" placeholder="Message… ({{name}} becomes the customer's name)" value={body} onChange={(e) => setBody(e.target.value)} />
           <Button size="sm" disabled={!body.trim() || sending} onClick={send}><Send className="size-4" />Send</Button>
         </div>
         {notConfigured.length > 0 && (

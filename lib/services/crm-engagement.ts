@@ -2,7 +2,7 @@ import type { Prisma, ActivityType, TestDriveStatus, FollowUpStatus } from "@pri
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
-import { dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
+import { complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
 import { advanceLead, slotsOverlap, testDriveStatusError, TEST_DRIVE_SLOT_MIN } from "@/lib/crm-rules";
 import { assertCustomer, assertFollowUp, assertLead, assertTestDrive } from "@/lib/crm-scope";
 import { notify } from "@/lib/services/crm-notifications";
@@ -281,9 +281,43 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
     prisma.booking.findMany({
       where: { customerId, ...(recScope as Prisma.BookingWhereInput) },
       orderBy: { createdAt: "desc" },
-      include: { dealer: { select: { name: true } }, vehicle: { select: { vin: true, status: true, deliveredAt: true } } },
+      include: { dealer: { select: { name: true } }, quotation: { select: { total: true } }, vehicle: { select: { id: true, vin: true, status: true, deliveredAt: true } } },
     }),
   ]);
+  // After-sales history from the DMS (service, warranty) for the vehicles this
+  // customer bought, plus complaints, messages and booking documents.
+  const vehicleIds = bks.map((b) => b.vehicle?.id).filter(Boolean) as string[];
+  const [jobs, claims, complaints, comms, docs] = await Promise.all([
+    prisma.jobCard.findMany({
+      where: { vehicleId: { in: vehicleIds } }, orderBy: { serviceDate: "desc" }, take: 50,
+      select: { id: true, name: true, serviceDate: true, odometer: true, total: true, status: true, complaint: true, vehicle: { select: { vin: true } } },
+    }),
+    prisma.warrantyClaim.findMany({
+      where: { warranty: { vehicleId: { in: vehicleIds } } }, orderBy: { createdAt: "desc" }, take: 50,
+      select: { id: true, name: true, status: true, claimAmount: true, faultCode: true, diagnosis: true, createdAt: true, warranty: { select: { vehicle: { select: { vin: true } } } } },
+    }),
+    prisma.crmComplaint.findMany({
+      where: { customerId, ...(complaintWhere(s) as Prisma.CrmComplaintWhereInput) }, orderBy: { createdAt: "desc" }, take: 50,
+      select: { id: true, name: true, subject: true, category: true, priority: true, status: true, dueAt: true, createdAt: true, dealer: { select: { name: true } } },
+    }),
+    prisma.communicationLog.findMany({
+      where: { customerId }, orderBy: { createdAt: "desc" }, take: 50,
+      select: { id: true, channel: true, body: true, status: true, template: true, sentBy: true, createdAt: true },
+    }),
+    prisma.bookingDocument.findMany({
+      where: { bookingId: { in: bks.map((b) => b.id) } }, orderBy: { createdAt: "desc" },
+      select: { id: true, type: true, name: true, url: true, createdAt: true, booking: { select: { name: true } } },
+    }),
+  ]);
+  const delivered = bks.filter((b) => b.vehicle?.deliveredAt);
+  const purchaseValue = delivered.reduce((t, b) => t + Number(b.quotation?.total ?? b.amount), 0);
+  const serviceSpend = jobs.reduce((t, j) => t + Number(j.total), 0);
+  const lastPurchaseAt = delivered.map((b) => b.vehicle!.deliveredAt!).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  const lastServiceAt = jobs[0]?.serviceDate ?? null;
+  // Periodic service every 6 months from the last service (or the delivery).
+  const serviceBase = lastServiceAt ?? lastPurchaseAt;
+  const nextServiceDue = serviceBase ? new Date(serviceBase.getTime() + 182 * 86400_000) : null;
+
   const assignments = await prisma.leadAssignment.findMany({
     where: { leadId: { in: leads.map((l) => l.id) } },
     orderBy: { at: "desc" },
@@ -309,6 +343,8 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
     ...bks
       .filter((b) => b.vehicle?.deliveredAt)
       .map((b) => ({ at: b.vehicle!.deliveredAt!.toISOString(), kind: "Delivery", text: `${b.model} delivered · VIN ${b.vehicle!.vin}`, by: null })),
+    ...jobs.map((j) => ({ at: j.serviceDate.toISOString(), kind: "Service", text: `${j.name} · ${j.vehicle.vin}${j.complaint ? ` · ${j.complaint}` : ""}`, by: null })),
+    ...complaints.map((x) => ({ at: x.createdAt.toISOString(), kind: "Complaint", text: `${x.name} · ${x.subject}`, by: null })),
   ]
     .sort((a, b) => (a.at < b.at ? 1 : -1))
     .slice(0, 60);
@@ -317,10 +353,24 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
     customer: {
       id: c.id, code: c.code, name: c.name, mobile: c.mobile, altMobile: c.altMobile, email: c.email,
       city: c.city, state: c.state, pinCode: c.pinCode, source: c.source, consent: c.consent, createdAt: c.createdAt.toISOString(),
+      preferredChannel: c.preferredChannel, preferredContactTime: c.preferredContactTime,
     },
+    summary: {
+      totalSpent: purchaseValue + serviceSpend, purchaseValue, serviceSpend,
+      lastPurchaseAt: lastPurchaseAt?.toISOString() ?? null, lastServiceAt: lastServiceAt?.toISOString() ?? null,
+      nextServiceDue: nextServiceDue?.toISOString() ?? null, totalInteractions: acts.length + comms.length,
+      preferredDealer: leads.find((l) => l.dealer)?.dealer?.name ?? null,
+    },
+    service: jobs.map((j) => ({ id: j.id, name: j.name, vin: j.vehicle.vin, date: j.serviceDate.toISOString(), odometer: j.odometer, total: Number(j.total), status: j.status, complaint: j.complaint })),
+    warrantyClaims: claims.map((w) => ({ id: w.id, name: w.name, vin: w.warranty.vehicle.vin, status: w.status, amount: Number(w.claimAmount), issue: w.diagnosis ?? w.faultCode, createdAt: w.createdAt.toISOString() })),
+    complaints: complaints.map((x) => ({ id: x.id, name: x.name, subject: x.subject, category: x.category, priority: x.priority, status: x.status, dealer: x.dealer?.name ?? null, dueAt: x.dueAt?.toISOString() ?? null, createdAt: x.createdAt.toISOString() })),
+    communications: comms.map((m) => ({ id: m.id, channel: m.channel, body: m.body, status: m.status, template: m.template, sentBy: m.sentBy, at: m.createdAt.toISOString() })),
+    documents: docs.map((d) => ({ id: d.id, type: d.type, name: d.name, url: d.url, booking: d.booking.name, createdAt: d.createdAt.toISOString() })),
     counts: {
       leads: leads.length, testDrives: tds.length, activities: acts.length, openFollowUps: fus.length,
       quotations: qts.length, bookings: bks.length, vehicles: bks.filter((b) => b.vehicle?.deliveredAt).length,
+      serviceVisits: jobs.length, warrantyClaims: claims.length,
+      openComplaints: complaints.filter((x) => ["OPEN", "IN_PROGRESS", "REOPENED"].includes(x.status)).length,
     },
     leads: leads.map((l) => ({ id: l.id, name: l.name, status: l.status, source: l.source, dealer: l.dealer?.name ?? null, salesperson: l.salesUser?.name ?? null, createdAt: l.createdAt.toISOString() })),
     testDrives: tds.map(tdRow),
@@ -328,7 +378,7 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
     bookings: bks.map((b) => ({ id: b.id, name: b.name, model: b.model, status: b.status, dealer: b.dealer?.name ?? null, paymentStatus: b.paymentStatus, createdAt: b.createdAt.toISOString() })),
     vehicles: bks
       .filter((b) => b.vehicle)
-      .map((b) => ({ vin: b.vehicle!.vin, model: b.model, status: b.vehicle!.status, deliveredAt: b.vehicle!.deliveredAt?.toISOString() ?? null, dealer: b.dealer?.name ?? null })),
+      .map((b) => ({ id: b.vehicle!.id, vin: b.vehicle!.vin, model: b.model, status: b.vehicle!.status, deliveredAt: b.vehicle!.deliveredAt?.toISOString() ?? null, dealer: b.dealer?.name ?? null })),
     timeline,
   };
 }

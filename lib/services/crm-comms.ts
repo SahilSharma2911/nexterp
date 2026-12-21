@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { assertCustomer, assertLead } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
+import { EVENT_TEMPLATES, renderTemplate } from "@/lib/crm-templates";
 
 // Customer communication over WhatsApp / SMS / email (PRD §12.3–12.4, §19.2).
 // Providers switch on from environment variables; until then every message is
@@ -118,19 +119,20 @@ function autoChannel(): Channel | null {
   return (["WHATSAPP", "SMS", "EMAIL"] as Channel[]).find(channelConfigured) ?? null;
 }
 
-const TEMPLATES: Record<string, (d: Record<string, string>) => string> = {
-  TEST_DRIVE_CONFIRMED: (d) => `Hi ${d.name}, your Seeka ${d.model} test drive is confirmed for ${d.when}${d.dealer ? ` at ${d.dealer}` : ""}. Reply to reschedule.`,
-  TEST_DRIVE_REMINDER: (d) => `Reminder: your Seeka ${d.model} test drive is on ${d.when}${d.dealer ? ` at ${d.dealer}` : ""}. See you there!`,
-  BOOKING_CONFIRMED: (d) => `Hi ${d.name}, your Seeka ${d.model} booking ${d.ref} is confirmed. We'll keep you posted on delivery.`,
-  DELIVERY_COMPLETED: (d) => `Congratulations ${d.name}! Your Seeka ${d.model} has been delivered. Welcome to the Seeka family.`,
-};
+/** Event template text: the CRM Settings override if any, else the built-in one. Null = switched off. */
+export async function eventTemplateBody(key: string): Promise<string | null> {
+  const t = await prisma.crmMessageTemplate.findUnique({ where: { key }, select: { body: true, active: true } });
+  if (t) return t.active ? t.body : null;
+  return EVENT_TEMPLATES[key]?.body ?? null;
+}
 
 /**
  * Event-driven customer message (fire-and-forget). Skips when no provider is
- * configured or the same event was already sent (dedupe key).
+ * configured, the event template is switched off, or the same event was
+ * already sent (dedupe key).
  */
 export async function notifyCustomer(
-  template: keyof typeof TEMPLATES,
+  template: keyof typeof EVENT_TEMPLATES,
   v: { customerId: string; leadId?: string | null; bookingId?: string | null; dedupeKey: string; data: Record<string, string> },
 ) {
   try {
@@ -138,10 +140,13 @@ export async function notifyCustomer(
     if (!channel) return;
     const key = `${template}:${v.dedupeKey}`;
     if (await prisma.communicationLog.findFirst({ where: { template: key, status: "SENT" }, select: { id: true } })) return;
+    const body = await eventTemplateBody(template);
+    if (!body) return;
     const c = await prisma.crmCustomer.findUnique({ where: { id: v.customerId }, select: { name: true } });
+    const data = { name: c?.name ?? "there", ...v.data, dealerAt: v.data.dealer ? ` at ${v.data.dealer}` : "" };
     await sendToCustomer({
       customerId: v.customerId, leadId: v.leadId, bookingId: v.bookingId, channel, template: key,
-      body: TEMPLATES[template]({ name: c?.name ?? "there", ...v.data }), sentBy: "System",
+      body: renderTemplate(body, data), sentBy: "System",
     });
   } catch {
     // customer messaging must never break the business flow
@@ -161,7 +166,9 @@ export async function sendManual(
     const l = await prisma.lead.findFirst({ where: { id: v.leadId, customerId: v.customerId }, select: { id: true } });
     if (!l) throw new HttpError(422, "That lead belongs to another customer.");
   }
-  return sendToCustomer({ ...v, subject: v.subject ?? undefined, sentBy: s.userName, template: "MANUAL" });
+  const c = await prisma.crmCustomer.findUnique({ where: { id: v.customerId }, select: { name: true } });
+  const body = renderTemplate(v.body, { name: c?.name ?? "" });
+  return sendToCustomer({ ...v, body, subject: v.subject ?? undefined, sentBy: s.userName, template: "MANUAL" });
 }
 
 export async function listCommunications(s: CrmScope, f: { customerId?: string; leadId?: string }) {
@@ -200,6 +207,8 @@ export async function updateCrmCustomer(
     state?: string | null;
     pinCode?: string | null;
     address?: string | null;
+    preferredChannel?: string | null;
+    preferredContactTime?: string | null;
   },
 ) {
   await assertCustomer(s, id);
@@ -209,7 +218,7 @@ export async function updateCrmCustomer(
     if (!n) throw new HttpError(422, "Name is required.");
     data.name = n;
   }
-  for (const k of ["email", "altMobile", "city", "state", "pinCode", "address"] as const)
+  for (const k of ["email", "altMobile", "city", "state", "pinCode", "address", "preferredChannel", "preferredContactTime"] as const)
     if (v[k] !== undefined) data[k] = v[k]?.trim() || null;
   if (Object.keys(data).length)
     await prisma.crmCustomer.update({ where: { id }, data });

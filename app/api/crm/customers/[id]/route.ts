@@ -28,6 +28,8 @@ const patchBody = z.object({
   state: z.string().optional().nullable(),
   pinCode: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  preferredChannel: z.enum(["WHATSAPP", "SMS", "EMAIL", "CALL"]).optional().nullable(),
+  preferredContactTime: z.string().max(60).optional().nullable(),
 });
 
 // Record consent (body { consent }) or edit the customer's details.

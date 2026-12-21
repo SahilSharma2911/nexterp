@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageTemplates } from "./message-templates";
+
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -170,6 +172,7 @@ export function CrmSettings() {
   return (
     <div className="space-y-4">
       <PriceMaster />
+      <MessageTemplates />
       <ApiKeys />
     </div>
   );
