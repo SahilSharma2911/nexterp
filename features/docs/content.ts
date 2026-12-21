@@ -221,6 +221,14 @@ export const DOCS: Doc[] = [
           "Approve only reserves what's available; if that's less than requested the request shows as partly approved, and the shortfall is a candidate for a purchase or a production run.",
         ],
       },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Raise a request — anyone with Stock access who needs stock (e.g. Store, or Production for a build).",
+          "Approve / reject — a Store reviewer (Stock access) or Admin; approving reserves the available quantity.",
+          "Fulfil — a Store user; posts the movement per the chosen usage (sale → Delivery + Invoice, warranty → free Material Issue, reject → Write-Off).",
+        ],
+      },
     ],
   },
   {
@@ -258,6 +266,13 @@ export const DOCS: Doc[] = [
           "On submit it writes lines to the Stock Ledger and updates the Stock Balance (with moving-average cost). A Work Order automatically creates a Manufacture-type Stock Entry.",
         ],
       },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create & submit — Store (Stock access).",
+          "Approve — a Stock reviewer or Admin. Editing a pending/approved entry sends it back for re-approval, so what posts to stock is what was approved.",
+        ],
+      },
     ],
   },
   {
@@ -288,6 +303,12 @@ export const DOCS: Doc[] = [
           "Create a Reconciliation → item + warehouse + counted qty.",
           "Submit — the detail shows Counted vs Was vs Difference, and stock is adjusted.",
           "Cancel restores the pre-count snapshot.",
+        ],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Perform the count and submit the reconciliation — Store (Stock access) or Admin; the adjustment posts to the ledger.",
         ],
       },
     ],
@@ -435,6 +456,12 @@ export const DOCS: Doc[] = [
           "Pulls its recipe from a BOM, uses the Reservations engine for component holds, and posts Material Issue / Manufacture Stock Entries you can open from the Work Order. Production Plans can generate Work Orders in bulk.",
         ],
       },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create, release, issue materials and receive finished goods — Production (Manufacturing access); R&D or Admin can too. No separate approval step here — the BOM it runs was already approved & released by the Super Admin.",
+        ],
+      },
     ],
   },
   {
@@ -510,6 +537,12 @@ export const DOCS: Doc[] = [
         heading: "How it connects",
         body: [
           "Sits between demand and the shop floor: BOM → Production Plan → Work Orders → reserve/issue/receive.",
+        ],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create the plan and generate its Work Orders — Production (Manufacturing access); R&D or Admin can too. The finished items offered are products (finished goods) with an approved BOM.",
         ],
       },
     ],
@@ -656,6 +689,13 @@ export const DOCS: Doc[] = [
         heading: "Returns",
         body: [
           "Return accepted goods to the supplier from a submitted receipt — this issues the stock back out and re-opens the PO line. Rejected quantities feed the supplier's rejection rate.",
+        ],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Record the receipt and run QC (accept / reject / quarantine / damaged), then post it — a user with Buying access (R&D / Procurement, or Admin), against an approved PO.",
+          "Raise a return to the supplier from a submitted receipt — same Buying access.",
         ],
       },
     ],
