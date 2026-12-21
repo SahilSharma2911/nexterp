@@ -91,6 +91,14 @@ describe("CRM — complaints", () => {
     expect(await escalateOverdueComplaints()).toBe(0);
   });
 
+  it("numbers complaints in sequence (CMP-YYYY-00001, 00002 …)", async () => {
+    const { net, customerId } = await customerWithBooking();
+    const a = await createComplaint(net.s.ownerA, { customerId, category: "OTHER", priority: "LOW", subject: "First issue" });
+    const b = await createComplaint(net.s.ownerA, { customerId, category: "OTHER", priority: "LOW", subject: "Second issue" });
+    expect(a.name).toMatch(/-00001$/);
+    expect(b.name).toMatch(/-00002$/);
+  });
+
   it("vehicle must belong to the customer", async () => {
     const { net, customerId } = await customerWithBooking();
     const stranger = await makeVehicle("VIN-NOT-HIS", { model: "City" });
