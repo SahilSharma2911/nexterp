@@ -32,6 +32,7 @@ import {
 import { useCanWrite, useIsAdmin } from "@/components/session-context";
 import { APPROVER_LABELS } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
+import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import {
@@ -139,9 +140,6 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <Send className="size-4" />
                   {submit.isPending ? "Submitting…" : "Submit for approval"}
                 </Button>
-                <span className="self-center text-xs text-muted-foreground">
-                  Review by {APPROVER_LABELS.bom}
-                </span>
               </>
             )}
 
@@ -213,10 +211,14 @@ export function BomDetail({ bomId }: { bomId: string }) {
         }
       />
 
-      {ap === "REJECTED" && b.rejectedReason && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
-          <span className="font-medium">Rejected:</span> {b.rejectedReason}
-        </div>
+      {!isCancelled && (
+        <ApprovalNotice
+          status={ap}
+          reviewer={APPROVER_LABELS.bom}
+          approvedBy={b.approvedBy}
+          approvedAt={b.approvedAt}
+          rejectedReason={b.rejectedReason}
+        />
       )}
 
       <Card>

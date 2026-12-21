@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
+import { ApprovalNotice } from "@/components/approval-notice";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { useCanWrite, useSession } from "@/components/session-context";
 import { cn } from "@/lib/utils";
@@ -149,9 +150,6 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   <Send className="size-4" />
                   {submit.isPending ? "Sending…" : "Submit for approval"}
                 </Button>
-                <span className="self-center text-xs text-muted-foreground">
-                  Review by {needsFinance ? "Finance" : "Director"}
-                </span>
               </>
             )}
 
@@ -209,17 +207,19 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
         }
       />
 
+      <ApprovalNotice
+        status={ap}
+        reviewer={needsFinance ? "Finance" : "Director"}
+        approvedBy={po.approvedBy}
+        approvedAt={po.approvedAt}
+        rejectedReason={po.rejectedReason}
+      />
+
       {isPending && po.requiresFinanceApproval && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           Grand total {fmtMoney(po.grandTotal)} is at or above the{" "}
           {fmtMoney(po.financeThreshold)} threshold — <b>Finance sign-off</b>{" "}
           required before approval.
-        </div>
-      )}
-
-      {ap === "REJECTED" && po.rejectedReason && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
-          <span className="font-medium">Rejected:</span> {po.rejectedReason}
         </div>
       )}
 

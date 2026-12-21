@@ -28,6 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
+import { ApprovalNotice } from "@/components/approval-notice";
 import { OrderStatusBadge } from "@/components/order-status-badge";
 import { useCanWrite, useSession } from "@/components/session-context";
 import { cn } from "@/lib/utils";
@@ -137,9 +138,6 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                   <Send className="size-4" />
                   {submit.isPending ? "Sending…" : "Submit for approval"}
                 </Button>
-                <span className="self-center text-xs text-muted-foreground">
-                  Review by {isException ? "Finance" : "Director"}
-                </span>
               </>
             )}
 
@@ -193,6 +191,14 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
         }
       />
 
+      <ApprovalNotice
+        status={ap}
+        reviewer={isException ? "Finance" : "Director"}
+        approvedBy={so.approvedBy}
+        approvedAt={so.approvedAt}
+        rejectedReason={so.rejectedReason}
+      />
+
       {isPending && so.creditExceeded && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertTriangle className="mr-1 inline size-4" />
@@ -204,11 +210,6 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
       {so.creditOverride && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           Approved with a <b>credit override</b> (over limit).
-        </div>
-      )}
-      {ap === "REJECTED" && so.rejectedReason && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
-          <span className="font-medium">Rejected:</span> {so.rejectedReason}
         </div>
       )}
       {so.anyBackorder && (

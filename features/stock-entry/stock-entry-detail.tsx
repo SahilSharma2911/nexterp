@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
+import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { useCanWrite } from "@/components/session-context";
 import { APPROVER_LABELS } from "@/lib/permissions";
@@ -182,6 +183,16 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
         }
       />
 
+      {e.approvalStatus && (
+        <ApprovalNotice
+          status={e.approvalStatus}
+          reviewer={APPROVER_LABELS.stockEntry}
+          approvedBy={e.approvedBy}
+          approvedAt={e.approvedAt}
+          rejectedReason={e.rejectionReason}
+        />
+      )}
+
       {rejecting && awaiting && (
         <Card>
           <CardContent className="space-y-2">
@@ -206,13 +217,6 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {rejected && (
-        <p className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:bg-rose-500/10 dark:text-rose-300">
-          This entry was rejected. Edit it to fix and it goes back for approval,
-          or delete it.
-        </p>
       )}
 
       <Card>
