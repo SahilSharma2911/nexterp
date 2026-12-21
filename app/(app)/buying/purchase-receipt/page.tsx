@@ -20,6 +20,7 @@ export default async function PurchaseReceiptListPage() {
             href="/buying/purchase-receipt/new"
             label="New Purchase Receipt"
             area="buying"
+            altArea="stock"
           />
         }
       />

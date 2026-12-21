@@ -6,6 +6,7 @@ import {
   sessionCanNav,
   isAdminOnlyPath,
   isApprovalPath,
+  isReceiptPath,
   canApprove,
   type Role,
 } from "@/lib/permissions";
@@ -142,8 +143,18 @@ export async function proxy(req: NextRequest) {
       return NextResponse.next();
     }
 
+    // Goods-inward (Purchase Receipt) is also a warehouse action — allow Stock
+    // writers (Store) to record it, in addition to Buying writers.
+    const receiptAllowed =
+      isReceiptPath(pathname) && sessionCanWrite(session, "stock");
+
     // Write-gate: block mutations the role isn't allowed to make (API + pages).
-    if (area && MUTATING.has(req.method) && !sessionCanWrite(session, area)) {
+    if (
+      area &&
+      MUTATING.has(req.method) &&
+      !sessionCanWrite(session, area) &&
+      !receiptAllowed
+    ) {
       if (isApi) {
         return NextResponse.json(
           { message: "You don't have permission to change this." },

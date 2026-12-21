@@ -154,6 +154,12 @@ export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
 
 // Document-approval endpoints that are gated by approver ROLE (above) instead of
 // the module write-gate — so the Director (read-only) can still approve.
+// Purchase Receipt (goods-inward) is writable by Buying OR Stock roles — the
+// warehouse (Store) receives goods even though it isn't a Buying writer.
+export function isReceiptPath(path: string): boolean {
+  return path.startsWith("/api/purchase-receipts");
+}
+
 export function isApprovalPath(path: string): boolean {
   return (
     /^\/api\/(purchase-orders|sales-orders|customers|suppliers)\/[^/]+\/(approve|reject)$/.test(

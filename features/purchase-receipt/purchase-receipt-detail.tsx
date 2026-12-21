@@ -57,7 +57,10 @@ export function PurchaseReceiptDetail({ receiptId }: { receiptId: string }) {
   const cancel = useCancelPurchaseReceipt();
   const del = useDeletePurchaseReceipt();
   const ret = useReturnPurchaseReceipt();
-  const canWrite = useCanWrite("buying");
+  // Goods-inward: Buying OR Stock (Store receives goods) can act on a receipt.
+  const canWriteBuying = useCanWrite("buying");
+  const canWriteStock = useCanWrite("stock");
+  const canWrite = canWriteBuying || canWriteStock;
   const [confirm, setConfirm] = useState<null | "cancel" | "delete">(null);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnQtys, setReturnQtys] = useState<Record<string, number>>({});

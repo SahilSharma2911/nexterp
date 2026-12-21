@@ -924,6 +924,12 @@ export const DOCS: Doc[] = [
         heading: "How it connects",
         body: ["Settled by a Payment Entry; its outstanding amount shows on the Dashboard and ages until paid."],
       },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create & post — Finance (Accounts) or Admin. Some sales invoices are raised automatically when an independent-customer delivery is posted.",
+        ],
+      },
     ],
   },
   {
@@ -943,6 +949,10 @@ export const DOCS: Doc[] = [
         heading: "How it connects",
         body: ["Settled by a Payment Entry; its outstanding amount is your payables."],
       },
+      {
+        heading: "Who does what (roles)",
+        list: ["Record & post the supplier's bill — Finance (Accounts) or Admin."],
+      },
     ],
   },
   {
@@ -961,6 +971,10 @@ export const DOCS: Doc[] = [
       {
         heading: "How it connects",
         body: ["Moves money between a cash/bank account and a party; posts to the General Ledger."],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: ["Record money in / out and settle invoices — Finance (Accounts) or Admin."],
       },
     ],
   },
@@ -1588,9 +1602,9 @@ export function getDoc(slug: string) {
   return DOCS.find((d) => d.slug === slug) ?? null;
 }
 
-// Doc areas hidden from the Docs listing for now (kept in sync with the
-// sidebar — Accounts isn't needed yet). The pages still exist by direct URL.
-const HIDDEN_DOC_AREAS = new Set<string>(["Accounts"]);
+// Doc areas hidden from the Docs listing. Accounts is now shown (Finance docs
+// document who posts invoices & payments). Add an area here to hide it again.
+const HIDDEN_DOC_AREAS = new Set<string>();
 
 export function docsByArea() {
   return AREAS.filter((area) => !HIDDEN_DOC_AREAS.has(area)).map((area) => ({
