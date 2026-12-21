@@ -158,6 +158,26 @@ export const columns: ColumnDef<ItemListItem>[] = [
     ),
   },
   {
+    id: "tracking",
+    header: "Tracking",
+    cell: ({ row }) => {
+      const it = row.original;
+      if (it.hasSerialNo)
+        return (
+          <Badge variant="outline" className="border-violet-500/30 bg-violet-500/10 text-[10px] text-violet-700 dark:text-violet-400">
+            Serial
+          </Badge>
+        );
+      if (it.hasBatchNo)
+        return (
+          <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400">
+            Batch
+          </Badge>
+        );
+      return <span className="text-xs text-muted-foreground">None</span>;
+    },
+  },
+  {
     accessorKey: "onHand",
     header: () => <span className="block text-right">In stock</span>,
     cell: ({ row }) => <StockCell item={row.original} />,

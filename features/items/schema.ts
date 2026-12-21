@@ -216,6 +216,8 @@ export type ItemListItem = {
   disabled: boolean;
   hasVariants: boolean;
   isVariant: boolean;
+  hasSerialNo: boolean;
+  hasBatchNo: boolean;
   imageUrl: string | null;
 };
 

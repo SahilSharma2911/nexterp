@@ -43,6 +43,7 @@ export default async function AllocationPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Ref</th>
                   <th className="p-3 font-medium">When</th>
                   <th className="p-3 font-medium">Direction</th>
                   <th className="p-3 font-medium">Dealer</th>
@@ -50,13 +51,15 @@ export default async function AllocationPage() {
                   <th className="p-3 text-right font-medium">Qty</th>
                   <th className="p-3 text-right font-medium">Value</th>
                   <th className="p-3 font-medium">Company warehouse</th>
-                  <th className="p-3 font-medium">Ref</th>
                   <th className="p-3 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link href={`/stock/allocation/${r.id}`} className="font-mono text-xs text-primary hover:underline">{r.ref}</Link>
+                    </td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(r.at)}</td>
                     <td className="p-3">
                       {r.direction === "ALLOCATE" ? (
@@ -76,9 +79,6 @@ export default async function AllocationPage() {
                     <td className="p-3 text-right tabular-nums">{fmtQty(r.qty)}</td>
                     <td className="p-3 text-right tabular-nums">{fmtMoney(r.value)}</td>
                     <td className="p-3 text-muted-foreground">{r.counterparty ?? "—"}</td>
-                    <td className="p-3">
-                      <Link href={`/stock/allocation/${r.id}`} className="font-mono text-xs text-primary hover:underline">{r.ref}</Link>
-                    </td>
                     <td className="p-3 text-muted-foreground">{r.status}</td>
                   </tr>
                 ))}

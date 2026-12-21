@@ -155,6 +155,8 @@ function toListItem(
     disabled: r.disabled,
     hasVariants: r.hasVariants,
     isVariant: r.variantOfId != null,
+    hasSerialNo: r.hasSerialNo,
+    hasBatchNo: r.hasBatchNo,
     imageUrl: r.imageUrl,
   };
 }
