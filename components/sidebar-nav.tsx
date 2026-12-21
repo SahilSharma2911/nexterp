@@ -30,8 +30,7 @@ import {
   ReceiptText,
   Scale,
   ScrollText,
-  Send,
-  ShoppingBag,
+  // Send, ShoppingBag — used only by the hidden Delivery Note / Sales Order nav
   ShoppingCart,
   Truck,
   Users,
@@ -183,9 +182,11 @@ const NAV: NavGroup[] = [
       { href: "/buying/purchase-requisition", label: "Purchase Requisition", icon: ClipboardList, area: "buying" },
       { href: "/buying/purchase-order", label: "Purchase Order", icon: ShoppingCart, area: "buying" },
       { href: "/buying/purchase-receipt", label: "Purchase Receipt", icon: PackageCheck, area: "buying" },
-      { href: "/selling/customers", label: "Customers", icon: Users, area: "selling" },
-      { href: "/selling/sales-order", label: "Sales Order", icon: ShoppingBag, area: "selling" },
-      { href: "/selling/delivery-note", label: "Delivery Note", icon: Send, area: "selling" },
+      { href: "/selling/customers", label: "Independent Customer", icon: Users, area: "selling" },
+      // Sales Order & Delivery Note hidden — client doesn't use them (they sell
+      // through dealers/distributors, not direct sales orders). Code kept.
+      // { href: "/selling/sales-order", label: "Sales Order", icon: ShoppingBag, area: "selling" },
+      // { href: "/selling/delivery-note", label: "Delivery Note", icon: Send, area: "selling" },
     ],
   },
   {

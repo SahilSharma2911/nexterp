@@ -5,7 +5,7 @@ import { TradeInsights } from "@/features/analytics/trade-insights";
 import { getSellingAnalytics } from "@/lib/services/trade-analytics";
 import { fmtMoney } from "@/lib/format";
 
-export const metadata = { title: "Customers · Seeka Motor" };
+export const metadata = { title: "Independent Customers · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
@@ -14,10 +14,10 @@ export default async function CustomersPage() {
   return (
     <>
       <PageHeader
-        title="Customers"
-        subtitle="Parties you sell to"
+        title="Independent Customers"
+        subtitle="Direct (non-dealer) customers you sell to"
         actions={
-          <NewButton href="/selling/customers/new" label="New Customer" area="selling" />
+          <NewButton href="/selling/customers/new" label="New Independent Customer" area="selling" />
         }
       />
       <TradeInsights
