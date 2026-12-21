@@ -36,7 +36,7 @@ import { ItemVehicleUnits } from "./item-vehicle-units";
 import { ItemInventoryPanel } from "./item-inventory-panel";
 import { ItemMovements } from "./item-movements";
 import { ItemStorage } from "./item-storage";
-import { ProductBomPanel } from "./product-bom-panel";
+import { ProductComponentsPanel } from "./product-components-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAsString, useQueryState } from "nuqs";
 import { ItemPhoto } from "./item-photo";
@@ -369,9 +369,10 @@ export function ItemDetail({
             </CardContent>
           </Card>
 
-          {/* A product's associated components (its BoM) — manage from here. */}
+          {/* A product's associated component items — defined here, separate
+              from the BoM, and used to pre-fill a new BoM. */}
           {it.operationalType === "FINISHED_GOOD" && (
-            <ProductBomPanel itemId={it.id} />
+            <ProductComponentsPanel itemId={it.id} />
           )}
 
           {/* Every item is scannable: use the custom barcode if set, otherwise

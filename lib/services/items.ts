@@ -908,3 +908,55 @@ export async function getItemReservations(
     createdAt: r.createdAt.toISOString(),
   }));
 }
+
+// ---- Product associated components (ProductComponent) --------------------
+// A product's default parts list, defined on the product (separate from any
+// BoM). Shown on the product page and used to pre-fill a new BoM.
+export type ProductComponentRow = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  qty: number;
+  rate: number;
+};
+
+export async function getProductComponents(
+  productId: string,
+): Promise<ProductComponentRow[]> {
+  const rows = await prisma.productComponent.findMany({
+    where: { productId },
+    include: { item: { select: { itemCode: true, itemName: true, stockUom: true, valuationRate: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  return rows.map((r) => ({
+    itemId: r.itemId,
+    itemCode: r.item.itemCode,
+    itemName: r.item.itemName,
+    uom: r.item.stockUom,
+    qty: r.qty,
+    rate: Number(r.item.valuationRate),
+  }));
+}
+
+export async function saveProductComponents(
+  productId: string,
+  lines: { itemId: string; qty: number }[],
+): Promise<void> {
+  // Dedupe by item (last wins) and drop blanks/self-references.
+  const byItem = new Map<string, number>();
+  for (const l of lines) {
+    if (!l.itemId || l.itemId === productId) continue;
+    byItem.set(l.itemId, l.qty > 0 ? l.qty : 1);
+  }
+  await prisma.$transaction([
+    prisma.productComponent.deleteMany({ where: { productId } }),
+    ...(byItem.size
+      ? [
+          prisma.productComponent.createMany({
+            data: Array.from(byItem, ([itemId, qty]) => ({ productId, itemId, qty })),
+          }),
+        ]
+      : []),
+  ]);
+}

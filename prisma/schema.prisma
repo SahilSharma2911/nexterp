@@ -188,10 +188,29 @@ model Item {
   supplierItems   SupplierItem[]            @relation("ItemSupplierMap")
 
   itemRequestLines ItemRequestLine[]
+  // Associated items defined directly on a product (seed a BoM). Separate from
+  // the BoM so you can list a product's parts without first making a BoM.
+  components      ProductComponent[] @relation("ProductComponents")
+  usedInProducts  ProductComponent[] @relation("ProductComponentItem")
   @@index([itemGroup])
   @@index([disabled])
   @@index([variantOfId])
   @@index([storageBinId])
+}
+
+// A product's associated component items (item + default qty). Editable on the
+// product page; used to pre-fill a new BoM. Not a BoM itself.
+model ProductComponent {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @db.Uuid
+  itemId    String   @db.Uuid
+  qty       Float    @default(1)
+  createdAt DateTime @default(now())
+  product   Item     @relation("ProductComponents", fields: [productId], references: [id], onDelete: Cascade)
+  item      Item     @relation("ProductComponentItem", fields: [itemId], references: [id])
+
+  @@unique([productId, itemId])
+  @@index([productId])
 }
 
 // Stock · batch/lot tracking. A Batch is a GROUP of identical units of an item
