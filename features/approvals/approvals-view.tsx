@@ -38,9 +38,12 @@ import {
   useDecideApproval,
   useReassignApproval,
   useActOnRequest,
+  useTeamUsers,
   DOC_LABEL,
   ACTION_TYPE_LABEL,
   ACTION_CREATE_HREF,
+  ACTION_TYPE_TEAMS,
+  REQUEST_TEAMS,
   ROLE_LABEL,
   type ApprovalRow,
 } from "./queries";
@@ -101,6 +104,16 @@ function RowHead({ r }: { r: ApprovalRow }) {
           {" · "}
           {fmtDateTime(r.createdAt)}
         </p>
+        {r.resultDocId && r.href && (
+          <Link
+            href={r.href}
+            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            <ExternalLink className="size-3" />
+            View the{" "}
+            {r.resultDocType ? (DOC_LABEL[r.resultDocType] ?? "document") : "document"}
+          </Link>
+        )}
       </div>
     );
   }
@@ -148,6 +161,7 @@ export function ApprovalsView() {
   const [declineNote, setDeclineNote] = useState("");
 
   const approvers = useApproverUsers(forwardRow?.docType ?? undefined);
+  const teamUsers = useTeamUsers();
 
   return (
     <div className="space-y-6">
@@ -207,6 +221,16 @@ export function ApprovalsView() {
                             </Link>
                           </Button>
                         )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setForwardTo("");
+                            setForwardRow(r);
+                          }}
+                        >
+                          <Forward className="size-4" /> Forward
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -304,6 +328,14 @@ export function ApprovalsView() {
                           `the ${ROLE_LABEL[r.assigneeRole ?? ""] ?? r.assigneeRole} team`}
                       </span>
                     )}
+                    {r.kind === "ACTION" && r.status === "REJECTED" && (
+                      <Link
+                        href="/approvals/new"
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Raise again →
+                      </Link>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -356,7 +388,7 @@ export function ApprovalsView() {
           <DialogHeader>
             <DialogTitle>Decline request</DialogTitle>
             <DialogDescription>
-              The requester is notified with your reason.
+              The requester is notified. A reason is optional but helps them.
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -422,26 +454,55 @@ export function ApprovalsView() {
         </DialogContent>
       </Dialog>
 
-      {/* Reassign (approval) dialog */}
+      {/* Forward / reassign dialog (teams + people for ACTION; approvers for APPROVAL) */}
       <Dialog open={!!forwardRow} onOpenChange={(o) => !o && setForwardRow(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Reassign {forwardRow?.docLabel}</DialogTitle>
+            <DialogTitle>
+              Forward {forwardRow?.docLabel ?? forwardRow?.subject}
+            </DialogTitle>
             <DialogDescription>
-              Forward to another approver, or send it back to the shared queue.
+              Send this to another team or person who can handle it.
             </DialogDescription>
           </DialogHeader>
           <Select value={forwardTo} onValueChange={setForwardTo}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose an approver…" />
+              <SelectValue placeholder="Choose a team or person…" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__shared__">Shared queue (any eligible)</SelectItem>
-              {(approvers.data ?? []).map((u) => (
-                <SelectItem key={u.id} value={u.id}>
-                  {u.name} · {u.role}
-                </SelectItem>
-              ))}
+              {forwardRow?.kind === "ACTION" ? (
+                <>
+                  {REQUEST_TEAMS.filter((t) =>
+                    (
+                      ACTION_TYPE_TEAMS[forwardRow?.requestType ?? "OTHER"] ??
+                      REQUEST_TEAMS.map((x) => x.role)
+                    ).includes(t.role),
+                  ).map((t) => (
+                    <SelectItem key={t.role} value={`role:${t.role}`}>
+                      {t.label} team
+                    </SelectItem>
+                  ))}
+                  {(teamUsers.data ?? []).map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name} · {u.role}
+                    </SelectItem>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <SelectItem value="__shared__">Shared queue (any eligible)</SelectItem>
+                  {approvers.isLoading && (
+                    <SelectItem value="__loading__" disabled>
+                      Loading…
+                    </SelectItem>
+                  )}
+                  {(approvers.data ?? []).map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name} · {u.role}
+                    </SelectItem>
+                  ))}
+                </>
+              )}
             </SelectContent>
           </Select>
           <DialogFooter>
@@ -455,13 +516,19 @@ export function ApprovalsView() {
                 reassign.mutate(
                   {
                     id: forwardRow.id,
-                    assigneeUserId: forwardTo === "__shared__" ? null : forwardTo,
+                    assigneeUserId:
+                      forwardTo === "__shared__" || forwardTo.startsWith("role:")
+                        ? null
+                        : forwardTo,
+                    assigneeRole: forwardTo.startsWith("role:")
+                      ? forwardTo.slice(5)
+                      : null,
                   },
                   { onSuccess: () => setForwardRow(null) },
                 )
               }
             >
-              Reassign
+              Forward
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -7,7 +7,7 @@ import { actOnActionRequest } from "@/lib/services/approvals";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  action: z.enum(["start", "fulfil", "decline"]),
+  action: z.enum(["fulfil", "decline"]),
   note: z.string().trim().optional(),
   resultDocType: z.string().optional(),
   resultDocId: z.string().optional(),

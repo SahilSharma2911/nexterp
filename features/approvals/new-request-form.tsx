@@ -21,6 +21,7 @@ import {
   useTeamUsers,
   ACTION_TYPES,
   REQUEST_TEAMS,
+  ACTION_TYPE_TEAMS,
 } from "./queries";
 
 export function NewRequestForm() {
@@ -52,7 +53,14 @@ export function NewRequestForm() {
   const productName =
     products.find((p) => p.id === productId)?.itemName ?? "";
   const forTitle = isBom ? productName : forText.trim();
-  const canSubmit = !!subject.trim() && !!forTitle && (!isBom || !!productId);
+  const isOther = type === "OTHER";
+  // An "Other" request has no default team, so it must be addressed explicitly.
+  const needsExplicitRecipient = isOther && sendTo === "__default__";
+  const canSubmit =
+    !!subject.trim() &&
+    !!forTitle &&
+    (!isBom || !!productId) &&
+    !needsExplicitRecipient;
 
   // What the draft box calls itself per type.
   const draftLabel = isBom
@@ -288,7 +296,11 @@ export function NewRequestForm() {
               <SelectItem value="__default__">
                 Default team for this request
               </SelectItem>
-              {REQUEST_TEAMS.map((t) => (
+              {REQUEST_TEAMS.filter((t) =>
+                (ACTION_TYPE_TEAMS[type] ?? REQUEST_TEAMS.map((x) => x.role)).includes(
+                  t.role,
+                ),
+              ).map((t) => (
                 <SelectItem key={t.role} value={`role:${t.role}`}>
                   {t.label} team
                 </SelectItem>
@@ -300,6 +312,12 @@ export function NewRequestForm() {
               ))}
             </SelectContent>
           </Select>
+          {needsExplicitRecipient && (
+            <p className="text-xs text-amber-600 dark:text-amber-400">
+              Pick a team or person — an &quot;Other&quot; request has no default
+              recipient.
+            </p>
+          )}
         </div>
 
         <div className="flex justify-end gap-2 pt-2">

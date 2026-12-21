@@ -191,31 +191,47 @@ export async function resolveApprovalRequest(args: {
   }
 }
 
-// Reassign a pending request to another approver.
+// Reassign an open request to another person or team (shared queue).
 export async function reassignApprovalRequest(
   id: string,
-  assigneeUserId: string | null,
+  target: { assigneeUserId?: string | null; assigneeRole?: string | null },
   by: Viewer,
 ) {
   const req = await prisma.approvalRequest.findUnique({ where: { id } });
-  if (!req) throw new Error("Approval request not found");
-  if (req.status !== "PENDING")
-    throw new Error("Only a pending request can be reassigned");
+  if (!req) throw new Error("Request not found");
+  if (req.status === "APPROVED" || req.status === "REJECTED")
+    throw new Error("A closed request can't be reassigned");
+  const assigneeUserId = target.assigneeUserId ?? null;
+  // A role target routes to that team's shared queue; a person target is direct.
+  const assigneeRole = assigneeUserId ? null : (target.assigneeRole ?? req.assigneeRole);
   await prisma.approvalRequest.update({
     where: { id },
-    data: { assigneeUserId },
+    data: { assigneeUserId, assigneeRole },
   });
+  const label = req.docLabel ?? req.subject ?? "a request";
   if (assigneeUserId) {
     await notify({
       area: req.area,
-      event: "APPROVAL_ASSIGNED",
-      title: "Approval request assigned to you",
-      message: `${by.name ?? "A colleague"} forwarded ${req.docLabel ?? "a request"} to you`,
+      event: req.kind === "ACTION" ? "ACTION_REQUEST" : "APPROVAL_ASSIGNED",
+      title: "Request assigned to you",
+      message: `${by.name ?? "A colleague"} forwarded ${label} to you`,
       severity: "ACTION",
-      entityType: req.docType ?? undefined,
-      entityId: req.docId ?? undefined,
-      href: req.href ?? undefined,
+      entityType: req.docType ?? "ActionRequest",
+      entityId: req.docId ?? req.id,
+      href: req.href ?? "/approvals",
       recipientUserId: assigneeUserId,
+    });
+  } else if (assigneeRole) {
+    await notify({
+      area: req.area,
+      event: req.kind === "ACTION" ? "ACTION_REQUEST" : "APPROVAL_ASSIGNED",
+      title: `Request for the ${assigneeRole} team`,
+      message: `${by.name ?? "A colleague"} forwarded ${label}`,
+      severity: "ACTION",
+      entityType: req.docType ?? "ActionRequest",
+      entityId: req.docId ?? req.id,
+      href: req.href ?? "/approvals",
+      recipientRole: assigneeRole,
     });
   }
   return { ok: true };
@@ -402,33 +418,29 @@ export async function createActionRequest(input: CreateActionInput) {
   return { id: row.id };
 }
 
-// The assignee works an action request: start it, fulfil it (optionally linking
-// the document they created), or decline it.
+// The assignee works an action request: fulfil it (optionally linking the
+// document they created) or decline it.
 export async function actOnActionRequest(
   id: string,
-  action: "start" | "fulfil" | "decline",
+  action: "fulfil" | "decline",
   by: Viewer,
   opts?: { note?: string | null; resultDocType?: string; resultDocId?: string },
 ) {
   const req = await prisma.approvalRequest.findUnique({ where: { id } });
   if (!req) throw new Error("Request not found");
   if (req.kind !== "ACTION") throw new Error("Not an action request");
-  if (req.status === "APPROVED" || req.status === "REJECTED")
-    throw new Error("This request is already closed");
 
-  const status =
-    action === "start"
-      ? "IN_PROGRESS"
-      : action === "fulfil"
-        ? "APPROVED"
-        : "REJECTED";
-  await prisma.approvalRequest.update({
-    where: { id },
+  const status = action === "fulfil" ? "APPROVED" : "REJECTED";
+  // Atomic claim: only act while still open, so two people can't both close it
+  // (e.g. two teammates each creating a doc for the same request).
+  const claimed = await prisma.approvalRequest.updateMany({
+    where: { id, status: { in: ["PENDING", "IN_PROGRESS"] } },
     data: {
       status,
-      // Starting claims it to the actor so others know who's on it.
-      assigneeUserId:
-        action === "start" ? by.id : (req.assigneeUserId ?? by.id),
+      decidedById: by.id,
+      decidedByName: by.name ?? null,
+      decidedAt: new Date(),
+      note: opts?.note ?? req.note,
       ...(action === "fulfil"
         ? {
             resultDocType: opts?.resultDocType ?? null,
@@ -438,15 +450,12 @@ export async function actOnActionRequest(
               : req.href,
           }
         : {}),
-      ...(action !== "start"
-        ? { decidedById: by.id, decidedByName: by.name ?? null, decidedAt: new Date(), note: opts?.note ?? req.note }
-        : {}),
     },
   });
+  if (claimed.count === 0) throw new Error("This request is already closed");
   // Keep the requester informed.
   if (req.requestedById) {
-    const label =
-      action === "start" ? "picked up" : action === "fulfil" ? "fulfilled" : "declined";
+    const label = action === "fulfil" ? "fulfilled" : "declined";
     await notify({
       area: req.area,
       event: `ACTION_REQUEST_${status}`,

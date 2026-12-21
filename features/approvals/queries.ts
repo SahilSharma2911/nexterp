@@ -80,6 +80,15 @@ export const ROLE_LABEL: Record<string, string> = Object.fromEntries(
   REQUEST_TEAMS.map((t) => [t.role, t.label]),
 );
 
+// Teams that can actually create each doc type (prevents sending to a team that
+// could only decline). OTHER may go to anyone.
+export const ACTION_TYPE_TEAMS: Record<string, string[]> = {
+  CREATE_BOM: ["PRODUCTION", "RND", "ADMIN"],
+  RAISE_PURCHASE_ORDER: ["RND", "ADMIN"],
+  RAISE_STOCK_ENTRY: ["STORE", "ADMIN"],
+  OTHER: REQUEST_TEAMS.map((t) => t.role),
+};
+
 // Map a doc type to its own approve/reject endpoints (the real decision still
 // runs through each document's handler; the inbox is just a shortcut to them).
 export const DOC_LABEL: Record<string, string> = {
@@ -182,9 +191,14 @@ export function useDecideApproval() {
 export function useReassignApproval() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (args: { id: string; assigneeUserId: string | null }) => {
+    mutationFn: async (args: {
+      id: string;
+      assigneeUserId?: string | null;
+      assigneeRole?: string | null;
+    }) => {
       await api.post(`/approvals/${args.id}/reassign`, {
-        assigneeUserId: args.assigneeUserId,
+        assigneeUserId: args.assigneeUserId ?? null,
+        assigneeRole: args.assigneeRole ?? null,
       });
     },
     onSuccess: () => {
@@ -233,7 +247,7 @@ export function useActOnRequest() {
   return useMutation({
     mutationFn: async (args: {
       id: string;
-      action: "start" | "fulfil" | "decline";
+      action: "fulfil" | "decline";
       note?: string;
     }) => {
       await api.post(`/approvals/${args.id}/act`, {
@@ -243,13 +257,7 @@ export function useActOnRequest() {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: approvalKeys.all });
-      toast.success(
-        v.action === "fulfil"
-          ? "Marked fulfilled"
-          : v.action === "decline"
-            ? "Declined"
-            : "Picked up",
-      );
+      toast.success(v.action === "fulfil" ? "Marked fulfilled" : "Declined");
     },
     onError: (e: Error) => toast.error(e.message),
   });

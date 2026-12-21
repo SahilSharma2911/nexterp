@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { api } from "@/lib/axios";
@@ -211,8 +211,9 @@ export function BomForm({ bomId }: { bomId?: string }) {
   // Fulfilling a request: pre-fill from the requester's optional BoM draft
   // (quantity / remarks / components). If they left the draft blank, fall back
   // to the product's default BoM. Everything stays editable.
+  const reqDraftApplied = useRef(false);
   useEffect(() => {
-    if (isEdit || !fulfilRequestId) return;
+    if (isEdit || !fulfilRequestId || reqDraftApplied.current) return;
     let cancelled = false;
     (async () => {
       try {
@@ -224,6 +225,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
           } | null;
         }>(`/approvals/${fulfilRequestId}`);
         if (cancelled) return;
+        reqDraftApplied.current = true;
         const draft = data?.draft ?? null;
         if (draft?.quantity && draft.quantity > 0)
           form.setValue("quantity", draft.quantity, { shouldDirty: true });
@@ -235,7 +237,8 @@ export function BomForm({ bomId }: { bomId?: string }) {
             dc.map((c) => ({
               itemId: c.itemId,
               qty: c.qty > 0 ? c.qty : 1,
-              rate: 0, // filled from item valuation on save
+              // Rate from the item's valuation (server also backfills on save).
+              rate: itemOptions.find((o) => o.id === c.itemId)?.valuationRate ?? 0,
               warehouseId: "",
               remarks: "",
               alternativeItemIds: [],

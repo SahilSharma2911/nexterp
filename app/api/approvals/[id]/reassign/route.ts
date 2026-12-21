@@ -19,11 +19,15 @@ export async function POST(
       typeof body?.assigneeUserId === "string" && body.assigneeUserId
         ? body.assigneeUserId
         : null;
-    await reassignApprovalRequest(id, assigneeUserId, {
-      id: session.id,
-      role: session.role,
-      name: session.name,
-    });
+    const assigneeRole =
+      typeof body?.assigneeRole === "string" && body.assigneeRole
+        ? body.assigneeRole
+        : null;
+    await reassignApprovalRequest(
+      id,
+      { assigneeUserId, assigneeRole },
+      { id: session.id, role: session.role, name: session.name },
+    );
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);
