@@ -149,6 +149,9 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
                   <Send className="size-4" />
                   {submit.isPending ? "Sending…" : "Submit for approval"}
                 </Button>
+                <span className="self-center text-xs text-muted-foreground">
+                  Review by {needsFinance ? "Finance" : "Director"}
+                </span>
               </>
             )}
 

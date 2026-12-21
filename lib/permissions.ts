@@ -152,6 +152,25 @@ export const isAdmin = (role: Role) => role === "ADMIN";
 export const APPROVER_ROLES: Role[] = ["ADMIN", "DIRECTOR", "ACCOUNTS"];
 export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
 
+// Who reviews/approves each submittable document (maker-checker), so the toast
+// and the UI can name the responsible reviewer consistently. The Director is the
+// checker across stock-trade; Finance is additionally required above the PO
+// value limit; a BoM is released by the Super Admin only (MoM #5).
+export type ApprovalDoc =
+  | "bom"
+  | "purchaseOrder"
+  | "salesOrder"
+  | "stockEntry"
+  | "itemRequest";
+
+export const APPROVER_LABELS: Record<ApprovalDoc, string> = {
+  bom: "Super Admin",
+  purchaseOrder: "Director (Finance above the approval limit)",
+  salesOrder: "Director",
+  stockEntry: "Director",
+  itemRequest: "Director",
+};
+
 // Document-approval endpoints that are gated by approver ROLE (above) instead of
 // the module write-gate — so the Director (read-only) can still approve.
 // Purchase Receipt (goods-inward) is writable by Buying OR Stock roles — the

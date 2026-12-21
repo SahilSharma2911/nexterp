@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useCanWrite, useIsAdmin } from "@/components/session-context";
+import { APPROVER_LABELS } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
@@ -138,6 +139,9 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <Send className="size-4" />
                   {submit.isPending ? "Submitting…" : "Submit for approval"}
                 </Button>
+                <span className="self-center text-xs text-muted-foreground">
+                  Review by {APPROVER_LABELS.bom}
+                </span>
               </>
             )}
 
@@ -161,7 +165,7 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   </Button>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    Awaiting super-admin approval
+                    Awaiting {APPROVER_LABELS.bom} approval
                   </span>
                 )}
               </>

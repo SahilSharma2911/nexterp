@@ -21,6 +21,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { useCanWrite } from "@/components/session-context";
+import { APPROVER_LABELS } from "@/lib/permissions";
 import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -133,13 +134,18 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
                   Delete
                 </Button>
                 {isDraft && !e.approvalStatus && (
-                  <Button
-                    variant="outline"
-                    disabled={requestApproval.isPending}
-                    onClick={() => requestApproval.mutate(e.id)}
-                  >
-                    Send for approval
-                  </Button>
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={requestApproval.isPending}
+                      onClick={() => requestApproval.mutate(e.id)}
+                    >
+                      Send for approval
+                    </Button>
+                    <span className="self-center text-xs text-muted-foreground">
+                      Review by {APPROVER_LABELS.stockEntry}
+                    </span>
+                  </>
                 )}
                 {awaiting && (
                   <>
