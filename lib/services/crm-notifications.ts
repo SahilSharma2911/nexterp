@@ -113,6 +113,19 @@ export async function markAllRead(s: CrmScope) {
   });
 }
 
+// Mark a single notification read for this user (only if it's visible to them).
+export async function markOneRead(s: CrmScope, id: string) {
+  const n = await prisma.notification.findFirst({
+    where: { AND: [{ id }, visibleWhere(s)] },
+    select: { id: true },
+  });
+  if (!n) return;
+  await prisma.notificationRead.createMany({
+    data: [{ notificationId: id, userId: s.userId }],
+    skipDuplicates: true,
+  });
+}
+
 export async function unreadCount(s: CrmScope) {
   const rows = await prisma.notification.findMany({
     where: visibleWhere(s),
