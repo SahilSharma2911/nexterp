@@ -383,6 +383,14 @@ export const DOCS: Doc[] = [
         ],
       },
       {
+        heading: "Who does what (roles)",
+        list: [
+          "Create / edit / submit the draft — Production (or R&D). They pick existing Stock items; they can't create new items while building a BOM.",
+          "Approve & release — Super Admin only. Production cannot approve its own BOM; non-admins see “Awaiting super-admin approval” instead of the button. Enforced on the server, not just hidden.",
+          "Reject back to draft — the person who drafted it (or Super Admin).",
+        ],
+      },
+      {
         heading: "How it connects",
         body: [
           "An approved BOM feeds Material Planning, Production Plans and Work Orders. Open an active BOM and use “Create Work Order” to start production with it pre-filled.",
@@ -546,10 +554,11 @@ export const DOCS: Doc[] = [
         ],
       },
       {
-        heading: "Who can approve / reject (and the conditions)",
+        heading: "Who does what (roles)",
         list: [
-          "Who: any role with Edit access to Buying (by default Buying + Admin; configurable in Settings → Role Access). Everyone else is blocked by the server, not just hidden buttons.",
-          "Separation of duties (maker-checker): a non-admin approver must be a DIFFERENT person than the creator — so staff workflows need at least two people. Admin is exempt and may create and approve the same record (owner override).",
+          "Create the supplier — R&D (Procurement).",
+          "Approve / reject — Director (or Admin). A supplier that has bank details needs Finance (Accounts) to verify & approve them; Admin can always approve.",
+          "Separation of duties (maker-checker): the approver must be a DIFFERENT person than the creator — staff workflows need at least two people. Admin is exempt (owner override). Enforced on the server, not just hidden buttons.",
           "Status rules: Approve/Reject only from Draft or Rejected; Suspend only from Approved; Reactivate only from Suspended.",
           "Only Approved suppliers can be selected on new Purchase Orders.",
         ],
@@ -586,8 +595,18 @@ export const DOCS: Doc[] = [
       {
         heading: "Approval & tax",
         body: [
-          "Create a draft, then Submit for approval → a manager Approves (which opens the order for receiving) or Rejects with a comment. Orders at/above the finance threshold are flagged for Finance sign-off.",
+          "Create a draft, then Submit for approval → the approver Approves (which opens the order for receiving) or Rejects with a comment.",
           "A header tax % produces Net → Tax → Grand Total.",
+        ],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create / submit the PO — R&D (Procurement).",
+          "Approve a PO under ₹5,00,000 — Director (or Admin).",
+          "Approve a PO at/above ₹5,00,000 — Finance (Accounts) or Admin — a real gate, not just a flag.",
+          "Separation of duties: the approver must be a different person than the creator (Admin exempt). The maker sees “Awaiting Director / Finance approval” instead of the button; the rule is server-enforced.",
+          "Reject back to draft — the maker or the approver.",
         ],
       },
       {
@@ -710,6 +729,14 @@ export const DOCS: Doc[] = [
           "The credit limit is actively enforced: a Sales Order that would push the customer over their limit is blocked at approval unless Finance overrides it (see Sales Order).",
         ],
       },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create the customer — Sales.",
+          "Approve / reject — Director (or Admin). A customer with a credit limit needs Finance (Accounts) to approve the credit terms.",
+          "The approver must differ from the creator (Admin exempt); only approved customers appear on new Sales Orders. Server-enforced.",
+        ],
+      },
     ],
   },
   {
@@ -729,6 +756,15 @@ export const DOCS: Doc[] = [
         heading: "Approval, credit & reservation",
         body: [
           "Submit for approval → approve to reserve stock (so it isn't sold twice) and open the order for delivery. Approval checks the customer's credit — exposure (unpaid invoices + open orders + this order) vs their limit — and blocks over-limit orders unless a Finance override is applied.",
+        ],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Create / submit the order — Sales.",
+          "Approve a normal order — Director (or Admin).",
+          "A credit-over-limit order OR a discount above 10% is an exception — Finance (Accounts) or Admin must approve it.",
+          "Approver ≠ creator (Admin exempt); the maker sees “Awaiting Director / Finance approval”. Server-enforced.",
         ],
       },
       {
@@ -760,6 +796,14 @@ export const DOCS: Doc[] = [
           "A line can be entered in a sale unit (e.g. “Box”): the note keeps the entered units, while stock, the SO and serials move in base units.",
           "Lifecycle after submit: Dispatch → In Transit → Delivered, tracked separately from the stock posting.",
           "The dealer confirms receipt (who received it); flag a delivery exception for shortage, damage or rejected delivery.",
+        ],
+      },
+      {
+        heading: "Who does what (roles)",
+        list: [
+          "Prepare the delivery note — the warehouse / Sales desk.",
+          "Authorize the actual dispatch (the point goods leave) — Director (or Admin) only; the preparer sees “Awaiting Director to authorize dispatch”.",
+          "Confirm receipt — the dealer, at their end.",
         ],
       },
       {
