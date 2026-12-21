@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
+import { APPROVER_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import {
@@ -86,14 +87,22 @@ export const columns: ColumnDef<BomListItem>[] = [
       row.original.status === "CANCELLED" ? (
         <DocStatusBadge status={row.original.status} />
       ) : (
-        <span
-          className={cn(
-            "inline-flex rounded px-2 py-0.5 text-xs font-medium",
-            APPROVAL_STYLE[row.original.approvalStatus],
+        <div className="flex flex-col gap-0.5">
+          <span
+            className={cn(
+              "inline-flex w-fit rounded px-2 py-0.5 text-xs font-medium",
+              APPROVAL_STYLE[row.original.approvalStatus],
+            )}
+          >
+            {BOM_APPROVAL_LABELS[row.original.approvalStatus]}
+          </span>
+          {(row.original.approvalStatus === "PENDING" ||
+            row.original.approvalStatus === "DRAFT") && (
+            <span className="text-[11px] text-muted-foreground">
+              Review by {APPROVER_LABELS.bom}
+            </span>
           )}
-        >
-          {BOM_APPROVAL_LABELS[row.original.approvalStatus]}
-        </span>
+        </div>
       ),
   },
 ];

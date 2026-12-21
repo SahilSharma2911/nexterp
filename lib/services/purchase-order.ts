@@ -107,6 +107,7 @@ export async function listPurchaseOrders(
       approvalStatus: r.approvalStatus,
       receiptStatus: receiptStatusOf(r.status, r.items),
       grandTotal: Number(r.grandTotal),
+      requiresFinanceApproval: Number(r.grandTotal) >= PO_FINANCE_THRESHOLD,
       totalQty: r.totalQty,
       totalAmount: Number(r.totalAmount),
       itemCount: r.items.length,

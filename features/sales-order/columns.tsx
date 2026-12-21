@@ -61,19 +61,27 @@ export const columns: ColumnDef<SalesOrderListItem>[] = [
     id: "approval",
     header: "Approval",
     cell: ({ row }) => (
-      <span className="flex items-center gap-1.5">
-        <span
-          className={cn(
-            "inline-flex rounded px-2 py-0.5 text-xs font-medium",
-            APPROVAL_STYLE[row.original.approvalStatus],
+      <div className="flex flex-col gap-0.5">
+        <span className="flex items-center gap-1.5">
+          <span
+            className={cn(
+              "inline-flex w-fit rounded px-2 py-0.5 text-xs font-medium",
+              APPROVAL_STYLE[row.original.approvalStatus],
+            )}
+          >
+            {SO_APPROVAL_LABELS[row.original.approvalStatus]}
+          </span>
+          {row.original.backordered && (
+            <span className="text-xs font-medium text-orange-600">backorder</span>
           )}
-        >
-          {SO_APPROVAL_LABELS[row.original.approvalStatus]}
         </span>
-        {row.original.backordered && (
-          <span className="text-xs font-medium text-orange-600">backorder</span>
+        {(row.original.approvalStatus === "PENDING" ||
+          row.original.approvalStatus === "DRAFT") && (
+          <span className="text-[11px] text-muted-foreground">
+            Review by Director
+          </span>
         )}
-      </span>
+      </div>
     ),
   },
   {
