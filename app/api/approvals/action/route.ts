@@ -12,6 +12,7 @@ const schema = z.object({
   forTitle: z.string().trim().min(1, "Say what it's for"),
   details: z.string().trim().optional(),
   refItemId: z.string().optional(), // product/item this is about
+  draft: z.any().optional(), // optional pre-filled doc draft
   // "role:PRODUCTION" (team), a userId (person), or "" (use the type's team).
   sendTo: z.string().optional(),
 });
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
       forTitle: b.forTitle,
       details: b.details,
       refItemId: b.refItemId || null,
+      draft: b.draft ?? null,
       assigneeRole,
       assigneeUserId,
       requestedById: session.id,

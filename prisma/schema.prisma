@@ -2113,6 +2113,7 @@ model ApprovalRequest {
   subject         String? // the ask headline
   details         String? // free-text description
   refItemId       String?               @db.Uuid // the product/item the request is about (pre-fills the create form)
+  draft           Json? // OPTIONAL document draft the requester pre-filled (e.g. BoM qty/remarks/components)
   resultDocType   String? // the doc created to fulfil it
   resultDocId     String?               @db.Uuid
   requestedById   String?               @db.Uuid

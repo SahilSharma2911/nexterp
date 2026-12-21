@@ -68,6 +68,7 @@ export type ApprovalRequestRow = {
   subject: string | null;
   details: string | null;
   refItemId: string | null;
+  draft: unknown;
   resultDocType: string | null;
   resultDocId: string | null;
   requestedById: string | null;
@@ -246,6 +247,7 @@ async function withNames(
     subject: r.subject,
     details: r.details,
     refItemId: r.refItemId,
+    draft: r.draft,
     resultDocType: r.resultDocType,
     resultDocId: r.resultDocId,
     requestedById: r.requestedById,
@@ -301,6 +303,15 @@ export async function listMyRequests(
   return withNames(rows);
 }
 
+// Single request (with its optional draft) — used by a create-form to pre-fill.
+export async function getApprovalRequest(
+  id: string,
+): Promise<ApprovalRequestRow | null> {
+  const row = await prisma.approvalRequest.findUnique({ where: { id } });
+  if (!row) return null;
+  return (await withNames([row]))[0] ?? null;
+}
+
 // ---- ACTION requests ("please create/do X for me") ----
 
 // Everyone who can be a request recipient — for the "Send to a person" picker.
@@ -318,6 +329,7 @@ type CreateActionInput = {
   forTitle: string;
   details?: string | null;
   refItemId?: string | null; // the product/item this is about (pre-fills the create form)
+  draft?: unknown; // optional pre-filled doc draft (BoM qty/remarks/components)
   // Exactly one of these targets it: a person, or a team role (shared queue).
   assigneeUserId?: string | null;
   assigneeRole?: string | null;
@@ -340,6 +352,7 @@ export async function createActionRequest(input: CreateActionInput) {
       subject: input.subject,
       details: input.details ?? null,
       refItemId: input.refItemId ?? null,
+      ...(input.draft ? { draft: input.draft as never } : {}),
       requestedById: input.requestedById ?? null,
       requestedByName: input.requestedByName ?? null,
       assigneeUserId: input.assigneeUserId ?? null,

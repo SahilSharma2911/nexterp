@@ -179,7 +179,8 @@ export function BomForm({ bomId }: { bomId?: string }) {
   // pre-fill from that product's current default BoM (editable). Won't clobber
   // rows the user already started.
   useEffect(() => {
-    if (isEdit || !selectedItemId) return;
+    // When fulfilling a request, the request effect below owns the pre-fill.
+    if (isEdit || !selectedItemId || fulfilRequestId) return;
     const cur = form.getValues("items");
     const empty = cur.length <= 1 && !cur[0]?.itemId;
     if (!empty) return;
@@ -206,6 +207,68 @@ export function BomForm({ bomId }: { bomId?: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedItemId, isEdit]);
+
+  // Fulfilling a request: pre-fill from the requester's optional BoM draft
+  // (quantity / remarks / components). If they left the draft blank, fall back
+  // to the product's default BoM. Everything stays editable.
+  useEffect(() => {
+    if (isEdit || !fulfilRequestId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await api.get<{
+          draft?: {
+            quantity?: number;
+            remarks?: string;
+            components?: { itemId: string; qty: number }[];
+          } | null;
+        }>(`/approvals/${fulfilRequestId}`);
+        if (cancelled) return;
+        const draft = data?.draft ?? null;
+        if (draft?.quantity && draft.quantity > 0)
+          form.setValue("quantity", draft.quantity, { shouldDirty: true });
+        if (draft?.remarks)
+          form.setValue("remarks", draft.remarks, { shouldDirty: true });
+        const dc = draft?.components ?? [];
+        if (dc.length) {
+          replace(
+            dc.map((c) => ({
+              itemId: c.itemId,
+              qty: c.qty > 0 ? c.qty : 1,
+              rate: 0, // filled from item valuation on save
+              warehouseId: "",
+              remarks: "",
+              alternativeItemIds: [],
+            })),
+          );
+          setPrefilled(true);
+        } else if (selectedItemId) {
+          // No draft components → use the product's default BoM.
+          const res = await api.get<DefaultBomComponent[]>(
+            `/boms/default-components?itemId=${selectedItemId}`,
+          );
+          if (cancelled || !res.data.length) return;
+          replace(
+            res.data.map((c) => ({
+              itemId: c.itemId,
+              qty: c.qty,
+              rate: c.rate,
+              warehouseId: c.warehouseId,
+              remarks: c.remarks,
+              alternativeItemIds: c.alternativeItemIds,
+            })),
+          );
+          setPrefilled(true);
+        }
+      } catch {
+        // ignore — the form still works empty
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fulfilRequestId, selectedItemId, isEdit]);
 
   useEffect(() => {
     if (isEdit && existing) {

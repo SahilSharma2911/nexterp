@@ -215,6 +215,7 @@ export function useCreateActionRequest() {
       forTitle: string;
       details?: string;
       refItemId?: string;
+      draft?: unknown;
       sendTo?: string;
     }) => {
       await api.post("/approvals/action", body);
