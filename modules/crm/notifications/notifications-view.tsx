@@ -12,6 +12,17 @@ import { fmtDateTime } from "@/lib/format";
 
 type Notif = { id: string; event: string; message: string; href: string | null; read: boolean; createdAt: string };
 
+// Colour the event tag by what it's about, so the feed scans at a glance.
+function eventTone(event: string): string {
+  const e = event.toLowerCase();
+  if (e.includes("lead")) return "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400";
+  if (e.includes("booking")) return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
+  if (e.includes("quotation")) return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400";
+  if (e.includes("test") || e.includes("drive")) return "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-400";
+  if (e.includes("deliver")) return "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-400";
+  return "";
+}
+
 export function NotificationsView() {
   const [rows, setRows] = useState<Notif[]>([]);
   const [confirmAll, setConfirmAll] = useState(false);
@@ -50,7 +61,7 @@ export function NotificationsView() {
               {rows.map((n) => (
                 <li key={n.id} className={"flex items-center justify-between gap-3 px-4 py-2.5 " + (n.read ? "" : "bg-primary/5")}>
                   <span className="min-w-0">
-                    <Badge variant="outline" className="mr-2 text-[10px]">{n.event.replace(/([a-z])([A-Z])/g, "$1 $2")}</Badge>
+                    <Badge variant="outline" className={"mr-2 text-[10px] " + eventTone(n.event)}>{n.event.replace(/([a-z])([A-Z])/g, "$1 $2")}</Badge>
                     {n.href ? <Link href={n.href} className="hover:underline">{n.message}</Link> : n.message}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">
