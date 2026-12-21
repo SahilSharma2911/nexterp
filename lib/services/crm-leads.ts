@@ -391,6 +391,7 @@ function toRow(r: Row): LeadRow {
   return {
     id: r.id,
     name: r.name,
+    customerId: r.customerId,
     customer: r.customer.name,
     mobile: r.customer.mobile,
     source: r.source,

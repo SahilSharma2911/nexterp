@@ -90,7 +90,7 @@ export const ACCEPTANCE_LABELS: Record<string, string> = {
 };
 
 export type LeadRow = {
-  id: string; name: string; customer: string; mobile: string;
+  id: string; name: string; customerId: string; customer: string; mobile: string;
   source: string; interestedModel: string | null;
   status: LeadStatus; temperature: string | null;
   dealer: string | null; salesperson: string | null; acceptanceStatus: string | null;
