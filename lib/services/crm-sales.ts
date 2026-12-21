@@ -214,7 +214,7 @@ export async function createBooking(
 export async function updateBooking(
   s: CrmScope,
   id: string,
-  v: { status?: string; paymentStatus?: string | null; reason?: string | null; expectedDeliveryAt?: string | null },
+  v: { status?: string; paymentStatus?: string | null; reason?: string | null; expectedDeliveryAt?: string | null; notes?: string | null },
 ) {
   const b = await assertBooking(s, id);
   const data: Prisma.BookingUpdateInput = {};
@@ -237,6 +237,8 @@ export async function updateBooking(
     data.paymentStatus = v.paymentStatus || null;
   }
   if (v.expectedDeliveryAt !== undefined) data.expectedDeliveryAt = v.expectedDeliveryAt ? new Date(v.expectedDeliveryAt) : null;
+  // General notes edit (cancel sets its own note above, so don't clobber it).
+  if (v.notes !== undefined && v.status !== "CANCELLED") data.notes = v.notes?.trim() || null;
   await prisma.booking.update({ where: { id }, data });
   if (data.status) {
     await recordAudit(prisma, { entity: "Booking", entityId: id, action: String(v.status), actor: s.userName, reason: v.reason, detail: { from: b.status } });

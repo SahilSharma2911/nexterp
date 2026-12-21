@@ -54,6 +54,7 @@ export const bookingUpdateSchema = z.object({
   paymentStatus: z.enum(PAYMENT_STATUS_OPTIONS).optional().nullable(),
   reason: z.string().trim().optional().nullable(),
   expectedDeliveryAt: z.string().optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
 });
 
 export const priceSchema = z.object({

@@ -2,12 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Circle, MinusCircle, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, MinusCircle, Pencil, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
@@ -35,6 +46,37 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
   const [d, setD] = useState<BookingFulfilment | null>(null);
   const [vehicleId, setVehicleId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [confirmLink, setConfirmLink] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [edForm, setEdForm] = useState({ expectedDeliveryAt: "", notes: "" });
+
+  function openEdit() {
+    if (!d) return;
+    setEdForm({
+      expectedDeliveryAt: d.booking.expectedDeliveryAt
+        ? d.booking.expectedDeliveryAt.slice(0, 10)
+        : "",
+      notes: d.booking.notes ?? "",
+    });
+    setEditOpen(true);
+  }
+  async function saveEdit() {
+    setSaving(true);
+    try {
+      await api.patch(`/crm/bookings/${bookingId}`, {
+        expectedDeliveryAt: edForm.expectedDeliveryAt || null,
+        notes: edForm.notes || null,
+      });
+      setEditOpen(false);
+      toast.success("Booking updated");
+      load();
+    } catch (e) {
+      toast.error(errMsg(e, "Update failed"));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const load = () => {
     api
@@ -66,12 +108,23 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
 
   return (
     <div className="space-y-4">
+      <Link
+        href="/crm/bookings"
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-3.5" /> Bookings
+      </Link>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
           <CardTitle className="flex items-center gap-2 text-sm">
             {d.booking.name} · {d.booking.model}
             <Badge variant="outline">{BK_STATUS_LABELS[d.booking.status] ?? d.booking.status}</Badge>
           </CardTitle>
+          {open && (
+            <Button size="sm" variant="outline" onClick={openEdit}>
+              <Pencil className="size-4" /> Edit
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           <Field label="Customer" value={d.booking.customer} />
@@ -108,7 +161,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
           {open && (
             <div className="flex items-center gap-2">
               <Combobox options={matching.map((v) => ({ value: v.id, label: `${v.vin} · ${v.model}` }))} value={vehicleId} onChange={setVehicleId} placeholder={`Link a ${d.booking.model} VIN…`} searchPlaceholder="Search VIN…" />
-              <Button size="sm" onClick={linkVehicle} disabled={!vehicleId}>{d.vehicle ? "Change" : "Link"}</Button>
+              <Button size="sm" onClick={() => setConfirmLink(true)} disabled={!vehicleId}>{d.vehicle ? "Change" : "Link"}</Button>
             </div>
           )}
         </CardHeader>
@@ -127,6 +180,53 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit booking</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="b-eta">Expected delivery</Label>
+              <Input
+                id="b-eta"
+                type="date"
+                value={edForm.expectedDeliveryAt}
+                onChange={(e) => setEdForm((f) => ({ ...f, expectedDeliveryAt: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="b-notes">Notes</Label>
+              <Textarea
+                id="b-notes"
+                rows={3}
+                value={edForm.notes}
+                onChange={(e) => setEdForm((f) => ({ ...f, notes: e.target.value }))}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button disabled={saving} onClick={saveEdit}>{saving ? "Saving…" : "Save"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmLink}
+        onOpenChange={setConfirmLink}
+        title={<>{d.vehicle ? "Change the linked vehicle?" : "Link this vehicle?"}</>}
+        description={
+          <>
+            {d.vehicle
+              ? "This replaces the currently allocated VIN on the booking."
+              : "This allocates the selected ERP VIN to this booking for PDI & delivery tracking."}
+          </>
+        }
+        confirmLabel={d.vehicle ? "Change vehicle" : "Link vehicle"}
+        onConfirm={linkVehicle}
+      />
     </div>
   );
 }
