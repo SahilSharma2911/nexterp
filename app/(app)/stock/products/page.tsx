@@ -23,13 +23,13 @@ export default function ProductsPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button asChild variant="outline">
-              <Link href="/stock/items/labels">
+              <Link href="/stock/products/labels">
                 <Printer className="size-4" />
                 Print barcodes
               </Link>
             </Button>
             <NewButton
-              href="/stock/items/new?type=FINISHED_GOOD"
+              href="/stock/products/new"
               label="New Product"
               area="stock"
             />

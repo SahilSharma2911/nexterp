@@ -152,6 +152,10 @@ export function ItemForm({
 }) {
   const router = useRouter();
   const isEdit = !!itemId;
+  // Products live on their own route (/stock/products) but reuse this form. In
+  // product mode the type is locked to "Finished product" — no Part/Product
+  // toggle — and the labels read "Product" instead of "Item".
+  const productMode = basePath === "/stock/products";
   const { data: existing, isLoading } = useItem(itemId);
   const { data: bins = [] } = useStorageBinOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
@@ -172,10 +176,13 @@ export function ItemForm({
     // Spare Part ticked (a ?group= link, e.g. from Accessories, overrides it).
     defaultValues: {
       ...emptyItem,
-      itemGroup: defaultGroup ?? SPARE_PART_GROUP,
-      operationalType: presetType ?? emptyItem.operationalType,
-      // "New Product" link → start with consistent finished-good permissions.
-      ...(presetType === "FINISHED_GOOD"
+      // A product carries no spare/accessory classification.
+      itemGroup: productMode ? "" : (defaultGroup ?? SPARE_PART_GROUP),
+      operationalType: productMode
+        ? "FINISHED_GOOD"
+        : (presetType ?? emptyItem.operationalType),
+      // Product route → start with consistent finished-good permissions.
+      ...(productMode || presetType === "FINISHED_GOOD"
         ? {
             canBeBomOutput: true,
             canBeBomComponent: false,
@@ -195,37 +202,6 @@ export function ItemForm({
   // sub-type. Used to hide the Classification tiles when Product is chosen.
   const isProduct = form.watch("operationalType") === "FINISHED_GOOD";
 
-  // Type drives the use-permission flags so they can never contradict: a
-  // finished product is a BoM OUTPUT that's sold/built — never a spare part,
-  // accessory or BoM component; a part is the reverse. Keeps the pickers honest.
-  function applyItemKind(kind: "PRODUCT" | "PART") {
-    const flags =
-      kind === "PRODUCT"
-        ? {
-            canBeBomOutput: true,
-            canBeBomComponent: false,
-            canBeSparePart: false,
-            canBeAccessory: false,
-            canManufacture: true,
-            canConsume: false,
-            canSell: true,
-          }
-        : {
-            canBeBomComponent: true,
-            canBeBomOutput: false,
-            canManufacture: false,
-            canConsume: true,
-            canPurchase: true,
-          };
-    form.setValue("operationalType", kind === "PRODUCT" ? "FINISHED_GOOD" : null, {
-      shouldDirty: true,
-    });
-    // A product carries no spare/accessory classification — clear any stale one.
-    if (kind === "PRODUCT") form.setValue("itemGroup", "", { shouldDirty: true });
-    for (const [k, v] of Object.entries(flags)) {
-      form.setValue(k as keyof ItemFormValues, v, { shouldDirty: true });
-    }
-  }
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
   // Alternate units are rarely needed (most stock is counted in its base
   // unit), so keep the section tucked away unless the item actually uses one.
@@ -458,7 +434,7 @@ export function ItemForm({
               name="itemCode"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Item Code (SKU)</FormLabel>
+                  <FormLabel>{isProduct ? "Product Code (SKU)" : "Item Code (SKU)"}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder={
@@ -791,7 +767,9 @@ export function ItemForm({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Item type &amp; governance</CardTitle>
+            <CardTitle className="text-sm">
+              {isProduct ? "Product type & permissions" : "Item type & governance"}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* The only distinction most people need: is this a Product or a
@@ -805,31 +783,21 @@ export function ItemForm({
                 const isProduct = field.value === "FINISHED_GOOD";
                 return (
                   <FormItem>
-                    <FormLabel>What is this item?</FormLabel>
-                    <TileSelect
-                      value={isProduct ? "PRODUCT" : "PART"}
-                      onChange={(v) => applyItemKind(v as "PRODUCT" | "PART")}
-                      columns={2}
-                      options={[
-                        {
-                          value: "PART",
-                          label: "Part / material",
-                          description:
-                            "A component, spare or material you stock or use to build.",
-                        },
-                        {
-                          value: "PRODUCT",
-                          label: "Finished product",
-                          description:
-                            "A complete product you sell / build — appears under Products.",
-                        },
-                      ]}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {isProduct
-                        ? "Sold & built (BoM output). It won't show as a spare part, accessory, or a component of another BoM."
-                        : "Purchased, consumed & usable as a BoM component. It won't show as a finished product."}
-                    </p>
+                    <FormLabel>
+                      {isProduct ? "This is a finished product" : "This is a part / material"}
+                    </FormLabel>
+                    {/* Locked — Parts and Products are separate routes now, so the
+                        type is fixed by where you came from (no switching). */}
+                    <div className="rounded-lg border bg-muted/30 p-3">
+                      <p className="text-sm font-medium">
+                        {isProduct ? "Finished product" : "Part / material"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {isProduct
+                          ? "A complete product you sell / build — managed under Products. It won't show as a spare part, accessory, or a component of another BoM."
+                          : "A component, spare or material you stock or use to build. It won't show as a finished product — create those under Products."}
+                      </p>
+                    </div>
                     {!isProduct && (
                       <div className="pt-1">
                         <button
@@ -1327,7 +1295,13 @@ export function ItemForm({
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : isEdit ? "Save changes" : "Create item"}
+            {pending
+              ? "Saving…"
+              : isEdit
+                ? "Save changes"
+                : isProduct
+                  ? "Create product"
+                  : "Create item"}
           </Button>
         </div>
       </form>
