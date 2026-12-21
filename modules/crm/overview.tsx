@@ -66,11 +66,11 @@ export function CrmOverview() {
   const k = d.kpis;
   const kpis: StatItem[] = [
     { label: "New leads", value: k.leads, icon: UserPlus, color: "blue", href: "/crm/leads", sub: `Last ${d.days} days` },
-    { label: "Hot leads", value: k.hot, icon: Flame, tone: k.hot > 0 ? "negative" : "default", href: "/crm/leads", sub: "Buying within 7 days" },
+    { label: "Hot leads", value: k.hot, icon: Flame, tone: k.hot > 0 ? "negative" : "default", href: "/crm/leads", sub: "Buying in 7 days" },
     { label: "Test drives done", value: k.testDrives, icon: Car, color: "violet", href: "/crm/test-drives" },
     { label: "Bookings", value: k.booked, icon: ClipboardList, color: "teal", href: "/crm/bookings" },
-    { label: "Delivered", value: k.delivered, icon: Truck, color: "green", href: "/crm/bookings", sub: `${k.conversionPct}% of leads converted` },
-    { label: "Open complaints", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "All within SLA" },
+    { label: "Delivered", value: k.delivered, icon: Truck, color: "green", href: "/crm/bookings", sub: `${k.conversionPct}% converted` },
+    { label: "Open complaints", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Within SLA" },
   ];
   const actionable = d.attention.filter((a) => a.count > 0);
 
@@ -251,15 +251,17 @@ export function CrmOverview() {
               )}
             </CardContent>
           </Card>
-          <CategoryBarChart title="Where leads come from" data={d.sources} emptyMessage="No leads in this period." />
-          {d.dealers.some((x) => x.city || x.state) && (
-            <Card className="lg:col-span-3">
-              <CardHeader><CardTitle className="text-sm">Leads across India</CardTitle></CardHeader>
-              <CardContent>
-                <IndiaNetworkMap unit="lead" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.leads }))} />
-              </CardContent>
-            </Card>
-          )}
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Leads across India</CardTitle></CardHeader>
+            <CardContent>
+              {d.dealers.some((x) => x.city || x.state)
+                ? <IndiaNetworkMap unit="lead" className="mx-auto max-w-xs" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.leads }))} />
+                : <p className="text-sm text-muted-foreground">Add a city to dealers to see them on the map.</p>}
+            </CardContent>
+          </Card>
+          <div className="lg:col-span-3">
+            <CategoryBarChart title="Where leads come from" data={d.sources} emptyMessage="No leads in this period." />
+          </div>
         </div>
       )}
 

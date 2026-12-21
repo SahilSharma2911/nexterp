@@ -67,7 +67,7 @@ export function TestDriveDashboardView() {
           <SelectContent>{["7", "30", "90", "365"].map((x) => <SelectItem key={x} value={x}>Last {x} days</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>

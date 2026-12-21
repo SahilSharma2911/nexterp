@@ -157,7 +157,7 @@ export async function complaintDetail(s: CrmScope, id: string): Promise<Complain
     c.bookingId ? prisma.booking.findUnique({ where: { id: c.bookingId }, select: { id: true, name: true } }) : null,
     c.dealerId
       ? prisma.user.findMany({ where: { dealerId: c.dealerId, disabled: false }, select: { id: true, name: true }, orderBy: { name: "asc" } })
-      : prisma.user.findMany({ where: { dealerId: null, disabled: false, role: { in: ["ADMIN", "SELLING"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      : prisma.user.findMany({ where: { dealerId: null, disabled: false, role: { in: ["ADMIN", "CRM"] } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   return {
     id: c.id, name: c.name, category: c.category, channel: c.channel, subject: c.subject, description: c.description,

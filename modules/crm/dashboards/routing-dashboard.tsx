@@ -69,7 +69,7 @@ export function RoutingDashboardView() {
         )}
       </div>
 
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

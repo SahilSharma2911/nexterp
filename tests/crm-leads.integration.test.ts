@@ -212,7 +212,7 @@ describe("CRM — record-level access / IDOR (PRD §3.3)", () => {
     await mapPin("600001", ds.id, true);
     await captureLead(lead({ pinCode: "110001" }), ctx(null));
     await captureLead(lead({ pinCode: "600001", mobile: "9111111111" }), ctx(null));
-    const rm = await makeUser("SELLING", { crmRole: "REGIONAL_MANAGER", regionId: north.id });
+    const rm = await makeUser("CRM", { crmRole: "REGIONAL_MANAGER", regionId: north.id });
     const res = await listLeads(await scopeFor(rm.id), page, {});
     expect(res.rows.map((x) => x.dealer)).toEqual([dn.name]);
   });

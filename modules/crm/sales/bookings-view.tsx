@@ -42,9 +42,17 @@ export function BookingsView() {
     { label: "Delivered", value: d.kpis.delivered, icon: CircleCheckBig, color: "teal", sub: pct(d.kpis.delivered) },
   ];
 
+  // Keep each KYC state's colour even when some states are empty.
+  const kycSlices = [
+    { name: "Verified", value: d.kyc.verified, color: "#10b981" },
+    { name: "Awaiting verification", value: d.kyc.submitted, color: "#f59e0b" },
+    { name: "Rejected", value: d.kyc.rejected, color: "#ef4444" },
+    { name: "Not submitted", value: d.kyc.pending, color: "#94a3b8" },
+  ].filter((x) => x.value > 0);
+
   return (
     <div className="space-y-4">
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <Card>
         <CardHeader><CardTitle className="text-sm">Booking to delivery pipeline</CardTitle></CardHeader>
@@ -84,13 +92,8 @@ export function BookingsView() {
         </Card>
         <CategoryBarChart
           title="Buyer KYC"
-          data={[
-            { name: "Verified", value: d.kyc.verified },
-            { name: "Awaiting verification", value: d.kyc.submitted },
-            { name: "Rejected", value: d.kyc.rejected },
-            { name: "Not submitted", value: d.kyc.pending },
-          ].filter((x) => x.value > 0)}
-          colors={["#10b981", "#f59e0b", "#ef4444", "#94a3b8"]}
+          data={kycSlices.map(({ name, value }) => ({ name, value }))}
+          colors={kycSlices.map((x) => x.color)}
           emptyMessage="No bookings yet."
         />
       </div>

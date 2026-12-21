@@ -145,7 +145,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
         </CardContent>
       </Card>
 
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
