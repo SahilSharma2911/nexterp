@@ -166,7 +166,12 @@ export async function submitPurchaseInvoice(id: string): Promise<void> {
       include: { supplier: true },
     });
     if (!pi) throw new Error("Purchase Invoice not found");
-    if (pi.status !== "DRAFT")
+    // Atomically claim the draft so a double-click / retry can't post GL twice.
+    const claim = await tx.purchaseInvoice.updateMany({
+      where: { id: pi.id, status: "DRAFT" },
+      data: { status: "SUBMITTED", submittedAt: new Date() },
+    });
+    if (claim.count === 0)
       throw new Error("Only draft invoices can be submitted");
     const cogs = await getAccountId(tx, "Cost of Goods Sold");
     const creditors = await getAccountId(tx, "Creditors");
@@ -183,7 +188,7 @@ export async function submitPurchaseInvoice(id: string): Promise<void> {
     });
     await tx.purchaseInvoice.update({
       where: { id: pi.id },
-      data: { status: "SUBMITTED", submittedAt: new Date(), outstanding: total },
+      data: { outstanding: total },
     });
   });
 }

@@ -166,7 +166,12 @@ export async function submitSalesInvoice(id: string): Promise<void> {
       include: { customer: true },
     });
     if (!si) throw new Error("Sales Invoice not found");
-    if (si.status !== "DRAFT")
+    // Atomically claim the draft so a double-click / retry can't post GL twice.
+    const claim = await tx.salesInvoice.updateMany({
+      where: { id: si.id, status: "DRAFT" },
+      data: { status: "SUBMITTED", submittedAt: new Date() },
+    });
+    if (claim.count === 0)
       throw new Error("Only draft invoices can be submitted");
     const debtors = await getAccountId(tx, "Debtors");
     const sales = await getAccountId(tx, "Sales");
@@ -183,7 +188,7 @@ export async function submitSalesInvoice(id: string): Promise<void> {
     });
     await tx.salesInvoice.update({
       where: { id: si.id },
-      data: { status: "SUBMITTED", submittedAt: new Date(), outstanding: total },
+      data: { outstanding: total },
     });
   });
 }

@@ -181,11 +181,14 @@ export async function submitPaymentEntry(id: string): Promise<void> {
         postingAt: pe.postingAt,
         againstParty: pe.customer?.customerName,
       });
-      if (pe.salesInvoiceId)
+      if (pe.salesInvoiceId) {
+        // Clamp so a payment can't drive the invoice outstanding negative.
+        const inv = await tx.salesInvoice.findUnique({ where: { id: pe.salesInvoiceId }, select: { outstanding: true } });
         await tx.salesInvoice.update({
           where: { id: pe.salesInvoiceId },
-          data: { outstanding: { decrement: amount } },
+          data: { outstanding: { decrement: Math.min(amount, Number(inv?.outstanding ?? 0)) } },
         });
+      }
     } else {
       const creditors = await getAccountId(tx, "Creditors");
       await postGL(tx, {
@@ -198,11 +201,13 @@ export async function submitPaymentEntry(id: string): Promise<void> {
         postingAt: pe.postingAt,
         againstParty: pe.supplier?.supplierName,
       });
-      if (pe.purchaseInvoiceId)
+      if (pe.purchaseInvoiceId) {
+        const inv = await tx.purchaseInvoice.findUnique({ where: { id: pe.purchaseInvoiceId }, select: { outstanding: true } });
         await tx.purchaseInvoice.update({
           where: { id: pe.purchaseInvoiceId },
-          data: { outstanding: { decrement: amount } },
+          data: { outstanding: { decrement: Math.min(amount, Number(inv?.outstanding ?? 0)) } },
         });
+      }
     }
     await tx.paymentEntry.update({
       where: { id: pe.id },
