@@ -207,6 +207,22 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         }
       />
 
+      {w.rejectedQty > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <span>
+            <span className="font-medium">
+              {fmtQty(w.rejectedQty)} {w.uom}
+            </span>{" "}
+            recorded as damaged in production — logged for the reject rate, not
+            stocked. If a physical part was damaged and must be written off,
+            report it in Rejections.
+          </span>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/stock/rejections/new">Report damage →</Link>
+          </Button>
+        </div>
+      )}
+
       {!hasSource && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
           {missingSource.length > 0 ? (
@@ -769,6 +785,16 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               Made fewer than planned? That&apos;s fine — the material for the{" "}
               {fmtQty(round6(remaining - finishQty))} unmade {w.uom} just stays
               in the store. Nothing to return.
+            </p>
+          )}
+          {dmgQty > 0 && (
+            <p className="text-xs text-red-700 dark:text-red-400">
+              Damaged units are logged as a count here (not stocked). To write off
+              a damaged physical part, use{" "}
+              <Link href="/stock/rejections/new" className="underline">
+                Report damage
+              </Link>{" "}
+              (source: Found in production).
             </p>
           )}
           <DialogFooter>
