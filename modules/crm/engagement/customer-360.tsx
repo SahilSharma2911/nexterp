@@ -27,7 +27,7 @@ import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
 import { InitialsAvatar } from "@/modules/crm/ui";
 import { VehicleThumb } from "@/components/vehicle-art";
-import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
 import { STATUS_LABELS } from "@/modules/crm/leads/schema";
 import { errMsg } from "@/modules/crm/use-crm-me";
@@ -76,11 +76,11 @@ export function Customer360View({ customerId }: { customerId: string }) {
   if (!d) return <Skeleton className="h-64 w-full" />;
 
   const kpis: StatItem[] = [
-    { label: "Vehicles owned", value: d.counts.vehicles, icon: Car, color: "blue", sub: `${d.counts.bookings} booking${d.counts.bookings === 1 ? "" : "s"} · ${d.counts.openFollowUps} open follow-up${d.counts.openFollowUps === 1 ? "" : "s"}` },
+    { label: "Vehicles owned", value: d.counts.vehicles, icon: Car, color: "blue", sub: `${d.counts.bookings} booking${d.counts.bookings === 1 ? "" : "s"}` },
     { label: "Service visits", value: d.counts.serviceVisits, icon: Wrench, color: "violet" },
     { label: "Warranty claims", value: d.counts.warrantyClaims, icon: ShieldCheck, color: "teal" },
     { label: "Open complaints", value: d.counts.openComplaints, icon: MessageSquareWarning, tone: d.counts.openComplaints > 0 ? "warning" : "default" },
-    { label: "Total spent", value: fmtMoney(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
+    { label: "Total spent", value: fmtMoneyShort(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
   ];
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
 

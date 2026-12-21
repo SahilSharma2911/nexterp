@@ -134,7 +134,7 @@ describe("CRM — routing & test-drive dashboards", () => {
     await captureLead(lead({ mobile: "9111111111", pinCode: "999999" }), ctx); // no dealer for this PIN
     const r = await routingDashboard(net.s.central);
     expect(r.kpis).toMatchObject({ total: 2, auto: 1, unassigned: 1, accepted: 1 });
-    expect(r.kpis.avgAssign).toMatch(/^\d{2}:\d{2}$/);
+    expect(r.kpis.avgAssign).toMatch(/^(\d{2}:\d{2}|Under 1 min)$/);
     expect(r.regions.find((x) => x.name === "Unassigned")?.count).toBe(1);
     expect(r.recent.length).toBeGreaterThan(0);
     expect(r.criteria.map((c) => c.title)).toContain("Acceptance SLA");

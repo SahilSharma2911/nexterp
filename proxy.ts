@@ -74,6 +74,8 @@ export async function proxy(req: NextRequest) {
       pathname.startsWith("/api/portal/") ||
       // Dealer CRM workspace — every /api/crm record is scoped to the dealer
       // server-side (lib/crm-scope.ts); network config stays central-only.
+      // The CRM overview page itself (not the central-only pages under /crm).
+      pathname === "/crm" ||
       DEALER_CRM_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
       pathname.startsWith("/api/crm/") ||
       // Self-service account page is available to every role, dealers included.

@@ -23,6 +23,7 @@ export function average(xs: number[]): number | null {
 /** "02:35" for 155 minutes; "1d 04:10" past a day. */
 export function fmtDuration(minutes: number | null): string {
   if (minutes == null) return "—";
+  if (minutes < 1) return "Under 1 min";
   const m = Math.round(minutes);
   const d = Math.floor(m / 1440);
   const h = Math.floor((m % 1440) / 60);

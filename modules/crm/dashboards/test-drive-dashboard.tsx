@@ -55,7 +55,7 @@ export function TestDriveDashboardView() {
     { label: "Test drives scheduled", value: k.scheduled, icon: CalendarCheck, color: "blue", sub: `Last ${d.days} days` },
     { label: "Completed", value: k.completed, icon: Car, color: "green", sub: `${k.completedPct}% of scheduled` },
     { label: "Follow-ups due", value: k.followUpsDue, icon: BellRing, tone: k.followUpsDue > 0 ? "warning" : "default", sub: "Overdue or within 24 h", href: "/crm/follow-ups" },
-    { label: "Messages sent", value: k.messagesSent, icon: MessageCircle, color: "violet", sub: `${k.messagesTotal} logged · WhatsApp / SMS / email` },
+    { label: "Messages sent", value: k.messagesSent, icon: MessageCircle, color: "violet", sub: `${k.messagesTotal} logged` },
     { label: "Converted to booking", value: k.booked, icon: Target, color: "teal", sub: `${k.conversionRate}% of completed drives` },
   ];
 

@@ -46,7 +46,7 @@ export function RoutingDashboardView() {
     { label: "Auto assigned", value: k.auto, icon: Shuffle, color: "green", sub: `${k.autoPct}% of leads` },
     { label: "Manual assigned", value: k.manual, icon: Hand, color: "orange", sub: `${k.manualPct}% of leads` },
     { label: "Unassigned", value: k.unassigned, icon: Inbox, tone: k.unassigned > 0 ? "warning" : "default", sub: `${k.unassignedPct}% of leads`, href: "/crm/leads?unassigned=1" },
-    { label: "Avg. assignment time", value: k.avgAssign, icon: Timer, color: "violet", sub: "Capture → dealer (hh:mm)" },
+    { label: "Avg. assignment time", value: k.avgAssign, icon: Timer, color: "violet", sub: "Lead captured → dealer" },
   ];
 
   return (
@@ -83,7 +83,7 @@ export function RoutingDashboardView() {
               ))}
             </div>
             {d.dealers.some((x) => x.city || x.state)
-              ? <IndiaNetworkMap unit="lead" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.count }))} />
+              ? <IndiaNetworkMap unit="lead" className="mx-auto max-w-sm" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.count }))} />
               : <CategoryBarChart title="Leads by region" data={d.regions.map((r) => ({ name: r.name, value: r.count }))} emptyMessage="No leads in this period." />}
           </CardContent>
         </Card>
