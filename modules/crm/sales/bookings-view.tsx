@@ -14,6 +14,9 @@ import {
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { BOOKING_STATUSES, BK_STATUS_LABELS } from "./schema";
 import type { PipelineSummary } from "@/modules/crm/fulfilment/schema";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { VehicleThumb } from "@/components/vehicle-art";
+import { InitialsAvatar, StagePipeline } from "@/modules/crm/ui";
 
 const STAGE_TONE: Record<string, string> = {
   done: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -38,28 +41,25 @@ export function BookingsView() {
     { label: "Ready for delivery", value: d.kpis.readyForDelivery, icon: PackageCheck, color: "violet", sub: pct(d.kpis.readyForDelivery) },
     { label: "Delivered", value: d.kpis.delivered, icon: CircleCheckBig, color: "teal", sub: pct(d.kpis.delivered) },
   ];
-  const kycTotal = d.kyc.verified + d.kyc.submitted + d.kyc.rejected + d.kyc.pending;
+
+  // Keep each KYC state's colour even when some states are empty.
+  const kycSlices = [
+    { name: "Verified", value: d.kyc.verified, color: "#10b981" },
+    { name: "Awaiting verification", value: d.kyc.submitted, color: "#f59e0b" },
+    { name: "Rejected", value: d.kyc.rejected, color: "#ef4444" },
+    { name: "Not submitted", value: d.kyc.pending, color: "#94a3b8" },
+  ].filter((x) => x.value > 0);
 
   return (
     <div className="space-y-4">
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <Card>
         <CardHeader><CardTitle className="text-sm">Booking to delivery pipeline</CardTitle></CardHeader>
-        <CardContent>
-          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-            {d.stages.map((s) => (
-              <li key={s.key} className="rounded-lg border p-3 text-center">
-                <p className="text-[11px] text-muted-foreground">{s.label}</p>
-                <p className="text-lg font-semibold tabular-nums">{s.count}</p>
-                <p className="text-[11px] text-muted-foreground">{d.kpis.total ? `${Math.round((s.count / d.kpis.total) * 100)}%` : "—"}</p>
-              </li>
-            ))}
-          </ol>
-        </CardContent>
+        <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} /></CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle className="text-sm">EV subsidy / incentive</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
@@ -71,21 +71,31 @@ export function BookingsView() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle className="text-sm">Buyer KYC</CardTitle></CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            {kycTotal > 0 && (
-              <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-                <span className="bg-emerald-500" style={{ width: `${(d.kyc.verified / kycTotal) * 100}%` }} />
-                <span className="bg-amber-400" style={{ width: `${(d.kyc.submitted / kycTotal) * 100}%` }} />
-                <span className="bg-rose-500" style={{ width: `${(d.kyc.rejected / kycTotal) * 100}%` }} />
-              </div>
-            )}
-            <Row label="Verified" value={d.kyc.verified} dot="bg-emerald-500" />
-            <Row label="Awaiting verification" value={d.kyc.submitted} dot="bg-amber-400" />
-            <Row label="Rejected" value={d.kyc.rejected} dot="bg-rose-500" />
-            <Row label="Not submitted" value={d.kyc.pending} dot="bg-muted-foreground/30" />
+          <CardHeader><CardTitle className="text-sm">Recent bookings</CardTitle></CardHeader>
+          <CardContent className="p-0">
+            <ul className="divide-y text-sm">
+              {d.rows.slice(0, 5).map((b) => (
+                <li key={b.id}>
+                  <Link href={`/crm/bookings/${b.id}`} className="flex items-center gap-3 px-4 py-2 hover:bg-muted/40">
+                    <VehicleThumb model={b.model} className="size-9" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-mono text-xs">{b.name}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{b.model} · {b.customer}</span>
+                    </span>
+                    <Badge variant="outline" className={STAGE_TONE[b.stageState]}>{b.stage}</Badge>
+                  </Link>
+                </li>
+              ))}
+              {d.rows.length === 0 && <li className="px-4 py-3 text-muted-foreground">No bookings yet.</li>}
+            </ul>
           </CardContent>
         </Card>
+        <CategoryBarChart
+          title="Buyer KYC"
+          data={kycSlices.map(({ name, value }) => ({ name, value }))}
+          colors={kycSlices.map((x) => x.color)}
+          emptyMessage="No bookings yet."
+        />
       </div>
 
       <div className="flex items-center justify-between gap-2">
@@ -126,8 +136,8 @@ export function BookingsView() {
                     <td className="p-3">
                       <Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>
                     </td>
-                    <td className="p-3">{b.customer}</td>
-                    <td className="p-3">{b.model}{b.variant ? ` · ${b.variant}` : ""}</td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={b.customer} className="size-7 text-[10px]" />{b.customer}</span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><VehicleThumb model={b.model} className="size-8" />{b.model}{b.variant ? ` · ${b.variant}` : ""}</span></td>
                     <td className="p-3 text-muted-foreground">{b.dealer ?? "—"}</td>
                     <td className="p-3 text-right tabular-nums">{fmtMoney(b.amount)}</td>
                     <td className="p-3"><Badge variant="outline" className={STAGE_TONE[b.stageState]}>{b.stage}</Badge></td>

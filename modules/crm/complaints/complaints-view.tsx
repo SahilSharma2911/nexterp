@@ -60,7 +60,7 @@ export function ComplaintsView() {
 
   return (
     <div className="space-y-4">
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
       <div className="flex flex-wrap items-center gap-2">
         <Input className="w-64" placeholder="Search complaint, customer, mobile…" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select value={status} onValueChange={setStatus}>

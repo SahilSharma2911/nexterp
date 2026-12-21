@@ -25,7 +25,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/complaint-rules";
 import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
-import { fmtDateTime, fmtMoney } from "@/lib/format";
+import { InitialsAvatar } from "@/modules/crm/ui";
+import { VehicleThumb } from "@/components/vehicle-art";
+import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
 import { STATUS_LABELS } from "@/modules/crm/leads/schema";
 import { errMsg } from "@/modules/crm/use-crm-me";
@@ -74,11 +76,11 @@ export function Customer360View({ customerId }: { customerId: string }) {
   if (!d) return <Skeleton className="h-64 w-full" />;
 
   const kpis: StatItem[] = [
-    { label: "Vehicles owned", value: d.counts.vehicles, icon: Car, color: "blue", sub: `${d.counts.bookings} booking${d.counts.bookings === 1 ? "" : "s"} · ${d.counts.openFollowUps} open follow-up${d.counts.openFollowUps === 1 ? "" : "s"}` },
+    { label: "Vehicles owned", value: d.counts.vehicles, icon: Car, color: "blue", sub: `${d.counts.bookings} booking${d.counts.bookings === 1 ? "" : "s"}` },
     { label: "Service visits", value: d.counts.serviceVisits, icon: Wrench, color: "violet" },
     { label: "Warranty claims", value: d.counts.warrantyClaims, icon: ShieldCheck, color: "teal" },
     { label: "Open complaints", value: d.counts.openComplaints, icon: MessageSquareWarning, tone: d.counts.openComplaints > 0 ? "warning" : "default" },
-    { label: "Total spent", value: fmtMoney(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
+    { label: "Total spent", value: fmtMoneyShort(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
   ];
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
 
@@ -92,7 +94,18 @@ export function Customer360View({ customerId }: { customerId: string }) {
       </Link>
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-          <CardTitle className="text-sm">{d.customer.name} · {d.customer.code}</CardTitle>
+          <div className="flex items-center gap-3">
+            <InitialsAvatar name={d.customer.name} className="size-12 text-sm" />
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                {d.customer.name}
+                <Badge variant="outline" className={d.counts.vehicles > 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-blue-200 bg-blue-50 text-blue-700"}>
+                  {d.counts.vehicles > 0 ? "Customer" : "Prospect"}
+                </Badge>
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">{d.customer.code} · {d.customer.mobile}{d.customer.city ? ` · ${d.customer.city}` : ""}</p>
+            </div>
+          </div>
           <div className="flex gap-2">
             <Button asChild size="sm" variant="outline">
               <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Complaint</Link>
@@ -132,7 +145,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
         </CardContent>
       </Card>
 
-      <StatCards items={kpis} count={5} />
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -175,9 +188,14 @@ export function Customer360View({ customerId }: { customerId: string }) {
           <CardContent className="p-0">
             <ul className="divide-y text-sm">
               {d.vehicles.map((v) => (
-                <li key={v.vin} className="px-4 py-2">
-                  <span className="font-mono text-xs">{v.vin}</span> · {v.model}
-                  <span className="block text-[11px] text-muted-foreground">{v.deliveredAt ? `Delivered ${fmtDateTime(v.deliveredAt)}` : "Allocated, not delivered"}{v.dealer ? ` · ${v.dealer}` : ""}</span>
+                <li key={v.vin} className="flex items-center gap-3 px-4 py-2">
+                  <VehicleThumb model={v.model} className="size-12" />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium">{v.model}</span>
+                    <span className="block font-mono text-[11px] text-muted-foreground">VIN {v.vin}</span>
+                    <span className="block text-[11px] text-muted-foreground">{v.deliveredAt ? `Delivered ${date(v.deliveredAt)}` : "Allocated, not delivered"}{v.dealer ? ` · ${v.dealer}` : ""}</span>
+                  </span>
+                  <Badge variant="outline" className={v.deliveredAt ? "border-emerald-200 bg-emerald-50 text-emerald-700" : ""}>{v.deliveredAt ? "Active" : "On order"}</Badge>
                 </li>
               ))}
               {d.vehicles.length === 0 && <li className="px-4 py-3 text-muted-foreground">No vehicles yet.</li>}

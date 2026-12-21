@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Circle, FileText, MinusCircle, Trash2, XCircle } from "lucide-react";
+import { FileText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,16 +18,11 @@ import { errMsg } from "@/modules/crm/use-crm-me";
 import {
   BOOKING_DOC_LABELS, BOOKING_DOC_TYPES, FINANCE_LABELS, FINANCE_STATUSES, HANDOVER_ITEMS, INSURANCE_LABELS,
   KYC_ID_LABELS, KYC_ID_TYPES, KYC_LABELS, REGISTRATION_LABELS, REGISTRATION_STATUSES, SUBSIDY_LABELS,
-  SUBSIDY_STATUSES, type StageState,
+  SUBSIDY_STATUSES,
 } from "@/lib/booking-pipeline";
 import type { BookingFulfilment, FulfilStage } from "./schema";
+import { StageTracker } from "@/modules/crm/ui";
 
-const ICON: Record<StageState, React.ReactNode> = {
-  done: <CheckCircle2 className="size-5 text-emerald-600" />,
-  pending: <Circle className="size-5 text-muted-foreground" />,
-  na: <MinusCircle className="size-5 text-muted-foreground/50" />,
-  blocked: <XCircle className="size-5 text-rose-600" />,
-};
 
 const TONE: Record<string, string> = {
   VERIFIED: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -54,19 +49,7 @@ export function PipelineTracker({ stages }: { stages: FulfilStage[] }) {
   return (
     <Card>
       <CardHeader><CardTitle className="text-sm">Booking to delivery</CardTitle></CardHeader>
-      <CardContent>
-        <ol className="grid gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {stages.map((s) => (
-            <li key={s.key} className="flex items-start gap-2 text-sm lg:flex-col lg:items-center lg:text-center">
-              {ICON[s.state]}
-              <span>
-                <span className={s.state === "done" ? "font-medium" : s.state === "blocked" ? "font-medium text-rose-600" : "text-muted-foreground"}>{s.label}</span>
-                {s.note && <span className="block text-[11px] text-muted-foreground">{s.note}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </CardContent>
+      <CardContent><StageTracker stages={stages} /></CardContent>
     </Card>
   );
 }

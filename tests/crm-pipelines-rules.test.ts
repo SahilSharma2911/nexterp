@@ -74,6 +74,7 @@ describe("routing & test-drive dashboards", () => {
     expect(fmtDuration(155)).toBe("02:35");
     expect(fmtDuration(1500)).toBe("1d 01:00");
     expect(fmtDuration(null)).toBe("—");
+    expect(fmtDuration(0.4)).toBe("Under 1 min");
   });
 
   it("test-drive funnel: scheduled → completed → interested → booked", () => {

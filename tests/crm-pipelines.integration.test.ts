@@ -91,6 +91,14 @@ describe("CRM — complaints", () => {
     expect(await escalateOverdueComplaints()).toBe(0);
   });
 
+  it("numbers complaints in sequence (CMP-YYYY-00001, 00002 …)", async () => {
+    const { net, customerId } = await customerWithBooking();
+    const a = await createComplaint(net.s.ownerA, { customerId, category: "OTHER", priority: "LOW", subject: "First issue" });
+    const b = await createComplaint(net.s.ownerA, { customerId, category: "OTHER", priority: "LOW", subject: "Second issue" });
+    expect(a.name).toMatch(/-00001$/);
+    expect(b.name).toMatch(/-00002$/);
+  });
+
   it("vehicle must belong to the customer", async () => {
     const { net, customerId } = await customerWithBooking();
     const stranger = await makeVehicle("VIN-NOT-HIS", { model: "City" });
@@ -134,7 +142,7 @@ describe("CRM — routing & test-drive dashboards", () => {
     await captureLead(lead({ mobile: "9111111111", pinCode: "999999" }), ctx); // no dealer for this PIN
     const r = await routingDashboard(net.s.central);
     expect(r.kpis).toMatchObject({ total: 2, auto: 1, unassigned: 1, accepted: 1 });
-    expect(r.kpis.avgAssign).toMatch(/^\d{2}:\d{2}$/);
+    expect(r.kpis.avgAssign).toMatch(/^(\d{2}:\d{2}|Under 1 min)$/);
     expect(r.regions.find((x) => x.name === "Unassigned")?.count).toBe(1);
     expect(r.recent.length).toBeGreaterThan(0);
     expect(r.criteria.map((c) => c.title)).toContain("Acceptance SLA");

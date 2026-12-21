@@ -29,7 +29,7 @@ export function mapPin(pinCode: string, dealerId: string, isPrimary = false) {
 
 let n = 0;
 export async function makeUser(
-  role: "ADMIN" | "SELLING" | "DEALER" | "STOCK" | "VIEWER",
+  role: "ADMIN" | "CRM" | "SELLING" | "DEALER" | "STOCK" | "VIEWER",
   extra: { dealerId?: string | null; crmRole?: string | null; regionId?: string | null; name?: string } = {},
 ) {
   n++;
@@ -65,7 +65,7 @@ export async function network() {
   const dealerB = await makeDealer("DLR-B");
   await mapPin("411001", dealerA.id, true);
   await mapPin("411001", dealerB.id, false);
-  const central = await makeUser("SELLING", { name: "Central" });
+  const central = await makeUser("CRM", { name: "Central" });
   const ownerA = await makeUser("DEALER", { dealerId: dealerA.id, crmRole: "DEALER_OWNER", name: "Owner A" });
   const execA = await makeUser("DEALER", { dealerId: dealerA.id, crmRole: "SALES_EXECUTIVE", name: "Exec A" });
   const ownerB = await makeUser("DEALER", { dealerId: dealerB.id, crmRole: "DEALER_OWNER", name: "Owner B" });

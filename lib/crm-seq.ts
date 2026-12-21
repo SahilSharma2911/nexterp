@@ -40,7 +40,9 @@ export async function nextCrmCode(
           ? await db.testDrive.findFirst(args)
           : kind === "quotation"
             ? await db.quotation.findFirst(args)
-            : await db.booking.findFirst(args);
+            : kind === "complaint"
+              ? await db.crmComplaint.findFirst(args)
+              : await db.booking.findFirst(args);
     last = r?.name;
   }
   const n = last ? Number(last.slice(start.length)) + 1 : 1;

@@ -20,7 +20,7 @@ export async function routingDashboard(s: CrmScope, f: { days?: number | null; r
   };
   const leads = await prisma.lead.findMany({
     where, take: 5000, orderBy: { createdAt: "desc" },
-    select: { id: true, createdAt: true, dealerId: true, dealer: { select: { name: true, region: { select: { name: true } } } } },
+    select: { id: true, createdAt: true, dealerId: true, dealer: { select: { id: true, name: true, city: true, state: true, region: { select: { name: true } } } } },
   });
   const assignments = await prisma.leadAssignment.findMany({
     where: { leadId: { in: leads.map((l) => l.id) } },
@@ -32,7 +32,7 @@ export async function routingDashboard(s: CrmScope, f: { days?: number | null; r
   let auto = 0, manual = 0, unassigned = 0;
   const waits: number[] = [];
   const regions = new Map<string, number>();
-  const dealers = new Map<string, number>();
+  const dealers = new Map<string, { id: string; name: string; city: string | null; state: string | null; count: number }>();
   for (const l of leads) {
     const h = byLead.get(l.id) ?? [];
     const mode = routingMode(l, h);
@@ -41,7 +41,11 @@ export async function routingDashboard(s: CrmScope, f: { days?: number | null; r
     if (w != null) waits.push(w);
     const region = l.dealer ? l.dealer.region?.name ?? "No region" : "Unassigned";
     regions.set(region, (regions.get(region) ?? 0) + 1);
-    if (l.dealer) dealers.set(l.dealer.name, (dealers.get(l.dealer.name) ?? 0) + 1);
+    if (l.dealer) {
+      const cur = dealers.get(l.dealer.id) ?? { id: l.dealer.id, name: l.dealer.name, city: l.dealer.city, state: l.dealer.state, count: 0 };
+      cur.count++;
+      dealers.set(l.dealer.id, cur);
+    }
   }
   const responded = assignments.filter((a) => a.respondedAt && a.toDealerId);
   const responseMins = responded.map((a) => (a.respondedAt!.getTime() - a.at.getTime()) / 60_000);
@@ -75,7 +79,7 @@ export async function routingDashboard(s: CrmScope, f: { days?: number | null; r
       avgResponse: fmtDuration(average(responseMins.filter((_, i) => responded[i].response === "ACCEPTED"))),
     },
     regions: [...regions.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
-    dealers: [...dealers.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 10),
+    dealers: [...dealers.values()].sort((a, b) => b.count - a.count),
     criteria: [
       { title: "Geography", text: "The lead's PIN code decides the dealers it can go to; the PIN's primary dealer comes first." },
       { title: "Vehicle interest", text: "Only dealers authorised for the model the customer wants are considered." },

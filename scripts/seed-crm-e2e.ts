@@ -24,10 +24,10 @@ async function main() {
       update: {},
       create: { pinCode: "411001", dealerId: d.id, isPrimary: primary },
     });
-  const users: [string, string, "ADMIN" | "SELLING" | "DEALER" | "STOCK", string | null, string | null, string | null][] = [
+  const users: [string, string, "ADMIN" | "CRM" | "DEALER" | "STOCK", string | null, string | null, string | null][] = [
     ["admin@test.local", "Admin", "ADMIN", null, null, null],
-    ["central@test.local", "Central Ops", "SELLING", null, null, null],
-    ["rm@test.local", "West RM", "SELLING", null, "REGIONAL_MANAGER", region.id],
+    ["central@test.local", "Central Ops", "CRM", null, null, null],
+    ["rm@test.local", "West RM", "CRM", null, "REGIONAL_MANAGER", region.id],
     ["ownera@test.local", "Owner A", "DEALER", a.id, "DEALER_OWNER", null],
     ["execa@test.local", "Exec A", "DEALER", a.id, "SALES_EXECUTIVE", null],
     ["ownerb@test.local", "Owner B", "DEALER", b.id, "DEALER_OWNER", null],
