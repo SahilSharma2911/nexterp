@@ -80,6 +80,8 @@ export type Warehouse = {
 export type WarehouseOption = {
   id: string;
   warehouseName: string;
+  warehouseKind: string | null;
+  dealerId: string | null;
 };
 
 export type WarehousesTableMeta = {

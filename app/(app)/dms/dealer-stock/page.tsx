@@ -66,8 +66,8 @@ export default async function DealerStockPage() {
                       colSpan={5}
                       className="p-4 text-center text-muted-foreground"
                     >
-                      No dealer warehouses hold stock yet. Map a warehouse to a
-                      dealer (kind = Dealer) and transfer stock into it.
+                      No dealer holds stock yet. Use “Allocate / Return” to move
+                      stock into a dealer’s warehouse.
                     </td>
                   </tr>
                 ) : (

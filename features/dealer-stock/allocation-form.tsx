@@ -92,7 +92,8 @@ export function DealerAllocationForm({
   initialItemIds?: string[];
 } = {}) {
   const router = useRouter();
-  const { data: items = [] } = useItemOptions();
+  // You allocate sellable goods (products / spares) to dealers.
+  const { data: items = [] } = useItemOptions("sell");
   const { data: warehouses = [] } = useWarehouseOptions();
   const { data: dealers = [] } = useDealerOptions();
   const [done, setDone] = useState<string | null>(null);
@@ -175,7 +176,11 @@ export function DealerAllocationForm({
     run.mutate(v);
   }
 
-  const whOpts = warehouses.map((w) => ({ value: w.id, label: w.warehouseName }));
+  // Source / destination is company stock — exclude dealer warehouses (those
+  // are chosen via the Dealer picker, not as a counterparty).
+  const companyWhOpts = warehouses
+    .filter((w) => !w.dealerId)
+    .map((w) => ({ value: w.id, label: w.warehouseName }));
 
   return (
     <Form {...form}>
@@ -216,7 +221,7 @@ export function DealerAllocationForm({
                   </FormLabel>
                   <FormControl>
                     <Combobox
-                      options={whOpts}
+                      options={companyWhOpts}
                       value={field.value}
                       onChange={field.onChange}
                       placeholder="Central / regional warehouse…"
