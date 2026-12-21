@@ -368,6 +368,49 @@ export async function getDefaultBomComponents(
   }));
 }
 
+// A product's current BoM (default/active) with named components — shown on the
+// product detail page so the product↔items relation is visible/manageable there.
+export type ProductBomSummary = {
+  bomId: string | null;
+  bomName: string | null;
+  version: number | null;
+  status: string | null;
+  components: {
+    itemId: string;
+    itemCode: string;
+    itemName: string;
+    uom: string;
+    qty: number;
+    rate: number;
+  }[];
+};
+
+export async function getProductBom(itemId: string): Promise<ProductBomSummary> {
+  const bom = await prisma.bom.findFirst({
+    where: { itemId, status: "SUBMITTED", isActive: true },
+    orderBy: [{ isDefault: "desc" }, { version: "desc" }],
+    include: {
+      items: { include: { item: { select: { itemCode: true, itemName: true, stockUom: true } } } },
+    },
+  });
+  if (!bom)
+    return { bomId: null, bomName: null, version: null, status: null, components: [] };
+  return {
+    bomId: bom.id,
+    bomName: bom.name,
+    version: bom.version,
+    status: bom.approvalStatus ?? bom.status,
+    components: bom.items.map((it) => ({
+      itemId: it.itemId,
+      itemCode: it.item.itemCode,
+      itemName: it.item.itemName,
+      uom: it.item.stockUom,
+      qty: it.qty,
+      rate: Number(it.rate),
+    })),
+  };
+}
+
 export async function getBom(id: string): Promise<BomDetail | null> {
   const b = await prisma.bom.findUnique({
     where: { id },

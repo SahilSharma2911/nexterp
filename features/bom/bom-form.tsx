@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { api } from "@/lib/axios";
 
@@ -164,6 +164,13 @@ export function BomForm({ bomId }: { bomId?: string }) {
   });
   const [prefilled, setPrefilled] = useState(false);
   const selectedItemId = form.watch("itemId");
+  // "Create BoM" from a product pre-selects it (which triggers the auto-fill).
+  const presetItemId = useSearchParams().get("itemId");
+  useEffect(() => {
+    if (!isEdit && presetItemId && !form.getValues("itemId"))
+      form.setValue("itemId", presetItemId, { shouldDirty: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetItemId, isEdit]);
 
   // New BoM: when a product is picked and no components are entered yet,
   // pre-fill from that product's current default BoM (editable). Won't clobber

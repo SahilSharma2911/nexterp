@@ -36,6 +36,7 @@ import { ItemVehicleUnits } from "./item-vehicle-units";
 import { ItemInventoryPanel } from "./item-inventory-panel";
 import { ItemMovements } from "./item-movements";
 import { ItemStorage } from "./item-storage";
+import { ProductBomPanel } from "./product-bom-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAsString, useQueryState } from "nuqs";
 import { ItemPhoto } from "./item-photo";
@@ -367,6 +368,11 @@ export function ItemDetail({
               </div>
             </CardContent>
           </Card>
+
+          {/* A product's associated components (its BoM) — manage from here. */}
+          {it.operationalType === "FINISHED_GOOD" && (
+            <ProductBomPanel itemId={it.id} />
+          )}
 
           {/* Every item is scannable: use the custom barcode if set, otherwise
               encode the item code (which is always present & unique). */}
