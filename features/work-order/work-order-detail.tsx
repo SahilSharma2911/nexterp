@@ -185,8 +185,15 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
       return { it, short: Math.max(0, round6(needed - effAvail(it))) };
     })
     .filter((x) => x.short > 1e-6);
+  const shortById = new Map(shortItems.map((x) => [x.it.id, x.short]));
   const hasShortage =
     canProduce && remaining > 1e-6 && maxBuildable < remaining - 1e-6;
+  const cantBuildAny = canProduce && remaining > 1e-6 && maxBuildable <= 1e-6;
+  // "Request stock" → New Request, pre-set to raise a Purchase Order for the
+  // short components.
+  const requestStockHref = `/approvals/new?type=RAISE_PURCHASE_ORDER&for=${encodeURIComponent(
+    `Components for ${w.name}`,
+  )}`;
 
   // "Report damage" pre-fills the rejection form from this WO's context.
   const reportDamageHref =
@@ -232,10 +239,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 Materials are consumed from stock automatically; unmade units'
                 material simply stays in stock — no separate issue/return step. */}
             {canWrite && canProduce && hasSource && hasFg && remaining > 1e-6 && (
-              <Button onClick={openFinish}>
-                <Factory className="size-4" />
-                Record production
-              </Button>
+              cantBuildAny ? (
+                <Button disabled title="Not enough component stock">
+                  <Factory className="size-4" />
+                  Record production — low stock
+                </Button>
+              ) : (
+                <Button onClick={openFinish}>
+                  <Factory className="size-4" />
+                  Record production
+                </Button>
+              )
             )}
             {canWrite && canCancel && (
               <Button variant="destructive" onClick={() => setCancelOpen(true)}>
@@ -297,9 +311,14 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs">
-            Purchase or transfer the missing stock in, then produce.
-          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href={requestStockHref}>Request stock →</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/buying/purchase-order/new">Raise Purchase Order</Link>
+            </Button>
+          </div>
         </div>
       )}
 
@@ -508,14 +527,24 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     <td className="p-3 text-right tabular-nums">
                       {fmtQty(it.requiredQty)}
                     </td>
-                    <td
-                      className={`p-3 text-right tabular-nums ${
-                        unitsSupported(it) < remaining - 1e-6
-                          ? "font-semibold text-rose-600 dark:text-rose-400"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {fmtQty(it.available)}
+                    <td className="p-3 text-right tabular-nums">
+                      {(() => {
+                        const short = shortById.get(it.id) ?? 0;
+                        return short > 1e-6 ? (
+                          <>
+                            <div className="font-semibold text-rose-600 dark:text-rose-400">
+                              {fmtQty(it.available)}
+                            </div>
+                            <div className="text-[11px] font-normal text-rose-600 dark:text-rose-400">
+                              short by {fmtQty(short)}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {fmtQty(it.available)}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="p-3 text-right tabular-nums text-amber-600 dark:text-amber-400">
                       {it.reservedQty > 1e-6 ? fmtQty(it.reservedQty) : "—"}

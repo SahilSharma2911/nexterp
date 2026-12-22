@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,9 +33,14 @@ export function NewRequestForm() {
   // Component items — for the optional BoM draft.
   const { data: componentOptions = [] } = useItemOptions("bomComponent");
 
-  const [type, setType] = useState("CREATE_BOM");
+  // Deep-link support: a "Request stock" link can pre-set ?type= and ?for=.
+  const sp = useSearchParams();
+  const spType = sp.get("type");
+  const [type, setType] = useState(
+    ACTION_TYPES.some((t) => t.value === spType) ? (spType as string) : "CREATE_BOM",
+  );
   const [productId, setProductId] = useState("");
-  const [forText, setForText] = useState("");
+  const [forText, setForText] = useState(sp.get("for") ?? "");
   const [subject, setSubject] = useState("");
   const [details, setDetails] = useState("");
   const [sendTo, setSendTo] = useState("__default__");
