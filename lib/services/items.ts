@@ -228,6 +228,9 @@ function toItem(r: ItemRow): Item {
     variantOfId: r.variantOfId,
     variantOfCode: r.variantOf?.itemCode ?? null,
     variantOfName: r.variantOf?.itemName ?? null,
+    itemLevel: r.itemLevel,
+    centralItemId: r.centralItemId,
+    productId: r.productId,
     specifications: r.specifications.map((s) => ({
       label: s.label,
       value: s.value,
@@ -287,6 +290,11 @@ function toScalarData(v: ItemFormValues) {
     imageUrl: v.imageUrl?.trim() || null,
     disabled: v.disabled,
     hasVariants: v.hasVariants,
+    // Catalogue tier + associations. Only a product-level item carries a
+    // product / central link; a central item clears them.
+    itemLevel: v.itemLevel ?? "CENTRAL",
+    centralItemId: v.itemLevel === "PRODUCT" ? (v.centralItemId?.trim() || null) : null,
+    productId: v.itemLevel === "PRODUCT" ? (v.productId?.trim() || null) : null,
   };
 }
 
@@ -324,9 +332,17 @@ function uomCreate(v: ItemFormValues) {
 
 export async function listItems(
   p: ListParams,
-  filters: { group?: string; operationalType?: string; excludeType?: string } = {},
+  filters: {
+    group?: string;
+    operationalType?: string;
+    excludeType?: string;
+    itemLevel?: string;
+  } = {},
 ): Promise<ListResponse<ItemListItem>> {
   const and: Prisma.ItemWhereInput[] = [];
+  // Catalogue tier: Central Items vs Product-level Items.
+  if (filters.itemLevel)
+    and.push({ itemLevel: filters.itemLevel as never });
   if (p.search)
     and.push({
       OR: [
@@ -450,7 +466,8 @@ export type ItemOptionRole =
   | "bomComponent"
   | "sell"
   | "purchase"
-  | "accessory";
+  | "accessory"
+  | "central";
 
 export async function itemOptions(role?: ItemOptionRole) {
   const where: Prisma.ItemWhereInput = {
@@ -466,6 +483,8 @@ export async function itemOptions(role?: ItemOptionRole) {
   else if (role === "sell") where.canSell = true;
   else if (role === "purchase") where.canPurchase = true;
   else if (role === "accessory") where.canBeAccessory = true;
+  // "central" = a master/central-tier item, to attach a product-level item to.
+  else if (role === "central") where.itemLevel = "CENTRAL";
 
   const rows = await prisma.item.findMany({
     where,

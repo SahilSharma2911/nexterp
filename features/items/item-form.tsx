@@ -47,7 +47,7 @@ import {
 import { HSN_CODES } from "./hsn-codes";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { useCreateItem, useItem, useUpdateItem } from "./queries";
+import { useCreateItem, useItem, useUpdateItem, useItemOptions } from "./queries";
 
 type FlagName =
   | "isStockItem"
@@ -156,7 +156,17 @@ export function ItemForm({
   // product mode the type is locked to "Finished product" — no Part/Product
   // toggle — and the labels read "Product" instead of "Item".
   const productMode = basePath === "/stock/products";
+  // Product-level items live on /stock/product-items — a separate catalogue that
+  // attaches to a finished Product. The tier is locked to PRODUCT here.
+  const productItemMode = basePath === "/stock/product-items";
   const { data: existing, isLoading } = useItem(itemId);
+  // Pickers for the product-level item's associations.
+  const { data: productOptions = [] } = useItemOptions(
+    productItemMode ? "product" : undefined,
+  );
+  const { data: centralOptions = [] } = useItemOptions(
+    productItemMode ? "central" : undefined,
+  );
   const { data: bins = [] } = useStorageBinOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   const create = useCreateItem();
@@ -176,6 +186,8 @@ export function ItemForm({
     // Spare Part ticked (a ?group= link, e.g. from Accessories, overrides it).
     defaultValues: {
       ...emptyItem,
+      // Catalogue tier is fixed by the route: product-items are PRODUCT-level.
+      itemLevel: productItemMode ? "PRODUCT" : "CENTRAL",
       // A product carries no spare/accessory classification.
       itemGroup: productMode ? "" : (defaultGroup ?? SPARE_PART_GROUP),
       operationalType: productMode
@@ -249,6 +261,10 @@ export function ItemForm({
         imageUrl: existing.imageUrl ?? null,
         disabled: existing.disabled,
         hasVariants: existing.hasVariants,
+        itemLevel:
+          (existing.itemLevel as ItemFormValues["itemLevel"]) ?? "CENTRAL",
+        centralItemId: existing.centralItemId ?? null,
+        productId: existing.productId ?? null,
         specifications: existing.specifications,
         variantAttributes: existing.variantAttributes,
         itemUoms: existing.itemUoms,
@@ -411,6 +427,65 @@ export function ItemForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {productItemMode && (
+          <Card className="border-primary/30 bg-primary/[0.03]">
+            <CardHeader>
+              <CardTitle className="text-sm">Product-level item</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2 -mb-1 text-xs text-muted-foreground">
+                A product-level item belongs to a finished Product and can trace
+                up to a Central item. Both are optional but recommended.
+              </div>
+              <FormField
+                control={form.control}
+                name="productId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Associated product</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={productOptions.map((o) => ({
+                          value: o.id,
+                          label: `${o.itemCode} — ${o.itemName}`,
+                        }))}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="Pick the finished product…"
+                        searchPlaceholder="Search products…"
+                      />
+                    </FormControl>
+                    <FormDescription>The finished good this item is part of.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="centralItemId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Central item (master)</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={centralOptions.map((o) => ({
+                          value: o.id,
+                          label: `${o.itemCode} — ${o.itemName}`,
+                        }))}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="Trace up to a central item…"
+                        searchPlaceholder="Search central items…"
+                      />
+                    </FormControl>
+                    <FormDescription>The master/central catalogue item this derives from.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Basic details</CardTitle>

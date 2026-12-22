@@ -164,7 +164,8 @@ const NAV: NavGroup[] = [
     // traceability → locations → operations → control.
     heading: "Stock",
     items: [
-      { href: "/stock/items", label: "Items", icon: Package },
+      { href: "/stock/items", label: "Central Items", icon: Package },
+      { href: "/stock/product-items", label: "Product-level Items", icon: PackagePlus },
       { href: "/stock/products", label: "Products", icon: PackageCheck },
       // Batches & Serial Numbers are managed through Stock Entry (per unit on
       // receipt), not as standalone masters — their pages still exist by URL.

@@ -56,6 +56,12 @@ export const itemFormSchema = z.object({
   imageUrl: z.string().optional().nullable(),
   disabled: z.boolean(),
   hasVariants: z.boolean(),
+  // Catalogue tier + its associations. CENTRAL = master catalogue;
+  // PRODUCT = product-level item linked to a finished Product (productId) and
+  // optionally a central master (centralItemId).
+  itemLevel: z.enum(["CENTRAL", "PRODUCT"]),
+  centralItemId: z.string().trim().optional().nullable(),
+  productId: z.string().trim().optional().nullable(),
   specifications: z.array(itemSpecSchema),
   variantAttributes: z.array(itemVariantAttrSchema),
   itemUoms: z.array(itemUomSchema),
@@ -118,6 +124,9 @@ export const emptyItem: ItemFormValues = {
   imageUrl: null,
   disabled: false,
   hasVariants: false,
+  itemLevel: "CENTRAL",
+  centralItemId: null,
+  productId: null,
   specifications: [],
   variantAttributes: [],
   itemUoms: [],
@@ -176,6 +185,9 @@ export type Item = {
   variantOfId: string | null;
   variantOfCode: string | null;
   variantOfName: string | null;
+  itemLevel: string;
+  centralItemId: string | null;
+  productId: string | null;
   specifications: ItemSpec[];
   variantAttributes: ItemVariantAttr[];
   itemUoms: ItemUomRow[];

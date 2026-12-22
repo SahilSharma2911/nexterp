@@ -7,7 +7,7 @@ import { ItemsTable } from "@/features/items/items-table";
 import { ItemAnalytics } from "@/features/items/item-analytics";
 import { ItemScanPanel } from "@/features/items/item-scan-panel";
 
-export const metadata = { title: "Items · Seeka Motor" };
+export const metadata = { title: "Central Items · Seeka Motor" };
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +15,8 @@ export default function ItemsPage() {
   return (
     <>
       <PageHeader
-        title="Items"
-        subtitle="Parts, components & materials — finished products live under Products"
+        title="Central Items"
+        subtitle="Master catalogue — parts, components & materials. Product-level items and finished Products live on their own pages."
         actions={
           <div className="flex items-center gap-2">
             <Button asChild variant="outline">
@@ -33,14 +33,14 @@ export default function ItemsPage() {
                 Import
               </Link>
             </Button>
-            <NewButton href="/stock/items/new" label="New Item" area="stock" />
+            <NewButton href="/stock/items/new" label="New Central Item" area="stock" />
           </div>
         }
       />
       <div className="space-y-6">
         <ItemAnalytics />
         <ItemScanPanel />
-        <ItemsTable excludeType="FINISHED_GOOD" />
+        <ItemsTable excludeType="FINISHED_GOOD" itemLevel="CENTRAL" />
       </div>
     </>
   );

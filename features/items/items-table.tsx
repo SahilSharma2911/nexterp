@@ -26,12 +26,15 @@ export function ItemsTable({
   group,
   operationalType,
   excludeType,
+  itemLevel,
   basePath = "/stock/items",
 }: {
   group?: string;
   // Lock to one role (Products page → FINISHED_GOOD) or hide one (Items page).
   operationalType?: string;
   excludeType?: string;
+  // Catalogue tier: "CENTRAL" (Central Items) or "PRODUCT" (Product-level Items).
+  itemLevel?: string;
   // Section the rows link into ("/stock/products" on the Products page).
   basePath?: string;
 } = {}) {
@@ -58,6 +61,7 @@ export function ItemsTable({
     group: activeGroup,
     operationalType,
     excludeType,
+    itemLevel,
   });
 
   // Debounce the search box into the URL (and reset to page 1).
