@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   Car,
   ClipboardList,
   FileText,
@@ -39,6 +38,17 @@ function compactMoney(v: number) {
   if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
   if (Math.abs(v) >= 1e5) return `₹${(v / 1e5).toFixed(1)}L`;
   return fmtMoney(v);
+}
+
+// Logo fallback — up to two initials from the dealer name.
+function dealerInitials(name: string | null) {
+  if (!name) return "—";
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
 }
 
 const PRIORITY_LABEL: Record<number, string> = {
@@ -116,12 +126,12 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
           )}
         </div>
         <div className="-mt-10 flex flex-col gap-3 px-6 pb-4 sm:flex-row sm:items-end">
-          <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-background text-primary ring-4 ring-background shadow-md">
+          <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-background text-2xl font-bold text-primary ring-4 ring-background shadow-md">
             {d.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={d.logoUrl} alt="" className="size-full object-cover" />
             ) : (
-              <Building2 className="size-9" />
+              dealerInitials(d.name)
             )}
           </span>
           <div className="flex-1 pb-1">
