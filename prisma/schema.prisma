@@ -170,11 +170,10 @@ model Item {
   centralItemId String?   @db.Uuid
   centralItem   Item?     @relation("CentralProductItems", fields: [centralItemId], references: [id])
   productItemsOfCentral Item[] @relation("CentralProductItems")
-  // The finished Product (an Item with operationalType FINISHED_GOOD) this
-  // product-level item belongs to.
-  productId     String?   @db.Uuid
-  product       Item?     @relation("ProductAssociatedItems", fields: [productId], references: [id])
-  associatedItems Item[]  @relation("ProductAssociatedItems")
+  // A PRODUCT-level item can belong to MANY finished Products (a part is reused
+  // across models), and a Product has many product-level items — many-to-many.
+  associatedProducts Item[] @relation("ProductItemAssociation")
+  productLevelItems  Item[] @relation("ProductItemAssociation")
 
   specifications    ItemSpecification[]
   variantAttributes ItemVariantAttribute[]

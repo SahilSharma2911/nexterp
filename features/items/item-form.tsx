@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   Form,
   FormControl,
@@ -264,7 +265,7 @@ export function ItemForm({
         itemLevel:
           (existing.itemLevel as ItemFormValues["itemLevel"]) ?? "CENTRAL",
         centralItemId: existing.centralItemId ?? null,
-        productId: existing.productId ?? null,
+        productIds: existing.productIds ?? [],
         specifications: existing.specifications,
         variantAttributes: existing.variantAttributes,
         itemUoms: existing.itemUoms,
@@ -434,31 +435,61 @@ export function ItemForm({
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2 -mb-1 text-xs text-muted-foreground">
-                A product-level item belongs to a finished Product and can trace
-                up to a Central item. Both are optional but recommended.
+                A product-level item can belong to one or more finished Products
+                (a part is reused across models) and traces up to a single Central
+                item. Both are optional but recommended.
               </div>
               <FormField
                 control={form.control}
-                name="productId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Associated product</FormLabel>
-                    <FormControl>
-                      <Combobox
-                        options={productOptions.map((o) => ({
-                          value: o.id,
-                          label: `${o.itemCode} — ${o.itemName}`,
-                        }))}
-                        value={field.value ?? ""}
-                        onChange={field.onChange}
-                        placeholder="Pick the finished product…"
-                        searchPlaceholder="Search products…"
-                      />
-                    </FormControl>
-                    <FormDescription>The finished good this item is part of.</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                name="productIds"
+                render={({ field }) => {
+                  const selected = field.value ?? [];
+                  const remaining = productOptions.filter(
+                    (o) => !selected.includes(o.id),
+                  );
+                  return (
+                    <FormItem>
+                      <FormLabel>Associated products</FormLabel>
+                      <FormControl>
+                        <Combobox
+                          options={remaining.map((o) => ({
+                            value: o.id,
+                            label: `${o.itemCode} — ${o.itemName}`,
+                          }))}
+                          value=""
+                          onChange={(v) => v && field.onChange([...selected, v])}
+                          placeholder="Add a finished product…"
+                          searchPlaceholder="Search products…"
+                        />
+                      </FormControl>
+                      {selected.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {selected.map((id) => {
+                            const o = productOptions.find((p) => p.id === id);
+                            return (
+                              <Badge key={id} variant="secondary" className="gap-1">
+                                {o ? `${o.itemCode} — ${o.itemName}` : id}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    field.onChange(selected.filter((x) => x !== id))
+                                  }
+                                  className="ml-0.5 rounded-full hover:bg-muted-foreground/20"
+                                >
+                                  <X className="size-3" />
+                                </button>
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <FormDescription>
+                        The finished goods this item is part of — add as many as apply.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
               <FormField
                 control={form.control}

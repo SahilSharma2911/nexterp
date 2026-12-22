@@ -138,6 +138,11 @@ const itemInclude = {
     orderBy: { itemCode: "asc" },
     select: { id: true, itemCode: true, itemName: true },
   },
+  // Finished Products a product-level item is associated with (m2m).
+  associatedProducts: {
+    orderBy: { itemCode: "asc" },
+    select: { id: true, itemCode: true, itemName: true },
+  },
   storageBin: {
     select: {
       id: true,
@@ -230,7 +235,12 @@ function toItem(r: ItemRow): Item {
     variantOfName: r.variantOf?.itemName ?? null,
     itemLevel: r.itemLevel,
     centralItemId: r.centralItemId,
-    productId: r.productId,
+    productIds: (r.associatedProducts ?? []).map((p) => p.id),
+    associatedProducts: (r.associatedProducts ?? []).map((p) => ({
+      id: p.id,
+      itemCode: p.itemCode,
+      itemName: p.itemName,
+    })),
     specifications: r.specifications.map((s) => ({
       label: s.label,
       value: s.value,
@@ -290,12 +300,18 @@ function toScalarData(v: ItemFormValues) {
     imageUrl: v.imageUrl?.trim() || null,
     disabled: v.disabled,
     hasVariants: v.hasVariants,
-    // Catalogue tier + associations. Only a product-level item carries a
-    // product / central link; a central item clears them.
+    // Catalogue tier + central link. The many-to-many product association is
+    // applied separately (connect/set). A central item clears the central link.
     itemLevel: v.itemLevel ?? "CENTRAL",
     centralItemId: v.itemLevel === "PRODUCT" ? (v.centralItemId?.trim() || null) : null,
-    productId: v.itemLevel === "PRODUCT" ? (v.productId?.trim() || null) : null,
   };
+}
+
+// The product-level ↔ Product m2m, as a Prisma relation write. CENTRAL items
+// never carry product associations.
+function productAssociationWrite(v: ItemFormValues) {
+  const ids = v.itemLevel === "PRODUCT" ? (v.productIds ?? []).filter(Boolean) : [];
+  return { set: ids.map((id) => ({ id })) };
 }
 
 function specCreate(v: ItemFormValues) {
@@ -632,6 +648,7 @@ export async function createItem(
       specifications: { create: specCreate(values) },
       variantAttributes: { create: variantAttrCreate(values) },
       itemUoms: { create: uomCreate(values) },
+      associatedProducts: { connect: productAssociationWrite(values).set },
     },
     include: itemInclude,
   });
@@ -690,6 +707,7 @@ export async function updateItem(
         specifications: { create: specCreate(values) },
         variantAttributes: { create: variantAttrCreate(values) },
         itemUoms: { create: uomCreate(values) },
+        associatedProducts: productAssociationWrite(values),
       },
       include: itemInclude,
     });

@@ -11,7 +11,7 @@ export default function NewProductItemPage() {
     <>
       <PageHeader
         title="New Product-level Item"
-        subtitle="Add an item at the product level and associate it to a finished Product"
+        subtitle="Add an item at the product level and associate it to one or more finished Products"
       />
       <ItemForm basePath="/stock/product-items" />
     </>
