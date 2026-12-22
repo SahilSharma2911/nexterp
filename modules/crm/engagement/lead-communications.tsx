@@ -79,7 +79,7 @@ export function LeadCommunications({ leadId, customerId }: { leadId: string; cus
           <Button size="sm" disabled={!body.trim() || sending} onClick={send}><Send className="size-4" />Send</Button>
         </div>
         {notConfigured.length > 0 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {notConfigured.join(", ")} not connected yet — messages are logged as skipped until the provider keys are added.
             Messages go only to customers who gave consent.
           </p>
@@ -88,12 +88,12 @@ export function LeadCommunications({ leadId, customerId }: { leadId: string; cus
           {d.rows.map((r) => (
             <li key={r.id} className="py-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">{LABEL[r.channel] ?? r.channel}</Badge>
-                <Badge variant="outline" className={"text-[10px] " + (STATUS_TONE[r.status] ?? "")}>{r.status}</Badge>
-                <span className="text-[11px] text-muted-foreground">{fmtDateTime(r.createdAt)} · {r.sentBy ?? "System"} → {r.recipient}</span>
+                <Badge variant="outline" className="text-[11px]">{LABEL[r.channel] ?? r.channel}</Badge>
+                <Badge variant="outline" className={"text-[11px] " + (STATUS_TONE[r.status] ?? "")}>{r.status}</Badge>
+                <span className="text-xs text-muted-foreground">{fmtDateTime(r.createdAt)} · {r.sentBy ?? "System"} → {r.recipient}</span>
               </div>
               <p className="mt-0.5 whitespace-pre-line">{r.body}</p>
-              {r.error && <p className="text-[11px] text-muted-foreground">{r.error}</p>}
+              {r.error && <p className="text-xs text-muted-foreground">{r.error}</p>}
             </li>
           ))}
           {d.rows.length === 0 && <li className="py-2 text-muted-foreground">No messages yet.</li>}

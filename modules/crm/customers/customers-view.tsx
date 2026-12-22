@@ -8,17 +8,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { fmtDateTime } from "@/lib/format";
 import type { ListResponse } from "@/lib/api-list";
+import { InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
 
 type Row = { id: string; code: string; name: string; mobile: string; city: string | null; source: string | null; leadCount: number; createdAt: string };
 
 export function CustomersView() {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => {
       const params = new URLSearchParams({ page: "1", limit: "50", sort: "createdAt:desc" });
       if (q) params.set("q", q);
-      api.get<ListResponse<Row>>(`/crm/customers?${params}`).then(({ data }) => setRows(data.rows));
+      api.get<ListResponse<Row>>(`/crm/customers?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([])).finally(() => setLoaded(true));
     }, 250);
     return () => clearTimeout(t);
   }, [q]);
@@ -31,7 +33,7 @@ export function CustomersView() {
       </div>
       <Card>
         <CardContent className="overflow-x-auto p-0">
-          {rows.length === 0 ? (
+          {!loaded ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No customers yet — they&apos;re created when a lead is captured.</p>
           ) : (
             <table className="w-full text-sm">
@@ -49,8 +51,13 @@ export function CustomersView() {
                 {rows.map((c) => (
                   <tr key={c.id} className="border-b last:border-0 hover:bg-muted/40">
                     <td className="p-3">
-                      <Link href={`/crm/customers/${c.id}`} className="font-medium text-primary hover:underline">{c.name}</Link>
-                      <span className="ml-2 font-mono text-xs text-muted-foreground">{c.code}</span>
+                      <span className="flex items-center gap-2.5">
+                        <InitialsAvatar name={c.name} className="size-8" />
+                        <span>
+                          <Link href={`/crm/customers/${c.id}`} className="font-semibold hover:text-primary hover:underline">{c.name}</Link>
+                          <span className="block font-mono text-xs text-muted-foreground">{c.code}</span>
+                        </span>
+                      </span>
                     </td>
                     <td className="p-3">{c.mobile}</td>
                     <td className="p-3 text-muted-foreground">{c.city ?? "—"}</td>

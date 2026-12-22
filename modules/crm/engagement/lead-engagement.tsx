@@ -40,7 +40,7 @@ function TestDriveActions({ td, onDone }: { td: TestDriveRow; onDone: () => void
     } catch (e) { toast.error(errMsg(e)); }
   }
 
-  if (!next.length) return <Badge variant="outline" className="text-[10px]">{TD_STATUS_LABELS[td.status]}</Badge>;
+  if (!next.length) return <Badge variant="outline" className="text-[11px]">{TD_STATUS_LABELS[td.status]}</Badge>;
   if (mode === "COMPLETED")
     return (
       <div className="mt-2 w-full space-y-2 rounded-md border p-2">
@@ -136,12 +136,12 @@ export function LeadEngagementPanel({
             <Input type="datetime-local" title="Next follow-up (optional)" value={actNext} onChange={(e) => setActNext(e.target.value)} />
             <Button size="icon" className="size-9 shrink-0" onClick={logActivity} aria-label="Log activity"><Plus className="size-4" /></Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">Set a date to schedule the next follow-up with it.</p>
+          <p className="text-xs text-muted-foreground">Set a date to schedule the next follow-up with it.</p>
           <ul className="divide-y text-sm">
             {data.activities.map((a) => (
               <li key={a.id} className="py-1.5">
                 <span className="font-medium">{ACTIVITY_LABELS[a.type] ?? a.type}:</span> {a.summary}
-                <span className="block text-[11px] text-muted-foreground">{fmtDateTime(a.at)}{a.by ? ` · ${a.by}` : ""}</span>
+                <span className="block text-xs text-muted-foreground">{fmtDateTime(a.at)}{a.by ? ` · ${a.by}` : ""}</span>
               </li>
             ))}
             {data.activities.length === 0 && <li className="py-2 text-muted-foreground">No activities yet.</li>}
@@ -164,8 +164,8 @@ export function LeadEngagementPanel({
                 <div className="flex items-center justify-between">
                   <span>
                     {f.type ?? "Follow-up"} · {fmtDateTime(f.scheduledAt)}
-                    {f.overdue && <Badge variant="outline" className="ml-2 border-rose-500/30 bg-rose-500/10 text-[10px] text-rose-700 dark:text-rose-400">Overdue</Badge>}
-                    {f.status !== "PENDING" && <Badge variant="outline" className="ml-2 text-[10px]">{f.status}</Badge>}
+                    {f.overdue && <Badge variant="outline" className="ml-2 border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-400">Overdue</Badge>}
+                    {f.status !== "PENDING" && <Badge variant="outline" className="ml-2 text-[11px]">{f.status}</Badge>}
                   </span>
                   {f.status === "PENDING" && (
                     <span className="flex">
@@ -204,14 +204,14 @@ export function LeadEngagementPanel({
             </Select>
             <Button size="icon" className="size-9 shrink-0" onClick={scheduleTd} aria-label="Schedule test drive"><Plus className="size-4" /></Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">Naming the demo vehicle prevents double-booking it.</p>
+          <p className="text-xs text-muted-foreground">Naming the demo vehicle prevents double-booking it.</p>
           <ul className="divide-y text-sm">
             {data.testDrives.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span>
                   {t.model}{t.vehicleRef ? ` · ${t.vehicleRef}` : ""}
-                  <span className="block text-[11px] text-muted-foreground">{fmtDateTime(t.scheduledAt)}{t.satisfaction ? ` · ${t.satisfaction}/5` : ""}</span>
-                  {t.feedback && <span className="block text-[11px] text-muted-foreground">“{t.feedback}”</span>}
+                  <span className="block text-xs text-muted-foreground">{fmtDateTime(t.scheduledAt)}{t.satisfaction ? ` · ${t.satisfaction}/5` : ""}</span>
+                  {t.feedback && <span className="block text-xs text-muted-foreground">“{t.feedback}”</span>}
                 </span>
                 <TestDriveActions td={t} onDone={refresh} />
               </li>

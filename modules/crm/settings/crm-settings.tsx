@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -48,12 +49,12 @@ function PriceMaster() {
           Quotations take the ex-showroom price from here — salespeople can&apos;t type a price. A discount above the
           limit needs a dealer owner / manager or central approval. Saving an existing model + variant updates it.
         </p>
-        <div className="flex flex-wrap items-end gap-2">
-          <Input className="w-40" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} />
-          <Input className="w-32" placeholder="Variant (optional)" value={variant} onChange={(e) => setVariant(e.target.value)} />
-          <Input className="w-32" type="number" min={0} placeholder="Ex-showroom ₹" value={price} onChange={(e) => setPrice(e.target.value)} />
-          <Input className="w-32" type="number" min={0} placeholder="Max discount ₹" value={maxDisc} onChange={(e) => setMaxDisc(e.target.value)} />
-          <Button size="sm" disabled={!model.trim() || !(Number(price) > 0)} onClick={save}><Plus className="size-4" />Save</Button>
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
+          <div className="space-y-2"><Label htmlFor="pm-model">Model</Label><Input id="pm-model" placeholder="e.g. City" value={model} onChange={(e) => setModel(e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="pm-variant">Variant (optional)</Label><Input id="pm-variant" placeholder="e.g. Pro" value={variant} onChange={(e) => setVariant(e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="pm-price">Ex-showroom ₹</Label><Input id="pm-price" type="number" min={0} placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="pm-disc">Max discount ₹</Label><Input id="pm-disc" type="number" min={0} placeholder="0" value={maxDisc} onChange={(e) => setMaxDisc(e.target.value)} /></div>
+          <Button className="h-9" disabled={!model.trim() || !(Number(price) > 0)} onClick={save}><Plus className="size-4" />Save price</Button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -76,7 +77,7 @@ function PriceMaster() {
                   <td className="p-2 text-right">
                     {r.active ? (
                       <Button size="icon" variant="ghost" className="size-7" onClick={() => retire(r.id)} aria-label="Retire price"><Trash2 className="size-3.5" /></Button>
-                    ) : <Badge variant="outline" className="text-[10px]">Retired</Badge>}
+                    ) : <Badge variant="outline" className="text-[11px]">Retired</Badge>}
                   </td>
                 </tr>
               ))}
@@ -151,7 +152,7 @@ function ApiKeys() {
               </span>
               {k.active ? (
                 <Button size="sm" variant="ghost" className="text-destructive" onClick={() => revoke(k.id)}>Revoke</Button>
-              ) : <Badge variant="outline" className="text-[10px]">Revoked</Badge>}
+              ) : <Badge variant="outline" className="text-[11px]">Revoked</Badge>}
             </li>
           ))}
           {rows.length === 0 && <li className="py-2 text-muted-foreground">No keys yet.</li>}

@@ -16,7 +16,7 @@ import type { DupCustomer, DupPair } from "@/lib/services/crm-duplicates";
 function Side({ c, label }: { c: DupCustomer; label: string }) {
   return (
     <div className="min-w-0 flex-1 space-y-0.5 rounded-lg border p-3 text-sm">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
       <Link href={`/crm/customers/${c.id}`} className="font-medium text-primary hover:underline">{c.name}</Link>
       <span className="ml-1 font-mono text-xs text-muted-foreground">{c.code}</span>
       <p>{c.mobile}{c.altMobile ? ` · alt ${c.altMobile}` : ""}</p>

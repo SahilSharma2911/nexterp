@@ -14,6 +14,24 @@ const AVATAR = [
   "bg-orange-100 text-orange-700", "bg-cyan-100 text-cyan-700", "bg-rose-100 text-rose-700",
 ];
 
+/** Placeholder rows while a list loads — so "nothing found" never flashes first. */
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="divide-y">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-3">
+          <div className="size-8 shrink-0 animate-pulse rounded-full bg-muted" />
+          <div className="flex-1 space-y-1.5">
+            <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+            <div className="h-2.5 w-1/5 animate-pulse rounded bg-muted" />
+          </div>
+          <div className="h-5 w-16 animate-pulse rounded-full bg-muted" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function InitialsAvatar({ name, className }: { name: string; className?: string }) {
   const parts = name.trim().split(/\s+/);
   const initials = ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : parts[0]?.[1] ?? "")).toUpperCase();
@@ -59,9 +77,9 @@ export function StagePipeline({ stages, total }: { stages: { key: string; label:
               <span className={cn("flex size-10 items-center justify-center rounded-full ring-4", STAGE_TINT[i % STAGE_TINT.length])}>
                 <Icon className="size-5" />
               </span>
-              <span className="mt-2 text-[11px] leading-tight text-muted-foreground">{s.label}</span>
+              <span className="mt-2 text-xs leading-tight text-muted-foreground">{s.label}</span>
               <span className="text-base font-semibold tabular-nums">{s.count}</span>
-              <span className="text-[10px] text-muted-foreground">{total ? `${Math.round((s.count / total) * 1000) / 10}%` : "—"}</span>
+              <span className="text-[11px] text-muted-foreground">{total ? `${Math.round((s.count / total) * 1000) / 10}%` : "—"}</span>
             </li>
           );
         })}
@@ -90,10 +108,10 @@ export function StageTracker({ stages }: { stages: { key: string; label: string;
               <span className={cn("flex size-10 items-center justify-center rounded-full ring-4", STATE_RING[s.state] ?? STATE_RING.pending)}>
                 <Icon className="size-5" />
               </span>
-              <span className={cn("mt-2 text-[11px] leading-tight", s.state === "done" ? "font-medium" : s.state === "blocked" ? "font-medium text-rose-600" : "text-muted-foreground")}>
+              <span className={cn("mt-2 text-xs leading-tight", s.state === "done" ? "font-medium" : s.state === "blocked" ? "font-medium text-rose-600" : "text-muted-foreground")}>
                 {s.label}
               </span>
-              {s.note && <span className="line-clamp-2 text-[10px] text-muted-foreground">{s.note}</span>}
+              {s.note && <span className="line-clamp-2 text-[11px] text-muted-foreground">{s.note}</span>}
             </li>
           );
         })}
@@ -108,12 +126,12 @@ export function JourneySteps({ steps }: { steps: { key: string; label: string; c
     <ol className="grid gap-2 sm:grid-cols-7">
       {steps.map((s, i) => (
         <li key={s.key} className="rounded-xl border bg-card p-3">
-          <p className="text-[11px] text-muted-foreground">{i + 1}. {s.label}</p>
+          <p className="text-xs text-muted-foreground">{i + 1}. {s.label}</p>
           <p className="text-xl font-semibold tabular-nums">{s.count}</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(s.pct, s.count ? 3 : 0)}%` }} />
           </div>
-          <p className="mt-1 text-[10px] text-muted-foreground">{i === 0 ? "all leads" : `${s.pct}% of leads`}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{i === 0 ? "all leads" : `${s.pct}% of leads`}</p>
         </li>
       ))}
     </ol>

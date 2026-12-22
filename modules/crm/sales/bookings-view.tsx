@@ -80,7 +80,7 @@ export function BookingsView() {
                     <VehicleThumb model={b.model} className="size-9" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-mono text-xs">{b.name}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{b.model} · {b.customer}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{b.model} · {b.customer}</span>
                     </span>
                     <Badge variant="outline" className={STAGE_TONE[b.stageState]}>{b.stage}</Badge>
                   </Link>
@@ -136,7 +136,7 @@ export function BookingsView() {
                     <td className="p-3">
                       <Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>
                     </td>
-                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={b.customer} className="size-7 text-[10px]" />{b.customer}</span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={b.customer} className="size-7 text-[11px]" />{b.customer}</span></td>
                     <td className="p-3"><span className="flex items-center gap-2"><VehicleThumb model={b.model} className="size-8" />{b.model}{b.variant ? ` · ${b.variant}` : ""}</span></td>
                     <td className="p-3 text-muted-foreground">{b.dealer ?? "—"}</td>
                     <td className="p-3 text-right tabular-nums">{fmtMoney(b.amount)}</td>

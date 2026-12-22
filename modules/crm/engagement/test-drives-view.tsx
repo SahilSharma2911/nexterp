@@ -11,13 +11,15 @@ import {
 } from "@/components/ui/select";
 import { fmtDateTime } from "@/lib/format";
 import { TEST_DRIVE_STATUSES, TD_STATUS_LABELS, type TestDriveRow } from "./schema";
+import { ListSkeleton } from "@/modules/crm/ui";
 
 export function TestDrivesView() {
   const router = useRouter();
   const [status, setStatus] = useState("all");
   const [rows, setRows] = useState<TestDriveRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    api.get<TestDriveRow[]>(`/crm/test-drives?status=${status}`).then(({ data }) => setRows(data));
+    api.get<TestDriveRow[]>(`/crm/test-drives?status=${status}`).then(({ data }) => setRows(data)).catch(() => setRows([])).finally(() => setLoaded(true));
   }, [status]);
 
   return (
@@ -31,7 +33,7 @@ export function TestDrivesView() {
       </Select>
       <Card>
         <CardContent className="overflow-x-auto p-0">
-          {rows.length === 0 ? (
+          {!loaded ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               No test drives yet. Open a{" "}
               <Link href="/crm/leads" className="text-primary hover:underline">

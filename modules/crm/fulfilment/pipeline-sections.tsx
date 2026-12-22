@@ -41,7 +41,7 @@ const StatusBadge = ({ code, label }: { code: string; label: string }) => (
 );
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
+  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
 }
 
 /** The 8-stage booking → delivery tracker. */
@@ -164,7 +164,7 @@ function KycSection({ d, onChange }: Props) {
               <Input id="kyc-no" value={f.idNumber} placeholder={p.kycIdMasked ?? "Full number"} onChange={(e) => setF({ ...f, idNumber: e.target.value })} />
             </F>
           </FormRow>
-          <p className="mt-2 text-[11px] text-muted-foreground">Only the last 4 digits are stored. Attach the ID proof under Documents before submitting.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Only the last 4 digits are stored. Attach the ID proof under Documents before submitting.</p>
           <Actions
             saving={saving}
             onCancel={() => setEditing(false)}
@@ -483,7 +483,7 @@ function DocumentsSection({ d, onChange }: Props) {
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
                   <span className="truncate">{BOOKING_DOC_LABELS[x.type] ?? x.type} · {x.name}</span>
                 </a>
-                <span className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                   {x.uploadedBy} · {fmtDateTime(x.createdAt)}
                   {d.editable && (
                     <Button size="icon" variant="ghost" className="size-7" aria-label="Remove document" onClick={() => setRemove(x.id)}>

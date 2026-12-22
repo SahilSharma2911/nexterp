@@ -23,7 +23,7 @@ import { PRIORITY_TONE, STATUS_TONE } from "./complaints-view";
 import type { ComplaintDetail } from "./schema";
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><p className="text-[11px] text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
+  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
 }
 
 export function ComplaintDetailView({ id }: { id: string }) {
@@ -158,7 +158,7 @@ export function ComplaintDetailView({ id }: { id: string }) {
           <ul className="divide-y text-sm">
             {d.notes.map((n) => (
               <li key={n.id} className="flex items-start justify-between gap-3 py-2">
-                <span>{n.kind === "STATUS" && <Badge variant="outline" className="mr-2 text-[10px]">Update</Badge>}{n.body}</span>
+                <span>{n.kind === "STATUS" && <Badge variant="outline" className="mr-2 text-[11px]">Update</Badge>}{n.body}</span>
                 <span className="shrink-0 text-right text-xs text-muted-foreground">{fmtDateTime(n.at)}{n.by && <span className="block">{n.by}</span>}</span>
               </li>
             ))}

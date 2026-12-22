@@ -90,8 +90,8 @@ export function ComplaintForm() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader><CardTitle className="text-sm">Customer</CardTitle></CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardHeader><CardTitle className="text-sm">Customer &amp; vehicle</CardTitle></CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <F label="Customer" hint="Search by name or mobile.">
             <Combobox
               options={custOptions}
