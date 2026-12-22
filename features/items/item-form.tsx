@@ -166,7 +166,7 @@ export function ItemForm({
     productItemMode ? "product" : undefined,
   );
   const { data: centralOptions = [] } = useItemOptions(
-    productItemMode || productMode ? "central" : undefined,
+    productMode ? "central" : undefined,
   );
   // A Product pulls items from BOTH tiers — product-level and central.
   const { data: productLevelOptions = [] } = useItemOptions(
@@ -448,8 +448,7 @@ export function ItemForm({
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2 -mb-1 text-xs text-muted-foreground">
                 A product-level item can belong to one or more finished Products
-                (a part is reused across models) and traces up to a single Central
-                item. Both are optional but recommended.
+                (a part is reused across models). Optional but recommended.
               </div>
               <FormField
                 control={form.control}
@@ -502,29 +501,6 @@ export function ItemForm({
                     </FormItem>
                   );
                 }}
-              />
-              <FormField
-                control={form.control}
-                name="centralItemId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Central item (master)</FormLabel>
-                    <FormControl>
-                      <Combobox
-                        options={centralOptions.map((o) => ({
-                          value: o.id,
-                          label: `${o.itemCode} — ${o.itemName}`,
-                        }))}
-                        value={field.value ?? ""}
-                        onChange={field.onChange}
-                        placeholder="Trace up to a central item…"
-                        searchPlaceholder="Search central items…"
-                      />
-                    </FormControl>
-                    <FormDescription>The master/central catalogue item this derives from.</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
               />
             </CardContent>
           </Card>

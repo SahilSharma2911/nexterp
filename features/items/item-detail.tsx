@@ -374,42 +374,24 @@ export function ItemDetail({
           {it.itemLevel === "PRODUCT" && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Catalogue associations</CardTitle>
+                <CardTitle className="text-sm">
+                  Associated products ({it.associatedProducts.length})
+                </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">
-                    Central master
+              <CardContent>
+                {it.associatedProducts.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Not associated with any product yet.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {it.associatedProducts.map((p) => (
+                      <Link key={p.id} href={`/stock/products/${p.id}`}>
+                        <Badge variant="secondary" className="hover:bg-secondary/70">
+                          {p.itemCode} — {p.itemName}
+                        </Badge>
+                      </Link>
+                    ))}
                   </div>
-                  {it.centralItemId ? (
-                    <Link
-                      href={`/stock/items/${it.centralItemId}`}
-                      className="text-sm text-primary hover:underline"
-                    >
-                      {it.centralItemCode} — {it.centralItemName}
-                    </Link>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">Not linked to a central item.</p>
-                  )}
-                </div>
-                <div>
-                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">
-                    Associated products ({it.associatedProducts.length})
-                  </div>
-                  {it.associatedProducts.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Not associated with any product yet.</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {it.associatedProducts.map((p) => (
-                        <Link key={p.id} href={`/stock/products/${p.id}`}>
-                          <Badge variant="secondary" className="hover:bg-secondary/70">
-                            {p.itemCode} — {p.itemName}
-                          </Badge>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                )}
               </CardContent>
             </Card>
           )}
