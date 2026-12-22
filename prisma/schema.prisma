@@ -88,6 +88,15 @@ enum ItemOperationalType {
   NON_STOCK
 }
 
+// Catalogue tier (manager's 3-level model). CENTRAL = the master/central
+// catalogue (the original Items). PRODUCT = a product-level item, a separate
+// catalogue that associates to a finished Product and traces up to a central
+// item. Finished Products stay as operationalType FINISHED_GOOD.
+enum ItemLevel {
+  CENTRAL
+  PRODUCT
+}
+
 // Item lifecycle (PRD §4.3). Only ACTIVE items may be used in posted documents.
 enum ItemLifecycle {
   DRAFT
@@ -152,6 +161,20 @@ model Item {
   variantOfId String? @db.Uuid
   variantOf   Item?   @relation("ItemVariants", fields: [variantOfId], references: [id])
   variants    Item[]  @relation("ItemVariants")
+
+  // Catalogue tier. Existing items default to CENTRAL (a pure rename). A
+  // PRODUCT-level item lives in its own catalogue, can be associated to a
+  // finished Product (productId) and can trace up to a central master
+  // (centralItemId).
+  itemLevel     ItemLevel @default(CENTRAL)
+  centralItemId String?   @db.Uuid
+  centralItem   Item?     @relation("CentralProductItems", fields: [centralItemId], references: [id])
+  productItemsOfCentral Item[] @relation("CentralProductItems")
+  // The finished Product (an Item with operationalType FINISHED_GOOD) this
+  // product-level item belongs to.
+  productId     String?   @db.Uuid
+  product       Item?     @relation("ProductAssociatedItems", fields: [productId], references: [id])
+  associatedItems Item[]  @relation("ProductAssociatedItems")
 
   specifications    ItemSpecification[]
   variantAttributes ItemVariantAttribute[]
