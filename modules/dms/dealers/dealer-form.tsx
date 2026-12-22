@@ -102,6 +102,11 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
   useEffect(() => {
     if (isEdit && existing) {
       form.reset({
+        // Spread defaults so no required field (e.g. partyType) is ever
+        // undefined after reset — otherwise the form is silently invalid and
+        // Save does nothing.
+        ...emptyDealer,
+        partyType: existing.partyType,
         code: existing.code,
         logoUrl: existing.logoUrl ?? null,
         bannerUrl: existing.bannerUrl ?? null,

@@ -220,6 +220,14 @@ export function ItemForm({
   useEffect(() => {
     if (isEdit && existing) {
       form.reset({
+        // Start from the full default shape so NO schema-required field is ever
+        // undefined after reset (e.g. requireExpiry) — otherwise the form is
+        // silently invalid and Save does nothing.
+        ...emptyItem,
+        // Tracking fields the item actually carries.
+        shelfLifeDays: existing.shelfLifeDays ?? null,
+        requireExpiry: existing.requireExpiry,
+        serialPrefix: existing.serialPrefix ?? null,
         itemCode: existing.itemCode,
         itemName: existing.itemName,
         description: existing.description ?? "",
