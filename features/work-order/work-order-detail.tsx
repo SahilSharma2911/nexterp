@@ -159,6 +159,16 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const hasSource = w.items.length > 0 && w.items.every((it) => !!it.warehouseId);
   const missingSource = w.items.filter((it) => !it.warehouseId);
   const hasFg = !!w.fgWarehouseId;
+  // "Report damage" pre-fills the rejection form from this WO's context.
+  const reportDamageHref =
+    `/stock/rejections/new?` +
+    new URLSearchParams({
+      item: w.productionItemId,
+      wh: w.fgWarehouseId ?? "",
+      qty: String(w.rejectedQty || ""),
+      source: "PRODUCTION",
+      reason: `Damaged in production — ${w.name}`,
+    }).toString();
   const outstandingToIssue = w.items.some(
     (it) => round6(it.requiredQty - it.issuedQty) > 1e-6,
   );
@@ -218,7 +228,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             report it in Rejections.
           </span>
           <Button asChild size="sm" variant="outline">
-            <Link href="/stock/rejections/new">Report damage →</Link>
+            <Link href={reportDamageHref}>Report damage →</Link>
           </Button>
         </div>
       )}
@@ -791,10 +801,10 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             <p className="text-xs text-red-700 dark:text-red-400">
               Damaged units are logged as a count here (not stocked). To write off
               a damaged physical part, use{" "}
-              <Link href="/stock/rejections/new" className="underline">
+              <Link href={reportDamageHref} className="underline">
                 Report damage
               </Link>{" "}
-              (source: Found in production).
+              (pre-filled: this product, Found in production).
             </p>
           )}
           <DialogFooter>

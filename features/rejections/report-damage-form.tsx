@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
@@ -30,11 +30,22 @@ export function ReportDamageForm() {
   const { data: warehouses = [] } = useWarehouseOptions();
   const report = useReportDamage();
 
-  const [itemId, setItemId] = useState("");
-  const [warehouseId, setWarehouseId] = useState("");
-  const [qty, setQty] = useState(1);
-  const [source, setSource] = useState<DamageSource>("PRODUCTION");
-  const [reason, setReason] = useState("");
+  // Prefill from the caller's context (e.g. a Work Order's "Report damage" link
+  // passes the finished item, FG warehouse, damaged qty, source & a reason).
+  const sp = useSearchParams();
+  const spSource = sp.get("source");
+  const [itemId, setItemId] = useState(sp.get("item") ?? "");
+  const [warehouseId, setWarehouseId] = useState(sp.get("wh") ?? "");
+  const [qty, setQty] = useState(() => {
+    const q = Number(sp.get("qty"));
+    return q > 0 ? q : 1;
+  });
+  const [source, setSource] = useState<DamageSource>(
+    DAMAGE_SOURCES.includes(spSource as DamageSource)
+      ? (spSource as DamageSource)
+      : "PRODUCTION",
+  );
+  const [reason, setReason] = useState(sp.get("reason") ?? "");
   const [err, setErr] = useState<string | null>(null);
 
   async function submit() {
