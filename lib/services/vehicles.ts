@@ -205,6 +205,37 @@ export async function vehicleOptions() {
   });
 }
 
+// Vehicles that can actually receive a warranty registration. A warranty is for
+// a sold finished vehicle (a VIN unit) — never a stock item or spare part — and
+// it starts at delivery, so only show units that have reached the customer-facing
+// stage and don't already carry an ACTIVE registration.
+const WARRANTY_ELIGIBLE_STATUSES = [
+  "AT_DEALER",
+  "PDI_DONE",
+  "DELIVERED",
+  "IN_SERVICE",
+] as const;
+
+export async function warrantyEligibleVehicleOptions() {
+  const rows = await prisma.vehicle.findMany({
+    where: {
+      status: { in: WARRANTY_ELIGIBLE_STATUSES as unknown as VehicleStatus[] },
+      // No existing active warranty registration — avoid double-covering a unit.
+      warrantyRegs: { none: { status: "ACTIVE" } },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, vin: true, model: true, status: true, customerName: true },
+    take: 500,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    vin: r.vin,
+    model: r.model,
+    status: r.status,
+    customerName: r.customerName,
+  }));
+}
+
 // Free-form key/value specs — keep only rows with a label, in entry order.
 function specCreate(v: VehicleFormValues) {
   return v.specifications

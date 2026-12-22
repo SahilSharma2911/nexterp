@@ -117,6 +117,9 @@ export type VehicleOption = {
   id: string;
   vin: string;
   model: string;
+  // Present only on the warranty-scoped list.
+  status?: string;
+  customerName?: string | null;
 };
 
 export type VehicleRelated = {
