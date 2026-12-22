@@ -1,11 +1,29 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { itemOptions } from "@/lib/services/items";
+import { listItems } from "@/lib/services/items";
+import { SPARE_PART_GROUP, ACCESSORY_GROUP } from "@/features/items/item-groups";
 import { PageHeader } from "@/components/page-header";
-import { PortalRequestForm } from "@/modules/portal/portal-request-form";
+import { PortalRequestForm, type PortalCatalog } from "@/modules/portal/portal-request-form";
+import type { ItemListItem } from "@/features/items/schema";
 
 export const metadata = { title: "Raise a request · Seeka Motor" };
 export const dynamic = "force-dynamic";
+
+const LIST = { page: 1, limit: 500, search: "", sort: "" };
+
+// A dealer orders from three distinct catalogues — complete vehicles, spare
+// parts and accessories — so give each its own tab instead of one flat picker.
+function toOpt(r: ItemListItem) {
+  return {
+    id: r.id,
+    code: r.itemCode,
+    name: r.itemName,
+    uom: r.stockUom,
+    onHand: r.onHand,
+    rate: r.valuationRate,
+    imageUrl: r.imageUrl,
+  };
+}
 
 export default async function PortalNewRequestPage({
   searchParams,
@@ -16,17 +34,25 @@ export default async function PortalNewRequestPage({
   if (!session?.dealerId) redirect("/portal");
 
   const { item: preselectId } = await searchParams;
-  const opts = await itemOptions();
-  const items = opts.map((o) => ({
-    id: o.id,
-    label: `${o.itemName} (${o.itemCode})`,
-    uom: o.stockUom,
-  }));
+  const [products, spares, accessories] = await Promise.all([
+    listItems(LIST, { operationalType: "FINISHED_GOOD" }),
+    listItems(LIST, { group: SPARE_PART_GROUP }),
+    listItems(LIST, { group: ACCESSORY_GROUP }),
+  ]);
+
+  const catalog: PortalCatalog = {
+    product: products.rows.map(toOpt),
+    spare: spares.rows.map(toOpt),
+    accessory: accessories.rows.map(toOpt),
+  };
 
   return (
     <>
-      <PageHeader title="Raise a request" subtitle="Ask Seeka Motors to allocate stock to your dealership" />
-      <PortalRequestForm items={items} preselectId={preselectId} />
+      <PageHeader
+        title="Raise a request"
+        subtitle="Ask Seeka Motors to allocate stock to your dealership"
+      />
+      <PortalRequestForm catalog={catalog} preselectId={preselectId} />
     </>
   );
 }
