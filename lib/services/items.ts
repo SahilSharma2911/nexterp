@@ -143,6 +143,11 @@ const itemInclude = {
     orderBy: { itemCode: "asc" },
     select: { id: true, itemCode: true, itemName: true },
   },
+  // The reverse side — a Product's associated items (product-level or central).
+  productLevelItems: {
+    orderBy: { itemCode: "asc" },
+    select: { id: true, itemCode: true, itemName: true, itemLevel: true },
+  },
   storageBin: {
     select: {
       id: true,
@@ -241,6 +246,13 @@ function toItem(r: ItemRow): Item {
       itemCode: p.itemCode,
       itemName: p.itemName,
     })),
+    associatedItemIds: (r.productLevelItems ?? []).map((p) => p.id),
+    associatedItems: (r.productLevelItems ?? []).map((p) => ({
+      id: p.id,
+      itemCode: p.itemCode,
+      itemName: p.itemName,
+      itemLevel: p.itemLevel,
+    })),
     specifications: r.specifications.map((s) => ({
       label: s.label,
       value: s.value,
@@ -311,6 +323,16 @@ function toScalarData(v: ItemFormValues) {
 // never carry product associations.
 function productAssociationWrite(v: ItemFormValues) {
   const ids = v.itemLevel === "PRODUCT" ? (v.productIds ?? []).filter(Boolean) : [];
+  return { set: ids.map((id) => ({ id })) };
+}
+
+// The reverse side: a finished Product's associated items (product-level OR
+// central). Only a FINISHED_GOOD carries these; everything else clears them.
+function productItemsWrite(v: ItemFormValues) {
+  const ids =
+    v.operationalType === "FINISHED_GOOD"
+      ? (v.associatedItemIds ?? []).filter(Boolean)
+      : [];
   return { set: ids.map((id) => ({ id })) };
 }
 
@@ -483,7 +505,8 @@ export type ItemOptionRole =
   | "sell"
   | "purchase"
   | "accessory"
-  | "central";
+  | "central"
+  | "productLevel";
 
 export async function itemOptions(role?: ItemOptionRole) {
   const where: Prisma.ItemWhereInput = {
@@ -501,6 +524,8 @@ export async function itemOptions(role?: ItemOptionRole) {
   else if (role === "accessory") where.canBeAccessory = true;
   // "central" = a master/central-tier item, to attach a product-level item to.
   else if (role === "central") where.itemLevel = "CENTRAL";
+  // "productLevel" = a product-tier item, to attach to a finished Product.
+  else if (role === "productLevel") where.itemLevel = "PRODUCT";
 
   const rows = await prisma.item.findMany({
     where,
@@ -649,6 +674,7 @@ export async function createItem(
       variantAttributes: { create: variantAttrCreate(values) },
       itemUoms: { create: uomCreate(values) },
       associatedProducts: { connect: productAssociationWrite(values).set },
+      productLevelItems: { connect: productItemsWrite(values).set },
     },
     include: itemInclude,
   });
@@ -708,6 +734,7 @@ export async function updateItem(
         variantAttributes: { create: variantAttrCreate(values) },
         itemUoms: { create: uomCreate(values) },
         associatedProducts: productAssociationWrite(values),
+        productLevelItems: productItemsWrite(values),
       },
       include: itemInclude,
     });

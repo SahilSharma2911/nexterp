@@ -161,13 +161,24 @@ export function ItemForm({
   // attaches to a finished Product. The tier is locked to PRODUCT here.
   const productItemMode = basePath === "/stock/product-items";
   const { data: existing, isLoading } = useItem(itemId);
-  // Pickers for the product-level item's associations.
+  // Pickers for the product-level item's associations (product-item mode).
   const { data: productOptions = [] } = useItemOptions(
     productItemMode ? "product" : undefined,
   );
   const { data: centralOptions = [] } = useItemOptions(
-    productItemMode ? "central" : undefined,
+    productItemMode || productMode ? "central" : undefined,
   );
+  // A Product pulls items from BOTH tiers — product-level and central.
+  const { data: productLevelOptions = [] } = useItemOptions(
+    productMode ? "productLevel" : undefined,
+  );
+  // Merged pool for the Product's "Associated items" picker, tagged by tier.
+  const associableItems = productMode
+    ? [
+        ...productLevelOptions.map((o) => ({ ...o, tier: "Product-level" })),
+        ...centralOptions.map((o) => ({ ...o, tier: "Central" })),
+      ]
+    : [];
   const { data: bins = [] } = useStorageBinOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   const create = useCreateItem();
@@ -266,6 +277,7 @@ export function ItemForm({
           (existing.itemLevel as ItemFormValues["itemLevel"]) ?? "CENTRAL",
         centralItemId: existing.centralItemId ?? null,
         productIds: existing.productIds ?? [],
+        associatedItemIds: existing.associatedItemIds ?? [],
         specifications: existing.specifications,
         variantAttributes: existing.variantAttributes,
         itemUoms: existing.itemUoms,
@@ -513,6 +525,73 @@ export function ItemForm({
                     <FormMessage />
                   </FormItem>
                 )}
+              />
+            </CardContent>
+          </Card>
+        )}
+        {productMode && (
+          <Card className="border-primary/30 bg-primary/[0.03]">
+            <CardHeader>
+              <CardTitle className="text-sm">Associated items</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <FormField
+                control={form.control}
+                name="associatedItemIds"
+                render={({ field }) => {
+                  const selected = field.value ?? [];
+                  const remaining = associableItems.filter(
+                    (o) => !selected.includes(o.id),
+                  );
+                  return (
+                    <FormItem>
+                      <FormLabel>Items this product is built from / associated with</FormLabel>
+                      <FormControl>
+                        <Combobox
+                          options={remaining.map((o) => ({
+                            value: o.id,
+                            label: `${o.itemCode} — ${o.itemName} · ${o.tier}`,
+                          }))}
+                          value=""
+                          onChange={(v) => v && field.onChange([...selected, v])}
+                          placeholder="Add a product-level or central item…"
+                          searchPlaceholder="Search items…"
+                        />
+                      </FormControl>
+                      {selected.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {selected.map((id) => {
+                            const o = associableItems.find((p) => p.id === id);
+                            return (
+                              <Badge key={id} variant="secondary" className="gap-1">
+                                {o ? `${o.itemCode} — ${o.itemName}` : id}
+                                {o && (
+                                  <span className="rounded bg-background/60 px-1 text-[10px] text-muted-foreground">
+                                    {o.tier}
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    field.onChange(selected.filter((x) => x !== id))
+                                  }
+                                  className="ml-0.5 rounded-full hover:bg-muted-foreground/20"
+                                >
+                                  <X className="size-3" />
+                                </button>
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <FormDescription>
+                        Pull items from either tier — product-level items and
+                        central master items — as many as apply.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  );
+                }}
               />
             </CardContent>
           </Card>

@@ -63,6 +63,8 @@ export const itemFormSchema = z.object({
   centralItemId: z.string().trim().optional().nullable(),
   // A product-level item can be associated with many finished Products.
   productIds: z.array(z.string()),
+  // A finished Product can pull many items (product-level OR central).
+  associatedItemIds: z.array(z.string()),
   specifications: z.array(itemSpecSchema),
   variantAttributes: z.array(itemVariantAttrSchema),
   itemUoms: z.array(itemUomSchema),
@@ -128,6 +130,7 @@ export const emptyItem: ItemFormValues = {
   itemLevel: "CENTRAL",
   centralItemId: null,
   productIds: [],
+  associatedItemIds: [],
   specifications: [],
   variantAttributes: [],
   itemUoms: [],
@@ -191,6 +194,14 @@ export type Item = {
   // Finished Products this product-level item is associated with.
   productIds: string[];
   associatedProducts: { id: string; itemCode: string; itemName: string }[];
+  // The items a finished Product pulls (product-level or central).
+  associatedItemIds: string[];
+  associatedItems: {
+    id: string;
+    itemCode: string;
+    itemName: string;
+    itemLevel: string;
+  }[];
   specifications: ItemSpec[];
   variantAttributes: ItemVariantAttr[];
   itemUoms: ItemUomRow[];
