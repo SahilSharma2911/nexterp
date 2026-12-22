@@ -191,6 +191,8 @@ export type Item = {
   variantOfName: string | null;
   itemLevel: string;
   centralItemId: string | null;
+  centralItemCode: string | null;
+  centralItemName: string | null;
   // Finished Products this product-level item is associated with.
   productIds: string[];
   associatedProducts: { id: string; itemCode: string; itemName: string }[];

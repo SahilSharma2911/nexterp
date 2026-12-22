@@ -369,6 +369,76 @@ export function ItemDetail({
             </CardContent>
           </Card>
 
+          {/* Catalogue-tier associations: a product-level item's products +
+              central master, or a product's associated items (both tiers). */}
+          {it.itemLevel === "PRODUCT" && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Catalogue associations</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                    Central master
+                  </div>
+                  {it.centralItemId ? (
+                    <Link
+                      href={`/stock/items/${it.centralItemId}`}
+                      className="text-sm text-primary hover:underline"
+                    >
+                      {it.centralItemCode} — {it.centralItemName}
+                    </Link>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Not linked to a central item.</p>
+                  )}
+                </div>
+                <div>
+                  <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                    Associated products ({it.associatedProducts.length})
+                  </div>
+                  {it.associatedProducts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">Not associated with any product yet.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {it.associatedProducts.map((p) => (
+                        <Link key={p.id} href={`/stock/products/${p.id}`}>
+                          <Badge variant="secondary" className="hover:bg-secondary/70">
+                            {p.itemCode} — {p.itemName}
+                          </Badge>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {it.operationalType === "FINISHED_GOOD" && it.associatedItems.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">
+                  Associated items ({it.associatedItems.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-1.5">
+                {it.associatedItems.map((a) => (
+                  <Link
+                    key={a.id}
+                    href={`${a.itemLevel === "PRODUCT" ? "/stock/product-items" : "/stock/items"}/${a.id}`}
+                  >
+                    <Badge variant="secondary" className="gap-1 hover:bg-secondary/70">
+                      {a.itemCode} — {a.itemName}
+                      <span className="rounded bg-background/60 px-1 text-[10px] text-muted-foreground">
+                        {a.itemLevel === "PRODUCT" ? "Product-level" : "Central"}
+                      </span>
+                    </Badge>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           {/* A product's associated component items — defined here, separate
               from the BoM, and used to pre-fill a new BoM. */}
           {it.operationalType === "FINISHED_GOOD" && (

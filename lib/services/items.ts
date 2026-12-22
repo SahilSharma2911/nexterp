@@ -138,6 +138,8 @@ const itemInclude = {
     orderBy: { itemCode: "asc" },
     select: { id: true, itemCode: true, itemName: true },
   },
+  // The central master a product-level item derives from.
+  centralItem: { select: { id: true, itemCode: true, itemName: true } },
   // Finished Products a product-level item is associated with (m2m).
   associatedProducts: {
     orderBy: { itemCode: "asc" },
@@ -240,6 +242,8 @@ function toItem(r: ItemRow): Item {
     variantOfName: r.variantOf?.itemName ?? null,
     itemLevel: r.itemLevel,
     centralItemId: r.centralItemId,
+    centralItemCode: r.centralItem?.itemCode ?? null,
+    centralItemName: r.centralItem?.itemName ?? null,
     productIds: (r.associatedProducts ?? []).map((p) => p.id),
     associatedProducts: (r.associatedProducts ?? []).map((p) => ({
       id: p.id,
