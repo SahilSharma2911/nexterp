@@ -28,10 +28,31 @@ await c.connect();
 
 const hash = await bcrypt.hash(PASSWORD, 10);
 
-// DEALER must point at a real dealer so the portal scopes correctly.
-const d = await c.query(`SELECT id, name FROM "Dealer" ORDER BY name LIMIT 1`);
+// DEALER must point at a real dealer so the portal scopes correctly. If the
+// instance has no dealers yet (e.g. after a clean reset), create a demo dealer
+// plus its own store warehouse so the dealer login is immediately usable.
+let d = await c.query(`SELECT id, name FROM "Dealer" ORDER BY name LIMIT 1`);
+if (!d.rows.length) {
+  const ins = await c.query(
+    `INSERT INTO "Dealer" (id, code, "partyType", name, city, state, country, disabled, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), 'DLR-DEMO', 'DEALER'::"PartyType", 'Demo EV Dealer',
+             'Delhi', 'Delhi', 'India', false, now(), now())
+     RETURNING id, name`,
+  );
+  const demoId = ins.rows[0].id;
+  // Dealer store warehouse — the portal / allocations target this.
+  await c.query(
+    `INSERT INTO "Warehouse" (id, "warehouseName", "warehouseType", "warehouseKind", "dealerId",
+             city, state, country, "isGroup", disabled, "createdAt")
+     VALUES (gen_random_uuid(), 'Demo EV Dealer — Dealer Store (DLR-DEMO)', 'Stores', 'Dealer', $1,
+             'Delhi', 'Delhi', 'India', false, false, now())
+     ON CONFLICT ("warehouseName") DO NOTHING`,
+    [demoId],
+  );
+  d = { rows: [{ id: demoId, name: "Demo EV Dealer" }] };
+}
 const dealerId = d.rows[0]?.id ?? null;
-const dealerName = d.rows[0]?.name ?? "(no dealer found — DEALER login left unscoped)";
+const dealerName = d.rows[0]?.name ?? "(no dealer)";
 
 for (const u of SEED) {
   const dId = u.role === "DEALER" ? dealerId : null;
