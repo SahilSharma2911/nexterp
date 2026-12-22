@@ -14,7 +14,7 @@ export default function ProductItemsPage() {
     <>
       <PageHeader
         title="Product-level Items"
-        subtitle="Items defined at the product level — each can be associated to a finished Product and a Central master item"
+        subtitle="Items defined at the product level — add them to a finished Product's associated items to link them"
         actions={
           <NewButton
             href="/stock/product-items/new"
