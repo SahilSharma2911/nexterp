@@ -33,6 +33,7 @@ import { ALLOCATION_STATUS_LABELS } from "@/modules/dms/allocation/schema";
 import type { DealerDemandRow, DealerVehicleRow } from "./schema";
 import { useDealerDetail, useDeleteDealer } from "./queries";
 import { DealerLifecycleCard } from "./dealer-lifecycle-card";
+import { DealerAllocations } from "./dealer-allocations";
 
 function compactMoney(v: number) {
   if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
@@ -253,6 +254,8 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
       <OpenDemand rows={d.demand} />
 
       <RecentVehicles dealerId={d.id} rows={d.recentVehicles} />
+
+      <DealerAllocations dealerId={d.id} />
 
       <ConfirmDialog
         open={confirmOpen}
