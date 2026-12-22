@@ -12,11 +12,11 @@ export async function POST(
   try {
     const { id } = await params;
     const session = await getSession();
-    // Per the client (MoM #5): only the super-admin approves & releases a BoM.
-    // Production/R&D can draft + submit, but the approval gate is admin-only.
-    if (session?.role !== "ADMIN")
+    // The Super Admin or a Director approves & releases a BoM (Production / R&D
+    // draft + submit, but the approval gate is approver-only).
+    if (session?.role !== "ADMIN" && session?.role !== "DIRECTOR")
       return NextResponse.json(
-        { message: "Only a super-admin can approve & release a BoM." },
+        { message: "Only a Super Admin or Director can approve & release a BoM." },
         { status: 403 },
       );
     await approveBom(id, session.email ?? undefined, {

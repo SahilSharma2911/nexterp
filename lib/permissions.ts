@@ -155,7 +155,7 @@ export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
 // Who reviews/approves each submittable document (maker-checker), so the toast
 // and the UI can name the responsible reviewer consistently. The Director is the
 // checker across stock-trade; Finance is additionally required above the PO
-// value limit; a BoM is released by the Super Admin only (MoM #5).
+// value limit; a BoM is released by the Super Admin or a Director.
 export type ApprovalDoc =
   | "bom"
   | "purchaseOrder"
@@ -164,7 +164,7 @@ export type ApprovalDoc =
   | "itemRequest";
 
 export const APPROVER_LABELS: Record<ApprovalDoc, string> = {
-  bom: "Super Admin",
+  bom: "Super Admin or Director",
   purchaseOrder: "Director (Finance above the approval limit)",
   salesOrder: "Director",
   stockEntry: "Director",
@@ -181,7 +181,7 @@ export function isReceiptPath(path: string): boolean {
 
 export function isApprovalPath(path: string): boolean {
   return (
-    /^\/api\/(purchase-orders|sales-orders|customers|suppliers)\/[^/]+\/(approve|reject)$/.test(
+    /^\/api\/(purchase-orders|sales-orders|customers|suppliers|boms)\/[^/]+\/(approve|reject)$/.test(
       path,
     ) || /^\/api\/delivery-notes\/[^/]+\/dispatch$/.test(path)
   );

@@ -3,9 +3,9 @@ import { notify } from "@/lib/services/notifications";
 import { APPROVER_ROLES, type Role } from "@/lib/permissions";
 
 // Which roles may approve each document type. Mirrors the per-doc gates
-// (BoM is super-admin-only; stock-trade is Director/Finance, admin always).
+// (BoM is Super Admin or Director; stock-trade is Director/Finance, admin always).
 const APPROVER_ROLES_BY_DOC: Record<string, Role[]> = {
-  Bom: ["ADMIN"],
+  Bom: ["ADMIN", "DIRECTOR"],
   PurchaseOrder: ["ADMIN", "DIRECTOR", "ACCOUNTS"],
   SalesOrder: ["ADMIN", "DIRECTOR", "ACCOUNTS"],
   StockEntry: ["ADMIN", "DIRECTOR", "ACCOUNTS"],

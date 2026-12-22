@@ -44,7 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCanWrite, useIsAdmin } from "@/components/session-context";
+import { useCanWrite, useIsAdmin, useSession } from "@/components/session-context";
 import { useApproverUsers } from "@/features/approvals/queries";
 import { APPROVER_LABELS } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
@@ -80,9 +80,10 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function BomDetail({ bomId }: { bomId: string }) {
   const canWrite = useCanWrite("manufacturing");
-  // Approval is super-admin-only (MoM #5): Production/R&D draft + submit,
-  // only the admin approves & releases.
+  // Production/R&D draft + submit; a Super Admin or Director approves & releases.
   const isAdmin = useIsAdmin();
+  const role = useSession().role;
+  const canApproveBom = isAdmin || role === "DIRECTOR";
   const router = useRouter();
   const { data: b, isLoading } = useBom(bomId);
   const submit = useSubmitBom();
@@ -181,7 +182,7 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                {isAdmin ? (
+                {canApproveBom ? (
                   <Button disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>
                     <CheckCircle2 className="size-4" />
                     {approve.isPending ? "Approving…" : "Approve & release"}
