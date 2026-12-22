@@ -126,12 +126,14 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
     <div className="space-y-4">
       {/* Actions */}
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Job cards are out of scope — hide the "Service history" action.
         <Button asChild variant="outline" size="sm">
           <Link href={`/dms/job-cards?vehicle=${v.id}`}>
             <Wrench className="size-4" />
             Service history
           </Link>
         </Button>
+        */}
         <Button asChild variant="outline" size="sm">
           <Link href={`/dms/warranties/vehicle/${v.id}`}>
             <ShieldCheck className="size-4" />
@@ -140,12 +142,14 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
         </Button>
         {canWrite && (
           <>
+            {/* Job cards are out of scope — hide the "New Job Card" action.
             <Button asChild size="sm">
               <Link href={`/dms/job-cards/new?vehicle=${v.id}`}>
                 <Wrench className="size-4" />
                 New Job Card
               </Link>
             </Button>
+            */}
             <Button asChild variant="outline" size="sm">
               <Link href={`/dms/vehicles/${v.id}/edit`}>
                 <Pencil className="size-4" />
