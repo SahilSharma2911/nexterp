@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { listItems } from "@/lib/services/items";
+import { getDealerItemPositions } from "@/lib/services/dealer-stock";
 import { SPARE_PART_GROUP, ACCESSORY_GROUP } from "@/features/items/item-groups";
 import { PageHeader } from "@/components/page-header";
 import { PortalRequestForm, type PortalCatalog } from "@/modules/portal/portal-request-form";
@@ -34,10 +35,11 @@ export default async function PortalNewRequestPage({
   if (!session?.dealerId) redirect("/portal");
 
   const { item: preselectId } = await searchParams;
-  const [products, spares, accessories] = await Promise.all([
+  const [products, spares, accessories, positions] = await Promise.all([
     listItems(LIST, { operationalType: "FINISHED_GOOD" }),
     listItems(LIST, { group: SPARE_PART_GROUP }),
     listItems(LIST, { group: ACCESSORY_GROUP }),
+    getDealerItemPositions(session.dealerId),
   ]);
 
   const catalog: PortalCatalog = {
@@ -52,7 +54,7 @@ export default async function PortalNewRequestPage({
         title="Raise a request"
         subtitle="Ask Seeka Motors to allocate stock to your dealership"
       />
-      <PortalRequestForm catalog={catalog} preselectId={preselectId} />
+      <PortalRequestForm catalog={catalog} positions={positions} preselectId={preselectId} />
     </>
   );
 }

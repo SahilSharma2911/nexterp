@@ -215,6 +215,43 @@ export async function getDealerStock(
     );
 }
 
+// What a dealer already holds and has on order, keyed by itemId — so the
+// request form can warn "you already hold N, M on the way" before they
+// re-request the same thing.
+export type DealerItemPosition = { held: number; onOrder: number };
+
+export async function getDealerItemPositions(
+  dealerId: string,
+): Promise<Record<string, DealerItemPosition>> {
+  const pos: Record<string, DealerItemPosition> = {};
+  const bump = (itemId: string, patch: Partial<DealerItemPosition>) => {
+    const cur = pos[itemId] ?? { held: 0, onOrder: 0 };
+    pos[itemId] = {
+      held: cur.held + (patch.held ?? 0),
+      onOrder: cur.onOrder + (patch.onOrder ?? 0),
+    };
+  };
+
+  // On hand in the dealer's own warehouse(s).
+  for (const l of await getDealerStock(dealerId)) bump(l.itemId, { held: l.qty });
+
+  // Outstanding on open requests (requested but not yet fulfilled).
+  const openLines = await prisma.itemRequestLine.findMany({
+    where: {
+      request: {
+        dealerId,
+        status: { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED"] },
+      },
+    },
+    select: { itemId: true, requestedQty: true, fulfilledQty: true },
+  });
+  for (const l of openLines) {
+    const outstanding = Math.max(0, l.requestedQty - l.fulfilledQty);
+    if (outstanding > 0) bump(l.itemId, { onOrder: outstanding });
+  }
+  return pos;
+}
+
 // Per-dealer rollup: warehouses, distinct items, qty and value.
 export async function getDealerStockSummary(): Promise<DealerStockSummaryRow[]> {
   const bins = await dealerBins();

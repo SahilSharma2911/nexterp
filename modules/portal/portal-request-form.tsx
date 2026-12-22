@@ -29,6 +29,9 @@ export type PortalCatalog = {
   accessory: PortalItemOpt[];
 };
 
+// What the dealer already holds / has on the way, keyed by itemId.
+export type DealerPositions = Record<string, { held: number; onOrder: number }>;
+
 type CatKey = keyof PortalCatalog;
 type Line = { itemId: string; qty: string };
 
@@ -64,9 +67,11 @@ const CATS: {
 
 export function PortalRequestForm({
   catalog,
+  positions = {},
   preselectId,
 }: {
   catalog: PortalCatalog;
+  positions?: DealerPositions;
   preselectId?: string;
 }) {
   const router = useRouter();
@@ -222,18 +227,31 @@ export function PortalRequestForm({
                                 searchPlaceholder={`Search ${c.label.toLowerCase()}…`}
                               />
                               {opt && (
-                                <p className="mt-1 text-[11px] text-muted-foreground">
-                                  {fmtMoney(opt.rate)} ·{" "}
+                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                                  <span className="text-muted-foreground">
+                                    {fmtMoney(opt.rate)}
+                                  </span>
+                                  <span className="text-muted-foreground">·</span>
                                   {opt.onHand > 0 ? (
                                     <span className="text-emerald-600 dark:text-emerald-400">
-                                      {opt.onHand} {opt.uom} in stock
+                                      {opt.onHand} {opt.uom} at Seeka
                                     </span>
                                   ) : (
                                     <span className="text-amber-600 dark:text-amber-400">
                                       out of stock — can still request
                                     </span>
                                   )}
-                                </p>
+                                  {(positions[opt.id]?.held ?? 0) > 0 && (
+                                    <span className="rounded bg-blue-500/10 px-1.5 py-px font-medium text-blue-600 dark:text-blue-400">
+                                      You hold {positions[opt.id].held} {opt.uom}
+                                    </span>
+                                  )}
+                                  {(positions[opt.id]?.onOrder ?? 0) > 0 && (
+                                    <span className="rounded bg-amber-500/10 px-1.5 py-px font-medium text-amber-600 dark:text-amber-400">
+                                      {positions[opt.id].onOrder} {opt.uom} on the way
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </div>
                             <div className="w-28">
