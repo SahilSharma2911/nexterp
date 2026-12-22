@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { PackageX, Trash2, Undo2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtQty, fmtDateTime } from "@/lib/format";
 import { useRejections } from "./queries";
@@ -67,51 +68,95 @@ export function RejectionsView() {
               Nothing damaged right now — all stock is sellable.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th className="py-2 pr-3 font-medium">Item</th>
-                    <th className="py-2 pr-3 font-medium">Warehouse</th>
-                    <th className="py-2 pr-3 text-right font-medium">Damaged</th>
-                    <th className="py-2 text-right font-medium">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {open.map((r) => {
-                    const q = `item=${r.itemId}&wh=${r.warehouseId}`;
-                    return (
-                      <tr key={`${r.itemId}:${r.warehouseId}`} className="border-b">
-                        <td className="py-2 pr-3">
-                          <div className="font-medium">{r.itemName}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {r.itemCode}
-                          </div>
-                        </td>
-                        <td className="py-2 pr-3">{r.warehouse}</td>
-                        <td className="py-2 pr-3 text-right font-semibold tabular-nums text-rose-600">
-                          {fmtQty(r.qty)}
-                        </td>
-                        <td className="py-2 text-right">
-                          <div className="flex justify-end gap-2">
-                            <Button asChild size="sm" variant="outline">
-                              <Link href={`/stock/rejections/dispose?${q}&mode=restore`}>
-                                <Undo2 className="size-4" /> Restore
-                              </Link>
-                            </Button>
-                            <Button asChild size="sm" variant="destructive">
-                              <Link href={`/stock/rejections/dispose?${q}&mode=scrap`}>
-                                <Trash2 className="size-4" /> Scrap
-                              </Link>
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              {/* Plain-English explainer — damaged stock is still counted until a
+                  decision is made. First-timers miss this. */}
+              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs dark:border-amber-500/20 dark:bg-amber-500/5">
+                <p className="text-amber-900 dark:text-amber-200">
+                  Damaged stock is <b>still on hand</b> (it&apos;s counted in
+                  inventory) but <b>not sellable</b>. Pick an outcome for each line:
+                </p>
+                <ul className="mt-2 space-y-1 text-muted-foreground">
+                  <li className="flex items-start gap-2">
+                    <Trash2 className="mt-0.5 size-3.5 shrink-0 text-rose-600" />
+                    <span>
+                      <b className="text-foreground">Scrap</b> — writes it off
+                      inventory for good: on-hand drops and its value comes off the
+                      books. Use for truly dead stock.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Undo2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+                    <span>
+                      <b className="text-foreground">Restore</b> — puts it back as
+                      sellable: repaired, or it was reported by mistake.
+                    </span>
+                  </li>
+                </ul>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th className="py-2 pr-3 font-medium">Item</th>
+                      <th className="py-2 pr-3 font-medium">Warehouse</th>
+                      <th className="py-2 pr-3 text-right font-medium">Damaged</th>
+                      <th className="py-2 pr-3 font-medium">Inventory status</th>
+                      <th className="py-2 text-right font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {open.map((r) => {
+                      const q = `item=${r.itemId}&wh=${r.warehouseId}`;
+                      return (
+                        <tr key={`${r.itemId}:${r.warehouseId}`} className="border-b">
+                          <td className="py-2 pr-3">
+                            <div className="font-medium">{r.itemName}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {r.itemCode}
+                            </div>
+                          </td>
+                          <td className="py-2 pr-3">{r.warehouse}</td>
+                          <td className="py-2 pr-3 text-right font-semibold tabular-nums text-rose-600">
+                            {fmtQty(r.qty)}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                            >
+                              On hand · not sellable
+                            </Badge>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              Still in inventory until you scrap it
+                            </p>
+                          </td>
+                          <td className="py-2 text-right">
+                            <div className="flex flex-col items-end gap-1">
+                              <div className="flex justify-end gap-2">
+                                <Button asChild size="sm" variant="outline">
+                                  <Link href={`/stock/rejections/dispose?${q}&mode=restore`}>
+                                    <Undo2 className="size-4" /> Restore
+                                  </Link>
+                                </Button>
+                                <Button asChild size="sm" variant="destructive">
+                                  <Link href={`/stock/rejections/dispose?${q}&mode=scrap`}>
+                                    <Trash2 className="size-4" /> Scrap
+                                  </Link>
+                                </Button>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground">
+                                Restore → back to sellable · Scrap → off inventory
+                              </p>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
