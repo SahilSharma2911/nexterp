@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Combobox } from "@/components/ui/combobox";
 import { useCanWrite } from "@/components/session-context";
 import { useItemOptions } from "./queries";
@@ -35,14 +36,20 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
   }, [itemId]);
 
   // Both tiers are selectable; label each so product-level vs central is clear
-  // in the single dropdown.
-  const tierOf = (lvl?: string) => (lvl === "PRODUCT" ? "Product-level" : "Central");
+  // in the single dropdown, and surface it again as a badge + link on each row.
+  const isProductLevel = (lvl?: string) => lvl === "PRODUCT";
+  const tierOf = (lvl?: string) => (isProductLevel(lvl) ? "Product-level" : "Central");
   const options = itemOptions
     .filter((o) => o.id !== itemId)
     .map((o) => ({
       value: o.id,
       label: `${o.itemCode} — ${o.itemName} · ${tierOf(o.itemLevel)}`,
     }));
+  const optById = new Map(itemOptions.map((o) => [o.id, o]));
+  const detailHref = (id: string) =>
+    isProductLevel(optById.get(id)?.itemLevel)
+      ? `/stock/product-items/${id}`
+      : `/stock/items/${id}`;
 
   async function save() {
     setSaving(true);
@@ -93,9 +100,12 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
           <p className="py-4 text-center text-sm text-muted-foreground">Loading…</p>
         ) : (
           <>
-            {rows.map((row, i) => (
+            {rows.map((row, i) => {
+              const opt = row.itemId ? optById.get(row.itemId) : undefined;
+              const productLevel = isProductLevel(opt?.itemLevel);
+              return (
               <div key={i} className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <Combobox
                     options={options}
                     value={row.itemId}
@@ -105,6 +115,26 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
                     placeholder="Select a component item…"
                     searchPlaceholder="Search items…"
                   />
+                  {opt && (
+                    <div className="flex items-center gap-2 pl-0.5">
+                      <Badge
+                        variant="outline"
+                        className={
+                          productLevel
+                            ? "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                            : "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                        }
+                      >
+                        {productLevel ? "Product-level" : "Central"}
+                      </Badge>
+                      <Link
+                        href={detailHref(row.itemId)}
+                        className="inline-flex items-center gap-0.5 text-xs text-primary hover:underline"
+                      >
+                        View item <ExternalLink className="size-3" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
                 <Input
                   type="number"
@@ -133,7 +163,8 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
                   </Button>
                 )}
               </div>
-            ))}
+              );
+            })}
             {rows.length === 0 && (
               <p className="py-2 text-sm text-muted-foreground">
                 No components linked yet.
