@@ -37,6 +37,7 @@ import { ItemInventoryPanel } from "./item-inventory-panel";
 import { ItemMovements } from "./item-movements";
 import { ItemStorage } from "./item-storage";
 import { ProductComponentsPanel } from "./product-components-panel";
+import { UsedInProductsPanel } from "./used-in-products-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAsString, useQueryState } from "nuqs";
 import { ItemPhoto } from "./item-photo";
@@ -369,60 +370,12 @@ export function ItemDetail({
             </CardContent>
           </Card>
 
-          {/* Catalogue-tier associations: a product-level item's products +
-              central master, or a product's associated items (both tiers). */}
-          {it.itemLevel === "PRODUCT" && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">
-                  Associated products ({it.associatedProducts.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {it.associatedProducts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Not associated with any product yet.</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {it.associatedProducts.map((p) => (
-                      <Link key={p.id} href={`/stock/products/${p.id}`}>
-                        <Badge variant="secondary" className="hover:bg-secondary/70">
-                          {p.itemCode} — {p.itemName}
-                        </Badge>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
+          {/* A product-level item shows, read-only, which Products use it (and
+              how many) — derived from those products' associated-items lists. */}
+          {it.itemLevel === "PRODUCT" && <UsedInProductsPanel itemId={it.id} />}
 
-          {it.operationalType === "FINISHED_GOOD" && it.associatedItems.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">
-                  Associated items ({it.associatedItems.length})
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-1.5">
-                {it.associatedItems.map((a) => (
-                  <Link
-                    key={a.id}
-                    href={`${a.itemLevel === "PRODUCT" ? "/stock/product-items" : "/stock/items"}/${a.id}`}
-                  >
-                    <Badge variant="secondary" className="gap-1 hover:bg-secondary/70">
-                      {a.itemCode} — {a.itemName}
-                      <span className="rounded bg-background/60 px-1 text-[10px] text-muted-foreground">
-                        {a.itemLevel === "PRODUCT" ? "Product-level" : "Central"}
-                      </span>
-                    </Badge>
-                  </Link>
-                ))}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* A product's associated component items — defined here, separate
-              from the BoM, and used to pre-fill a new BoM. */}
+          {/* A product's associated items (product-level or central) WITH the
+              quantity needed — the single source that pre-fills a new BoM. */}
           {it.operationalType === "FINISHED_GOOD" && (
             <ProductComponentsPanel itemId={it.id} />
           )}

@@ -262,6 +262,7 @@ export type ItemOption = {
   barcode: string | null;
   hasBatchNo: boolean;
   hasSerialNo: boolean;
+  itemLevel: string; // CENTRAL | PRODUCT — catalogue tier
   hasStock: boolean; // any on-hand now — tracking mode is locked once true
 };
 

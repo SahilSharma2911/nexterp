@@ -323,23 +323,6 @@ function toScalarData(v: ItemFormValues) {
   };
 }
 
-// The product-level ↔ Product m2m, as a Prisma relation write. CENTRAL items
-// never carry product associations.
-function productAssociationWrite(v: ItemFormValues) {
-  const ids = v.itemLevel === "PRODUCT" ? (v.productIds ?? []).filter(Boolean) : [];
-  return { set: ids.map((id) => ({ id })) };
-}
-
-// The reverse side: a finished Product's associated items (product-level OR
-// central). Only a FINISHED_GOOD carries these; everything else clears them.
-function productItemsWrite(v: ItemFormValues) {
-  const ids =
-    v.operationalType === "FINISHED_GOOD"
-      ? (v.associatedItemIds ?? []).filter(Boolean)
-      : [];
-  return { set: ids.map((id) => ({ id })) };
-}
-
 function specCreate(v: ItemFormValues) {
   return v.specifications
     .filter((s) => s.label.trim())
@@ -546,6 +529,7 @@ export async function itemOptions(role?: ItemOptionRole) {
       barcode: true,
       hasBatchNo: true,
       hasSerialNo: true,
+      itemLevel: true,
     },
   });
   // On-hand per item so the Stock Entry form can tell whether the tracking mode
@@ -568,7 +552,26 @@ export async function itemOptions(role?: ItemOptionRole) {
     barcode: r.barcode,
     hasBatchNo: r.hasBatchNo,
     hasSerialNo: r.hasSerialNo,
+    itemLevel: r.itemLevel,
     hasStock: (onHand.get(r.id) ?? 0) > 1e-9,
+  }));
+}
+
+// Finished Products that use a given item in their associated-components list —
+// the reverse of getProductComponents, for a product-level item's detail page.
+export async function getProductsUsingItem(
+  itemId: string,
+): Promise<{ id: string; itemCode: string; itemName: string; qty: number }[]> {
+  const rows = await prisma.productComponent.findMany({
+    where: { itemId },
+    include: { product: { select: { id: true, itemCode: true, itemName: true } } },
+    orderBy: { product: { itemCode: "asc" } },
+  });
+  return rows.map((r) => ({
+    id: r.product.id,
+    itemCode: r.product.itemCode,
+    itemName: r.product.itemName,
+    qty: r.qty,
   }));
 }
 
@@ -677,8 +680,6 @@ export async function createItem(
       specifications: { create: specCreate(values) },
       variantAttributes: { create: variantAttrCreate(values) },
       itemUoms: { create: uomCreate(values) },
-      associatedProducts: { connect: productAssociationWrite(values).set },
-      productLevelItems: { connect: productItemsWrite(values).set },
     },
     include: itemInclude,
   });
@@ -737,8 +738,6 @@ export async function updateItem(
         specifications: { create: specCreate(values) },
         variantAttributes: { create: variantAttrCreate(values) },
         itemUoms: { create: uomCreate(values) },
-        associatedProducts: productAssociationWrite(values),
-        productLevelItems: productItemsWrite(values),
       },
       include: itemInclude,
     });

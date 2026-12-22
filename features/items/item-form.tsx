@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Plus, Trash2 } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -48,7 +47,7 @@ import {
 import { HSN_CODES } from "./hsn-codes";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { useCreateItem, useItem, useUpdateItem, useItemOptions } from "./queries";
+import { useCreateItem, useItem, useUpdateItem } from "./queries";
 
 type FlagName =
   | "isStockItem"
@@ -161,24 +160,6 @@ export function ItemForm({
   // attaches to a finished Product. The tier is locked to PRODUCT here.
   const productItemMode = basePath === "/stock/product-items";
   const { data: existing, isLoading } = useItem(itemId);
-  // Pickers for the product-level item's associations (product-item mode).
-  const { data: productOptions = [] } = useItemOptions(
-    productItemMode ? "product" : undefined,
-  );
-  const { data: centralOptions = [] } = useItemOptions(
-    productMode ? "central" : undefined,
-  );
-  // A Product pulls items from BOTH tiers — product-level and central.
-  const { data: productLevelOptions = [] } = useItemOptions(
-    productMode ? "productLevel" : undefined,
-  );
-  // Merged pool for the Product's "Associated items" picker, tagged by tier.
-  const associableItems = productMode
-    ? [
-        ...productLevelOptions.map((o) => ({ ...o, tier: "Product-level" })),
-        ...centralOptions.map((o) => ({ ...o, tier: "Central" })),
-      ]
-    : [];
   const { data: bins = [] } = useStorageBinOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   const create = useCreateItem();
@@ -440,138 +421,6 @@ export function ItemForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        {productItemMode && (
-          <Card className="border-primary/30 bg-primary/[0.03]">
-            <CardHeader>
-              <CardTitle className="text-sm">Product-level item</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2 -mb-1 text-xs text-muted-foreground">
-                A product-level item can belong to one or more finished Products
-                (a part is reused across models). Optional but recommended.
-              </div>
-              <FormField
-                control={form.control}
-                name="productIds"
-                render={({ field }) => {
-                  const selected = field.value ?? [];
-                  const remaining = productOptions.filter(
-                    (o) => !selected.includes(o.id),
-                  );
-                  return (
-                    <FormItem>
-                      <FormLabel>Associated products</FormLabel>
-                      <FormControl>
-                        <Combobox
-                          options={remaining.map((o) => ({
-                            value: o.id,
-                            label: `${o.itemCode} — ${o.itemName}`,
-                          }))}
-                          value=""
-                          onChange={(v) => v && field.onChange([...selected, v])}
-                          placeholder="Add a finished product…"
-                          searchPlaceholder="Search products…"
-                        />
-                      </FormControl>
-                      {selected.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {selected.map((id) => {
-                            const o = productOptions.find((p) => p.id === id);
-                            return (
-                              <Badge key={id} variant="secondary" className="gap-1">
-                                {o ? `${o.itemCode} — ${o.itemName}` : id}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    field.onChange(selected.filter((x) => x !== id))
-                                  }
-                                  className="ml-0.5 rounded-full hover:bg-muted-foreground/20"
-                                >
-                                  <X className="size-3" />
-                                </button>
-                              </Badge>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <FormDescription>
-                        The finished goods this item is part of — add as many as apply.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
-        {productMode && (
-          <Card className="border-primary/30 bg-primary/[0.03]">
-            <CardHeader>
-              <CardTitle className="text-sm">Associated items</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="associatedItemIds"
-                render={({ field }) => {
-                  const selected = field.value ?? [];
-                  const remaining = associableItems.filter(
-                    (o) => !selected.includes(o.id),
-                  );
-                  return (
-                    <FormItem>
-                      <FormLabel>Items this product is built from / associated with</FormLabel>
-                      <FormControl>
-                        <Combobox
-                          options={remaining.map((o) => ({
-                            value: o.id,
-                            label: `${o.itemCode} — ${o.itemName} · ${o.tier}`,
-                          }))}
-                          value=""
-                          onChange={(v) => v && field.onChange([...selected, v])}
-                          placeholder="Add a product-level or central item…"
-                          searchPlaceholder="Search items…"
-                        />
-                      </FormControl>
-                      {selected.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {selected.map((id) => {
-                            const o = associableItems.find((p) => p.id === id);
-                            return (
-                              <Badge key={id} variant="secondary" className="gap-1">
-                                {o ? `${o.itemCode} — ${o.itemName}` : id}
-                                {o && (
-                                  <span className="rounded bg-background/60 px-1 text-[10px] text-muted-foreground">
-                                    {o.tier}
-                                  </span>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    field.onChange(selected.filter((x) => x !== id))
-                                  }
-                                  className="ml-0.5 rounded-full hover:bg-muted-foreground/20"
-                                >
-                                  <X className="size-3" />
-                                </button>
-                              </Badge>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <FormDescription>
-                        Pull items from either tier — product-level items and
-                        central master items — as many as apply.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Basic details</CardTitle>

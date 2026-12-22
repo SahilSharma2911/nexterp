@@ -34,9 +34,15 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
       .catch(() => setLoaded(true));
   }, [itemId]);
 
+  // Both tiers are selectable; label each so product-level vs central is clear
+  // in the single dropdown.
+  const tierOf = (lvl?: string) => (lvl === "PRODUCT" ? "Product-level" : "Central");
   const options = itemOptions
     .filter((o) => o.id !== itemId)
-    .map((o) => ({ value: o.id, label: `${o.itemCode} — ${o.itemName}` }));
+    .map((o) => ({
+      value: o.id,
+      label: `${o.itemCode} — ${o.itemName} · ${tierOf(o.itemLevel)}`,
+    }));
 
   async function save() {
     setSaving(true);
@@ -72,9 +78,17 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
       </CardHeader>
       <CardContent className="space-y-2">
         <p className="text-xs text-muted-foreground">
-          The parts that make this product. They pre-fill a new BoM (still
-          editable there) — defining them here doesn&apos;t create a BoM by itself.
+          The items that make this product — product-level and/or central, each
+          with the quantity needed. They pre-fill a new BoM (still editable there)
+          — defining them here doesn&apos;t create a BoM by itself.
         </p>
+        {rows.length > 0 && (
+          <div className="flex gap-2 px-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="flex-1">Item · tier</span>
+            <span className="w-28">Qty needed</span>
+            {canWrite && <span className="w-9" />}
+          </div>
+        )}
         {!loaded ? (
           <p className="py-4 text-center text-sm text-muted-foreground">Loading…</p>
         ) : (
