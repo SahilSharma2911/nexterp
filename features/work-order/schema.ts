@@ -94,6 +94,7 @@ export type WorkOrderItemRow = {
   rate: number;
   warehouseId: string | null;
   warehouse: string | null;
+  available: number;
 };
 
 export type WorkOrderDetail = {

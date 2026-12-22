@@ -159,6 +159,35 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const hasSource = w.items.length > 0 && w.items.every((it) => !!it.warehouseId);
   const missingSource = w.items.filter((it) => !it.warehouseId);
   const hasFg = !!w.fgWarehouseId;
+
+  // Stock shortage check: can current stock back-flush the remaining units?
+  // Per component: perUnit × remaining must be available (effective avail adds
+  // back this WO's own reservation, which is freed on consume). unitsSupported
+  // = how many of the remaining units each component's stock can cover.
+  const perUnit = (it: (typeof w.items)[number]) =>
+    w.qty > 0 ? it.requiredQty / w.qty : 0;
+  const effAvail = (it: (typeof w.items)[number]) => it.available + it.reservedQty;
+  const outstanding = (it: (typeof w.items)[number]) =>
+    Math.max(0, round6(it.requiredQty - it.issuedQty));
+  const unitsSupported = (it: (typeof w.items)[number]) => {
+    const pu = perUnit(it);
+    if (pu <= 0) return remaining;
+    if (effAvail(it) >= outstanding(it) - 1e-6) return remaining; // enough for all
+    return Math.floor(effAvail(it) / pu + 1e-6);
+  };
+  const maxBuildable =
+    w.items.length > 0
+      ? Math.min(remaining, ...w.items.map(unitsSupported))
+      : remaining;
+  const shortItems = w.items
+    .map((it) => {
+      const needed = Math.min(perUnit(it) * remaining, outstanding(it));
+      return { it, short: Math.max(0, round6(needed - effAvail(it))) };
+    })
+    .filter((x) => x.short > 1e-6);
+  const hasShortage =
+    canProduce && remaining > 1e-6 && maxBuildable < remaining - 1e-6;
+
   // "Report damage" pre-fills the rejection form from this WO's context.
   const reportDamageHref =
     `/stock/rejections/new?` +
@@ -248,6 +277,29 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           ) : (
             "This Work Order has no components to produce."
           )}
+        </div>
+      )}
+
+      {hasShortage && (
+        <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+          <p className="font-medium">
+            Not enough stock —{" "}
+            {maxBuildable > 0
+              ? `can build only ${fmtQty(maxBuildable)} of ${fmtQty(remaining)} ${w.uom}.`
+              : `can't build any of the ${fmtQty(remaining)} ${w.uom} remaining.`}
+          </p>
+          <ul className="mt-1 space-y-0.5 text-xs">
+            {shortItems.map(({ it, short }) => (
+              <li key={it.id}>
+                <span className="font-medium">{it.itemCode}</span> — short by{" "}
+                <b>{fmtQty(short)}</b> at {it.warehouse ?? "its warehouse"} (have{" "}
+                {fmtQty(it.available)})
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs">
+            Purchase or transfer the missing stock in, then produce.
+          </p>
         </div>
       )}
 
@@ -424,6 +476,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 font-medium">Source</th>
                 <th className="p-3 text-right font-medium">Required</th>
+                <th className="p-3 text-right font-medium">Available</th>
                 <th className="p-3 text-right font-medium">Allocated</th>
                 <th className="p-3 text-right font-medium">Issued</th>
                 <th className="p-3 text-right font-medium">Consumed</th>
@@ -454,6 +507,15 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     </td>
                     <td className="p-3 text-right tabular-nums">
                       {fmtQty(it.requiredQty)}
+                    </td>
+                    <td
+                      className={`p-3 text-right tabular-nums ${
+                        unitsSupported(it) < remaining - 1e-6
+                          ? "font-semibold text-rose-600 dark:text-rose-400"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {fmtQty(it.available)}
                     </td>
                     <td className="p-3 text-right tabular-nums text-amber-600 dark:text-amber-400">
                       {it.reservedQty > 1e-6 ? fmtQty(it.reservedQty) : "—"}
@@ -807,6 +869,16 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               (pre-filled: this product, Found in production).
             </p>
           )}
+          {finishQty > maxBuildable + 1e-6 && (
+            <p className="rounded-md border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+              Not enough stock for {fmtQty(finishQty)} {w.uom} —{" "}
+              {maxBuildable > 0
+                ? `you can make at most ${fmtQty(maxBuildable)} right now.`
+                : "no component stock available."}{" "}
+              {shortItems.length > 0 &&
+                `Short: ${shortItems.map((x) => `${x.it.itemCode} by ${fmtQty(x.short)}`).join(", ")}.`}
+            </p>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setFinishOpen(false)}>
               Cancel
@@ -815,7 +887,8 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               disabled={
                 finish.isPending ||
                 !(finishQty > 0) ||
-                finishQty > remaining + 1e-6
+                finishQty > remaining + 1e-6 ||
+                finishQty > maxBuildable + 1e-6
               }
               onClick={() =>
                 finish.mutate(

@@ -107,6 +107,39 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
     },
   });
   if (!w) return null;
+
+  // Current free stock of each component at its source warehouse, for the
+  // shortage warning. available = on-hand − reserved − held.
+  const binKeys = w.items
+    .map((i) => ({
+      itemId: i.itemId,
+      warehouseId: i.warehouseId ?? w.sourceWarehouseId,
+    }))
+    .filter((k): k is { itemId: string; warehouseId: string } => !!k.warehouseId);
+  const bins = binKeys.length
+    ? await prisma.bin.findMany({
+        where: {
+          OR: binKeys.map((k) => ({
+            itemId: k.itemId,
+            warehouseId: k.warehouseId,
+          })),
+        },
+        select: {
+          itemId: true,
+          warehouseId: true,
+          actualQty: true,
+          reservedQty: true,
+          heldQty: true,
+        },
+      })
+    : [];
+  const availByKey = new Map(
+    bins.map((b) => [
+      `${b.itemId}:${b.warehouseId}`,
+      Math.max(0, round6(b.actualQty - b.reservedQty - b.heldQty)),
+    ]),
+  );
+
   return {
     id: w.id,
     name: w.name,
@@ -148,6 +181,11 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
       warehouseId: i.warehouseId ?? w.sourceWarehouseId,
       warehouse:
         i.warehouse?.warehouseName ?? w.sourceWarehouse?.warehouseName ?? null,
+      // Free stock at its source warehouse (0 if the warehouse is unset).
+      available:
+        availByKey.get(
+          `${i.itemId}:${i.warehouseId ?? w.sourceWarehouseId}`,
+        ) ?? 0,
     })),
     stockEntries: w.stockEntries,
   };
