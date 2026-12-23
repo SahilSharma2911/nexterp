@@ -109,9 +109,9 @@ export default async function FinishedGoodsPage() {
                 variant="outline"
                 className="mt-3 w-full"
               >
-                <Link href={`/manufacturing/production-plans/new?item=${p.itemId}`}>
+                <Link href="/manufacturing/work-order/new">
                   <Factory className="size-4" />
-                  Plan build
+                  Build
                 </Link>
               </Button>
             </CardContent>

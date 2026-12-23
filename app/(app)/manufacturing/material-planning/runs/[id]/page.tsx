@@ -27,7 +27,7 @@ export default async function PlanRunDetailPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {run.anyNetShortage && <RaiseRequisitionButton runId={run.id} />}
-            <ProceedToProductionButton runId={run.id} />
+            <ProceedToProductionButton bomId={run.bomId} />
           </div>
         }
       />
