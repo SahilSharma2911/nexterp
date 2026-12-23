@@ -388,6 +388,14 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       explosionItems: {
         include: { item: { select: { itemCode: true, itemName: true } } },
       },
+      // Production history — every work order built from this BOM.
+      workOrders: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true, name: true, qty: true, producedQty: true,
+          rejectedQty: true, status: true, createdAt: true,
+        },
+      },
     },
   });
   if (!b) return null;
@@ -455,6 +463,15 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       qty: i.qty,
       rate: Number(i.rate),
       amount: Number(i.amount),
+    })),
+    workOrders: b.workOrders.map((w) => ({
+      id: w.id,
+      name: w.name,
+      qty: w.qty,
+      producedQty: w.producedQty,
+      rejectedQty: w.rejectedQty,
+      status: w.status,
+      createdAt: w.createdAt.toISOString(),
     })),
   };
 }

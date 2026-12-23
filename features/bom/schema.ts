@@ -140,6 +140,16 @@ export type BomDetail = {
   remarks: string | null;
   items: BomComponent[];
   explosionItems: BomExplosion[];
+  // Production history — work orders built from this BOM.
+  workOrders: {
+    id: string;
+    name: string;
+    qty: number;
+    producedQty: number;
+    rejectedQty: number;
+    status: string;
+    createdAt: string;
+  }[];
 };
 
 export type BomOption = {

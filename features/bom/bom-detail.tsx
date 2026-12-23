@@ -50,7 +50,7 @@ import { APPROVER_LABELS } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
-import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
+import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import {
   useBom,
   useCancelBom,
@@ -421,6 +421,67 @@ export function BomDetail({ bomId }: { bomId: string }) {
           </CardContent>
         </Card>
       )}
+
+      {/* Production history — work orders built from this BOM. */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">
+            Production history
+            <span className="ml-2 font-normal text-muted-foreground">
+              · {b.workOrders.length} work order{b.workOrders.length === 1 ? "" : "s"}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          {b.workOrders.length === 0 ? (
+            <p className="px-6 py-6 text-center text-sm text-muted-foreground">
+              No work orders built from this BOM yet.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Work Order</th>
+                  <th className="p-3 font-medium">Raised</th>
+                  <th className="p-3 text-right font-medium">Qty</th>
+                  <th className="p-3 text-right font-medium">Produced</th>
+                  <th className="p-3 text-right font-medium">Rejected</th>
+                  <th className="p-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.workOrders.map((w) => (
+                  <tr key={w.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/manufacturing/work-order/${w.id}`}
+                        className="font-mono text-xs text-primary hover:underline"
+                      >
+                        {w.name}
+                      </Link>
+                    </td>
+                    <td className="p-3 text-muted-foreground">{fmtDateTime(w.createdAt)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(w.qty)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(w.producedQty)}</td>
+                    <td className="p-3 text-right tabular-nums">
+                      {w.rejectedQty > 0 ? (
+                        <span className="text-rose-600">{fmtQty(w.rejectedQty)}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="secondary">
+                        {w.status.replace(/_/g, " ").toLowerCase()}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
 
       <AlertDialog
         open={confirm !== null}
