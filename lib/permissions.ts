@@ -131,7 +131,7 @@ export function canSeeNav(role: Role, area: Area): boolean {
 // Session-aware checks. Permissions are embedded in the session at login
 // (session.w / session.n); if absent (older token), fall back to role defaults.
 // ADMIN is always full access.
-type SessionLike = { role: Role; w?: Area[]; n?: Area[] };
+type SessionLike = { role: Role; w?: Area[]; n?: Area[]; a?: Area[] };
 
 export function sessionCanWrite(s: SessionLike, area: Area): boolean {
   if (s.role === "ADMIN") return true;
@@ -151,6 +151,45 @@ export const isAdmin = (role: Role) => role === "ADMIN";
 // without granting it blanket write access to the module.
 export const APPROVER_ROLES: Role[] = ["ADMIN", "DIRECTOR", "ACCOUNTS"];
 export const canApprove = (role: Role) => APPROVER_ROLES.includes(role);
+
+// Default areas each role may APPROVE in (maker-checker). Mirrors the historical
+// per-doc gates: Management (ADMIN) + Oversight (DIRECTOR) approve everywhere;
+// Finance (ACCOUNTS) approves the money-adjacent areas. These are only the
+// defaults — the Role Access matrix can override per (role, area).
+const APPROVE: Record<Role, Area[] | "all"> = {
+  ADMIN: "all",
+  DIRECTOR: "all", // the universal checker (read-only, but signs off)
+  ACCOUNTS: ["stock", "buying", "selling", "accounts"],
+  STOCK: [],
+  BUYING: [],
+  SELLING: [],
+  PRODUCTION: [],
+  STORE: [],
+  RND: [],
+  CRM: [],
+  VIEWER: [],
+  DEALER: [],
+};
+
+export function defaultApproveAreas(role: Role): Area[] {
+  const a = APPROVE[role];
+  return a === "all" ? [...AREA_VALUES] : a;
+}
+
+// Which module each approvable document belongs to — the area whose approve
+// permission gates it.
+export const DOC_AREA: Record<ApprovalDoc, Area> = {
+  bom: "manufacturing",
+  purchaseOrder: "buying",
+  salesOrder: "selling",
+  stockEntry: "stock",
+  itemRequest: "stock",
+};
+
+export function sessionCanApprove(s: SessionLike, area: Area): boolean {
+  if (s.role === "ADMIN") return true;
+  return (s.a ?? defaultApproveAreas(s.role)).includes(area);
+}
 
 // Who reviews/approves each submittable document (maker-checker), so the toast
 // and the UI can name the responsible reviewer consistently. The Director is the

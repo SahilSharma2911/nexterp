@@ -16,6 +16,7 @@ export type SessionUser = {
   // permission checks fall back to role defaults when these are absent.
   w?: Area[]; // writable areas
   n?: Area[]; // navigable areas
+  a?: Area[]; // approvable areas (maker-checker)
   // Set only for DEALER-role logins — scopes the portal to one dealer.
   dealerId?: string;
   avatarUrl?: string; // profile photo for the user menu
@@ -34,6 +35,7 @@ export async function signSession(user: SessionUser): Promise<string> {
     role: user.role,
     w: user.w,
     n: user.n,
+    a: user.a,
     dealerId: user.dealerId,
     avatarUrl: user.avatarUrl,
   })
@@ -54,6 +56,7 @@ export async function verifySession(token: string): Promise<SessionUser | null> 
       role: payload.role as Role,
       w: Array.isArray(payload.w) ? (payload.w as Area[]) : undefined,
       n: Array.isArray(payload.n) ? (payload.n as Area[]) : undefined,
+      a: Array.isArray(payload.a) ? (payload.a as Area[]) : undefined,
       dealerId: typeof payload.dealerId === "string" ? payload.dealerId : undefined,
       avatarUrl: typeof payload.avatarUrl === "string" ? payload.avatarUrl : undefined,
     };

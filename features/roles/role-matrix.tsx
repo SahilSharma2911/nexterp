@@ -8,7 +8,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLES, AREA_VALUES } from "@/lib/permissions";
+import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
 import type { RoleMatrix, AreaPerm } from "@/lib/services/rbac";
+
+// Show the access-level label (Management / Oversight / …) so this page speaks
+// the same vocabulary as Departments. Falls back to the role's own label.
+const accessLabel = (role: string, fallback: string) =>
+  ACCESS_ROLE_LABELS[role] ?? fallback;
 
 const AREA_LABELS: Record<string, string> = {
   stock: "Stock",
@@ -49,9 +55,13 @@ export function RoleMatrixEditor() {
       if (!m) return m;
       const cur = m[role][area];
       const next: AreaPerm = { ...cur, [key]: !cur[key] };
-      // Write implies Nav — you can't edit a module you can't see.
+      // Write/Approve both imply Nav — you can't act on a module you can't see.
       if (key === "canWrite" && next.canWrite) next.canNav = true;
-      if (key === "canNav" && !next.canNav) next.canWrite = false;
+      if (key === "canApprove" && next.canApprove) next.canNav = true;
+      if (key === "canNav" && !next.canNav) {
+        next.canWrite = false;
+        next.canApprove = false;
+      }
       return { ...m, [role]: { ...m[role], [area]: next } };
     });
     setDirty(true);
@@ -66,6 +76,7 @@ export function RoleMatrixEditor() {
         area: a,
         canNav: matrix[r.value][a].canNav,
         canWrite: matrix[r.value][a].canWrite,
+        canApprove: matrix[r.value][a].canApprove,
       })),
     );
     try {
@@ -82,24 +93,53 @@ export function RoleMatrixEditor() {
 
   if (!matrix) return <Skeleton className="h-64 w-full" />;
 
+  // Live "who can approve each module" — Management always, plus any access
+  // level whose Approve box is ticked. Updates as you toggle, before saving.
+  const approversByArea = MATRIX_AREAS.map((a) => ({
+    area: a,
+    levels: [
+      "Management",
+      ...EDITABLE.filter((r) => matrix[r.value][a].canApprove).map((r) =>
+        accessLabel(r.value, r.label),
+      ),
+    ],
+  }));
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          Toggle each role&apos;s access per module. <strong>View</strong> shows the
-          module; <strong>Edit</strong> allows create/approve/cancel. Admin always
-          has full access.
+          Toggle each access level&apos;s rights per module. <strong>View</strong>{" "}
+          shows the module; <strong>Edit</strong> allows create/cancel;{" "}
+          <strong>Approve</strong> allows signing off submitted documents
+          (maker-checker). Management always has full access.
         </p>
         <Button onClick={save} disabled={!dirty || saving}>
           {saving ? "Saving…" : "Save changes"}
         </Button>
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">Who can approve</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {approversByArea.map(({ area, levels }) => (
+            <div key={area}>
+              <p className="text-xs font-medium text-muted-foreground">
+                {AREA_LABELS[area]}
+              </p>
+              <p className="mt-0.5 text-sm">{levels.join(", ")}</p>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       {EDITABLE.map((r) => (
         <Card key={r.value}>
           <CardHeader>
             <CardTitle className="text-sm">
-              {r.label}{" "}
+              {accessLabel(r.value, r.label)}{" "}
               <span className="font-normal text-muted-foreground">— {r.hint}</span>
             </CardTitle>
           </CardHeader>
@@ -110,6 +150,7 @@ export function RoleMatrixEditor() {
                   <th className="p-3 font-medium">Module</th>
                   <th className="w-24 p-3 text-center font-medium">View</th>
                   <th className="w-24 p-3 text-center font-medium">Edit</th>
+                  <th className="w-24 p-3 text-center font-medium">Approve</th>
                 </tr>
               </thead>
               <tbody>
@@ -126,6 +167,12 @@ export function RoleMatrixEditor() {
                       <Checkbox
                         checked={matrix[r.value][a].canWrite}
                         onCheckedChange={() => toggle(r.value, a, "canWrite")}
+                      />
+                    </td>
+                    <td className="p-3 text-center">
+                      <Checkbox
+                        checked={matrix[r.value][a].canApprove}
+                        onCheckedChange={() => toggle(r.value, a, "canApprove")}
                       />
                     </td>
                   </tr>
@@ -152,6 +199,7 @@ export function RoleMatrixEditor() {
                 <th className="p-3 font-medium">Module</th>
                 <th className="w-24 p-3 text-center font-medium">View</th>
                 <th className="w-24 p-3 text-center font-medium">Edit</th>
+                <th className="w-24 p-3 text-center font-medium">Approve</th>
               </tr>
             </thead>
             <tbody>
@@ -160,6 +208,9 @@ export function RoleMatrixEditor() {
                   <td className="p-3">{AREA_LABELS[a]}</td>
                   <td className="p-3 text-center">
                     <Checkbox checked={a === "portal"} disabled aria-readonly />
+                  </td>
+                  <td className="p-3 text-center">
+                    <Checkbox checked={false} disabled aria-readonly />
                   </td>
                   <td className="p-3 text-center">
                     <Checkbox checked={false} disabled aria-readonly />

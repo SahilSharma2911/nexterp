@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import {
   AREA_VALUES,
   ROLES,
+  defaultApproveAreas,
   defaultNavAreas,
   defaultWriteAreas,
   type Area,
@@ -13,7 +14,7 @@ import {
 // to the built-in default. The matrix is small (≤ roles × areas) so it's cached
 // in memory with a short TTL to avoid a query on every login.
 
-export type AreaPerm = { canNav: boolean; canWrite: boolean };
+export type AreaPerm = { canNav: boolean; canWrite: boolean; canApprove: boolean };
 export type RoleMatrix = Record<string, Record<string, AreaPerm>>;
 
 // Only the assignable roles appear in the editable matrix (ADMIN is always
@@ -28,9 +29,10 @@ const TTL_MS = 15_000;
 function defaultsFor(role: Role): Record<string, AreaPerm> {
   const nav = new Set(defaultNavAreas(role));
   const write = new Set(defaultWriteAreas(role));
+  const approve = new Set(defaultApproveAreas(role));
   const out: Record<string, AreaPerm> = {};
   for (const a of AREA_VALUES)
-    out[a] = { canNav: nav.has(a), canWrite: write.has(a) };
+    out[a] = { canNav: nav.has(a), canWrite: write.has(a), canApprove: approve.has(a) };
   return out;
 }
 
@@ -39,7 +41,7 @@ async function loadMatrix(): Promise<RoleMatrix> {
   const byRole = new Map<string, Map<string, AreaPerm>>();
   for (const r of rows) {
     if (!byRole.has(r.role)) byRole.set(r.role, new Map());
-    byRole.get(r.role)!.set(r.area, { canNav: r.canNav, canWrite: r.canWrite });
+    byRole.get(r.role)!.set(r.area, { canNav: r.canNav, canWrite: r.canWrite, canApprove: r.canApprove });
   }
   const matrix: RoleMatrix = {};
   for (const role of EDITABLE_ROLES) {
@@ -64,21 +66,30 @@ export async function getRoleMatrix(force = false): Promise<RoleMatrix> {
 // login. ADMIN gets everything.
 export async function effectivePerms(
   role: Role,
-): Promise<{ w: Area[]; n: Area[] }> {
-  if (role === "ADMIN") return { w: [...AREA_VALUES], n: [...AREA_VALUES] };
+): Promise<{ w: Area[]; n: Area[]; a: Area[] }> {
+  if (role === "ADMIN")
+    return { w: [...AREA_VALUES], n: [...AREA_VALUES], a: [...AREA_VALUES] };
   const matrix = await getRoleMatrix();
   const row = matrix[role] ?? defaultsFor(role);
   const w: Area[] = [];
   const n: Area[] = [];
-  for (const a of AREA_VALUES) {
-    if (row[a]?.canWrite) w.push(a as Area);
-    if (row[a]?.canNav) n.push(a as Area);
+  const a: Area[] = [];
+  for (const area of AREA_VALUES) {
+    if (row[area]?.canWrite) w.push(area as Area);
+    if (row[area]?.canNav) n.push(area as Area);
+    if (row[area]?.canApprove) a.push(area as Area);
   }
-  return { w, n };
+  return { w, n, a };
 }
 
 export async function saveRoleMatrix(
-  updates: { role: string; area: string; canNav: boolean; canWrite: boolean }[],
+  updates: {
+    role: string;
+    area: string;
+    canNav: boolean;
+    canWrite: boolean;
+    canApprove: boolean;
+  }[],
 ): Promise<void> {
   const valid = updates.filter(
     (u) =>
@@ -89,17 +100,30 @@ export async function saveRoleMatrix(
     valid.map((u) =>
       prisma.rolePermission.upsert({
         where: { role_area: { role: u.role as Role, area: u.area } },
-        update: { canNav: u.canNav, canWrite: u.canWrite },
+        update: { canNav: u.canNav, canWrite: u.canWrite, canApprove: u.canApprove },
         create: {
           role: u.role as Role,
           area: u.area,
           canNav: u.canNav,
           canWrite: u.canWrite,
+          canApprove: u.canApprove,
         },
       }),
     ),
   );
   cache = null; // force reload on next read
+}
+
+// Roles that may APPROVE in a given area — ADMIN always, plus anyone whose
+// matrix row (or default) grants canApprove there. Drives the "who can approve"
+// displays and the Send-to picker so they stay in sync with the matrix.
+export async function approverRolesForArea(area: Area): Promise<Role[]> {
+  const matrix = await getRoleMatrix();
+  const out: Role[] = ["ADMIN"];
+  for (const role of EDITABLE_ROLES) {
+    if (matrix[role]?.[area]?.canApprove) out.push(role);
+  }
+  return out;
 }
 
 export async function resetRoleMatrix(): Promise<void> {

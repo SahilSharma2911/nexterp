@@ -648,6 +648,9 @@ export async function approvePurchaseOrder(
   approver?: string,
   approverRole?: string,
   actor?: { id?: string | null; name?: string | null },
+  // Dynamic approve rights from the Role Access matrix (computed at the route).
+  // When omitted, falls back to the legacy role-based gate for back-compat.
+  perms?: { canApprove: boolean; canApproveFinance: boolean },
 ) {
   const pre = await prisma.purchaseOrder.findUnique({
     where: { id },
@@ -667,9 +670,13 @@ export async function approvePurchaseOrder(
   // Admin can always approve. Roles outside this set are rejected.
   const needsFinance = Number(pre.grandTotal) >= PO_FINANCE_THRESHOLD;
   const r = approverRole ?? "";
-  const allowed =
-    r === "ADMIN" ||
-    (needsFinance ? r === "ACCOUNTS" : r === "DIRECTOR" || r === "ACCOUNTS");
+  // Dynamic: base approve on Buying rights; a high-value PO additionally needs
+  // Finance (Accounts) approve rights. Falls back to the legacy role gate when
+  // perms aren't supplied (seeds/scripts).
+  const allowed = perms
+    ? (needsFinance ? perms.canApproveFinance : perms.canApprove)
+    : r === "ADMIN" ||
+      (needsFinance ? r === "ACCOUNTS" : r === "DIRECTOR" || r === "ACCOUNTS");
   if (!allowed)
     throw new Error(
       needsFinance

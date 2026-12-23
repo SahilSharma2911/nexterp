@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
 import { getSession } from "@/lib/auth";
+import { sessionCanApprove, DOC_AREA } from "@/lib/permissions";
 import { approveBom } from "@/lib/services/bom";
 
 export const dynamic = "force-dynamic";
@@ -12,11 +13,11 @@ export async function POST(
   try {
     const { id } = await params;
     const session = await getSession();
-    // The Super Admin or a Director approves & releases a BoM (Production / R&D
-    // draft + submit, but the approval gate is approver-only).
-    if (session?.role !== "ADMIN" && session?.role !== "DIRECTOR")
+    // Whoever has Approve rights for Manufacturing (set in Role Access) may
+    // release a BoM — by default Management and Oversight.
+    if (!session || !sessionCanApprove(session, DOC_AREA.bom))
       return NextResponse.json(
-        { message: "Only a Super Admin or Director can approve & release a BoM." },
+        { message: "You don't have approval rights for Manufacturing." },
         { status: 403 },
       );
     await approveBom(id, session.email ?? undefined, {

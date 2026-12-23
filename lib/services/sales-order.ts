@@ -583,6 +583,8 @@ export async function approveSalesOrder(
     approverRole?: string;
     actorId?: string | null;
     actorName?: string | null;
+    // Dynamic approve rights from the Role Access matrix (computed at the route).
+    perms?: { canApprove: boolean; canApproveFinance: boolean };
   } = {},
 ) {
   const head = await prisma.salesOrder.findUnique({ where: { id } });
@@ -602,9 +604,12 @@ export async function approveSalesOrder(
   const DISCOUNT_EXCEPTION_PCT = 10;
   const isException = exceeded || (head.discountPct ?? 0) > DISCOUNT_EXCEPTION_PCT;
   const ar = opts.approverRole ?? "";
-  const mayApprove =
-    ar === "ADMIN" ||
-    (isException ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
+  // Dynamic: base approve on Selling rights; a credit/discount exception needs
+  // Finance (Accounts). Falls back to the legacy role gate when perms absent.
+  const mayApprove = opts.perms
+    ? (isException ? opts.perms.canApproveFinance : opts.perms.canApprove)
+    : ar === "ADMIN" ||
+      (isException ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
   if (!mayApprove)
     throw new Error(
       isException

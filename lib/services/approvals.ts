@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/services/notifications";
-import { APPROVER_ROLES, type Role } from "@/lib/permissions";
+import { APPROVER_ROLES, DOC_AREA, type ApprovalDoc, type Role } from "@/lib/permissions";
+import { approverRolesForArea } from "@/lib/services/rbac";
 
 // Which roles may approve each document type. Mirrors the per-doc gates
 // (BoM is Super Admin or Director; stock-trade is Director/Finance, admin always).
@@ -13,6 +14,14 @@ const APPROVER_ROLES_BY_DOC: Record<string, Role[]> = {
 
 export function approverRolesFor(docType: string): Role[] {
   return APPROVER_ROLES_BY_DOC[docType] ?? APPROVER_ROLES;
+}
+
+// Map a document type (PascalCase docType, or the lower ApprovalDoc key) to its
+// gating area, so approver lookups follow the same areas as the Role Access
+// matrix. Unknown docs fall back to stock.
+export function areaForDoc(docType: string): string {
+  const key = (docType.charAt(0).toLowerCase() + docType.slice(1)) as ApprovalDoc;
+  return DOC_AREA[key] ?? DOC_AREA[docType as ApprovalDoc] ?? "stock";
 }
 
 // ACTION requests: "please create/do X for me". Each type maps to the team that
@@ -85,9 +94,13 @@ export type ApprovalRequestRow = {
 
 type Viewer = { id: string; role: Role; name?: string | null };
 
-// Eligible approvers for a doc type — for the "Send to" picker.
+// Eligible approvers for a doc type — for the "Send to" picker. Dynamic: pulls
+// the roles that have Approve rights for the doc's area from the Role Access
+// matrix, so changing the matrix changes who shows up here.
 export async function listApproverUsers(docType?: string) {
-  const roles = docType ? approverRolesFor(docType) : APPROVER_ROLES;
+  const roles = docType
+    ? await approverRolesForArea(areaForDoc(docType) as never)
+    : APPROVER_ROLES;
   const users = await prisma.user.findMany({
     where: { disabled: false, role: { in: roles as never[] } },
     select: { id: true, name: true, email: true, role: true },
