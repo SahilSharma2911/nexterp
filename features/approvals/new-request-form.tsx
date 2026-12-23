@@ -16,6 +16,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useItemOptions } from "@/features/items/queries";
+import { useCreateItemRequest } from "@/features/item-requests/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { isProductionStore } from "@/features/warehouses/schema";
 import {
   useCreateActionRequest,
   useTeamUsers,
@@ -24,14 +27,26 @@ import {
   ACTION_TYPE_TEAMS,
 } from "./queries";
 
+// A stock-moving request type that lives alongside the action-request types in
+// the same dropdown. It isn't an action request — it creates a real "For
+// production" item request (maker-checker), so on approval the materials are
+// transferred into the store.
+const REQUEST_MATERIALS = "REQUEST_MATERIALS";
+
 export function NewRequestForm() {
   const router = useRouter();
   const create = useCreateActionRequest();
+  const createMaterials = useCreateItemRequest();
   const teamUsers = useTeamUsers();
   // Finished products — for the "Create a BoM" product picker.
   const { data: products = [] } = useItemOptions("product");
   // Component items — for the optional BoM draft.
   const { data: componentOptions = [] } = useItemOptions("bomComponent");
+  // All items + production stores — for "Request production materials".
+  const { data: allItems = [] } = useItemOptions();
+  const { data: warehouses = [] } = useWarehouseOptions();
+  const productionStores = warehouses.filter((w) => isProductionStore(w.warehouseType));
+  const [materialsStoreId, setMaterialsStoreId] = useState("");
 
   // Deep-link support: a "Request stock" link can pre-set ?type= and ?for=.
   const sp = useSearchParams();
@@ -50,6 +65,7 @@ export function NewRequestForm() {
   const [draftRemarks, setDraftRemarks] = useState("");
   const [lines, setLines] = useState<{ itemId: string; qty: number }[]>([]);
 
+  const isMaterials = type === REQUEST_MATERIALS;
   const isBom = type === "CREATE_BOM";
   const isPo = type === "RAISE_PURCHASE_ORDER";
   const isSe = type === "RAISE_STOCK_ENTRY";
@@ -61,11 +77,14 @@ export function NewRequestForm() {
   const isOther = type === "OTHER";
   // An "Other" request has no default team, so it must be addressed explicitly.
   const needsExplicitRecipient = isOther && sendTo === "__default__";
-  const canSubmit =
-    !!subject.trim() &&
-    !!forTitle &&
-    (!isBom || !!productId) &&
-    !needsExplicitRecipient;
+  const materialsReady =
+    !!materialsStoreId && lines.some((l) => l.itemId && l.qty > 0);
+  const canSubmit = isMaterials
+    ? materialsReady
+    : !!subject.trim() &&
+      !!forTitle &&
+      (!isBom || !!productId) &&
+      !needsExplicitRecipient;
 
   // What the draft box calls itself per type.
   const draftLabel = isBom
@@ -82,6 +101,32 @@ export function NewRequestForm() {
       : "Items";
 
   function submit() {
+    // "Request production materials" → a real stock-moving item request, not an
+    // action request. Approved in Distribution → Requests (transfers stock in).
+    if (isMaterials) {
+      const valid = lines.filter((l) => l.itemId && l.qty > 0);
+      const homeWhById = new Map(allItems.map((it) => [it.id, it.defaultWarehouseId]));
+      const firstHome = valid.map((l) => homeWhById.get(l.itemId)).find(Boolean) ?? "";
+      createMaterials.mutate(
+        {
+          channel: "MANUFACTURING",
+          priority: "NORMAL",
+          requiredBy: null,
+          sourceWarehouseId: firstHome as string,
+          targetWarehouseId: materialsStoreId,
+          usage: null,
+          purpose: "For production",
+          remarks: details.trim() || undefined,
+          lines: valid.map((l) => ({ itemId: l.itemId, qty: l.qty })),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any,
+        {
+          onSuccess: (r) =>
+            router.push(`/stock/item-requests/${(r as { id: string }).id}`),
+        },
+      );
+      return;
+    }
     const filled = lines.filter((c) => c.itemId);
     const items = filled.map((c) => ({ itemId: c.itemId, qty: c.qty > 0 ? c.qty : 1 }));
     const remarks = draftRemarks.trim() || undefined;
@@ -112,7 +157,14 @@ export function NewRequestForm() {
       <CardContent className="space-y-4 py-6">
         <div className="grid gap-1.5">
           <label className="text-sm font-medium">What do you need?</label>
-          <Select value={type} onValueChange={setType}>
+          <Select
+            value={type}
+            onValueChange={(v) => {
+              setType(v);
+              if (v === REQUEST_MATERIALS && lines.length === 0)
+                setLines([{ itemId: "", qty: 1 }]);
+            }}
+          >
             <SelectTrigger className="sm:max-w-sm">
               <SelectValue />
             </SelectTrigger>
@@ -122,10 +174,110 @@ export function NewRequestForm() {
                   {t.label}
                 </SelectItem>
               ))}
+              <SelectItem value={REQUEST_MATERIALS}>
+                Request production materials
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
 
+        {isMaterials && (
+          <>
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium">Production store</label>
+              <div className="sm:max-w-sm">
+                <Combobox
+                  options={productionStores.map((w) => ({
+                    value: w.id,
+                    label: w.warehouseName,
+                  }))}
+                  value={materialsStoreId}
+                  onChange={setMaterialsStoreId}
+                  placeholder="Which production store needs it…"
+                  searchPlaceholder="Search stores…"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                On approval the materials are transferred into this store. Approved
+                in Distribution › Requests.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Materials needed</label>
+              {lines.map((row, i) => (
+                <div key={i} className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Combobox
+                      options={allItems.map((o) => ({
+                        value: o.id,
+                        label: `${o.itemCode} — ${o.itemName}`,
+                      }))}
+                      value={row.itemId}
+                      onChange={(v) =>
+                        setLines((arr) =>
+                          arr.map((x, j) => (j === i ? { ...x, itemId: v } : x)),
+                        )
+                      }
+                      placeholder="Pick an item…"
+                      searchPlaceholder="Search items…"
+                    />
+                  </div>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className="w-24"
+                    placeholder="Qty"
+                    value={row.qty}
+                    onChange={(e) =>
+                      setLines((arr) =>
+                        arr.map((x, j) =>
+                          j === i
+                            ? { ...x, qty: e.target.value === "" ? 0 : Number(e.target.value) }
+                            : x,
+                        ),
+                      )
+                    }
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9"
+                    onClick={() => setLines((arr) => arr.filter((_, j) => j !== i))}
+                    disabled={lines.length === 1}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setLines((arr) => [...arr, { itemId: "", qty: 1 }])}
+              >
+                <Plus className="size-4" /> Add item
+              </Button>
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="text-sm font-medium">Remarks (optional)</label>
+              <Textarea
+                rows={2}
+                placeholder="What it's for…"
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+              />
+            </div>
+          </>
+        )}
+
+        {/* Action-request fields — hidden for the materials request, which uses
+            the store + items block above. */}
+        {!isMaterials && (
+        <>
         {/* Type-aware "For". Create-a-BoM picks a real product so the BoM form
             can pre-select it; other types take free text (for now). */}
         {isBom ? (
@@ -324,13 +476,24 @@ export function NewRequestForm() {
             </p>
           )}
         </div>
+        </>
+        )}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => router.push("/approvals")}>
             Cancel
           </Button>
-          <Button disabled={!canSubmit || create.isPending} onClick={submit}>
-            {create.isPending ? "Sending…" : "Send request"}
+          <Button
+            disabled={!canSubmit || create.isPending || createMaterials.isPending}
+            onClick={submit}
+          >
+            {create.isPending || createMaterials.isPending
+              ? isMaterials
+                ? "Raising…"
+                : "Sending…"
+              : isMaterials
+                ? "Request materials"
+                : "Send request"}
           </Button>
         </div>
       </CardContent>
