@@ -24,12 +24,24 @@ export const columns: ColumnDef<Dealer>[] = [
     accessorKey: "name",
     header: sortableHeader<Dealer>("name", "Dealer"),
     cell: ({ row }) => (
-      <Link
-        href={`/dms/dealers/${row.original.id}`}
-        className="font-medium hover:underline"
-      >
-        {row.original.name}
-      </Link>
+      <div className="flex flex-col gap-0.5">
+        <span className="flex items-center gap-2">
+          <Link
+            href={`/dms/dealers/${row.original.id}`}
+            className="font-medium hover:underline"
+          >
+            {row.original.name}
+          </Link>
+          {row.original.partyType === "DISTRIBUTOR" && (
+            <Badge variant="outline" className="text-[10px]">Distributor</Badge>
+          )}
+        </span>
+        {row.original.partyType === "DEALER" && (
+          <span className="text-xs text-muted-foreground">
+            {row.original.parentDistributorName ?? "Independent"}
+          </span>
+        )}
+      </div>
     ),
   },
   {

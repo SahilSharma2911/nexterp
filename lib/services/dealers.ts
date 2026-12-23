@@ -276,6 +276,10 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     where: { id },
     include: {
       parentDistributor: { select: { name: true } },
+      childDealers: {
+        orderBy: { name: "asc" },
+        select: { id: true, code: true, name: true, disabled: true },
+      },
       vehicles: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -370,6 +374,12 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     routingPriority: d.routingPriority,
     vehicleCount: d.vehicles.length,
     createdAt: d.createdAt.toISOString(),
+    childDealers: d.childDealers.map((c) => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      disabled: c.disabled,
+    })),
     assigned: d.vehicles.length,
     pipeline,
     delivered,

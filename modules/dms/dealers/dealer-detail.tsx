@@ -138,6 +138,9 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
           <div className="flex-1 pb-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{d.name}</h1>
+              <Badge variant="outline">
+                {d.partyType === "DISTRIBUTOR" ? "Distributor" : "Dealer"}
+              </Badge>
               {d.disabled ? (
                 <Badge variant="secondary">Disabled</Badge>
               ) : (
@@ -149,6 +152,21 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
               <Link href={`/dms/vehicles?dealer=${d.id}`} className="text-primary hover:underline">
                 {d.assigned} vehicles
               </Link>
+              {d.partyType === "DEALER" && (
+                <>
+                  {" · "}
+                  {d.parentDistributorId ? (
+                    <Link
+                      href={`/dms/dealers/${d.parentDistributorId}`}
+                      className="text-primary hover:underline"
+                    >
+                      {d.parentDistributorName}
+                    </Link>
+                  ) : (
+                    <span>Independent</span>
+                  )}
+                </>
+              )}
             </p>
           </div>
           {canWrite && (
@@ -176,6 +194,42 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
       <DealerLifecycleCard dealerId={dealerId} />
 
       <StatCards items={stats} />
+
+      {d.partyType === "DISTRIBUTOR" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Truck className="size-4 text-muted-foreground" />
+              Dealer network ({d.childDealers.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {d.childDealers.length === 0 ? (
+              <p className="p-4 text-sm text-muted-foreground">
+                No dealers under this distributor yet. Add a dealer and set its
+                Distributor to this one.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {d.childDealers.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
+                    <Link
+                      href={`/dms/dealers/${c.id}`}
+                      className="text-sm text-primary hover:underline"
+                    >
+                      {c.name}
+                    </Link>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{c.code}</span>
+                      {c.disabled && <Badge variant="secondary">Disabled</Badge>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">

@@ -72,6 +72,23 @@ export default async function ProductionStoresPage() {
                 </span>
               </CardHeader>
               <CardContent className="p-0">
+                {s.team.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-3">
+                    <span className="text-xs font-medium text-muted-foreground">Team:</span>
+                    {s.team.map((m) => (
+                      <span
+                        key={m.id}
+                        className="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs"
+                        title={m.email}
+                      >
+                        {m.name}
+                        {m.isManager && (
+                          <span className="font-medium text-primary">· manager</span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {s.rows.length === 0 ? (
                   <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
                     <Boxes className="size-4" />

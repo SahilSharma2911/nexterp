@@ -35,10 +35,21 @@ export async function isScopedProductionUser(
   return ids !== null;
 }
 
+export type TeamMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  isManager: boolean;
+};
+
 export type ProductionStoreSummary = {
   id: string;
   warehouseName: string;
+  departmentId: string | null;
   departmentName: string | null;
+  managerName: string | null;
+  team: TeamMember[];
   itemCount: number;
   totalValue: number;
   rows: WarehouseStockRow[];
@@ -60,7 +71,19 @@ export async function listProductionStores(
       id: true,
       warehouseName: true,
       warehouseType: true,
-      departments: { select: { name: true }, take: 1 },
+      departments: {
+        take: 1,
+        select: {
+          id: true,
+          name: true,
+          managerId: true,
+          manager: { select: { id: true, name: true, email: true, role: true } },
+          members: {
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, email: true, role: true },
+          },
+        },
+      },
     },
   });
 
@@ -69,10 +92,18 @@ export async function listProductionStores(
       .filter((w) => isProductionStore(w.warehouseType))
       .map(async (w) => {
         const rows = await warehouseStock(w.id);
+        const dept = w.departments[0] ?? null;
+        // Manager first, then the rest of the members (manager is also a member).
+        const team: TeamMember[] = (dept?.members ?? [])
+          .map((m) => ({ ...m, isManager: m.id === dept?.managerId }))
+          .sort((a, b) => Number(b.isManager) - Number(a.isManager));
         return {
           id: w.id,
           warehouseName: w.warehouseName,
-          departmentName: w.departments[0]?.name ?? null,
+          departmentId: dept?.id ?? null,
+          departmentName: dept?.name ?? null,
+          managerName: dept?.manager?.name ?? null,
+          team,
           itemCount: rows.length,
           totalValue: rows.reduce((sum, r) => sum + r.stockValue, 0),
           rows,

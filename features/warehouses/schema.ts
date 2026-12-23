@@ -85,6 +85,8 @@ export type Warehouse = {
   email: string | null;
   contactPerson: string | null;
   disabled: boolean;
+  // The production team that owns this store, if any (WIP warehouses).
+  departmentName: string | null;
 };
 
 export type WarehouseOption = {

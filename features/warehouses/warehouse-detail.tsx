@@ -88,6 +88,9 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
               <Meta label="Location Type" value={w.warehouseType ?? "—"} />
               <Meta label="Kind" value={w.warehouseKind ?? "—"} />
               <Meta label="Dealer" value={w.dealerName ?? "—"} />
+              {w.departmentName && (
+                <Meta label="Owned by team" value={w.departmentName} />
+              )}
             </div>
           </div>
 

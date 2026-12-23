@@ -38,6 +38,7 @@ export async function warehouseAnalytics(): Promise<WarehouseAnalytics> {
 
 const warehouseInclude = {
   dealer: { select: { name: true } },
+  departments: { select: { name: true }, take: 1 },
 } satisfies Prisma.WarehouseInclude;
 
 type Row = Prisma.WarehouseGetPayload<{ include: typeof warehouseInclude }>;
@@ -60,6 +61,7 @@ function toItem(r: Row): Warehouse {
     email: r.email,
     contactPerson: r.contactPerson,
     disabled: r.disabled,
+    departmentName: r.departments[0]?.name ?? null,
   };
 }
 

@@ -130,8 +130,17 @@ export type DealerDemandRow = {
   createdAt: string;
 };
 
+export type DealerChildRow = {
+  id: string;
+  code: string;
+  name: string;
+  disabled: boolean;
+};
+
 export type DealerDetail = Dealer & {
   createdAt: string;
+  // Dealers under this distributor (empty for a plain dealer).
+  childDealers: DealerChildRow[];
   assigned: number;
   pipeline: number;
   delivered: number;
