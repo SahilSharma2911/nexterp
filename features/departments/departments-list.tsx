@@ -46,9 +46,11 @@ export function DepartmentsList() {
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map((d) => (
         <Link key={d.id} href={`/settings/departments/${d.id}`} className="group">
-          <Card className="h-full overflow-hidden transition-shadow group-hover:shadow-md">
-            {/* Banner — team photo or a tinted fallback with initials. */}
-            <div className="relative h-24 bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900">
+          <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
+            {/* Banner — team photo or a tinted fallback with initials. The card's
+                default top padding is removed (pt-0) so the banner reaches the
+                top edge. */}
+            <div className="relative h-24 rounded-t-xl bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900">
               {d.imageUrl ? (
                 <Image
                   src={d.imageUrl}
