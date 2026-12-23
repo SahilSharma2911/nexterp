@@ -5,6 +5,7 @@ import type {
   WarehouseAnalytics,
   WarehouseFormValues,
   WarehouseOption,
+  WarehouseStockRow,
 } from "./schema";
 
 export async function fetchWarehouses(params: ListQuery) {
@@ -26,6 +27,13 @@ export async function fetchWarehouseAnalytics() {
 
 export async function fetchWarehouse(id: string) {
   const { data } = await api.get<Warehouse>(`/warehouses/${id}`);
+  return data;
+}
+
+export async function fetchWarehouseStock(id: string) {
+  const { data } = await api.get<WarehouseStockRow[]>(
+    `/warehouses/${id}/stock`,
+  );
   return data;
 }
 

@@ -95,6 +95,19 @@ export type WarehouseOption = {
   dealerId: string | null;
 };
 
+export type WarehouseStockRow = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  onHand: number;
+  reserved: number;
+  held: number;
+  available: number;
+  valuationRate: number;
+  stockValue: number;
+};
+
 export type WarehousesTableMeta = {
   sort: string;
   onSort: (field: string) => void;

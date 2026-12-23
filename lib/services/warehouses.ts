@@ -128,6 +128,49 @@ export async function warehouseOptions() {
   return rows;
 }
 
+export type WarehouseStockRow = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  onHand: number;
+  reserved: number;
+  held: number;
+  available: number;
+  valuationRate: number;
+  stockValue: number;
+};
+
+// Everything a single warehouse is currently holding — used to answer "what
+// stock does this (production / any) store have?" on the warehouse detail.
+export async function warehouseStock(
+  warehouseId: string,
+): Promise<WarehouseStockRow[]> {
+  const bins = await prisma.bin.findMany({
+    where: { warehouseId },
+    include: {
+      item: { select: { itemCode: true, itemName: true, stockUom: true } },
+    },
+    orderBy: { item: { itemName: "asc" } },
+  });
+  return bins
+    .filter(
+      (b) => b.actualQty !== 0 || b.reservedQty !== 0 || b.heldQty !== 0,
+    )
+    .map((b) => ({
+      itemId: b.itemId,
+      itemCode: b.item.itemCode,
+      itemName: b.item.itemName,
+      uom: b.item.stockUom ?? "",
+      onHand: b.actualQty,
+      reserved: b.reservedQty,
+      held: b.heldQty,
+      available: b.actualQty - b.reservedQty - b.heldQty,
+      valuationRate: Number(b.valuationRate),
+      stockValue: Number(b.stockValue),
+    }));
+}
+
 export async function getWarehouseById(id: string): Promise<Warehouse | null> {
   const r = await prisma.warehouse.findUnique({
     where: { id },

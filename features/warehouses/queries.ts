@@ -50,6 +50,14 @@ export function useWarehouse(id?: string) {
   });
 }
 
+export function useWarehouseStock(id?: string) {
+  return useQuery({
+    queryKey: [...warehouseKeys.detail(id ?? ""), "stock"] as const,
+    queryFn: () => warehousesApi.fetchWarehouseStock(id as string),
+    enabled: !!id,
+  });
+}
+
 export function useCreateWarehouse() {
   const qc = useQueryClient();
   return useMutation({
