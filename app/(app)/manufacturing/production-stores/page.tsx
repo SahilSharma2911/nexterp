@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { Boxes, Users, Warehouse } from "lucide-react";
+import { Boxes, Factory, Users, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { fmtMoney } from "@/lib/format";
 import { getSession } from "@/lib/auth";
@@ -52,28 +51,29 @@ export default async function ProductionStoresPage() {
               className="group"
             >
               <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
-                {/* Banner with the team / store name. */}
+                {/* Banner — this is a production team (department); the WIP
+                    warehouse is just the store it owns. */}
                 <div className="relative flex h-24 items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-100 via-orange-100 to-rose-100 dark:from-slate-800 dark:via-amber-950 dark:to-slate-900">
-                  <Warehouse className="size-8 text-foreground/30" />
-                  {s.departmentName && (
-                    <Badge className="absolute left-2 top-2" variant="secondary">
-                      {s.departmentName}
-                    </Badge>
-                  )}
+                  <Factory className="size-8 text-foreground/30" />
                 </div>
 
                 <CardContent className="space-y-3 p-4">
                   <div>
                     <h3 className="truncate font-semibold group-hover:text-primary">
-                      {s.warehouseName}
+                      {s.departmentName ?? s.warehouseName}
                     </h3>
-                    <p className="text-xs text-muted-foreground">
-                      {s.itemCount} item{s.itemCount === 1 ? "" : "s"} ·{" "}
-                      <span className="font-medium text-foreground">
-                        {fmtMoney(s.totalValue)}
-                      </span>
+                    <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                      <Warehouse className="size-3 shrink-0" />
+                      {s.warehouseName}
                     </p>
                   </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    {s.itemCount} item{s.itemCount === 1 ? "" : "s"} ·{" "}
+                    <span className="font-medium text-foreground">
+                      {fmtMoney(s.totalValue)}
+                    </span>
+                  </p>
 
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Users className="size-4 shrink-0" />

@@ -38,12 +38,8 @@ export default async function ProductionStoreDetailPage(props: {
       </div>
 
       <PageHeader
-        title={s.warehouseName}
-        subtitle={
-          s.departmentName
-            ? `${s.departmentName} team · ${s.itemCount} item(s) on hand`
-            : `${s.itemCount} item(s) on hand`
-        }
+        title={s.departmentName ?? s.warehouseName}
+        subtitle={`Production team · store: ${s.warehouseName} · ${s.itemCount} item(s) on hand`}
         actions={
           <span className="text-sm text-muted-foreground">
             On-hand value:{" "}
