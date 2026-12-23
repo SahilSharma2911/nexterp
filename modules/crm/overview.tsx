@@ -28,7 +28,7 @@ const LINKS = [
   { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
   { href: "/crm/test-drives", label: "Test Drives", icon: Car },
   { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
-  { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning },
+  { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
   { href: "/crm/routing", label: "Lead Routing", icon: Route, central: true },
   { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, central: true },
   { href: "/crm/analytics", label: "Analytics", icon: BarChart3, central: true },
@@ -43,7 +43,7 @@ const ATTENTION_TONE = {
   positive: "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200",
 };
 const ACTIVITY_DOT = { lead: "bg-blue-500", booking: "bg-emerald-500", complaint: "bg-rose-500" };
-const ACTIVITY_LABEL = { lead: "Lead", booking: "Booking", complaint: "Complaint" };
+const ACTIVITY_LABEL = { lead: "Lead", booking: "Booking", complaint: "Ticket" };
 
 export function CrmOverview() {
   const [days, setDays] = useState("30");
@@ -70,7 +70,7 @@ export function CrmOverview() {
     { label: "Test drives", value: k.testDrives, icon: Car, color: "violet", href: "/crm/test-drives", sub: "Completed" },
     { label: "Bookings", value: k.booked, icon: ClipboardList, color: "teal", href: "/crm/bookings" },
     { label: "Delivered", value: k.delivered, icon: Truck, color: "green", href: "/crm/bookings", sub: `${k.conversionPct}% converted` },
-    { label: "Complaints", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Open, within SLA" },
+    { label: "Open tickets", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Open, within SLA" },
   ];
   const actionable = d.attention.filter((a) => a.count > 0);
 

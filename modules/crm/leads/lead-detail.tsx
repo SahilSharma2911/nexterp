@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Trash2, X } from "lucide-react";
+import { Check, Trash2, X, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
@@ -174,6 +174,11 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           </CardTitle>
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>
+                <LifeBuoy className="size-4" /> Raise ticket
+              </Link>
+            </Button>
             <Button
               variant="ghost"
               size="icon"

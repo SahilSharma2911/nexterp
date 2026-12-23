@@ -84,7 +84,7 @@ export async function crmOverview(s: CrmScope, f: { days?: number | null } = {})
     { key: "kyc", label: "KYC waiting for verification", count: kycToVerify, href: "/crm/bookings", tone: "warning" as const, show: canVerifyKyc(s) },
     { key: "loans", label: "Bookings with a rejected loan", count: loansRejected, href: "/crm/bookings", tone: "negative" as const, show: true },
     { key: "handover", label: "Vehicles ready for handover", count: pipe.kpis.readyForDelivery, href: "/crm/bookings", tone: "positive" as const, show: true },
-    { key: "complaints", label: "Complaints past SLA", count: complaintsOverdue, href: "/crm/complaints?overdue=1", tone: "negative" as const, show: true },
+    { key: "complaints", label: "Tickets past SLA", count: complaintsOverdue, href: "/crm/complaints?overdue=1", tone: "negative" as const, show: true },
   ].filter((a) => a.show).map((a) => ({ key: a.key, label: a.label, count: a.count, href: a.href, tone: a.tone }));
 
   // ── sources & dealers (network view for central / regional users) ──
@@ -138,7 +138,7 @@ export async function crmOverview(s: CrmScope, f: { days?: number | null } = {})
     })),
     ...recentComplaints.map((c) => ({
       kind: "complaint" as const, at: c.createdAt.toISOString(), href: `/crm/complaints/${c.id}`, who: c.customer.name,
-      text: `Complaint ${c.name}: ${c.subject}`,
+      text: `Ticket ${c.name}: ${c.subject}`,
     })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12);
 

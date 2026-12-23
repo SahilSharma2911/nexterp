@@ -344,7 +344,7 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
       .filter((b) => b.vehicle?.deliveredAt)
       .map((b) => ({ at: b.vehicle!.deliveredAt!.toISOString(), kind: "Delivery", text: `${b.model} delivered · VIN ${b.vehicle!.vin}`, by: null })),
     ...jobs.map((j) => ({ at: j.serviceDate.toISOString(), kind: "Service", text: `${j.name} · ${j.vehicle.vin}${j.complaint ? ` · ${j.complaint}` : ""}`, by: null })),
-    ...complaints.map((x) => ({ at: x.createdAt.toISOString(), kind: "Complaint", text: `${x.name} · ${x.subject}`, by: null })),
+    ...complaints.map((x) => ({ at: x.createdAt.toISOString(), kind: "Ticket", text: `${x.name} · ${x.subject}`, by: null })),
   ]
     .sort((a, b) => (a.at < b.at ? 1 : -1))
     .slice(0, 60);

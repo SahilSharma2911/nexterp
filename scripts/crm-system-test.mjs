@@ -173,6 +173,31 @@ async function main() {
   check("admin starts review", (await admin.post(`/api/dealers/${ndId}/lifecycle`, { to: "UNDER_REVIEW" })).status === 200);
   check("approve without documents → 422", (await admin.post(`/api/dealers/${ndId}/lifecycle`, { to: "APPROVED" })).status === 422);
 
+  console.log("\n# Customer support tickets (public form + website API)");
+  const site = { origin: BASE };
+  const asSite = (path, body) => anon.req("POST", path, body, site);
+  const ticketBody = { name: "Web Lead", mobile: "9800000001", topic: "CHARGING", subject: "Charger gets hot", consent: true };
+  check("support page opens without login", (await fetch(BASE + "/support", { redirect: "manual" })).status === 200);
+  check("track page opens without login", (await fetch(BASE + "/support/track", { redirect: "manual" })).status === 200);
+  check("public ticket from another site (no key) → 403", (await anon.post("/api/public/support/tickets", ticketBody)).status === 403);
+  check("honeypot filled → 422", (await asSite("/api/public/support/tickets", { ...ticketBody, website: "spam" })).status === 422);
+  const tk = await asSite("/api/public/support/tickets", ticketBody);
+  check("customer raises a ticket from the support page", tk.status === 201 && /^TKT-/.test(tk.data?.ticket ?? ""), JSON.stringify(tk.data));
+  const tkApi = await anon.req("POST", "/api/public/support/tickets", { ...ticketBody, topic: "APP", subject: "App won't pair" }, { "x-api-key": key });
+  check("website raises a ticket with its API key", tkApi.status === 201, JSON.stringify(tkApi.data));
+  const tr = await asSite("/api/public/support/track", { ticket: tk.data?.ticket, mobile: "9800000001" });
+  check("customer tracks their ticket", tr.status === 200 && tr.data?.statusLabel === "Received", JSON.stringify(tr.data));
+  check("wrong mobile can't see it → 404", (await asSite("/api/public/support/track", { ticket: tk.data?.ticket, mobile: "9000000000" })).status === 404);
+  const staffList = (await central.get("/api/crm/complaints")).data;
+  const staffRow = staffList?.rows?.find((r) => r.name === tk.data?.ticket);
+  check("ticket lands in the CRM with stage + type", !!staffRow?.stage && !!staffRow?.ticketType, JSON.stringify(staffRow));
+  const wait = await central.patch(`/api/crm/complaints/${staffRow?.id}`, { status: "WAITING_CUSTOMER", waitingOn: "Photo of the charger label" });
+  check("team asks the customer for info (SLA paused)", wait.status === 200 && !!wait.data?.pausedAt, JSON.stringify(wait.data?.status));
+  const rep = await asSite("/api/public/support/reply", { ticket: tk.data?.ticket, mobile: "9800000001", message: "Original charger, label says 60V" });
+  check("customer replies → back in progress", rep.status === 200 && rep.data?.status === "IN_PROGRESS", JSON.stringify(rep.data));
+  const custId = (await db.query(`select id from "CrmCustomer" where mobile = '9800000001'`)).rows[0]?.id;
+  check("ticket context loads for the staff form", (await central.get(`/api/crm/complaints/context?customerId=${custId}`)).status === 200);
+
   await db.end();
   console.log(`\n${pass} passed, ${failures.length} failed`);
   if (failures.length) { console.log("FAILED:\n - " + failures.join("\n - ")); process.exit(1); }

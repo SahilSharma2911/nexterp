@@ -3554,13 +3554,17 @@ model CommunicationLog {
   @@index([createdAt])
 }
 
-// ── CRM complaints (customer issues: product, service, delivery, dealer) ─────
+// ── CRM support tickets (stored as CrmComplaint): any customer issue, query or
+// request — raised before the sale, during booking / delivery, after delivery
+// or at service. Waiting states pause the SLA clock.
 enum ComplaintStatus {
   OPEN
   IN_PROGRESS
   RESOLVED
   CLOSED
   REOPENED
+  WAITING_CUSTOMER // waiting on the customer — SLA paused
+  WAITING_INTERNAL // waiting on parts / OEM / another team — SLA paused
 }
 
 enum ComplaintPriority {
@@ -3572,20 +3576,30 @@ enum ComplaintPriority {
 
 model CrmComplaint {
   id           String            @id @default(uuid()) @db.Uuid
-  name         String            @unique // CMP-2026-00001
+  name         String            @unique // TKT-2026-00001 (older: CMP-…)
+  ticketType   String            @default("COMPLAINT") // COMPLAINT / QUERY / REQUEST
+  stage        String? // PRE_SALE / BOOKING / DELIVERY / POST_DELIVERY / SERVICE — when it was raised
   customerId   String            @db.Uuid
   dealerId     String?           @db.Uuid
   vehicleId    String?           @db.Uuid // loose ref to the ERP vehicle (VIN) it is about
   bookingId    String?           @db.Uuid // loose ref
-  category     String // PRODUCT / BATTERY / CHARGING / SERVICE / DELIVERY / DEALER / BILLING / OTHER
+  jobCardId    String?           @db.Uuid // loose ref to the ERP service job card it is about
+  category     String // see lib/complaint-rules.ts TICKET_CATEGORIES
   channel      String? // how it was raised: CALL / WALK_IN / WHATSAPP / EMAIL / OTHER
   subject      String
   description  String?
   priority     ComplaintPriority @default(MEDIUM)
   status       ComplaintStatus   @default(OPEN)
   assignedToId String?           @db.Uuid
-  dueAt        DateTime? // SLA, from priority
+  dueAt        DateTime? // resolution SLA, from priority (pushed out while waiting)
   escalatedAt  DateTime? // overdue escalation sent (once per SLA)
+  firstResponseDueAt DateTime? // first-response SLA, from priority
+  firstResponseAt    DateTime? // first staff reply / pick-up
+  pausedAt     DateTime? // set while WAITING_* — the SLA clock is stopped
+  waitingOn    String? // what the ticket is waiting for
+  rating       Int? // customer satisfaction 1–5, captured at close
+  feedback     String?
+  attachments  Json? // [{ url, name }] photos / documents
   resolution   String?
   resolvedAt   DateTime?
   resolvedBy   String?

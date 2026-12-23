@@ -38,7 +38,7 @@ describe("CRM — complaints", () => {
     const c = await createComplaint(net.s.execA, {
       customerId, bookingId, category: "CHARGING", priority: "HIGH", subject: "Charging port not working", channel: "CALL",
     });
-    expect(c.name).toMatch(/^CMP-\d{4}-00001$/);
+    expect(c.name).toMatch(/^TKT-\d{4}-00001$/);
     let d = await complaintDetail(net.s.ownerA, c.id);
     expect(d.dealer?.name).toBe(net.dealerA.name);
     expect(d.assignedTo?.id).toBe(net.execA.id); // a salesperson owns what they raise
@@ -56,7 +56,7 @@ describe("CRM — complaints", () => {
     expect(d.status).toBe("CLOSED");
     expect(d.resolution).toBe("Port replaced under warranty");
     expect(d.notes.map((n) => n.body)).toEqual(expect.arrayContaining([
-      "Complaint registered", "Customer confirmed on call", expect.stringMatching(/Resolved: Port replaced/),
+      "Ticket raised (after booking)", "Customer confirmed on call", expect.stringMatching(/Resolved: Port replaced/),
     ]));
   });
 
@@ -91,7 +91,7 @@ describe("CRM — complaints", () => {
     expect(await escalateOverdueComplaints()).toBe(0);
   });
 
-  it("numbers complaints in sequence (CMP-YYYY-00001, 00002 …)", async () => {
+  it("numbers tickets in sequence (TKT-YYYY-00001, 00002 …)", async () => {
     const { net, customerId } = await customerWithBooking();
     const a = await createComplaint(net.s.ownerA, { customerId, category: "OTHER", priority: "LOW", subject: "First issue" });
     const b = await createComplaint(net.s.ownerA, { customerId, category: "OTHER", priority: "LOW", subject: "Second issue" });
@@ -128,7 +128,7 @@ describe("CRM — Customer 360 after-sales", () => {
     expect(d.summary.totalSpent).toBe(122450);
     expect(d.summary.nextServiceDue).not.toBeNull();
     expect(d.customer.preferredChannel).toBe("WHATSAPP");
-    expect(d.timeline.map((t) => t.kind)).toEqual(expect.arrayContaining(["Service", "Complaint", "Delivery"]));
+    expect(d.timeline.map((t) => t.kind)).toEqual(expect.arrayContaining(["Service", "Ticket", "Delivery"]));
   });
 });
 

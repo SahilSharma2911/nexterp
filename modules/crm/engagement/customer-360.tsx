@@ -79,7 +79,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
     { label: "Vehicles owned", value: d.counts.vehicles, icon: Car, color: "blue", sub: `${d.counts.bookings} booking${d.counts.bookings === 1 ? "" : "s"}` },
     { label: "Service visits", value: d.counts.serviceVisits, icon: Wrench, color: "violet" },
     { label: "Warranty claims", value: d.counts.warrantyClaims, icon: ShieldCheck, color: "teal" },
-    { label: "Open complaints", value: d.counts.openComplaints, icon: MessageSquareWarning, tone: d.counts.openComplaints > 0 ? "warning" : "default" },
+    { label: "Open tickets", value: d.counts.openComplaints, icon: MessageSquareWarning, tone: d.counts.openComplaints > 0 ? "warning" : "default" },
     { label: "Total spent", value: fmtMoneyShort(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
   ];
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
@@ -108,7 +108,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
           </div>
           <div className="flex gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Complaint</Link>
+              <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Raise ticket</Link>
             </Button>
             <Button size="sm" variant="outline" onClick={openEdit}>
               <Pencil className="size-4" /> Edit
@@ -223,7 +223,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
             <TabsList className="flex-wrap">
               <TabsTrigger value="service">Service history</TabsTrigger>
               <TabsTrigger value="warranty">Warranty claims</TabsTrigger>
-              <TabsTrigger value="complaints">Complaints</TabsTrigger>
+              <TabsTrigger value="complaints">Support tickets</TabsTrigger>
               <TabsTrigger value="purchase">Purchase &amp; finance</TabsTrigger>
               <TabsTrigger value="comms">Communication log</TabsTrigger>
               <TabsTrigger value="docs">Documents</TabsTrigger>
@@ -245,8 +245,8 @@ export function Customer360View({ customerId }: { customerId: string }) {
             </TabsContent>
             <TabsContent value="complaints">
               <SimpleTable
-                empty="No complaints."
-                head={["Complaint", "Issue", "Dealer", "Raised", "Priority", "Status"]}
+                empty="No support tickets."
+                head={["Ticket", "Issue", "Dealer", "Raised", "Priority", "Status"]}
                 rows={d.complaints.map((x) => [
                   <Link key="n" href={`/crm/complaints/${x.id}`} className="font-mono text-xs text-primary hover:underline">{x.name}</Link>,
                   x.subject, x.dealer ?? "Central", date(x.createdAt),

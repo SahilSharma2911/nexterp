@@ -22,7 +22,7 @@ describe("complaint rules", () => {
   it("status flow, resolution, close permission and reopen reason", () => {
     const ok = { canClose: true };
     expect(complaintStatusError("OPEN", "IN_PROGRESS", ok)).toBeNull();
-    expect(complaintStatusError("OPEN", "RESOLVED", ok)).toMatch(/how the complaint was resolved/);
+    expect(complaintStatusError("OPEN", "RESOLVED", ok)).toMatch(/how the ticket was resolved/);
     expect(complaintStatusError("OPEN", "RESOLVED", { ...ok, resolution: "Port replaced" })).toBeNull();
     expect(complaintStatusError("OPEN", "CLOSED", ok)).toMatch(/can't move/);
     expect(complaintStatusError("RESOLVED", "CLOSED", { canClose: false })).toMatch(/dealer owner/);
@@ -90,5 +90,40 @@ describe("routing & test-drive dashboards", () => {
     expect(f).toMatchObject({ scheduled: 5, completed: 3, interested: 2, booked: 1, noShow: 1 });
     expect(f.conversionRate).toBe(33.3);
     expect(testDriveFunnel([]).conversionRate).toBe(0);
+  });
+});
+
+describe("support ticket rules", () => {
+  it("stage follows the most specific thing the ticket is about", async () => {
+    const { deriveStage } = await import("@/lib/complaint-rules");
+    expect(deriveStage({ hasJobCard: true, booking: { status: "CONFIRMED" } })).toBe("SERVICE");
+    expect(deriveStage({ booking: { status: "COMPLETED" } })).toBe("POST_DELIVERY");
+    expect(deriveStage({ booking: { status: "CONFIRMED", readyForHandover: true } })).toBe("DELIVERY");
+    expect(deriveStage({ booking: { status: "CONFIRMED" } })).toBe("BOOKING");
+    expect(deriveStage({ customerHasDelivery: true, customerHasBooking: true })).toBe("POST_DELIVERY");
+    expect(deriveStage({ customerHasBooking: true })).toBe("BOOKING");
+    expect(deriveStage({})).toBe("PRE_SALE");
+  });
+
+  it("waiting needs a reason, never counts as overdue, and resuming pushes the due date out", async () => {
+    const { complaintStatusError: err, isOverdue: od, resumeDue, isFirstResponseOverdue } = await import("@/lib/complaint-rules");
+    expect(err("IN_PROGRESS", "WAITING_CUSTOMER", { canClose: true })).toMatch(/waiting for/);
+    expect(err("IN_PROGRESS", "WAITING_CUSTOMER", { canClose: true, waitingOn: "Photo" })).toBeNull();
+    expect(err("WAITING_CUSTOMER", "CLOSED", { canClose: true })).toMatch(/can't move/);
+    expect(err("RESOLVED", "CLOSED", { canClose: true, rating: 0 })).toMatch(/1 to 5/);
+    const past = new Date(Date.now() - 1000);
+    expect(od({ status: "WAITING_INTERNAL", dueAt: past })).toBe(false);
+    const due = new Date("2026-12-01T10:00:00Z"), paused = new Date("2026-12-01T08:00:00Z"), now = new Date("2026-12-01T12:00:00Z");
+    expect(resumeDue(due, paused, now)!.toISOString()).toBe("2026-12-01T14:00:00.000Z");
+    expect(isFirstResponseOverdue({ status: "OPEN", firstResponseAt: null, firstResponseDueAt: past })).toBe(true);
+    expect(isFirstResponseOverdue({ status: "OPEN", firstResponseAt: past, firstResponseDueAt: past })).toBe(false);
+  });
+
+  it("every customer topic maps to a valid category for its stage", async () => {
+    const { CUSTOMER_TOPICS, STAGE_CATEGORIES, COMPLAINT_CATEGORIES } = await import("@/lib/complaint-rules");
+    for (const t of CUSTOMER_TOPICS) {
+      expect(COMPLAINT_CATEGORIES).toContain(t.category);
+      if (t.stage) expect(STAGE_CATEGORIES[t.stage as keyof typeof STAGE_CATEGORIES]).toContain(t.category);
+    }
   });
 });

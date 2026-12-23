@@ -33,6 +33,8 @@ export async function proxy(req: NextRequest) {
   // Machine endpoints authenticate themselves (API key / cron secret).
   if (pathname.startsWith("/api/public/") || pathname.startsWith("/api/cron/"))
     return NextResponse.next();
+  // Customer-facing support pages (raise / track a ticket) need no login.
+  if (pathname === "/support" || pathname.startsWith("/support/")) return NextResponse.next();
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;

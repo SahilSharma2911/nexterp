@@ -138,17 +138,23 @@ export async function captureLead(
   if (mobile.length < 10) throw new HttpError(422, "Enter a valid 10-digit mobile number");
   const altMobile = v.altMobile ? normalizeMobile(v.altMobile) : null;
 
-  const existing = await prisma.crmCustomer.findFirst({
-    where: {
-      OR: [
-        { mobile },
-        { altMobile: mobile },
-        ...(altMobile ? [{ mobile: altMobile }, { altMobile }] : []),
-      ],
-    },
-  });
+  const findExisting = () =>
+    prisma.crmCustomer.findFirst({
+      where: {
+        OR: [
+          { mobile },
+          { altMobile: mobile },
+          ...(altMobile ? [{ mobile: altMobile }, { altMobile }] : []),
+        ],
+      },
+    });
+  // Looked up again on every attempt: if the same customer is captured twice at
+  // once (double submit, a webhook retry), the second attempt finds the record
+  // the first one created instead of failing on the unique mobile.
+  let existing = null as Awaited<ReturnType<typeof findExisting>>;
 
   const customer = await withCodeRetry(async () => {
+    existing = await findExisting();
     if (existing) {
       // Fill only what's missing — the original record and source stay.
       return prisma.crmCustomer.update({

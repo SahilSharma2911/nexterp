@@ -32,7 +32,8 @@ const HREF: Record<string, (id?: string) => string> = {
 };
 
 function titleFor(event: string) {
-  const t = event.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+  // Complaints are shown to users as support tickets.
+  const t = event.replace(/^Complaint/, "SupportTicket").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
   return t || event;
 }
 
