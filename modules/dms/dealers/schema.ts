@@ -13,6 +13,9 @@ export const PARTY_TYPE_LABELS: Record<PartyType, string> = {
 export const dealerFormSchema = z.object({
   code: z.string().trim().min(1, "Dealer code is required"),
   partyType: z.enum(PARTY_TYPES),
+  // A dealer may sit under a distributor; blank = independent. Ignored for a
+  // distributor (a distributor has no parent).
+  parentDistributorId: z.string().uuid().optional().nullable().or(z.literal("")),
   name: z.string().trim().min(1, "Name is required"),
   logoUrl: z.string().optional().nullable(),
   bannerUrl: z.string().optional().nullable(),
@@ -40,6 +43,7 @@ export type DealerFormValues = z.infer<typeof dealerFormSchema>;
 export const emptyDealer: DealerFormValues = {
   code: "",
   partyType: "DEALER",
+  parentDistributorId: "",
   name: "",
   logoUrl: null,
   bannerUrl: null,
@@ -65,6 +69,8 @@ export type Dealer = {
   id: string;
   code: string;
   partyType: PartyType;
+  parentDistributorId: string | null;
+  parentDistributorName: string | null;
   name: string;
   logoUrl: string | null;
   bannerUrl: string | null;

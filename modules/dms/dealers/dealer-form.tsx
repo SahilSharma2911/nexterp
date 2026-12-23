@@ -18,6 +18,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -37,7 +38,7 @@ import {
   emptyDealer,
   type DealerFormValues,
 } from "./schema";
-import { useCreateDealer, useDealer, useUpdateDealer } from "./queries";
+import { useCreateDealer, useDealer, useUpdateDealer, useDistributorOptions } from "./queries";
 import { TileSelect } from "@/components/tile-select";
 import { api } from "@/lib/axios";
 import {
@@ -93,6 +94,7 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
   const { data: existing, isLoading } = useDealer(dealerId);
   const create = useCreateDealer();
   const update = useUpdateDealer();
+  const { data: distributors = [] } = useDistributorOptions();
 
   const form = useForm<DealerFormValues>({
     resolver: zodResolver(dealerFormSchema),
@@ -107,6 +109,7 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
         // Save does nothing.
         ...emptyDealer,
         partyType: existing.partyType,
+        parentDistributorId: existing.parentDistributorId ?? "",
         code: existing.code,
         logoUrl: existing.logoUrl ?? null,
         bannerUrl: existing.bannerUrl ?? null,
@@ -315,6 +318,41 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
                 </FormItem>
               )}
             />
+            {form.watch("partyType") === "DEALER" && (
+              <FormField
+                control={form.control}
+                name="parentDistributorId"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2 lg:col-span-3">
+                    <FormLabel>Distributor</FormLabel>
+                    <Select
+                      value={field.value || "none"}
+                      onValueChange={(v) => field.onChange(v === "none" ? "" : v)}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="none">Independent — no distributor</SelectItem>
+                        {distributors.map((d) => (
+                          <SelectItem key={d.id} value={d.id}>
+                            {d.name} — {d.code}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {distributors.length === 0
+                        ? "No distributors yet — add one (Type: Distributor) to group dealers under it."
+                        : "The distributor this dealer belongs to. Leave Independent if it stands alone."}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <TextField form={form} name="name" label="Name" placeholder="Metro EV Motors" />
             <TextField form={form} name="legalName" label="Legal Name" />
             <TextField form={form} name="gstin" label="GSTIN / Tax ID" />

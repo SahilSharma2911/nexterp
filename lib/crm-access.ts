@@ -68,7 +68,13 @@ export function resolveLevel(u: AccessUser): CrmLevel {
   return u.role === "DEALER" ? "dealer" : "central";
 }
 
-export function buildScope(u: AccessUser, regionDealerIds: string[] = []): CrmScope {
+export function buildScope(
+  u: AccessUser,
+  regionDealerIds: string[] = [],
+  // Dealers under a distributor login — the distributor sees its own dealership
+  // plus every dealer it owns.
+  childDealerIds: string[] = [],
+): CrmScope {
   const level = resolveLevel(u);
   const crmRole = (CRM_ROLES as readonly string[]).includes(u.crmRole ?? "")
     ? (u.crmRole as CrmRole)
@@ -76,7 +82,9 @@ export function buildScope(u: AccessUser, regionDealerIds: string[] = []): CrmSc
   let dealerIds: string[] | null;
   if (level === "central") dealerIds = null;
   else if (level === "region") dealerIds = regionDealerIds;
-  else dealerIds = u.dealerId ? [u.dealerId] : []; // no dealer → sees nothing
+  else if (u.dealerId)
+    dealerIds = [...new Set([u.dealerId, ...childDealerIds])];
+  else dealerIds = []; // no dealer → sees nothing
   return {
     userId: u.id,
     userName: u.name,

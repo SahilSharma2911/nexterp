@@ -28,7 +28,7 @@ export async function getCrmScope(): Promise<CrmScope> {
       crmRole: true,
       dealerId: true,
       regionId: true,
-      dealer: { select: { disabled: true } },
+      dealer: { select: { disabled: true, partyType: true } },
     },
   });
   // Checked live, so disabling a user / dealer takes effect immediately.
@@ -43,7 +43,17 @@ export async function getCrmScope(): Promise<CrmScope> {
     });
     regionDealerIds = ds.map((d) => d.id);
   }
-  return buildScope(user, regionDealerIds);
+
+  // A distributor login sees its own dealership plus all the dealers it owns.
+  let childDealerIds: string[] = [];
+  if (user.dealer?.partyType === "DISTRIBUTOR" && user.dealerId) {
+    const kids = await prisma.dealer.findMany({
+      where: { parentDistributorId: user.dealerId },
+      select: { id: true },
+    });
+    childDealerIds = kids.map((d) => d.id);
+  }
+  return buildScope(user, regionDealerIds, childDealerIds);
 }
 
 export function requireCentral(s: CrmScope) {

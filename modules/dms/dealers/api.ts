@@ -18,6 +18,13 @@ export async function fetchDealerOptions() {
   return data;
 }
 
+export type DistributorOption = { id: string; code: string; name: string };
+
+export async function fetchDistributorOptions() {
+  const { data } = await api.get<DistributorOption[]>("/dealers/distributors");
+  return data;
+}
+
 export async function fetchDealerAnalytics() {
   const { data } = await api.get<DealerAnalytics>("/dealers/analytics");
   return data;
