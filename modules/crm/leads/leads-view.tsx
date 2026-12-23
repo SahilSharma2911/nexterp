@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
+import { FilterChip, InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
 import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass } from "lucide-react";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
@@ -35,7 +35,26 @@ const TEMP_STYLE: Record<string, string> = {
   COLD: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
 };
 
+// Status pill colour by where the lead is in the journey.
+const STATUS_TONE: Partial<Record<LeadStatus, string>> = {
+  NEW: "border-blue-200 bg-blue-50 text-blue-700",
+  ASSIGNED: "border-blue-200 bg-blue-50 text-blue-700",
+  ACCEPTED: "border-sky-200 bg-sky-50 text-sky-700",
+  CONTACT_PENDING: "border-amber-200 bg-amber-50 text-amber-700",
+  CONTACTED: "border-violet-200 bg-violet-50 text-violet-700",
+  INTERESTED: "border-violet-200 bg-violet-50 text-violet-700",
+  TEST_DRIVE_SCHEDULED: "border-violet-200 bg-violet-50 text-violet-700",
+  TEST_DRIVE_COMPLETED: "border-violet-200 bg-violet-50 text-violet-700",
+  QUOTATION_SHARED: "border-orange-200 bg-orange-50 text-orange-700",
+  NEGOTIATION: "border-orange-200 bg-orange-50 text-orange-700",
+  BOOKING_INITIATED: "border-teal-200 bg-teal-50 text-teal-700",
+  CONVERTED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  LOST: "border-rose-200 bg-rose-50 text-rose-700",
+  ON_HOLD: "border-slate-200 bg-slate-50 text-slate-600",
+};
+
 export function LeadsView() {
+  const router = useRouter();
   const sp = useSearchParams();
   const { data: me } = useCrmMe();
   const [stats, setStats] = useState<LeadStats | null>(null);
@@ -80,34 +99,26 @@ export function LeadsView() {
     <div className="space-y-4">
       {stats && <StatCards items={kpis} count={4} />}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-xs flex-1">
-          <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-          <Input className="pl-8" placeholder="Search name / mobile / lead…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Card className="gap-0 py-0">
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <div className="relative min-w-56 flex-1 sm:max-w-xs">
+            <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+            <Input className="pl-8" placeholder="Search name / mobile / lead…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search leads" />
+          </div>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="w-48" aria-label="Lead status"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {LEAD_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <div className="flex flex-wrap gap-2">
+            {me?.level === "central" && <FilterChip on={unassigned} onClick={() => setUnassigned((v) => !v)}>Unassigned</FilterChip>}
+            <FilterChip on={pending} onClick={() => setPending((v) => !v)}>Awaiting acceptance</FilterChip>
+            {me && me.level !== "central" && <FilterChip on={mine} onClick={() => setMine((v) => !v)}>My leads</FilterChip>}
+          </div>
+          {loaded && <span className="ml-auto text-sm text-muted-foreground">{rows.length} lead{rows.length === 1 ? "" : "s"}</span>}
         </div>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {LEAD_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        {me?.level === "central" && (
-          <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={unassigned} onChange={(e) => setUnassigned(e.target.checked)} /> Unassigned only
-          </label>
-        )}
-        <label className="flex items-center gap-1.5 text-sm">
-          <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} /> Awaiting acceptance
-        </label>
-        {me && me.level !== "central" && (
-          <label className="flex items-center gap-1.5 text-sm">
-            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My leads
-          </label>
-        )}
-      </div>
-
-      <Card>
         <CardContent className="overflow-x-auto p-0">
           {!loaded ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
@@ -132,17 +143,17 @@ export function LeadsView() {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-b last:border-0 hover:bg-muted/40">
+                  <tr key={r.id} onClick={() => router.push(`/crm/leads/${r.id}`)} className="cursor-pointer border-b last:border-0">
                     <td className="p-3">
-                      <Link href={`/crm/leads/${r.id}`} className="font-mono text-xs font-medium text-primary hover:underline">{r.name}</Link>
+                      <Link href={`/crm/leads/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs font-semibold text-primary hover:underline">{r.name}</Link>
                     </td>
-                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={r.customer} className="size-8" /><span>{r.customer}<span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></span></span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={r.customer} className="size-8" /><span><span className="font-semibold text-foreground">{r.customer}</span><span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></span></span></td>
                     <td className="p-3 text-muted-foreground">{r.source}</td>
                     <td className="p-3 text-muted-foreground">{r.interestedModel ? <span className="flex items-center gap-2"><VehicleThumb model={r.interestedModel} className="size-8" />{r.interestedModel}</span> : "—"}</td>
-                    <td className="p-3"><Badge variant="outline">{STATUS_LABELS[r.status as LeadStatus] ?? r.status}</Badge></td>
+                    <td className="p-3"><Badge variant="outline" className={STATUS_TONE[r.status as LeadStatus]}>{STATUS_LABELS[r.status as LeadStatus] ?? r.status}</Badge></td>
                     <td className="p-3">{r.temperature ? <Badge variant="outline" className={TEMP_STYLE[r.temperature]}>{r.temperature}</Badge> : "—"}</td>
                     <td className="p-3">
-                      {r.dealer ?? <span className="text-amber-600">Unassigned</span>}
+                      {r.dealer ? <span className="font-medium">{r.dealer}</span> : <span className="font-medium text-amber-700">Unassigned</span>}
                       <span className="block text-xs text-muted-foreground">
                         {r.acceptanceStatus === "PENDING" ? ACCEPTANCE_LABELS.PENDING : r.salesperson ?? ""}
                       </span>

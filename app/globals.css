@@ -267,6 +267,16 @@ body {
   html {
     @apply font-sans;
   }
+  /* Tailwind v4 dropped the pointer cursor on buttons — bring it back. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  label[for],
+  summary {
+    cursor: pointer;
+  }
   /* Crisper headings with slightly tightened tracking. */
   h1,
   h2,
@@ -294,4 +304,30 @@ body {
     margin: 0 !important;
     padding: 0 !important;
   }
+}
+
+/* CRM data tables — one consistent look across every list (dmsjoy-style):
+   tinted header, uppercase column labels, roomy rows, soft hover. */
+.crm-ui table thead tr {
+  background: color-mix(in oklch, var(--muted) 80%, transparent);
+}
+.crm-ui table thead th {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.crm-ui table tbody tr {
+  transition: background-color 150ms ease;
+}
+.crm-ui table tbody tr:hover {
+  background: color-mix(in oklch, var(--primary) 5%, transparent);
+}
+.crm-ui table td {
+  vertical-align: middle;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-ui table tbody tr { transition: none; }
 }

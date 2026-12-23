@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { AlarmClock, CheckCircle2, Flame, MessageSquareWarning, Timer } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlarmClock, CheckCircle2, Flame, MessageSquareWarning, Search, Timer } from "lucide-react";
+import { FilterChip, InitialsAvatar } from "@/modules/crm/ui";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -34,6 +34,7 @@ export const STATUS_TONE: Record<string, string> = {
 };
 
 export function ComplaintsView() {
+  const router = useRouter();
   const sp = useSearchParams();
   const [status, setStatus] = useState("all");
   const [priority, setPriority] = useState("all");
@@ -61,27 +62,29 @@ export function ComplaintsView() {
   return (
     <div className="space-y-4">
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
-      <div className="flex flex-wrap items-center gap-2">
-        <Input className="w-64" placeholder="Search complaint, customer, mobile…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {COMPLAINT_STATUSES.map((s) => <SelectItem key={s} value={s}>{COMPLAINT_STATUS_LABELS[s]}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={priority} onValueChange={setPriority}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All priorities</SelectItem>
-            {COMPLAINT_PRIORITIES.map((p) => <SelectItem key={p} value={p}>{COMPLAINT_PRIORITY_LABELS[p]}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox checked={overdue} onCheckedChange={(c) => setOverdue(c === true)} /> Past SLA only
-        </label>
-      </div>
-      <Card>
+      <Card className="gap-0 py-0">
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <div className="relative min-w-56 flex-1 sm:max-w-xs">
+            <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+            <Input className="pl-8" placeholder="Search complaint, customer, mobile…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search complaints" />
+          </div>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="w-44" aria-label="Status"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {COMPLAINT_STATUSES.map((s) => <SelectItem key={s} value={s}>{COMPLAINT_STATUS_LABELS[s]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={priority} onValueChange={setPriority}>
+            <SelectTrigger className="w-40" aria-label="Priority"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All priorities</SelectItem>
+              {COMPLAINT_PRIORITIES.map((p) => <SelectItem key={p} value={p}>{COMPLAINT_PRIORITY_LABELS[p]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <FilterChip on={overdue} onClick={() => setOverdue((v) => !v)}>Past SLA only</FilterChip>
+          <span className="ml-auto text-sm text-muted-foreground">{d.rows.length} complaint{d.rows.length === 1 ? "" : "s"}</span>
+        </div>
         <CardContent className="overflow-x-auto p-0">
           {d.rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No complaints match.</p>
@@ -100,13 +103,13 @@ export function ComplaintsView() {
               </thead>
               <tbody>
                 {d.rows.map((c) => (
-                  <tr key={c.id} className="border-b last:border-0">
+                  <tr key={c.id} onClick={() => router.push(`/crm/complaints/${c.id}`)} className="cursor-pointer border-b last:border-0">
                     <td className="p-3">
-                      <Link href={`/crm/complaints/${c.id}`} className="font-mono text-xs text-primary hover:underline">{c.name}</Link>
+                      <Link href={`/crm/complaints/${c.id}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs font-semibold text-primary hover:underline">{c.name}</Link>
                       <span className="block text-xs text-muted-foreground">{fmtDateTime(c.createdAt)}</span>
                     </td>
-                    <td className="p-3"><Link href={`/crm/customers/${c.customerId}`} className="hover:underline">{c.customer}</Link></td>
-                    <td className="p-3">{c.subject}<span className="block text-xs text-muted-foreground">{COMPLAINT_CATEGORY_LABELS[c.category] ?? c.category}</span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={c.customer} className="size-8" /><Link href={`/crm/customers/${c.customerId}`} onClick={(e) => e.stopPropagation()} className="font-semibold hover:text-primary hover:underline">{c.customer}</Link></span></td>
+                    <td className="p-3"><span className="font-medium">{c.subject}</span><span className="block text-xs text-muted-foreground">{COMPLAINT_CATEGORY_LABELS[c.category] ?? c.category}</span></td>
                     <td className="p-3 text-muted-foreground">{c.dealer ?? "Central"}{c.assignedTo ? ` · ${c.assignedTo}` : ""}</td>
                     <td className="p-3"><Badge variant="outline" className={PRIORITY_TONE[c.priority]}>{COMPLAINT_PRIORITY_LABELS[c.priority]}</Badge></td>
                     <td className={`p-3 whitespace-nowrap ${c.overdue ? "font-medium text-rose-600" : "text-muted-foreground"}`}>

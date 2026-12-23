@@ -59,7 +59,7 @@ export function BookingsView() {
         <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} /></CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle className="text-sm">EV subsidy / incentive</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">

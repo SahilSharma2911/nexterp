@@ -67,10 +67,10 @@ export function CrmOverview() {
   const kpis: StatItem[] = [
     { label: "New leads", value: k.leads, icon: UserPlus, color: "blue", href: "/crm/leads", sub: `Last ${d.days} days` },
     { label: "Hot leads", value: k.hot, icon: Flame, tone: k.hot > 0 ? "negative" : "default", href: "/crm/leads", sub: "Buying in 7 days" },
-    { label: "Test drives done", value: k.testDrives, icon: Car, color: "violet", href: "/crm/test-drives" },
+    { label: "Test drives", value: k.testDrives, icon: Car, color: "violet", href: "/crm/test-drives", sub: "Completed" },
     { label: "Bookings", value: k.booked, icon: ClipboardList, color: "teal", href: "/crm/bookings" },
     { label: "Delivered", value: k.delivered, icon: Truck, color: "green", href: "/crm/bookings", sub: `${k.conversionPct}% converted` },
-    { label: "Open complaints", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Within SLA" },
+    { label: "Complaints", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Open, within SLA" },
   ];
   const actionable = d.attention.filter((a) => a.count > 0);
 
@@ -123,7 +123,7 @@ export function CrmOverview() {
       </Card>
 
       {/* 2. Key numbers */}
-      <StatCards items={kpis} count={6} className="lg:grid-cols-6" />
+      <StatCards items={kpis} count={6} className="lg:grid-cols-3 xl:grid-cols-6" />
 
       {/* 3. Customer journey */}
       <Card>
