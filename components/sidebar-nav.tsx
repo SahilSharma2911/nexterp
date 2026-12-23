@@ -170,8 +170,7 @@ const NAV: NavGroup[] = [
       // Batches & Serial Numbers are managed through Stock Entry (per unit on
       // receipt), not as standalone masters — their pages still exist by URL.
       { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
-      { href: "/stock/item-requests", label: "Item Requests", icon: ClipboardList },
-      { href: "/stock/allocation", label: "Allocation", icon: Share2 },
+      { href: "/stock/item-requests", label: "Stock Trade", icon: Share2 },
       { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
       { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
       { href: "/stock/rejections", label: "Rejections / Damage", icon: PackageX },
@@ -240,12 +239,6 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/dms/vehicles", label: "Vehicles", icon: Car },
       { href: "/dms/dealers", label: "Dealers", icon: Building2 },
-      { href: "/dms/allocation", label: "Allocation", icon: Workflow },
-      {
-        href: "/stock/item-requests?channel=DEALER",
-        label: "Dealer Requests",
-        icon: ClipboardList,
-      },
       { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle },
       { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes },
     ],

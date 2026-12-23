@@ -10,8 +10,9 @@ import { AllocationRow } from "@/features/allocation/allocation-row";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StockTradeNav } from "@/features/stock-trade/stock-trade-nav";
 
-export const metadata = { title: "Allocation · Seeka Motor" };
+export const metadata = { title: "Stock Trade · Allocate & Sell · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
 // Allocation history — every stock transfer to a dealer (and returns back),
@@ -57,8 +58,8 @@ export default async function AllocationPage(props: {
   return (
     <>
       <PageHeader
-        title="Allocation"
-        subtitle="Stock allocated to dealers (and returns) — who got what, when"
+        title="Stock Trade"
+        subtitle="Allocate & Sell — allocate or sell to a dealer, sell to a customer, issue under warranty, or take a return"
         actions={
           <div className="flex items-center gap-2">
             <AllocationFilter dealers={dealerOpts} value={dealer ?? ""} />
@@ -71,6 +72,7 @@ export default async function AllocationPage(props: {
           </div>
         }
       />
+      <StockTradeNav />
       <div className="mb-6">
         <AllocationAnalytics stats={stats} />
       </div>
