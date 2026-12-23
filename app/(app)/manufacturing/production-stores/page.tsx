@@ -53,7 +53,7 @@ export default async function ProductionStoresPage() {
               <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
                 {/* Banner — this is a production team (department); the WIP
                     warehouse is just the store it owns. */}
-                <div className="relative flex h-24 items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-100 via-orange-100 to-rose-100 dark:from-slate-800 dark:via-amber-950 dark:to-slate-900">
+                <div className="relative flex h-24 items-center justify-center rounded-t-xl bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900">
                   <Factory className="size-8 text-foreground/30" />
                 </div>
 

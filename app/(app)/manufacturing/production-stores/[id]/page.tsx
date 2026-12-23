@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Boxes, Factory, PackagePlus, Users, Warehouse } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import {
+  ArrowLeft,
+  Boxes,
+  Factory,
+  PackagePlus,
+  Users,
+  Warehouse,
+  Wallet,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import { productionStoreDetail } from "@/lib/services/production-stores";
@@ -11,12 +19,16 @@ import { productionStoreDetail } from "@/lib/services/production-stores";
 export const metadata = { title: "Production Store · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
-const WO_STATUS: Record<string, string> = {
-  NOT_STARTED: "Not started",
-  IN_PROGRESS: "In progress",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
+const WO_STATUS: Record<string, { label: string; tone: string }> = {
+  NOT_STARTED: { label: "Not started", tone: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  IN_PROGRESS: { label: "In progress", tone: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" },
+  COMPLETED: { label: "Completed", tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  CANCELLED: { label: "Cancelled", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
 };
+
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+}
 
 export default async function ProductionStoreDetailPage(props: {
   params: Promise<{ id: string }>;
@@ -26,135 +38,157 @@ export default async function ProductionStoreDetailPage(props: {
   const s = await productionStoreDetail(session, id);
   if (!s) notFound();
 
+  const title = s.departmentName ?? s.warehouseName;
+
+  const stats: StatItem[] = [
+    { label: "Items on hand", value: s.itemCount, icon: Boxes, color: "blue" },
+    { label: "On-hand value", value: fmtMoney(s.totalValue), icon: Wallet, color: "green" },
+    { label: "Allocations in", value: s.grants.length, icon: PackagePlus, color: "violet" },
+    { label: "Work orders", value: s.workOrders.length, icon: Factory, color: "amber" },
+  ];
+
   return (
-    <>
-      <div className="mb-4">
-        <Link
-          href="/manufacturing/production-stores"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" /> Production Stores
-        </Link>
+    <div className="space-y-6">
+      <Link
+        href="/manufacturing/production-stores"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" /> Production Stores
+      </Link>
+
+      {/* Banner header — matches the Departments look. */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="h-28 bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
+        <div className="-mt-10 flex flex-wrap items-end gap-4 px-6 pb-4">
+          <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-background text-xl font-bold shadow-md ring-4 ring-background">
+            {initials(title)}
+          </div>
+          <div className="flex-1 pb-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+              <Badge variant="outline">Production team</Badge>
+            </div>
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Warehouse className="size-3.5" />
+              <Link href={`/stock/warehouses/${s.id}`} className="hover:underline">
+                {s.warehouseName}
+              </Link>
+            </p>
+          </div>
+        </div>
       </div>
 
-      <PageHeader
-        title={s.departmentName ?? s.warehouseName}
-        subtitle={`Production team · store: ${s.warehouseName} · ${s.itemCount} item(s) on hand`}
-        actions={
-          <span className="text-sm text-muted-foreground">
-            On-hand value:{" "}
-            <span className="font-semibold text-foreground">
-              {fmtMoney(s.totalValue)}
-            </span>
-          </span>
-        }
-      />
+      <StatCards items={stats} />
 
-      <div className="space-y-6">
-        {/* Team */}
-        {s.team.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Users className="size-4 text-muted-foreground" />
-                Team ({s.team.length})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {s.team.map((m) => (
-                <span
-                  key={m.id}
-                  className="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs"
-                  title={m.email}
-                >
-                  {m.name}
-                  {m.isManager && (
-                    <span className="font-medium text-primary">· manager</span>
-                  )}
-                </span>
-              ))}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Current inventory */}
+      {/* Team chips */}
+      {s.team.length > 0 && (
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <Warehouse className="size-4 text-muted-foreground" />
-              Inventory on hand ({s.rows.length})
+              <Users className="size-4 text-muted-foreground" />
+              Team ({s.team.length})
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
-            {s.rows.length === 0 ? (
-              <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-                <Boxes className="size-4" />
-                Empty — nothing has been granted to this store yet.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-xs text-muted-foreground">
-                      <th className="p-3 text-left font-medium">Item</th>
-                      <th className="p-3 text-right font-medium">On hand</th>
-                      <th className="p-3 text-right font-medium">Reserved</th>
-                      <th className="p-3 text-right font-medium">Available</th>
-                      <th className="p-3 text-right font-medium">Value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {s.rows.map((r) => (
-                      <tr key={r.itemId} className="border-b last:border-0">
-                        <td className="p-3">
-                          <Link
-                            href={`/stock/items/${r.itemId}`}
-                            className="text-primary hover:underline"
-                          >
-                            {r.itemCode} — {r.itemName}
-                          </Link>
-                        </td>
-                        <td className="p-3 text-right tabular-nums">
-                          {fmtQty(r.onHand)}
-                          {r.uom ? ` ${r.uom}` : ""}
-                        </td>
-                        <td className="p-3 text-right tabular-nums text-muted-foreground">
-                          {fmtQty(r.reserved)}
-                        </td>
-                        <td className="p-3 text-right font-medium tabular-nums">
-                          {fmtQty(r.available)}
-                        </td>
-                        <td className="p-3 text-right tabular-nums">
-                          {fmtMoney(r.stockValue)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+          <CardContent className="flex flex-wrap gap-2">
+            {s.team.map((m) => (
+              <span
+                key={m.id}
+                className="inline-flex items-center gap-1.5 rounded-full border bg-background py-1 pl-1 pr-2.5 text-xs"
+                title={m.email}
+              >
+                <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
+                  {initials(m.name)}
+                </span>
+                {m.name}
+                {m.isManager && <span className="font-medium text-primary">· manager</span>}
+              </span>
+            ))}
           </CardContent>
         </Card>
+      )}
 
+      {/* Inventory on hand */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Boxes className="size-4 text-muted-foreground" />
+            Inventory on hand
+            <span className="font-normal text-muted-foreground">· {s.rows.length} item(s)</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {s.rows.length === 0 ? (
+            <p className="flex items-center gap-2 px-6 pb-6 text-sm text-muted-foreground">
+              <Boxes className="size-4" /> Empty — nothing has been granted to this
+              store yet.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
+                    <th className="px-6 py-2.5 text-left font-medium">Item</th>
+                    <th className="px-4 py-2.5 text-right font-medium">On hand</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Reserved</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Available</th>
+                    <th className="px-6 py-2.5 text-right font-medium">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.rows.map((r) => (
+                    <tr key={r.itemId} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="px-6 py-2.5">
+                        <Link
+                          href={`/stock/items/${r.itemId}`}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {r.itemCode}
+                        </Link>
+                        <span className="text-muted-foreground"> — {r.itemName}</span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                        {fmtQty(r.onHand)}
+                        {r.uom ? ` ${r.uom}` : ""}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">
+                        {fmtQty(r.reserved)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {fmtQty(r.available)}
+                      </td>
+                      <td className="px-6 py-2.5 text-right tabular-nums">
+                        {fmtMoney(r.stockValue)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Two-column: allocations + work orders */}
+      <div className="grid gap-6 lg:grid-cols-2">
         {/* Materials granted to this team */}
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <PackagePlus className="size-4 text-muted-foreground" />
-              Allocated to this team ({s.grants.length})
+              Allocated to this team
+              <span className="font-normal text-muted-foreground">· {s.grants.length}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             {s.grants.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">
+              <p className="px-6 pb-6 text-sm text-muted-foreground">
                 No materials granted yet. Raise a &ldquo;For production&rdquo;
-                request targeting this store; once approved, it&apos;s transferred
-                in and appears here.
+                request targeting this store.
               </p>
             ) : (
               <ul className="divide-y">
                 {s.grants.map((g) => (
-                  <li key={g.id} className="p-4">
+                  <li key={g.id} className="px-6 py-3">
                     <div className="flex items-center justify-between gap-2">
                       <Link
                         href={`/stock/item-requests/${g.id}`}
@@ -162,16 +196,21 @@ export default async function ProductionStoreDetailPage(props: {
                       >
                         {g.name}
                       </Link>
-                      <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Badge variant="secondary">{g.status}</Badge>
-                        {fmtDateTime(g.createdAt)}
-                      </span>
+                      <Badge variant="secondary" className="shrink-0">{g.status}</Badge>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {g.lines.map((l, i) => (
+                        <span
+                          key={i}
+                          className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+                        >
+                          {l.itemCode} ×{fmtQty(l.qty)}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
                       {g.fromWarehouse ? `From ${g.fromWarehouse} · ` : ""}
-                      {g.lines
-                        .map((l) => `${l.itemCode} ×${fmtQty(l.qty)}`)
-                        .join(", ")}
+                      {fmtDateTime(g.createdAt)}
                     </p>
                   </li>
                 ))}
@@ -182,69 +221,55 @@ export default async function ProductionStoreDetailPage(props: {
 
         {/* Work orders built from this store */}
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Factory className="size-4 text-muted-foreground" />
-              Work orders built here ({s.workOrders.length})
+              Work orders built here
+              <span className="font-normal text-muted-foreground">· {s.workOrders.length}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             {s.workOrders.length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">
-                No work orders built from this store yet.
+              <p className="px-6 pb-6 text-sm text-muted-foreground">
+                No work orders built from this store yet. A Work Order with this as
+                its production store will appear here.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-xs text-muted-foreground">
-                      <th className="p-3 text-left font-medium">Work order</th>
-                      <th className="p-3 text-left font-medium">Product · BoM</th>
-                      <th className="p-3 text-right font-medium">Qty</th>
-                      <th className="p-3 text-right font-medium">Produced</th>
-                      <th className="p-3 text-left font-medium">Status</th>
-                      <th className="p-3 text-left font-medium">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {s.workOrders.map((w) => (
-                      <tr key={w.id} className="border-b last:border-0">
-                        <td className="p-3">
-                          <Link
-                            href={`/manufacturing/work-order/${w.id}`}
-                            className="font-medium text-primary hover:underline"
-                          >
-                            {w.name}
-                          </Link>
-                        </td>
-                        <td className="p-3">
-                          {w.product}
-                          <span className="text-muted-foreground"> · {w.bomName}</span>
-                        </td>
-                        <td className="p-3 text-right tabular-nums">{fmtQty(w.qty)}</td>
-                        <td className="p-3 text-right tabular-nums">
-                          {fmtQty(w.producedQty)}
-                          {w.rejectedQty > 0 && (
-                            <span className="text-rose-600"> (−{fmtQty(w.rejectedQty)})</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <Badge variant="secondary">
-                            {WO_STATUS[w.status] ?? w.status}
-                          </Badge>
-                        </td>
-                        <td className="p-3 whitespace-nowrap text-muted-foreground">
-                          {fmtDateTime(w.createdAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="divide-y">
+                {s.workOrders.map((w) => {
+                  const st = WO_STATUS[w.status] ?? { label: w.status, tone: "bg-muted text-muted-foreground" };
+                  return (
+                    <li key={w.id} className="px-6 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link
+                          href={`/manufacturing/work-order/${w.id}`}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {w.name}
+                        </Link>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${st.tone}`}>
+                          {st.label}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-sm">
+                        {w.product}
+                        <span className="text-muted-foreground"> · {w.bomName}</span>
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Qty {fmtQty(w.qty)} · produced {fmtQty(w.producedQty)}
+                        {w.rejectedQty > 0 && (
+                          <span className="text-rose-600"> · {fmtQty(w.rejectedQty)} rejected</span>
+                        )}{" "}
+                        · {fmtDateTime(w.createdAt)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </CardContent>
         </Card>
       </div>
-    </>
+    </div>
   );
 }
