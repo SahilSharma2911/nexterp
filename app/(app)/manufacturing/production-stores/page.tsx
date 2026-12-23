@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Boxes, Warehouse } from "lucide-react";
+import { Boxes, Users, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { fmtMoney, fmtQty } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { fmtMoney } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import {
   listProductionStores,
@@ -43,101 +44,53 @@ export default async function ProductionStoresPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {stores.map((s) => (
-            <Card key={s.id}>
-              <CardHeader className="flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Warehouse className="size-4 text-muted-foreground" />
-                  <Link
-                    href={`/stock/warehouses/${s.id}`}
-                    className="hover:underline"
-                  >
-                    {s.warehouseName}
-                  </Link>
+            <Link
+              key={s.id}
+              href={`/manufacturing/production-stores/${s.id}`}
+              className="group"
+            >
+              <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
+                {/* Banner with the team / store name. */}
+                <div className="relative flex h-24 items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-100 via-orange-100 to-rose-100 dark:from-slate-800 dark:via-amber-950 dark:to-slate-900">
+                  <Warehouse className="size-8 text-foreground/30" />
                   {s.departmentName && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    <Badge className="absolute left-2 top-2" variant="secondary">
                       {s.departmentName}
-                    </span>
+                    </Badge>
                   )}
-                  <span className="text-muted-foreground">
-                    · {s.itemCount} item{s.itemCount === 1 ? "" : "s"}
-                  </span>
-                </CardTitle>
-                <span className="text-xs text-muted-foreground">
-                  Total value:{" "}
-                  <span className="font-semibold text-foreground">
-                    {fmtMoney(s.totalValue)}
-                  </span>
-                </span>
-              </CardHeader>
-              <CardContent className="p-0">
-                {s.team.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-3">
-                    <span className="text-xs font-medium text-muted-foreground">Team:</span>
-                    {s.team.map((m) => (
-                      <span
-                        key={m.id}
-                        className="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs"
-                        title={m.email}
-                      >
-                        {m.name}
-                        {m.isManager && (
-                          <span className="font-medium text-primary">· manager</span>
-                        )}
+                </div>
+
+                <CardContent className="space-y-3 p-4">
+                  <div>
+                    <h3 className="truncate font-semibold group-hover:text-primary">
+                      {s.warehouseName}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {s.itemCount} item{s.itemCount === 1 ? "" : "s"} ·{" "}
+                      <span className="font-medium text-foreground">
+                        {fmtMoney(s.totalValue)}
                       </span>
-                    ))}
+                    </p>
                   </div>
-                )}
-                {s.rows.length === 0 ? (
-                  <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-                    <Boxes className="size-4" />
-                    Empty — nothing has been granted to this store yet.
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b text-xs text-muted-foreground">
-                          <th className="p-3 text-left font-medium">Item</th>
-                          <th className="p-3 text-right font-medium">On hand</th>
-                          <th className="p-3 text-right font-medium">Reserved</th>
-                          <th className="p-3 text-right font-medium">Available</th>
-                          <th className="p-3 text-right font-medium">Value</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {s.rows.map((r) => (
-                          <tr key={r.itemId} className="border-b last:border-0">
-                            <td className="p-3">
-                              <Link
-                                href={`/stock/items/${r.itemId}`}
-                                className="text-primary hover:underline"
-                              >
-                                {r.itemCode} — {r.itemName}
-                              </Link>
-                            </td>
-                            <td className="p-3 text-right tabular-nums">
-                              {fmtQty(r.onHand)}
-                              {r.uom ? ` ${r.uom}` : ""}
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-muted-foreground">
-                              {fmtQty(r.reserved)}
-                            </td>
-                            <td className="p-3 text-right font-medium tabular-nums">
-                              {fmtQty(r.available)}
-                            </td>
-                            <td className="p-3 text-right tabular-nums">
-                              {fmtMoney(r.stockValue)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Users className="size-4 shrink-0" />
+                    <span className="truncate">
+                      {s.managerName ? `${s.managerName} +` : ""}{" "}
+                      {s.team.length} member{s.team.length === 1 ? "" : "s"}
+                    </span>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+
+                  {s.itemCount === 0 && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground/70">
+                      <Boxes className="size-3.5" /> Nothing granted yet
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}

@@ -124,3 +124,94 @@ export async function canViewStore(
   if (scope === null) return true;
   return scope.includes(warehouseId);
 }
+
+export type StoreGrant = {
+  id: string;
+  name: string;
+  status: string;
+  createdAt: string;
+  fromWarehouse: string | null;
+  lines: { itemCode: string; itemName: string; qty: number }[];
+};
+
+export type StoreWorkOrder = {
+  id: string;
+  name: string;
+  product: string;
+  bomName: string;
+  qty: number;
+  producedQty: number;
+  rejectedQty: number;
+  status: string;
+  createdAt: string;
+};
+
+export type ProductionStoreDetail = ProductionStoreSummary & {
+  grants: StoreGrant[];
+  workOrders: StoreWorkOrder[];
+};
+
+// Full detail for one production store: current inventory + team, the grants
+// (approved "For production" requests transferred in) and the work orders built
+// from it. Returns null if the store isn't a production store or the session
+// can't see it.
+export async function productionStoreDetail(
+  s: SessionUser | null,
+  id: string,
+): Promise<ProductionStoreDetail | null> {
+  if (!(await canViewStore(s, id))) return null;
+  const list = await listProductionStores(s);
+  const summary = list.find((x) => x.id === id);
+  if (!summary) return null;
+
+  const [grantRows, woRows] = await Promise.all([
+    // Materials granted into this store — the "For production" requests whose
+    // target is this store, newest first.
+    prisma.itemRequest.findMany({
+      where: { targetWarehouseId: id, channel: "MANUFACTURING" },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: {
+        sourceWarehouse: { select: { warehouseName: true } },
+        lines: { include: { item: { select: { itemCode: true, itemName: true } } } },
+      },
+    }),
+    // Work orders built from this store.
+    prisma.workOrder.findMany({
+      where: { sourceWarehouseId: id },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      include: {
+        productionItem: { select: { itemName: true } },
+        bom: { select: { name: true } },
+      },
+    }),
+  ]);
+
+  const grants: StoreGrant[] = grantRows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    status: r.status,
+    createdAt: r.createdAt.toISOString(),
+    fromWarehouse: r.sourceWarehouse?.warehouseName ?? null,
+    lines: r.lines.map((l) => ({
+      itemCode: l.item.itemCode,
+      itemName: l.item.itemName,
+      qty: l.approvedQty > 0 ? l.approvedQty : l.requestedQty,
+    })),
+  }));
+
+  const workOrders: StoreWorkOrder[] = woRows.map((w) => ({
+    id: w.id,
+    name: w.name,
+    product: w.productionItem.itemName,
+    bomName: w.bom.name,
+    qty: w.qty,
+    producedQty: w.producedQty,
+    rejectedQty: w.rejectedQty,
+    status: w.status,
+    createdAt: w.createdAt.toISOString(),
+  }));
+
+  return { ...summary, grants, workOrders };
+}
