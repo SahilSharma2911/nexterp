@@ -20,8 +20,10 @@ const base = {
   // Required only for DEALER logins — scopes the portal to one dealer. Enforced
   // in the service (a DEALER with no dealer is rejected).
   dealerId: z.string().uuid().optional().or(z.literal("")),
-  // Org department the user belongs to (e.g. a production team). Optional.
+  // Internal staff belong to a department, which decides their access (role).
   departmentId: z.string().uuid().optional().nullable().or(z.literal("")),
+  // Position within the department — true makes this person its manager.
+  isManager: z.boolean().optional(),
   // CRM hierarchy role + region (PRD §3). Omitted = keep what's stored.
   crmRole: z.enum(CRM_ROLES).optional().nullable().or(z.literal("")),
   regionId: z.string().uuid().optional().nullable().or(z.literal("")),
@@ -60,6 +62,7 @@ export const emptyUser: UserFormValues = {
   disabled: false,
   dealerId: "",
   departmentId: "",
+  isManager: false,
   crmRole: "",
   regionId: "",
 };
@@ -74,6 +77,7 @@ export type UserRow = {
   dealerName?: string | null;
   departmentId?: string | null;
   departmentName?: string | null;
+  isDepartmentManager?: boolean;
   crmRole?: string | null;
   regionId?: string | null;
   avatarUrl: string | null;

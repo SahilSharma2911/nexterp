@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DEPARTMENT_TYPE_LABELS } from "./schema";
+import { ACCESS_ROLE_LABELS } from "./schema";
 import { useDepartments, useDeleteDepartment } from "./queries";
 
 export function DepartmentsList() {
@@ -38,7 +38,7 @@ export function DepartmentsList() {
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
                   <th className="p-3 text-left font-medium">Department</th>
-                  <th className="p-3 text-left font-medium">Type</th>
+                  <th className="p-3 text-left font-medium">Access</th>
                   <th className="p-3 text-left font-medium">Manager</th>
                   <th className="p-3 text-left font-medium">Store</th>
                   <th className="p-3 text-right font-medium">Members</th>
@@ -59,7 +59,7 @@ export function DepartmentsList() {
                         <Badge variant="secondary" className="ml-2">Disabled</Badge>
                       )}
                     </td>
-                    <td className="p-3">{DEPARTMENT_TYPE_LABELS[d.type]}</td>
+                    <td className="p-3">{ACCESS_ROLE_LABELS[d.accessRole] ?? d.accessRole}</td>
                     <td className="p-3 text-muted-foreground">{d.managerName ?? "—"}</td>
                     <td className="p-3 text-muted-foreground">{d.warehouseName ?? "—"}</td>
                     <td className="p-3 text-right tabular-nums">

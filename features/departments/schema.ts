@@ -1,25 +1,30 @@
 import { z } from "zod";
 
-export const DEPARTMENT_TYPES = [
-  "PRODUCTION",
-  "SERVICE",
-  "QUALITY",
-  "FINANCE",
-  "OTHER",
+// A department's access level IS a login Role. Every member inherits it, so
+// access is decided by which team you're on — no separate role picker.
+export const ACCESS_LEVELS = [
+  { value: "ADMIN", label: "Management", hint: "Full access + user management" },
+  { value: "DIRECTOR", label: "Oversight", hint: "Read-only across all modules" },
+  { value: "PRODUCTION", label: "Production", hint: "Manufacturing & BoMs" },
+  { value: "STORE", label: "Store / Inventory", hint: "Stock, receipts, damage" },
+  { value: "RND", label: "R&D", hint: "Product design + purchasing" },
+  { value: "SELLING", label: "Sales", hint: "Sales orders, customers & delivery" },
+  { value: "ACCOUNTS", label: "Finance", hint: "Invoices, payments, ledgers" },
+  { value: "CRM", label: "CRM", hint: "Leads, follow-ups, test drives, customers" },
 ] as const;
-export type DepartmentType = (typeof DEPARTMENT_TYPES)[number];
+export const ACCESS_ROLES = ACCESS_LEVELS.map((a) => a.value) as [
+  string,
+  ...string[],
+];
+export type AccessRole = (typeof ACCESS_LEVELS)[number]["value"];
 
-export const DEPARTMENT_TYPE_LABELS: Record<DepartmentType, string> = {
-  PRODUCTION: "Production",
-  SERVICE: "Service",
-  QUALITY: "Quality",
-  FINANCE: "Finance",
-  OTHER: "Other",
-};
+export const ACCESS_ROLE_LABELS: Record<string, string> = Object.fromEntries(
+  ACCESS_LEVELS.map((a) => [a.value, a.label]),
+);
 
 export const departmentFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
-  type: z.enum(DEPARTMENT_TYPES),
+  accessRole: z.enum(ACCESS_ROLES),
   managerId: z.string().uuid().optional().nullable().or(z.literal("")),
   // The store a PRODUCTION team owns (a WIP warehouse). Optional.
   warehouseId: z.string().uuid().optional().nullable().or(z.literal("")),
@@ -31,7 +36,7 @@ export type DepartmentFormValues = z.infer<typeof departmentFormSchema>;
 
 export const emptyDepartment: DepartmentFormValues = {
   name: "",
-  type: "PRODUCTION",
+  accessRole: "PRODUCTION",
   managerId: "",
   warehouseId: "",
   memberIds: [],
@@ -48,7 +53,7 @@ export type DepartmentMember = {
 export type DepartmentListItem = {
   id: string;
   name: string;
-  type: DepartmentType;
+  accessRole: string;
   managerId: string | null;
   managerName: string | null;
   warehouseId: string | null;
@@ -64,7 +69,7 @@ export type DepartmentDetail = DepartmentListItem & {
 export type DepartmentOption = {
   id: string;
   name: string;
-  type: DepartmentType;
+  accessRole: string;
 };
 
 export type DepartmentsTableMeta = {

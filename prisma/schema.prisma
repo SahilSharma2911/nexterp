@@ -48,29 +48,22 @@ model User {
 }
 
 // A generic org unit — a team people belong to, with one manager and many
-// members. `type` lets the same model serve Production (now) and Service / QC /
-// Finance (later). A PRODUCTION department may link to its production store
-// (a WIP warehouse) so members' stock view is scoped to that store.
-enum DepartmentType {
-  PRODUCTION
-  SERVICE
-  QUALITY
-  FINANCE
-  OTHER
-}
-
+// members. `accessRole` is the login Role every member inherits (Management →
+// ADMIN, Production → PRODUCTION, etc.), so access is decided by which team you
+// are on rather than a separate role. A Production team may link to its
+// production store (a WIP warehouse) so members' stock view is scoped to it.
 model Department {
-  id          String         @id @default(uuid()) @db.Uuid
-  name        String         @unique
-  type        DepartmentType @default(PRODUCTION)
-  managerId   String?        @db.Uuid
-  manager     User?          @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @unique
+  accessRole  Role       @default(PRODUCTION)
+  managerId   String?    @db.Uuid
+  manager     User?      @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
   // Optional store this team owns (PRODUCTION → its WIP warehouse).
-  warehouseId String?        @db.Uuid
-  warehouse   Warehouse?     @relation("DepartmentWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
-  disabled    Boolean        @default(false)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  warehouseId String?    @db.Uuid
+  warehouse   Warehouse? @relation("DepartmentWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  disabled    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   members User[] @relation("DepartmentMembers")
 

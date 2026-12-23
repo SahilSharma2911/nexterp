@@ -89,8 +89,8 @@ async function main() {
     const storeId = await ensureStore(t.store);
     const dept = await prisma.department.upsert({
       where: { name: t.dept },
-      update: { type: "PRODUCTION", warehouseId: storeId, disabled: false },
-      create: { name: t.dept, type: "PRODUCTION", warehouseId: storeId },
+      update: { accessRole: "PRODUCTION", warehouseId: storeId, disabled: false },
+      create: { name: t.dept, accessRole: "PRODUCTION", warehouseId: storeId },
     });
     const managerId = await ensureUser(t.manager.email, t.manager.name, dept.id, hash);
     await ensureUser(t.member.email, t.member.name, dept.id, hash);

@@ -2,22 +2,21 @@
 -- later) with a manager + members, plus a Distributor -> Dealer parent link.
 -- Idempotent. Apply by hand on prod before the build (no migration runner).
 
--- Department type enum
-DO $$ BEGIN
-  CREATE TYPE "DepartmentType" AS ENUM ('PRODUCTION','SERVICE','QUALITY','FINANCE','OTHER');
-EXCEPTION WHEN duplicate_object THEN null; END $$;
-
--- Department table
+-- Department table. accessRole is the login Role every member inherits
+-- (Management → ADMIN, Production → PRODUCTION, …). "Role" enum already exists.
 CREATE TABLE IF NOT EXISTS "Department" (
   "id"          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "name"        TEXT NOT NULL UNIQUE,
-  "type"        "DepartmentType" NOT NULL DEFAULT 'PRODUCTION',
+  "accessRole"  "Role" NOT NULL DEFAULT 'PRODUCTION',
   "managerId"   UUID,
   "warehouseId" UUID,
   "disabled"    BOOLEAN NOT NULL DEFAULT false,
   "createdAt"   TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt"   TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+-- If a prior version created it with "type", converge to accessRole.
+ALTER TABLE "Department" ADD COLUMN IF NOT EXISTS "accessRole" "Role" NOT NULL DEFAULT 'PRODUCTION';
+ALTER TABLE "Department" DROP COLUMN IF EXISTS "type";
 
 -- Member link on User + distributor parent on Dealer
 ALTER TABLE "User"   ADD COLUMN IF NOT EXISTS "departmentId"        UUID;

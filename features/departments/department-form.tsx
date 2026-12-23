@@ -30,8 +30,7 @@ import { useUserOptions } from "@/features/users/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { isProductionStore } from "@/features/warehouses/schema";
 import {
-  DEPARTMENT_TYPES,
-  DEPARTMENT_TYPE_LABELS,
+  ACCESS_LEVELS,
   departmentFormSchema,
   emptyDepartment,
   type DepartmentFormValues,
@@ -61,7 +60,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
     if (isEdit && existing) {
       form.reset({
         name: existing.name,
-        type: existing.type,
+        accessRole: existing.accessRole,
         managerId: existing.managerId ?? "",
         warehouseId: existing.warehouseId ?? "",
         memberIds: existing.members.map((m) => m.id),
@@ -71,7 +70,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
-  const type = form.watch("type");
+  const accessRole = form.watch("accessRole");
   const managerId = form.watch("managerId");
   const memberIds = form.watch("memberIds");
   const pending = create.isPending || update.isPending;
@@ -117,10 +116,10 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
             />
             <FormField
               control={form.control}
-              name="type"
+              name="accessRole"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Type</FormLabel>
+                  <FormLabel>Access level</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -128,13 +127,16 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {DEPARTMENT_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {DEPARTMENT_TYPE_LABELS[t]}
+                      {ACCESS_LEVELS.map((a) => (
+                        <SelectItem key={a.value} value={a.value}>
+                          {a.label} — {a.hint}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormDescription>
+                    Everyone on this team gets this access automatically.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -161,7 +163,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
                 </FormItem>
               )}
             />
-            {type === "PRODUCTION" && (
+            {accessRole === "PRODUCTION" && (
               <FormField
                 control={form.control}
                 name="warehouseId"

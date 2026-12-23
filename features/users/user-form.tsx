@@ -33,57 +33,19 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TileSelect } from "@/components/tile-select";
 import { ROLES } from "@/lib/permissions";
 import { api } from "@/lib/axios";
 import { UserAvatar } from "@/components/user-avatar";
-
-// One grouped "Role" picker. A pick writes BOTH the login role (module access)
-// and, for CRM/Dealer people, the CRM tier (record scope). Value is either
-// "ROLE" (ERP) or "ROLE|CRM_TIER" (CRM & Dealer). The two underlying fields
-// (role + crmRole) stay separate so CRM's region/dealer scoping is unchanged.
-const ROLE_GROUPS: {
-  label: string;
-  options: { value: string; label: string; hint: string }[];
-}[] = [
-  {
-    label: "ERP",
-    options: [
-      { value: "ADMIN", label: "Super Admin", hint: "Full access; approves BoMs" },
-      { value: "DIRECTOR", label: "Director", hint: "Read-only oversight" },
-      { value: "PRODUCTION", label: "Production", hint: "Manufacturing & BoMs" },
-      { value: "STORE", label: "Store / Inventory", hint: "Stock, receipts, damage" },
-      { value: "RND", label: "R&D", hint: "Product design + purchasing" },
-      { value: "SELLING", label: "Sales", hint: "Sales orders & delivery" },
-      { value: "ACCOUNTS", label: "Finance / Accounts", hint: "Invoices, payments, ledgers" },
-    ],
-  },
-  {
-    label: "CRM",
-    options: [
-      { value: "CRM|CENTRAL_ADMIN", label: "CRM Manager", hint: "Owns the CRM — every dealer & lead" },
-      { value: "CRM|CRM_SUPPORT", label: "CRM Support", hint: "Central CRM support" },
-      { value: "CRM|REGIONAL_MANAGER", label: "Regional Manager", hint: "Their region's dealers" },
-    ],
-  },
-  {
-    label: "Dealer (external)",
-    options: [
-      { value: "DEALER", label: "Dealer Portal", hint: "External login — sees only their own dealership" },
-    ],
-  },
-];
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { useDepartmentOptions } from "@/features/departments/queries";
-import { DEPARTMENT_TYPE_LABELS } from "@/features/departments/schema";
+import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
 import { useCreateUser, useUpdateUser, useUser } from "./queries";
 
@@ -109,17 +71,24 @@ export function UserForm({ userId }: { userId?: string }) {
         disabled: existing.disabled,
         dealerId: existing.dealerId ?? "",
         departmentId: existing.departmentId ?? "",
+        isManager: existing.isDepartmentManager ?? false,
         crmRole: (existing.crmRole as UserFormValues["crmRole"]) ?? "",
         regionId: existing.regionId ?? "",
       });
+      setAccountKind(existing.role === "DEALER" ? "dealer" : "staff");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, existing]);
 
+  // "Staff" (internal, department-driven access) vs "Dealer portal" (external).
+  const [accountKind, setAccountKind] = useState<"staff" | "dealer">("staff");
   const role = form.watch("role");
   const crmRole = form.watch("crmRole");
+  const departmentId = form.watch("departmentId");
   const dealers = useDealerOptions();
   const { data: departments = [] } = useDepartmentOptions();
+  const selectedDept = departments.find((d) => d.id === departmentId);
+  const deptIsCrm = selectedDept?.accessRole === "CRM";
   const [regions, setRegions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
@@ -127,7 +96,21 @@ export function UserForm({ userId }: { userId?: string }) {
   // A brand-new dealership's first login is created with the dealership. Extra
   // logins for an existing dealership (owner, manager, salespeople) are made
   // here once its dealership is picked.
-  const dealerRedirect = !isEdit && role === "DEALER" && !form.watch("dealerId");
+  const dealerRedirect = !isEdit && accountKind === "dealer" && !form.watch("dealerId");
+
+  // Keep the stored role coherent with the chosen account kind / department.
+  // (The server re-derives staff roles from the department, so this is for
+  // display + the dealer guard.)
+  useEffect(() => {
+    if (accountKind === "dealer") {
+      if (role !== "DEALER") form.setValue("role", "DEALER", { shouldDirty: true });
+    } else if (selectedDept) {
+      form.setValue("role", selectedDept.accessRole as UserFormValues["role"], {
+        shouldDirty: true,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountKind, selectedDept?.accessRole]);
 
   const pending = create.isPending || update.isPending;
   const [created, setCreated] = useState<{ email: string; password: string } | null>(
@@ -136,8 +119,12 @@ export function UserForm({ userId }: { userId?: string }) {
   const [showPw, setShowPw] = useState(false);
 
   function onSubmit(values: UserFormValues) {
-    if (values.role === "DEALER" && !values.dealerId) {
+    if (accountKind === "dealer" && !values.dealerId) {
       form.setError("dealerId", { message: "Pick a dealer for a Dealer Portal login" });
+      return;
+    }
+    if (accountKind === "staff" && !values.departmentId) {
+      form.setError("departmentId", { message: "Pick a department — it sets their access" });
       return;
     }
     const done = () => router.push("/settings/users");
@@ -294,62 +281,91 @@ export function UserForm({ userId }: { userId?: string }) {
               )}
             />
             )}
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Role</FormLabel>
-                  <Select
-                    // Composite: a CRM/Dealer pick carries its tier as "ROLE|TIER".
-                    // Dealer collapses to a single option (ignore any legacy
-                    // tier); CRM carries its tier; ERP is just the role.
-                    value={
-                      field.value === "DEALER"
-                        ? "DEALER"
-                        : crmRole
-                          ? `${field.value}|${crmRole}`
-                          : field.value
-                    }
-                    onValueChange={(v) => {
-                      const [r, tier] = v.split("|");
-                      field.onChange(r as UserFormValues["role"]);
-                      form.setValue(
-                        "crmRole",
-                        (tier ?? "") as UserFormValues["crmRole"],
-                        { shouldDirty: true },
-                      );
-                      if (tier !== "REGIONAL_MANAGER")
-                        form.setValue("regionId", "", { shouldDirty: true });
-                    }}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select a role" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {ROLE_GROUPS.map((g, gi) => (
-                        <SelectGroup key={g.label}>
-                          {gi > 0 && <SelectSeparator />}
-                          <SelectLabel>{g.label}</SelectLabel>
-                          {g.options.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {o.label} — {o.hint}
+            {/* Account type decides everything else: internal staff get their
+                access from a department; a dealer login is external. */}
+            <FormItem className="sm:col-span-2">
+              <FormLabel>Account type</FormLabel>
+              <TileSelect
+                value={accountKind}
+                onChange={(v) => {
+                  setAccountKind(v as "staff" | "dealer");
+                  // Clear the other branch's fields so stale values don't linger.
+                  if (v === "dealer") {
+                    form.setValue("departmentId", "", { shouldDirty: true });
+                    form.setValue("isManager", false, { shouldDirty: true });
+                  } else {
+                    form.setValue("dealerId", "", { shouldDirty: true });
+                    form.setValue("crmRole", "", { shouldDirty: true });
+                  }
+                }}
+                columns={2}
+                options={[
+                  { value: "staff", label: "Staff", description: "Internal team member — access comes from their department" },
+                  { value: "dealer", label: "Dealer portal", description: "External login — sees only its own dealership" },
+                ]}
+              />
+            </FormItem>
+
+            {accountKind === "staff" && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="departmentId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Department</FormLabel>
+                      <Select value={field.value || ""} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="Select a department" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {departments.map((d) => (
+                            <SelectItem key={d.id} value={d.id}>
+                              {d.name} — {ACCESS_ROLE_LABELS[d.accessRole] ?? d.accessRole}
                             </SelectItem>
                           ))}
-                        </SelectGroup>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>
-                    What this person does — an ERP module, the CRM, or an
-                    external dealer login.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        {departments.length === 0
+                          ? "No departments yet — create one in Settings › Departments."
+                          : "Their access is set by this department's access level."}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="isManager"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Position</FormLabel>
+                      <Select
+                        value={field.value ? "manager" : "member"}
+                        onValueChange={(v) => field.onChange(v === "manager")}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="member">Member</SelectItem>
+                          <SelectItem value="manager">Manager</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        A manager sees and manages their whole team.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            )}
             {dealerRedirect && (
               <div className="flex flex-col items-start gap-3 rounded-lg border bg-muted/30 p-4 sm:col-span-2">
                 <div className="flex items-start gap-2">
@@ -366,7 +382,7 @@ export function UserForm({ userId }: { userId?: string }) {
                 </Button>
               </div>
             )}
-            {role === "DEALER" && (
+            {accountKind === "dealer" && (
               <FormField
                 control={form.control}
                 name="dealerId"
@@ -392,38 +408,41 @@ export function UserForm({ userId }: { userId?: string }) {
                 )}
               />
             )}
-            {role !== "DEALER" && (
+            {accountKind === "staff" && deptIsCrm && (
               <FormField
                 control={form.control}
-                name="departmentId"
+                name="crmRole"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Department</FormLabel>
-                    <Select value={field.value || ""} onValueChange={field.onChange}>
+                    <FormLabel>CRM tier</FormLabel>
+                    <Select
+                      value={field.value || ""}
+                      onValueChange={(v) => {
+                        field.onChange(v);
+                        if (v !== "REGIONAL_MANAGER")
+                          form.setValue("regionId", "", { shouldDirty: true });
+                      }}
+                    >
                       <FormControl>
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="No department" />
+                          <SelectValue placeholder="Central admin / support / regional" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {departments.map((d) => (
-                          <SelectItem key={d.id} value={d.id}>
-                            {d.name} — {DEPARTMENT_TYPE_LABELS[d.type]}
-                          </SelectItem>
-                        ))}
+                        <SelectItem value="CENTRAL_ADMIN">CRM Manager (central)</SelectItem>
+                        <SelectItem value="CRM_SUPPORT">CRM Support</SelectItem>
+                        <SelectItem value="REGIONAL_MANAGER">Regional Manager</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormDescription>
-                      {departments.length === 0
-                        ? "No departments yet — create one in Settings › Departments."
-                        : "The team this person belongs to (e.g. a production team). Can also be set from the Departments page."}
+                      Record scope within the CRM (central, support, or a region).
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             )}
-            {crmRole === "REGIONAL_MANAGER" && (
+            {accountKind === "staff" && deptIsCrm && crmRole === "REGIONAL_MANAGER" && (
               <FormField
                 control={form.control}
                 name="regionId"

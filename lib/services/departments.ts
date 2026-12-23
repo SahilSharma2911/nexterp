@@ -6,10 +6,9 @@ import type {
   DepartmentFormValues,
   DepartmentListItem,
   DepartmentOption,
-  DepartmentType,
 } from "@/features/departments/schema";
 
-const SORTABLE = ["name", "type", "createdAt"] as const;
+const SORTABLE = ["name", "accessRole", "createdAt"] as const;
 
 const include = {
   manager: { select: { name: true } },
@@ -23,7 +22,7 @@ function toItem(r: Row): DepartmentListItem {
   return {
     id: r.id,
     name: r.name,
-    type: r.type as DepartmentType,
+    accessRole: r.accessRole,
     managerId: r.managerId,
     managerName: r.manager?.name ?? null,
     warehouseId: r.warehouseId,
@@ -57,9 +56,9 @@ export async function departmentOptions(): Promise<DepartmentOption[]> {
   const rows = await prisma.department.findMany({
     where: { disabled: false },
     orderBy: { name: "asc" },
-    select: { id: true, name: true, type: true },
+    select: { id: true, name: true, accessRole: true },
   });
-  return rows.map((r) => ({ id: r.id, name: r.name, type: r.type as DepartmentType }));
+  return rows.map((r) => ({ id: r.id, name: r.name, accessRole: r.accessRole }));
 }
 
 export async function getDepartment(id: string): Promise<DepartmentDetail | null> {
@@ -100,9 +99,9 @@ async function syncMembers(deptId: string, memberIds: string[], managerId?: stri
 function toData(v: DepartmentFormValues) {
   return {
     name: v.name.trim(),
-    type: v.type,
+    accessRole: v.accessRole as Prisma.DepartmentCreateInput["accessRole"],
     managerId: v.managerId || null,
-    warehouseId: v.type === "PRODUCTION" ? v.warehouseId || null : null,
+    warehouseId: v.accessRole === "PRODUCTION" ? v.warehouseId || null : null,
     disabled: v.disabled,
   };
 }
