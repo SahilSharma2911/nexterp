@@ -283,7 +283,8 @@ describe("CRM — performance & analytics (PRD §18, §20)", () => {
     expect(a.target?.bookings).toBe(3);
     // a past month shows nothing for this activity
     const old = await dealerPerformance(net.s.central, "2020-01");
-    expect(old.dealers.find((r) => r.dealerId === net.dealerA.id)).toBeUndefined();
+    // central still lists the dealer (to set targets / assign managers), with nothing counted that month
+    expect(old.dealers.find((r) => r.dealerId === net.dealerA.id)).toMatchObject({ leads: 0, bookings: 0, testDrives: 0 });
     // a dealer only sees itself
     const own = await dealerPerformance(net.s.ownerB, period);
     expect(own.dealers.every((r) => r.dealerId === net.dealerB.id)).toBe(true);

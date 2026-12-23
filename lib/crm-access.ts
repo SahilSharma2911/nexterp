@@ -19,10 +19,10 @@ export type CrmRole = (typeof CRM_ROLES)[number];
 export const CRM_ROLE_LABELS: Record<CrmRole, string> = {
   CENTRAL_ADMIN: "Central CRM Admin",
   CRM_SUPPORT: "CRM Support Executive",
-  REGIONAL_MANAGER: "Regional Manager",
+  REGIONAL_MANAGER: "Sales Manager (Central)",
   DEALER_OWNER: "Dealer Owner",
   DEALER_MANAGER: "Dealer Manager",
-  SALES_MANAGER: "Sales Manager",
+  SALES_MANAGER: "Dealer Sales Manager",
   SALES_EXECUTIVE: "Sales Executive",
 };
 

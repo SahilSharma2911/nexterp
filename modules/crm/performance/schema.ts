@@ -10,9 +10,16 @@ export const targetSchema = z.object({
 });
 export type TargetValues = z.infer<typeof targetSchema>;
 
+export const salesManagerSchema = z.object({
+  dealerId: z.string().uuid(),
+  userId: z.string().uuid().nullable(),
+});
+
 export type DealerPerfRow = {
   dealerId: string;
   dealer: string;
+  partyType: string; // DEALER / DISTRIBUTOR
+  salesManager: { id: string; name: string } | null;
   leads: number;
   accepted: number;
   rejected: number; // rejected or timed out
@@ -30,10 +37,15 @@ export type DealerPerfRow = {
   followUpsCompleted: number;
   overdueFollowUps: number;
   target: { leads: number; testDrives: number; bookings: number; deliveries: number } | null;
+  /** How far along the month's target the dealer is. */
+  progress: { status: "ACHIEVED" | "ON_TRACK" | "BEHIND" | "MISSED" | "NO_TARGET"; pct: number | null };
 };
 export type CrmPerformance = {
   period: string;
   canSetTargets: boolean;
+  /** Central only: sales managers that can be put on a dealer. */
+  salesManagers: { id: string; name: string }[];
+  targetSummary: { withTarget: number; achieved: number; onTrack: number; behind: number };
   totals: { leads: number; converted: number; conversionPct: number; bookings: number; testDrives: number; deliveries: number; activeDealers: number };
   dealers: DealerPerfRow[];
 };

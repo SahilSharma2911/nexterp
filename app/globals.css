@@ -331,3 +331,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .crm-ui table tbody tr { transition: none; }
 }
+
+/* A card that ends in an edge-to-edge table (CardContent with p-0) has no
+   empty band under the last row. */
+.crm-ui [data-slot="card"]:has(> [data-slot="card-content"].p-0:last-child) {
+  padding-bottom: 0;
+}

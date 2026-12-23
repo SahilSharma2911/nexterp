@@ -4,21 +4,18 @@ import { assertCustomer, assertLead } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
 import { EVENT_TEMPLATES, renderTemplate } from "@/lib/crm-templates";
 
-// Customer communication over WhatsApp / SMS / email (PRD §12.3–12.4, §19.2).
-// Providers switch on from environment variables; until then every message is
-// still logged (status SKIPPED) so nothing silently disappears. A message goes
-// out only with the customer's communication consent.
+// Customer communication by email only (PRD §12.3–12.4, §19.2). WhatsApp and
+// SMS sending are not used — staff can still log a call / WhatsApp chat as an
+// activity. Email switches on from environment variables; until then every
+// message is still logged (status SKIPPED) so nothing silently disappears. A
+// message goes out only with the customer's consent and an email on file.
 //
-//   WhatsApp (Meta Cloud API): WHATSAPP_TOKEN, WHATSAPP_PHONE_ID
-//   SMS (any HTTP gateway):    SMS_API_URL, SMS_API_KEY, SMS_SENDER_ID
 //   Email (Resend):            RESEND_API_KEY, EMAIL_FROM
 
-export type Channel = "WHATSAPP" | "SMS" | "EMAIL";
-export const CHANNELS: Channel[] = ["WHATSAPP", "SMS", "EMAIL"];
+export type Channel = "EMAIL";
+export const CHANNELS: Channel[] = ["EMAIL"];
 
-export function channelConfigured(c: Channel): boolean {
-  if (c === "WHATSAPP") return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_ID);
-  if (c === "SMS") return !!(process.env.SMS_API_URL && process.env.SMS_API_KEY);
+export function channelConfigured(_c: Channel): boolean {
   return !!(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 }
 
@@ -35,23 +32,6 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
 
 async function deliver(channel: Channel, to: string, body: string, subject: string): Promise<SendResult> {
   try {
-    if (channel === "WHATSAPP") {
-      const r = await postJson(
-        `https://graph.facebook.com/v20.0/${process.env.WHATSAPP_PHONE_ID}/messages`,
-        { messaging_product: "whatsapp", to: `91${to}`, type: "text", text: { body } },
-        { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` },
-      );
-      const j = (await r.json().catch(() => ({}))) as { messages?: { id: string }[]; error?: { message?: string } };
-      return r.ok ? { ok: true, ref: j.messages?.[0]?.id } : { ok: false, error: j.error?.message ?? `HTTP ${r.status}` };
-    }
-    if (channel === "SMS") {
-      const r = await postJson(
-        process.env.SMS_API_URL!,
-        { to: `91${to}`, message: body, sender: process.env.SMS_SENDER_ID ?? "SEEKA" },
-        { Authorization: `Bearer ${process.env.SMS_API_KEY}` },
-      );
-      return r.ok ? { ok: true } : { ok: false, error: `HTTP ${r.status}` };
-    }
     const r = await postJson(
       "https://api.resend.com/emails",
       { from: process.env.EMAIL_FROM, to: [to], subject, text: body },
@@ -80,7 +60,7 @@ export async function sendToCustomer(v: {
     select: { name: true, mobile: true, email: true, consent: true },
   });
   if (!c) throw new HttpError(404, "Customer not found");
-  const recipient = v.channel === "EMAIL" ? (c.email ?? "") : c.mobile;
+  const recipient = c.email ?? "";
   const log = await prisma.communicationLog.create({
     data: {
       channel: v.channel, recipient: recipient || "—", customerId: v.customerId, leadId: v.leadId ?? null,
@@ -107,7 +87,7 @@ export async function sendToCustomer(v: {
   if (res.ok && v.leadId)
     await prisma.crmActivity.create({
       data: {
-        customerId: v.customerId, leadId: v.leadId, type: v.channel === "WHATSAPP" ? "WHATSAPP" : v.channel,
+        customerId: v.customerId, leadId: v.leadId, type: v.channel,
         summary: v.body.slice(0, 500), createdBy: v.sentBy, title: v.template ?? "Message",
       },
     });
@@ -116,7 +96,7 @@ export async function sendToCustomer(v: {
 
 /** Best configured channel for an automated message. */
 function autoChannel(): Channel | null {
-  return (["WHATSAPP", "SMS", "EMAIL"] as Channel[]).find(channelConfigured) ?? null;
+  return CHANNELS.find(channelConfigured) ?? null;
 }
 
 /** Event template text: the CRM Settings override if any, else the built-in one. Null = switched off. */

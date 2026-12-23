@@ -22,6 +22,7 @@ const DEALER_CRM_PAGES = [
   "/crm/bookings",
   "/crm/complaints",
   "/crm/notifications",
+  "/crm/performance", // the dealer's own numbers vs target
 ];
 
 export async function proxy(req: NextRequest) {

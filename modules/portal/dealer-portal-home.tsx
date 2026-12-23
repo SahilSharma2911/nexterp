@@ -262,6 +262,7 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
                   <th className="p-3 font-medium">VIN</th>
                   <th className="p-3 font-medium">Model</th>
                   <th className="p-3 font-medium">Stage</th>
+                  <th className="p-3 font-medium">Customer</th>
                   <th className="p-3 text-right font-medium">Selling price</th>
                   <th className="p-3 text-right font-medium">Delivered</th>
                 </tr>
@@ -273,6 +274,16 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
                     <td className="p-3">{[v.model, v.variant].filter(Boolean).join(" ")}</td>
                     <td className="p-3">
                       <StatusBadge status={v.status} />
+                    </td>
+                    <td className="p-3">
+                      {v.customer ? (
+                        <Link href={`/crm/customers/${v.customer.id}`} className="font-medium text-primary hover:underline">
+                          {v.customer.name}
+                          <span className="block text-xs font-normal text-muted-foreground">{v.customer.mobile}</span>
+                        </Link>
+                      ) : (
+                        <span className="text-muted-foreground">Not sold yet</span>
+                      )}
                     </td>
                     <td className="p-3 text-right tabular-nums">{fmtMoney(v.sellingRate)}</td>
                     <td className="p-3 text-right tabular-nums text-muted-foreground">

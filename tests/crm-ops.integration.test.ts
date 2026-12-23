@@ -103,14 +103,19 @@ describe("CRM — customer messaging (PRD §12.3–12.4, §19.2)", () => {
     const net = await network();
     const r = await captureLead(lead(), ctx);
     const cust = (await prisma.lead.findUniqueOrThrow({ where: { id: r.id } })).customerId;
-    const s1 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "SMS", body: "Hi" });
+    const s1 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "EMAIL", body: "Hi" });
     expect(s1.status).toBe("SKIPPED");
     await prisma.crmCustomer.update({ where: { id: cust }, data: { consent: true } });
-    const s2 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "WHATSAPP", body: "Hi" });
+    const s2 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "EMAIL", body: "Hi" });
     expect(s2.status).toBe("SKIPPED");
+    await prisma.crmCustomer.update({ where: { id: cust }, data: { email: "ravi@example.com" } });
+    const s3 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "EMAIL", body: "Hi" });
+    expect(s3.status).toBe("SKIPPED");
     const log = await listCommunications(net.s.ownerA, { leadId: r.id });
-    expect(log.rows.map((x) => x.error)).toEqual(["WHATSAPP provider not configured", "Customer has not given communication consent"]);
-    await expect(sendManual(net.s.ownerB, { customerId: cust, channel: "SMS", body: "x" })).rejects.toThrow(/not found/i);
+    expect(log.rows.map((x) => x.error)).toEqual([
+      "EMAIL provider not configured", "No email address on file", "Customer has not given communication consent",
+    ]);
+    await expect(sendManual(net.s.ownerB, { customerId: cust, channel: "EMAIL", body: "x" })).rejects.toThrow(/not found/i);
   });
 
   it("automatic messages do nothing when no channel is configured", async () => {

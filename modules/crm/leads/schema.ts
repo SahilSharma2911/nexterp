@@ -37,7 +37,7 @@ export const captureLeadSchema = z.object({
   pinCode: z.string().trim().optional().nullable(),
   source: z.string().trim().min(1, "Source is required"),
   altMobile: z.string().trim().optional().nullable(),
-  consent: z.boolean().optional(), // agreed to WhatsApp / SMS / email updates
+  consent: z.boolean().optional(), // agreed to email updates
   sourceCategory: z.string().trim().optional().nullable(),
   campaign: z.string().trim().optional().nullable(),
   referralName: z.string().trim().optional().nullable(),

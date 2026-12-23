@@ -126,7 +126,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
             label="Communication consent"
             value={
               <span className="flex items-center gap-2">
-                {d.customer.consent ? "Yes — WhatsApp / SMS / email" : "Not given"}
+                {d.customer.consent ? "Yes — email updates" : "Not given"}
                 <button
                   type="button"
                   className="text-xs font-normal text-primary hover:underline"

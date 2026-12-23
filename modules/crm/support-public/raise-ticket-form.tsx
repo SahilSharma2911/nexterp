@@ -121,7 +121,7 @@ export function RaiseTicketForm() {
             <Field id="s-mobile" label="Mobile number" error={errors.mobile} hint="The number you used for your enquiry or booking.">
               <Input id="s-mobile" type="tel" inputMode="numeric" autoComplete="tel" placeholder="10-digit mobile" value={f.mobile} aria-invalid={!!errors.mobile} aria-describedby={errors.mobile ? "s-mobile-err" : undefined} onChange={(e) => setF({ ...f, mobile: e.target.value })} />
             </Field>
-            <Field id="s-email" label="Email (optional)" error={errors.email}>
+            <Field id="s-email" label="Email (optional)" error={errors.email} hint="We send ticket updates by email.">
               <Input id="s-email" type="email" autoComplete="email" value={f.email} aria-invalid={!!errors.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
             </Field>
             <Field id="s-reference" label="Booking number or VIN (optional)" hint="e.g. BKG-2026-00012 — helps us find your vehicle faster.">
@@ -180,7 +180,7 @@ export function RaiseTicketForm() {
           </label>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />
-            <span className="text-muted-foreground">Send me updates about this ticket on WhatsApp / SMS / email.</span>
+            <span className="text-muted-foreground">Email me updates about this ticket.</span>
           </label>
           {/* Honeypot: hidden from people, filled by bots. */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />

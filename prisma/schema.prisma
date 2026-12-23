@@ -35,6 +35,7 @@ model User {
   region       Region?  @relation("UserRegion", fields: [regionId], references: [id], onDelete: SetNull)
   salesLeads   Lead[]   @relation("LeadSalesperson")
   assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
+  managedDealers     Dealer[]       @relation("DealerSalesManager")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -2007,6 +2008,10 @@ model Dealer {
   // (comma-separated; empty = all) and a priority used to break ties.
   regionId         String? @db.Uuid
   region           Region? @relation("DealerRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  // Central sales manager who looks after this dealer / distributor (sees its
+  // CRM data and performance against target).
+  salesManagerId   String? @db.Uuid
+  salesManager     User?   @relation("DealerSalesManager", fields: [salesManagerId], references: [id], onDelete: SetNull)
   leadCapacity     Int? // max open leads at a time; null = unlimited
   authorizedModels String?
   routingPriority  Int     @default(0)

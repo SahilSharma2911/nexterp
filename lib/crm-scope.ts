@@ -35,15 +35,7 @@ export async function getCrmScope(): Promise<CrmScope> {
   if (!user || user.disabled) throw new HttpError(403, "Your account is disabled.");
   if (user.dealer?.disabled) throw new HttpError(403, "This dealership is inactive.");
 
-  let regionDealerIds: string[] = [];
-  if (user.crmRole === "REGIONAL_MANAGER" && user.regionId) {
-    const ds = await prisma.dealer.findMany({
-      where: { regionId: user.regionId },
-      select: { id: true },
-    });
-    regionDealerIds = ds.map((d) => d.id);
-  }
-  return buildScope(user, regionDealerIds);
+  return buildScope(user, await managedDealerIds(user));
 }
 
 export function requireCentral(s: CrmScope) {
@@ -118,4 +110,18 @@ export async function assertFollowUp(s: CrmScope, id: string) {
   });
   if (!r) throw notFound("Follow-up");
   return r;
+}
+
+/**
+ * Dealers a central sales manager (CRM role REGIONAL_MANAGER) looks after:
+ * those in their region plus every dealer / distributor assigned to them.
+ * Empty for anyone else.
+ */
+export async function managedDealerIds(user: { id: string; crmRole: string | null; regionId: string | null }): Promise<string[]> {
+  if (user.crmRole !== "REGIONAL_MANAGER") return [];
+  const ds = await prisma.dealer.findMany({
+    where: { OR: [{ salesManagerId: user.id }, ...(user.regionId ? [{ regionId: user.regionId }] : [])] },
+    select: { id: true },
+  });
+  return ds.map((d) => d.id);
 }

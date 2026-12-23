@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { buildScope, type CrmScope } from "@/lib/crm-access";
+import { managedDealerIds } from "@/lib/crm-scope";
 
 // Shared CRM test fixtures: an active dealer network mapped to PIN codes, users
 // at every CRM level, and a price master.
@@ -49,10 +50,7 @@ export async function makeUser(
 /** Same scope the API would resolve for this user. */
 export async function scopeFor(userId: string): Promise<CrmScope> {
   const u = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  let regionDealers: string[] = [];
-  if (u.crmRole === "REGIONAL_MANAGER" && u.regionId)
-    regionDealers = (await prisma.dealer.findMany({ where: { regionId: u.regionId }, select: { id: true } })).map((d) => d.id);
-  return buildScope(u, regionDealers);
+  return buildScope(u, await managedDealerIds(u));
 }
 
 export function setPrice(model: string, exShowroom: number, maxDiscount: number, variant = "") {
