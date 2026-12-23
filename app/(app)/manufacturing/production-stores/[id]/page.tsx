@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import { productionStoreDetail } from "@/lib/services/production-stores";
@@ -40,11 +39,13 @@ export default async function ProductionStoreDetailPage(props: {
 
   const title = s.departmentName ?? s.warehouseName;
 
-  const stats: StatItem[] = [
-    { label: "Items on hand", value: s.itemCount, icon: Boxes, color: "blue" },
-    { label: "On-hand value", value: fmtMoney(s.totalValue), icon: Wallet, color: "green" },
-    { label: "Allocations in", value: s.grants.length, icon: PackagePlus, color: "violet" },
-    { label: "Work orders", value: s.workOrders.length, icon: Factory, color: "amber" },
+  // Rendered inline (server component) — can't pass icon components to a client
+  // <StatCards>. Each tile: icon disc + label + value.
+  const stats = [
+    { label: "Items on hand", value: String(s.itemCount), Icon: Boxes, chip: "bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/20" },
+    { label: "On-hand value", value: fmtMoney(s.totalValue), Icon: Wallet, chip: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/20" },
+    { label: "Allocations in", value: String(s.grants.length), Icon: PackagePlus, chip: "bg-violet-50 text-violet-600 ring-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/20" },
+    { label: "Work orders", value: String(s.workOrders.length), Icon: Factory, chip: "bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/20" },
   ];
 
   return (
@@ -78,7 +79,25 @@ export default async function ProductionStoreDetailPage(props: {
         </div>
       </div>
 
-      <StatCards items={stats} />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((st) => (
+          <Card key={st.label}>
+            <CardContent className="flex items-center gap-3.5 p-4">
+              <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ring-4 ${st.chip}`}>
+                <st.Icon className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-muted-foreground">
+                  {st.label}
+                </p>
+                <p className="text-[22px] font-bold leading-tight tabular-nums break-words">
+                  {st.value}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
 
       {/* Team chips */}
       {s.team.length > 0 && (
