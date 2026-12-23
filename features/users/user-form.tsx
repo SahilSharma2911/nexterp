@@ -82,6 +82,8 @@ const ROLE_GROUPS: {
   },
 ];
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
+import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { isProductionStore } from "@/features/warehouses/schema";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
 import { useCreateUser, useUpdateUser, useUser } from "./queries";
 
@@ -106,6 +108,7 @@ export function UserForm({ userId }: { userId?: string }) {
         password: "",
         disabled: existing.disabled,
         dealerId: existing.dealerId ?? "",
+        warehouseId: existing.warehouseId ?? "",
         crmRole: (existing.crmRole as UserFormValues["crmRole"]) ?? "",
         regionId: existing.regionId ?? "",
       });
@@ -116,6 +119,8 @@ export function UserForm({ userId }: { userId?: string }) {
   const role = form.watch("role");
   const crmRole = form.watch("crmRole");
   const dealers = useDealerOptions();
+  const { data: warehouses = [] } = useWarehouseOptions();
+  const productionStores = warehouses.filter((w) => isProductionStore(w.warehouseType));
   const [regions, setRegions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
@@ -383,6 +388,37 @@ export function UserForm({ userId }: { userId?: string }) {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {role === "PRODUCTION" && (
+              <FormField
+                control={form.control}
+                name="warehouseId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Production store</FormLabel>
+                    <Select value={field.value || ""} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Pick the store this team member works in" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {productionStores.map((w) => (
+                          <SelectItem key={w.id} value={w.id}>
+                            {w.warehouseName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      {productionStores.length === 0
+                        ? "No production store yet — create a warehouse with type 'Work In Progress' first."
+                        : "Their stock view is scoped to this store only. Leave blank to let them see all production stores."}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

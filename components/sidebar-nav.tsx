@@ -194,6 +194,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/manufacturing/bom", label: "BOM", icon: Layers },
       { href: "/manufacturing/material-planning", label: "Material Planning", icon: ClipboardList },
+      { href: "/manufacturing/production-stores", label: "Production Stores", icon: Warehouse },
       { href: "/manufacturing/work-order", label: "Work Order", icon: Factory },
       { href: "/manufacturing/build-requests", label: "Build Requests", icon: PackagePlus },
       { href: "/manufacturing/finished-goods", label: "Finished Goods", icon: PackageCheck },

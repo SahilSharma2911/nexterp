@@ -20,6 +20,9 @@ const base = {
   // Required only for DEALER logins — scopes the portal to one dealer. Enforced
   // in the service (a DEALER with no dealer is rejected).
   dealerId: z.string().uuid().optional().or(z.literal("")),
+  // Set only for PRODUCTION logins — the production store they're pinned to,
+  // scoping their stock view to that store.
+  warehouseId: z.string().uuid().optional().nullable().or(z.literal("")),
   // CRM hierarchy role + region (PRD §3). Omitted = keep what's stored.
   crmRole: z.enum(CRM_ROLES).optional().nullable().or(z.literal("")),
   regionId: z.string().uuid().optional().nullable().or(z.literal("")),
@@ -57,6 +60,7 @@ export const emptyUser: UserFormValues = {
   password: "",
   disabled: false,
   dealerId: "",
+  warehouseId: "",
   crmRole: "",
   regionId: "",
 };
@@ -69,6 +73,7 @@ export type UserRow = {
   disabled: boolean;
   dealerId: string | null;
   dealerName?: string | null;
+  warehouseId?: string | null;
   crmRole?: string | null;
   regionId?: string | null;
   avatarUrl: string | null;

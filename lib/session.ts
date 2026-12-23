@@ -18,6 +18,8 @@ export type SessionUser = {
   n?: Area[]; // navigable areas
   // Set only for DEALER-role logins — scopes the portal to one dealer.
   dealerId?: string;
+  // Set only for PRODUCTION-role logins — scopes the stock view to one store.
+  warehouseId?: string;
   avatarUrl?: string; // profile photo for the user menu
 };
 
@@ -35,6 +37,7 @@ export async function signSession(user: SessionUser): Promise<string> {
     w: user.w,
     n: user.n,
     dealerId: user.dealerId,
+    warehouseId: user.warehouseId,
     avatarUrl: user.avatarUrl,
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -55,6 +58,7 @@ export async function verifySession(token: string): Promise<SessionUser | null> 
       w: Array.isArray(payload.w) ? (payload.w as Area[]) : undefined,
       n: Array.isArray(payload.n) ? (payload.n as Area[]) : undefined,
       dealerId: typeof payload.dealerId === "string" ? payload.dealerId : undefined,
+      warehouseId: typeof payload.warehouseId === "string" ? payload.warehouseId : undefined,
       avatarUrl: typeof payload.avatarUrl === "string" ? payload.avatarUrl : undefined,
     };
   } catch {

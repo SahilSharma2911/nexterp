@@ -27,6 +27,10 @@ model User {
   // Set only for DEALER-role logins — scopes the portal to one dealer.
   dealerId     String?  @db.Uuid
   dealer       Dealer?  @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  // Set for PRODUCTION-role logins — the production store (WIP warehouse) this
+  // team member belongs to. Scopes their stock view to their own store only.
+  warehouseId  String?    @db.Uuid
+  warehouse    Warehouse? @relation("UserWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   // CRM hierarchy role (PRD §3): CENTRAL_ADMIN / CRM_SUPPORT / REGIONAL_MANAGER /
   // DEALER_OWNER / DEALER_MANAGER / SALES_MANAGER / SALES_EXECUTIVE. Drives
   // record-level CRM scoping (lib/crm-scope.ts). null = by login role.
@@ -414,6 +418,7 @@ model Warehouse {
   racks              Rack[]
   storageBins        StorageBin[]
   defaultForItems    Item[]                    @relation("ItemDefaultWarehouse")
+  staff              User[]                    @relation("UserWarehouse")
   stockEntriesFrom   StockEntry[]              @relation("SEFrom")
   stockEntriesTo     StockEntry[]              @relation("SETo")
   sedFrom            StockEntryDetail[]        @relation("SEDFrom")

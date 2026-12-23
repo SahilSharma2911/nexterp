@@ -22,6 +22,7 @@ function toRow(r: Row): UserRow {
     disabled: r.disabled,
     dealerId: r.dealerId ?? null,
     dealerName: r.dealer?.name ?? null,
+    warehouseId: r.warehouseId ?? null,
     crmRole: r.crmRole ?? null,
     regionId: r.regionId ?? null,
     avatarUrl: r.avatarUrl ?? null,
@@ -39,6 +40,12 @@ function resolveDealerId(role: Role, dealerId?: string): string | null {
     return dealerId;
   }
   return null;
+}
+
+// PRODUCTION logins are pinned to one production store; every other role clears
+// the link (so switching a user away from PRODUCTION drops the scoping).
+function resolveWarehouseId(role: Role, warehouseId?: string | null): string | null {
+  return role === "PRODUCTION" ? warehouseId || null : null;
 }
 
 const DEALER_CRM_ROLES = new Set(["DEALER_OWNER", "DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"]);
@@ -149,6 +156,7 @@ export async function createUser(v: UserCreateValues): Promise<UserCreated> {
       role: v.role,
       disabled: v.disabled,
       dealerId: resolveDealerId(v.role, v.dealerId || undefined),
+      warehouseId: resolveWarehouseId(v.role, v.warehouseId),
       ...resolveCrm(v.role, v),
       passwordHash: await hashPassword(password),
     },
@@ -179,6 +187,10 @@ export async function updateUser(
       v.role === "DEALER"
         ? { connect: { id: resolveDealerId(v.role, v.dealerId || undefined)! } }
         : { disconnect: true },
+    warehouse: (() => {
+      const wid = resolveWarehouseId(v.role, v.warehouseId);
+      return wid ? { connect: { id: wid } } : { disconnect: true };
+    })(),
   };
   const crm = resolveCrm(v.role, v, existing);
   data.crmRole = crm.crmRole;
