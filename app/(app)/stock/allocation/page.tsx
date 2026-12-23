@@ -63,9 +63,9 @@ export default async function AllocationPage(props: {
           <div className="flex items-center gap-2">
             <AllocationFilter dealers={dealerOpts} value={dealer ?? ""} />
             <Button asChild size="sm">
-              <Link href="/dms/dealer-stock/allocate">
+              <Link href="/stock/allocation/new">
                 <ArrowLeftRight className="size-4" />
-                Allocate / Return
+                New Allocation / Sale
               </Link>
             </Button>
           </div>
@@ -91,7 +91,7 @@ export default async function AllocationPage(props: {
             ) : (
               <p className="p-6 text-center text-sm text-muted-foreground">
                 No allocations yet.{" "}
-                <Link href="/dms/dealer-stock/allocate" className="text-primary hover:underline">
+                <Link href="/stock/allocation/new" className="text-primary hover:underline">
                   Allocate stock to a dealer
                 </Link>
                 .
