@@ -483,6 +483,109 @@ export function BomDetail({ bomId }: { bomId: string }) {
         </CardContent>
       </Card>
 
+      {/* Production plans that scheduled this BOM. */}
+      {b.productionPlans.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              Production plans
+              <span className="ml-2 font-normal text-muted-foreground">
+                · {b.productionPlans.length}
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Plan</th>
+                  <th className="p-3 font-medium">Created</th>
+                  <th className="p-3 text-right font-medium">Planned qty</th>
+                  <th className="p-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.productionPlans.map((p) => (
+                  <tr key={p.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/manufacturing/production-plans/${p.id}`}
+                        className="font-mono text-xs text-primary hover:underline"
+                      >
+                        {p.name}
+                      </Link>
+                    </td>
+                    <td className="p-3 text-muted-foreground">{fmtDateTime(p.createdAt)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(p.qty)}</td>
+                    <td className="p-3">
+                      <Badge variant="secondary">
+                        {p.status.replace(/_/g, " ").toLowerCase()}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Material-planning runs for this BOM. */}
+      {b.materialPlanRuns.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              Material planning runs
+              <span className="ml-2 font-normal text-muted-foreground">
+                · {b.materialPlanRuns.length}
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Run</th>
+                  <th className="p-3 text-right font-medium">Target</th>
+                  <th className="p-3 text-right font-medium">Buildable</th>
+                  <th className="p-3 font-medium">Shortage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.materialPlanRuns.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/manufacturing/material-planning/runs/${r.id}`}
+                        className="text-primary hover:underline"
+                      >
+                        {fmtDateTime(r.createdAt)}
+                      </Link>
+                      {r.runBy && (
+                        <span className="ml-2 text-xs text-muted-foreground">by {r.runBy}</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(r.targetQty)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(r.buildable)}</td>
+                    <td className="p-3">
+                      {r.shortage ? (
+                        <Badge variant="secondary" className="bg-rose-500/15 text-rose-600">
+                          short
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-600">
+                          ok
+                        </Badge>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
       <AlertDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}

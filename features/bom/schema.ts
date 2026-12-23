@@ -150,6 +150,23 @@ export type BomDetail = {
     status: string;
     createdAt: string;
   }[];
+  // Production plans that scheduled this BOM.
+  productionPlans: {
+    id: string;
+    name: string;
+    status: string;
+    qty: number;
+    createdAt: string;
+  }[];
+  // Material-planning runs for this BOM.
+  materialPlanRuns: {
+    id: string;
+    targetQty: number;
+    buildable: number;
+    shortage: boolean;
+    runBy: string | null;
+    createdAt: string;
+  }[];
 };
 
 export type BomOption = {

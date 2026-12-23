@@ -396,9 +396,28 @@ export async function getBom(id: string): Promise<BomDetail | null> {
           rejectedQty: true, status: true, createdAt: true,
         },
       },
+      // Production plans that scheduled this BOM.
+      planItems: {
+        orderBy: { plan: { createdAt: "desc" } },
+        select: {
+          qty: true,
+          plan: { select: { id: true, name: true, status: true, createdAt: true } },
+        },
+      },
     },
   });
   if (!b) return null;
+
+  // Material planning runs for this BOM (loose ref — no back-relation on Bom).
+  const materialRuns = await prisma.materialPlanRun.findMany({
+    where: { bomId: id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true, targetQty: true, buildable: true, anyShortage: true,
+      anyNetShortage: true, runBy: true, createdAt: true,
+    },
+  });
 
   // Which component items are themselves manufactured (have an approved BOM)?
   const compIds = b.items.map((i) => i.itemId);
@@ -472,6 +491,21 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       rejectedQty: w.rejectedQty,
       status: w.status,
       createdAt: w.createdAt.toISOString(),
+    })),
+    productionPlans: b.planItems.map((p) => ({
+      id: p.plan.id,
+      name: p.plan.name,
+      status: p.plan.status,
+      qty: p.qty,
+      createdAt: p.plan.createdAt.toISOString(),
+    })),
+    materialPlanRuns: materialRuns.map((r) => ({
+      id: r.id,
+      targetQty: r.targetQty,
+      buildable: r.buildable,
+      shortage: r.anyShortage || r.anyNetShortage,
+      runBy: r.runBy,
+      createdAt: r.createdAt.toISOString(),
     })),
   };
 }
