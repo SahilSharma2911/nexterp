@@ -34,6 +34,14 @@ export function useUser(id?: string) {
   });
 }
 
+export function useUserOptions() {
+  return useQuery({
+    queryKey: [...userKeys.all, "options"] as const,
+    queryFn: () => usersApi.fetchUserOptions(),
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({

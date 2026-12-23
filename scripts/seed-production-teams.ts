@@ -6,11 +6,22 @@ import {
   fulfilItemRequest,
 } from "@/lib/services/item-requests";
 
-// Seed two production teams (WIP stores) + a PRODUCTION-role user pinned to each,
-// and grant a little stock into each store so the Production Stores view has data.
+// Seed two production departments (teams), each: a WIP store, a PRODUCTION-role
+// manager + member pinned to it, and a little granted stock so the Production
+// Stores view has data.
 const TEAMS = [
-  { store: "Production · Assembly Line", email: "assembly@nexterp.app", name: "Assembly Team" },
-  { store: "Production · Battery Line", email: "battery@nexterp.app", name: "Battery Team" },
+  {
+    store: "Production · Assembly Line",
+    dept: "Assembly Line",
+    manager: { email: "assembly.manager@nexterp.app", name: "Assembly Manager" },
+    member: { email: "assembly.worker@nexterp.app", name: "Assembly Worker" },
+  },
+  {
+    store: "Production · Battery Line",
+    dept: "Battery Line",
+    manager: { email: "battery.manager@nexterp.app", name: "Battery Manager" },
+    member: { email: "battery.worker@nexterp.app", name: "Battery Worker" },
+  },
 ];
 const PASSWORD = "seeka123";
 
@@ -29,9 +40,16 @@ async function ensureStore(name: string) {
   return w.id;
 }
 
+async function ensureUser(email: string, name: string, departmentId: string, hash: string) {
+  const u = await prisma.user.upsert({
+    where: { email },
+    update: { role: "PRODUCTION", departmentId, disabled: false, name },
+    create: { email, name, role: "PRODUCTION", departmentId, passwordHash: hash },
+  });
+  return u.id;
+}
+
 async function grantStock(storeId: string, take: number) {
-  // Pick a few items that have free stock in a non-production warehouse and
-  // grant them in through the real request → approve → fulfil flow.
   const bins = await prisma.bin.findMany({
     where: {
       actualQty: { gt: 2 },
@@ -41,13 +59,11 @@ async function grantStock(storeId: string, take: number) {
     orderBy: { actualQty: "desc" },
     take: 20,
   });
-  // De-dupe by source warehouse so one request = one source.
-  const chosen = bins.slice(0, take);
-  for (const b of chosen) {
-    const alreadyHere = await prisma.bin.findUnique({
+  for (const b of bins.slice(0, take)) {
+    const here = await prisma.bin.findUnique({
       where: { itemId_warehouseId: { itemId: b.itemId, warehouseId: storeId } },
     });
-    if (alreadyHere && alreadyHere.actualQty > 0) continue;
+    if (here && here.actualQty > 0) continue;
     const req = await createItemRequest(
       {
         channel: "MANUFACTURING",
@@ -71,20 +87,20 @@ async function main() {
   const hash = await hashPassword(PASSWORD);
   for (const t of TEAMS) {
     const storeId = await ensureStore(t.store);
-    await prisma.user.upsert({
-      where: { email: t.email },
-      update: { role: "PRODUCTION", warehouseId: storeId, disabled: false, name: t.name },
-      create: {
-        email: t.email,
-        name: t.name,
-        role: "PRODUCTION",
-        warehouseId: storeId,
-        passwordHash: hash,
-      },
+    const dept = await prisma.department.upsert({
+      where: { name: t.dept },
+      update: { type: "PRODUCTION", warehouseId: storeId, disabled: false },
+      create: { name: t.dept, type: "PRODUCTION", warehouseId: storeId },
     });
+    const managerId = await ensureUser(t.manager.email, t.manager.name, dept.id, hash);
+    await ensureUser(t.member.email, t.member.name, dept.id, hash);
+    await prisma.department.update({ where: { id: dept.id }, data: { managerId } });
     await grantStock(storeId, 2);
+    const members = await prisma.user.count({ where: { departmentId: dept.id } });
     const held = await prisma.bin.count({ where: { warehouseId: storeId, actualQty: { gt: 0 } } });
-    console.log(`✓ ${t.store} — user ${t.email} / ${PASSWORD}, ${held} item(s) in store`);
+    console.log(`✓ ${t.dept}: ${members} member(s), ${held} item(s) in store`);
+    console.log(`    manager ${t.manager.email} / ${PASSWORD}`);
+    console.log(`    member  ${t.member.email} / ${PASSWORD}`);
   }
 }
 

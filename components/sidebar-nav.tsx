@@ -281,6 +281,7 @@ const NAV: NavGroup[] = [
     heading: "Settings",
     items: [
       { href: "/settings/users", label: "Users", icon: UserCog },
+      { href: "/settings/departments", label: "Departments", icon: Users },
       { href: "/settings/roles", label: "Role Access", icon: ShieldCheck },
     ],
   },

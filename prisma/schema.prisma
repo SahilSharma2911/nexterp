@@ -16,33 +16,66 @@ datasource db {
 
 // A login account. One simple role per user drives access.
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  name         String
-  passwordHash String
-  role         Role     @default(VIEWER)
-  disabled     Boolean  @default(false)
-  avatarUrl    String? // profile photo (self-service account page)
-  bannerUrl    String? // account cover/banner image
+  id                 String         @id @default(uuid()) @db.Uuid
+  email              String         @unique
+  name               String
+  passwordHash       String
+  role               Role           @default(VIEWER)
+  disabled           Boolean        @default(false)
+  avatarUrl          String? // profile photo (self-service account page)
+  bannerUrl          String? // account cover/banner image
   // Set only for DEALER-role logins — scopes the portal to one dealer.
-  dealerId     String?  @db.Uuid
-  dealer       Dealer?  @relation(fields: [dealerId], references: [id], onDelete: SetNull)
-  // Set for PRODUCTION-role logins — the production store (WIP warehouse) this
-  // team member belongs to. Scopes their stock view to their own store only.
-  warehouseId  String?    @db.Uuid
-  warehouse    Warehouse? @relation("UserWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  dealerId           String?        @db.Uuid
+  dealer             Dealer?        @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  // Org department this user belongs to (e.g. a production team). Members see
+  // their department's resources (stock store); the manager sees their team.
+  departmentId       String?        @db.Uuid
+  department         Department?    @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
+  managedDepartments Department[]   @relation("DepartmentManager")
   // CRM hierarchy role (PRD §3): CENTRAL_ADMIN / CRM_SUPPORT / REGIONAL_MANAGER /
   // DEALER_OWNER / DEALER_MANAGER / SALES_MANAGER / SALES_EXECUTIVE. Drives
   // record-level CRM scoping (lib/crm-scope.ts). null = by login role.
-  crmRole      String?
-  regionId     String?  @db.Uuid // regional manager's region
-  region       Region?  @relation("UserRegion", fields: [regionId], references: [id], onDelete: SetNull)
-  salesLeads   Lead[]   @relation("LeadSalesperson")
+  crmRole            String?
+  regionId           String?        @db.Uuid // regional manager's region
+  region             Region?        @relation("UserRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  salesLeads         Lead[]         @relation("LeadSalesperson")
   assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   @@index([dealerId])
+  @@index([departmentId])
+}
+
+// A generic org unit — a team people belong to, with one manager and many
+// members. `type` lets the same model serve Production (now) and Service / QC /
+// Finance (later). A PRODUCTION department may link to its production store
+// (a WIP warehouse) so members' stock view is scoped to that store.
+enum DepartmentType {
+  PRODUCTION
+  SERVICE
+  QUALITY
+  FINANCE
+  OTHER
+}
+
+model Department {
+  id          String         @id @default(uuid()) @db.Uuid
+  name        String         @unique
+  type        DepartmentType @default(PRODUCTION)
+  managerId   String?        @db.Uuid
+  manager     User?          @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  // Optional store this team owns (PRODUCTION → its WIP warehouse).
+  warehouseId String?        @db.Uuid
+  warehouse   Warehouse?     @relation("DepartmentWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
+  disabled    Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  members User[] @relation("DepartmentMembers")
+
+  @@index([managerId])
+  @@index([warehouseId])
 }
 
 // Editable per-module access for each role (admin-configurable). ADMIN is always
@@ -170,14 +203,14 @@ model Item {
   // PRODUCT-level item lives in its own catalogue, can be associated to a
   // finished Product (productId) and can trace up to a central master
   // (centralItemId).
-  itemLevel     ItemLevel @default(CENTRAL)
-  centralItemId String?   @db.Uuid
-  centralItem   Item?     @relation("CentralProductItems", fields: [centralItemId], references: [id])
-  productItemsOfCentral Item[] @relation("CentralProductItems")
+  itemLevel             ItemLevel @default(CENTRAL)
+  centralItemId         String?   @db.Uuid
+  centralItem           Item?     @relation("CentralProductItems", fields: [centralItemId], references: [id])
+  productItemsOfCentral Item[]    @relation("CentralProductItems")
   // A PRODUCT-level item can belong to MANY finished Products (a part is reused
   // across models), and a Product has many product-level items — many-to-many.
-  associatedProducts Item[] @relation("ProductItemAssociation")
-  productLevelItems  Item[] @relation("ProductItemAssociation")
+  associatedProducts    Item[]    @relation("ProductItemAssociation")
+  productLevelItems     Item[]    @relation("ProductItemAssociation")
 
   specifications    ItemSpecification[]
   variantAttributes ItemVariantAttribute[]
@@ -217,8 +250,9 @@ model Item {
   itemRequestLines ItemRequestLine[]
   // Associated items defined directly on a product (seed a BoM). Separate from
   // the BoM so you can list a product's parts without first making a BoM.
-  components      ProductComponent[] @relation("ProductComponents")
-  usedInProducts  ProductComponent[] @relation("ProductComponentItem")
+  components       ProductComponent[] @relation("ProductComponents")
+  usedInProducts   ProductComponent[] @relation("ProductComponentItem")
+
   @@index([itemGroup])
   @@index([disabled])
   @@index([variantOfId])
@@ -418,7 +452,7 @@ model Warehouse {
   racks              Rack[]
   storageBins        StorageBin[]
   defaultForItems    Item[]                    @relation("ItemDefaultWarehouse")
-  staff              User[]                    @relation("UserWarehouse")
+  departments        Department[]              @relation("DepartmentWarehouse")
   stockEntriesFrom   StockEntry[]              @relation("SEFrom")
   stockEntriesTo     StockEntry[]              @relation("SETo")
   sedFrom            StockEntryDetail[]        @relation("SEDFrom")
@@ -435,8 +469,9 @@ model Warehouse {
   requisitions       PurchaseRequisition[]     @relation("ReqWh")
   bomItems           BomItem[]                 @relation("BomItemWh")
 
-  itemRequestsFrom   ItemRequest[]             @relation("IRSource")
-  itemRequestsTo     ItemRequest[]             @relation("IRTarget")
+  itemRequestsFrom ItemRequest[] @relation("IRSource")
+  itemRequestsTo   ItemRequest[] @relation("IRTarget")
+
   @@index([disabled])
 }
 
@@ -974,7 +1009,8 @@ model Customer {
   salesInvoices  SalesInvoice[]
   paymentEntries PaymentEntry[]
 
-  itemRequests   ItemRequest[]
+  itemRequests ItemRequest[]
+
   @@index([disabled])
   @@index([approvalStatus])
 }
@@ -1588,23 +1624,23 @@ model Vehicle {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
-  dealer         Dealer?                @relation(fields: [dealerId], references: [id])
-  item           Item?                  @relation(fields: [itemId], references: [id])
-  warrantyRegs   WarrantyRegistration[]
+  dealer            Dealer?                @relation(fields: [dealerId], references: [id])
+  item              Item?                  @relation(fields: [itemId], references: [id])
+  warrantyRegs      WarrantyRegistration[]
   eligibilityChecks EligibilityCheck[]
-  crmBookings    Booking[]
-  jobCards       JobCard[]
-  warranties     Warranty[]
-  subsidyClaims  SubsidyClaim[]
-  events         VehicleEvent[]
-  inspections    VehicleInspection[]
-  pdis           Pdi[]
-  gatePasses     GatePass[]
-  handovers      Handover[]
-  accessories    VehicleAccessory[]
-  appointments   ServiceAppointment[]
-  specifications VehicleSpecification[]
-  recallItems    RecallItem[]
+  crmBookings       Booking[]
+  jobCards          JobCard[]
+  warranties        Warranty[]
+  subsidyClaims     SubsidyClaim[]
+  events            VehicleEvent[]
+  inspections       VehicleInspection[]
+  pdis              Pdi[]
+  gatePasses        GatePass[]
+  handovers         Handover[]
+  accessories       VehicleAccessory[]
+  appointments      ServiceAppointment[]
+  specifications    VehicleSpecification[]
+  recallItems       RecallItem[]
 
   @@index([status])
   @@index([dealerId])
@@ -2017,26 +2053,32 @@ enum PartyType {
 }
 
 model Dealer {
-  id            String    @id @default(uuid()) @db.Uuid
-  code          String    @unique // network dealer code
-  partyType     PartyType @default(DEALER) // dealer or distributor
-  name          String
-  logoUrl       String? // dealer logo (profile picture)
-  bannerUrl     String? // dealer cover/banner image
-  legalName     String?
-  contactPerson String?
-  phone         String?
-  email         String?
-  gstin         String? // tax registration
-  addressLine1  String?
-  addressLine2  String?
-  city          String?
-  state         String?
-  country       String?
-  postalCode    String?
-  disabled      Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id                  String    @id @default(uuid()) @db.Uuid
+  code                String    @unique // network dealer code
+  partyType           PartyType @default(DEALER) // dealer or distributor
+  name                String
+  logoUrl             String? // dealer logo (profile picture)
+  bannerUrl           String? // dealer cover/banner image
+  legalName           String?
+  contactPerson       String?
+  phone               String?
+  email               String?
+  gstin               String? // tax registration
+  addressLine1        String?
+  addressLine2        String?
+  city                String?
+  state               String?
+  country             String?
+  postalCode          String?
+  disabled            Boolean   @default(false)
+  // A DEALER belongs under a DISTRIBUTOR (parentDistributor); null = an
+  // independent dealer. A DISTRIBUTOR's own parent is always null. Lets a
+  // distributor login see/manage its dealers (resolved in lib/crm-access.ts).
+  parentDistributorId String?   @db.Uuid
+  parentDistributor   Dealer?   @relation("DistributorDealers", fields: [parentDistributorId], references: [id], onDelete: SetNull)
+  childDealers        Dealer[]  @relation("DistributorDealers")
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   vehicles           Vehicle[]
   allocationRequests AllocationRequest[]
@@ -2054,17 +2096,19 @@ model Dealer {
   users              User[] // dealer-portal logins scoped to this dealer
   // CRM routing (PRD §9.1): region, open-lead capacity, authorised models
   // (comma-separated; empty = all) and a priority used to break ties.
-  regionId         String? @db.Uuid
-  region           Region? @relation("DealerRegion", fields: [regionId], references: [id], onDelete: SetNull)
-  leadCapacity     Int? // max open leads at a time; null = unlimited
-  authorizedModels String?
-  routingPriority  Int     @default(0)
+  regionId           String?                @db.Uuid
+  region             Region?                @relation("DealerRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  leadCapacity       Int? // max open leads at a time; null = unlimited
+  authorizedModels   String?
+  routingPriority    Int                    @default(0)
   // Dealer lifecycle (PRD §4.2): DRAFT → SUBMITTED → UNDER_REVIEW → APPROVED →
   // ACTIVE → SUSPENDED / INACTIVE → TERMINATED. Only ACTIVE dealers are
   // enabled (routing, portal login); `disabled` mirrors it.
-  lifecycleStatus  String  @default("ACTIVE")
-  statusEvents     DealerStatusEvent[]
-  documents        DealerDocument[]
+  lifecycleStatus    String                 @default("ACTIVE")
+  statusEvents       DealerStatusEvent[]
+  documents          DealerDocument[]
+
+  @@index([parentDistributorId])
 }
 
 // CRM PRD Phase 7 — in-app notification log (external channels wire in later).
@@ -2195,6 +2239,7 @@ model Region {
 
   users   User[]   @relation("UserRegion")
   dealers Dealer[] @relation("DealerRegion")
+
   @@index([active])
 }
 
@@ -2216,22 +2261,22 @@ model Territory {
 // CRM PRD Phase 2 — the end consumer (an individual interested in an EV).
 // Distinct from the B2B `Customer` (sales party). Deduped by mobile.
 model CrmCustomer {
-  id        String   @id @default(uuid()) @db.Uuid
-  code      String   @unique // CUS-2026-00001
-  name      String
-  mobile    String   @unique // primary dedup key
-  altMobile String?
-  email     String?
-  city      String?
-  state     String?
-  pinCode   String?
-  address   String?
-  source    String? // original acquisition source — never overwritten
-  consent   Boolean  @default(false)
+  id                   String   @id @default(uuid()) @db.Uuid
+  code                 String   @unique // CUS-2026-00001
+  name                 String
+  mobile               String   @unique // primary dedup key
+  altMobile            String?
+  email                String?
+  city                 String?
+  state                String?
+  pinCode              String?
+  address              String?
+  source               String? // original acquisition source — never overwritten
+  consent              Boolean  @default(false)
   preferredChannel     String? // WHATSAPP / SMS / EMAIL / CALL
   preferredContactTime String? // free text, e.g. "10 AM – 12 PM"
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   complaints CrmComplaint[]
   leads      Lead[]
@@ -2299,58 +2344,58 @@ enum BookingStatus {
 }
 
 model Booking {
-  id                  String        @id @default(uuid()) @db.Uuid
-  name                String        @unique // BKG-2026-00001
-  customerId          String        @db.Uuid
-  leadId              String?       @db.Uuid
-  dealerId            String?       @db.Uuid
-  quotationId         String?       @db.Uuid
-  vehicleId           String?       @db.Uuid // ERP vehicle allocated to this booking
-  model               String
-  variant             String?
-  amount              Decimal       @default(0) @db.Decimal(18, 2)
-  bookingDate         DateTime      @default(now())
-  expectedDeliveryAt  DateTime?
-  status              BookingStatus @default(INITIATED)
-  paymentStatus       String? // reference only — ERP owns actual payment
-  notes               String?
+  id                 String                    @id @default(uuid()) @db.Uuid
+  name               String                    @unique // BKG-2026-00001
+  customerId         String                    @db.Uuid
+  leadId             String?                   @db.Uuid
+  dealerId           String?                   @db.Uuid
+  quotationId        String?                   @db.Uuid
+  vehicleId          String?                   @db.Uuid // ERP vehicle allocated to this booking
+  model              String
+  variant            String?
+  amount             Decimal                   @default(0) @db.Decimal(18, 2)
+  bookingDate        DateTime                  @default(now())
+  expectedDeliveryAt DateTime?
+  status             BookingStatus             @default(INITIATED)
+  paymentStatus      String? // reference only — ERP owns actual payment
+  notes              String?
   // ── Booking → delivery pipeline (KYC, finance, insurance, RTO, subsidy, handover)
-  kycStatus           BookingKycStatus     @default(PENDING)
-  kycIdType           String? // AADHAAR / PAN / DRIVING_LICENCE / PASSPORT / VOTER_ID
-  kycIdMasked         String? // only the last 4 digits are kept (XXXX1234)
-  kycRemarks          String?
-  kycVerifiedBy       String?
-  kycVerifiedAt       DateTime?
-  paymentMode         String               @default("CASH") // CASH / FINANCE
-  financeStatus       BookingFinanceStatus @default(NOT_REQUIRED)
-  financier           String?
-  loanAmount          Decimal?             @db.Decimal(18, 2)
-  downPayment         Decimal?             @db.Decimal(18, 2)
-  financeRef          String?
-  financeRemarks      String?
-  insuranceStatus     BookingInsuranceStatus @default(PENDING)
-  insurer             String?
-  policyNo            String?
-  insurancePremium    Decimal?             @db.Decimal(18, 2)
-  insuranceValidTill  DateTime?
-  registrationStatus  BookingRegistrationStatus @default(NOT_STARTED)
-  rtoApplicationNo    String?
-  registrationNo      String?
-  registeredAt        DateTime?
-  subsidyApplicable   Boolean              @default(false)
-  subsidyStatus       BookingSubsidyStatus @default(NOT_APPLICABLE)
-  subsidyScheme       String?
-  subsidyAmount       Decimal?             @db.Decimal(18, 2)
-  subsidyRef          String?
-  handoverChecklist   Json? // { keys: true, charger: true, … } — see lib/booking-pipeline.ts
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  kycStatus          BookingKycStatus          @default(PENDING)
+  kycIdType          String? // AADHAAR / PAN / DRIVING_LICENCE / PASSPORT / VOTER_ID
+  kycIdMasked        String? // only the last 4 digits are kept (XXXX1234)
+  kycRemarks         String?
+  kycVerifiedBy      String?
+  kycVerifiedAt      DateTime?
+  paymentMode        String                    @default("CASH") // CASH / FINANCE
+  financeStatus      BookingFinanceStatus      @default(NOT_REQUIRED)
+  financier          String?
+  loanAmount         Decimal?                  @db.Decimal(18, 2)
+  downPayment        Decimal?                  @db.Decimal(18, 2)
+  financeRef         String?
+  financeRemarks     String?
+  insuranceStatus    BookingInsuranceStatus    @default(PENDING)
+  insurer            String?
+  policyNo           String?
+  insurancePremium   Decimal?                  @db.Decimal(18, 2)
+  insuranceValidTill DateTime?
+  registrationStatus BookingRegistrationStatus @default(NOT_STARTED)
+  rtoApplicationNo   String?
+  registrationNo     String?
+  registeredAt       DateTime?
+  subsidyApplicable  Boolean                   @default(false)
+  subsidyStatus      BookingSubsidyStatus      @default(NOT_APPLICABLE)
+  subsidyScheme      String?
+  subsidyAmount      Decimal?                  @db.Decimal(18, 2)
+  subsidyRef         String?
+  handoverChecklist  Json? // { keys: true, charger: true, … } — see lib/booking-pipeline.ts
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
 
-  customer  CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  lead      Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  dealer    Dealer?     @relation(fields: [dealerId], references: [id])
-  quotation Quotation?  @relation(fields: [quotationId], references: [id])
-  vehicle   Vehicle?    @relation(fields: [vehicleId], references: [id])
+  customer  CrmCustomer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead      Lead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealer    Dealer?           @relation(fields: [dealerId], references: [id])
+  quotation Quotation?        @relation(fields: [quotationId], references: [id])
+  vehicle   Vehicle?          @relation(fields: [vehicleId], references: [id])
   documents BookingDocument[]
 
   @@index([status])
@@ -2466,6 +2511,7 @@ model FollowUp {
   customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   escalatedAt DateTime? // overdue follow-up escalated to the manager
+
   @@index([status])
   @@index([scheduledAt])
   @@index([leadId])
@@ -2482,22 +2528,22 @@ enum TestDriveStatus {
 }
 
 model TestDrive {
-  id           String          @id @default(uuid()) @db.Uuid
-  name         String          @unique // TD-2026-00001
-  customerId   String          @db.Uuid
-  leadId       String?         @db.Uuid
-  dealerId     String?         @db.Uuid
-  model        String
-  scheduledAt  DateTime
-  endAt        DateTime? // slot end (conflict check)
-  vehicleRef   String? // demo vehicle reg / VIN used for the drive
+  id              String          @id @default(uuid()) @db.Uuid
+  name            String          @unique // TD-2026-00001
+  customerId      String          @db.Uuid
+  leadId          String?         @db.Uuid
+  dealerId        String?         @db.Uuid
+  model           String
+  scheduledAt     DateTime
+  endAt           DateTime? // slot end (conflict check)
+  vehicleRef      String? // demo vehicle reg / VIN used for the drive
   appointmentType String? // DEALERSHIP / HOME / CUSTOMER_LOCATION / EVENT
-  status       TestDriveStatus @default(SCHEDULED)
-  feedback     String?
-  satisfaction Int? // 1–5
-  outcome      String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  status          TestDriveStatus @default(SCHEDULED)
+  feedback        String?
+  satisfaction    Int? // 1–5
+  outcome         String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   lead     Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
@@ -2588,10 +2634,10 @@ model Lead {
 
 // Immutable assignment history — every (re)assignment is a separate record.
 model LeadAssignment {
-  id           String   @id @default(uuid()) @db.Uuid
-  leadId       String   @db.Uuid
-  fromDealerId String?  @db.Uuid
-  toDealerId   String?  @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  leadId       String    @db.Uuid
+  fromDealerId String?   @db.Uuid
+  toDealerId   String?   @db.Uuid
   type         String // AUTO / MANUAL / REASSIGN / UNASSIGNED
   reason       String?
   assignedBy   String?
@@ -2599,7 +2645,7 @@ model LeadAssignment {
   responseNote String?
   respondedBy  String?
   respondedAt  DateTime?
-  at           DateTime @default(now())
+  at           DateTime  @default(now())
 
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
@@ -2628,20 +2674,20 @@ model DealerPinCode {
 // DMS · Allocation — a dealer's demand for vehicles, fulfilled by the FIFO
 // allocation engine (oldest matching stock first).
 model AllocationRequest {
-  id           String           @id @default(uuid()) @db.Uuid
-  name         String           @unique // ALLOC-2026-00001
-  dealerId     String           @db.Uuid
-  model        String
-  variant      String?
-  qty          Int
-  qtyAllocated Int              @default(0)
-  priority     Int              @default(2) // 1 high · 2 normal · 3 low
-  status       AllocationStatus @default(PENDING)
-  note         String?
-  sentToProduction   Boolean   @default(false) // shortfall handed to the production team
+  id                 String           @id @default(uuid()) @db.Uuid
+  name               String           @unique // ALLOC-2026-00001
+  dealerId           String           @db.Uuid
+  model              String
+  variant            String?
+  qty                Int
+  qtyAllocated       Int              @default(0)
+  priority           Int              @default(2) // 1 high · 2 normal · 3 low
+  status             AllocationStatus @default(PENDING)
+  note               String?
+  sentToProduction   Boolean          @default(false) // shortfall handed to the production team
   sentToProductionAt DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   dealer Dealer @relation(fields: [dealerId], references: [id])
 
@@ -2823,14 +2869,14 @@ enum AppointmentStatus {
 // per-component rules (period / km / SoH / claimable %) that a vehicle's
 // warranty registration is generated from, so terms are set once and reused.
 model WarrantyPlan {
-  id          String                 @id @default(uuid()) @db.Uuid
-  code        String                 @unique // e.g. WP-STD
-  name        String
-  description String?
-  active      Boolean                @default(true)
-  createdAt   DateTime               @default(now())
-  updatedAt   DateTime               @updatedAt
-  coverages   WarrantyPlanCoverage[]
+  id            String                 @id @default(uuid()) @db.Uuid
+  code          String                 @unique // e.g. WP-STD
+  name          String
+  description   String?
+  active        Boolean                @default(true)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  coverages     WarrantyPlanCoverage[]
   registrations WarrantyRegistration[]
 
   @@index([active])
@@ -2916,19 +2962,19 @@ model EligibilityCheck {
 // Groups the vehicle's component coverages under one certificate; everything
 // downstream (eligibility, claims, OEM, reconciliation) links back to it.
 model WarrantyRegistration {
-  id           String             @id @default(uuid()) @db.Uuid
-  certNo       String             @unique // WRN-2026-00001
-  vehicleId    String             @db.Uuid
-  planId       String?            @db.Uuid
-  dealerId     String?            @db.Uuid
+  id           String         @id @default(uuid()) @db.Uuid
+  certNo       String         @unique // WRN-2026-00001
+  vehicleId    String         @db.Uuid
+  planId       String?        @db.Uuid
+  dealerId     String?        @db.Uuid
   customerName String? // buyer at registration (snapshot)
   deliveryDate DateTime
   invoiceNo    String?
   invoiceDate  DateTime?
-  status       WarrantyStatus     @default(ACTIVE)
+  status       WarrantyStatus @default(ACTIVE)
   notes        String?
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 
   vehicle   Vehicle            @relation(fields: [vehicleId], references: [id])
   plan      WarrantyPlan?      @relation(fields: [planId], references: [id])
@@ -2998,26 +3044,26 @@ model Warranty {
 // DMS vertical — a claim raised against a warranty, tracked through the OEM
 // reimbursement workflow. May be raised from a Job Card (loose ref).
 model WarrantyClaim {
-  id                  String      @id @default(uuid()) @db.Uuid
-  name                String      @unique // WCLM-2026-00001
-  warrantyId          String      @db.Uuid
-  jobCardId           String?     @db.Uuid // loose ref to the job that found it
-  claimDate           DateTime    @default(now())
+  id                  String        @id @default(uuid()) @db.Uuid
+  name                String        @unique // WCLM-2026-00001
+  warrantyId          String        @db.Uuid
+  jobCardId           String?       @db.Uuid // loose ref to the job that found it
+  claimDate           DateTime      @default(now())
   description         String?
   faultCode           String? // diagnostic trouble code reported for the fault
   laborCode           String? // OEM labor operation code
   diagnosis           String? // technician's diagnosis
   partsNeeded         String? // parts required for the repair (free-text list)
-  evidence            String[]    @default([]) // photo / video evidence URLs
-  documents           String[]    @default([]) // documents submitted to the OEM
-  status              ClaimStatus @default(DRAFT)
+  evidence            String[]      @default([]) // photo / video evidence URLs
+  documents           String[]      @default([]) // documents submitted to the OEM
+  status              ClaimStatus   @default(DRAFT)
   claimType           String? // Warranty / Extended / Goodwill / Component Replacement
   rootCause           String? // configurable root-cause category
   borneBy             ClaimBorneBy? // who absorbs the unrecovered cost
-  additionalCharges   Decimal     @default(0) @db.Decimal(18, 2)
-  claimAmount         Decimal     @default(0) @db.Decimal(18, 2) // parts + labour + additional
-  approvedAmount      Decimal     @default(0) @db.Decimal(18, 2)
-  reimbursedAmount    Decimal     @default(0) @db.Decimal(18, 2) // paid by OEM
+  additionalCharges   Decimal       @default(0) @db.Decimal(18, 2)
+  claimAmount         Decimal       @default(0) @db.Decimal(18, 2) // parts + labour + additional
+  approvedAmount      Decimal       @default(0) @db.Decimal(18, 2)
+  reimbursedAmount    Decimal       @default(0) @db.Decimal(18, 2) // paid by OEM
   oemRef              String?
   expectedReimburseAt DateTime? // expected OEM payment date
   eligible            Boolean? // verdict computed at submit
@@ -3026,8 +3072,8 @@ model WarrantyClaim {
   remarks             String?
   submittedAt         DateTime?
   settledAt           DateTime?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   warranty    Warranty        @relation(fields: [warrantyId], references: [id])
   events      ClaimEvent[]
@@ -3043,14 +3089,14 @@ model WarrantyClaim {
 
 // PRD Phase 3 — structured parts / labour line items + a document checklist.
 model ClaimPart {
-  id             String   @id @default(uuid()) @db.Uuid
-  claimId        String   @db.Uuid
-  itemId         String?  @db.Uuid // ERP item ref (optional)
+  id             String  @id @default(uuid()) @db.Uuid
+  claimId        String  @db.Uuid
+  itemId         String? @db.Uuid // ERP item ref (optional)
   partNumber     String?
   partName       String
-  qty            Float    @default(1)
-  unitPrice      Decimal  @default(0) @db.Decimal(18, 2)
-  amount         Decimal  @default(0) @db.Decimal(18, 2)
+  qty            Float   @default(1)
+  unitPrice      Decimal @default(0) @db.Decimal(18, 2)
+  amount         Decimal @default(0) @db.Decimal(18, 2)
   serialNo       String?
   replacementRef String? // new component reference, where applicable
 
@@ -3102,11 +3148,11 @@ model ClaimDocument {
 // warranty. Used to route a claim to the right party.
 model OemComponentMapping {
   id         String            @id @default(uuid()) @db.Uuid
-  component  WarrantyComponent  @unique
-  supplierId String             @db.Uuid
+  component  WarrantyComponent @unique
+  supplierId String            @db.Uuid
   notes      String?
-  createdAt  DateTime           @default(now())
-  updatedAt  DateTime           @updatedAt
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
 
   supplier Supplier @relation(fields: [supplierId], references: [id])
 }
@@ -3131,25 +3177,25 @@ enum OemClaimStatus {
 // An external submission of a warranty claim to a responsible OEM/supplier.
 // Internal (Sika) approval and OEM approval are tracked separately.
 model OemClaim {
-  id             String         @id @default(uuid()) @db.Uuid
-  name           String         @unique // OCLM-2026-00001
-  claimId        String         @db.Uuid
-  supplierId     String         @db.Uuid
-  oemClaimNo     String? // reference assigned by the OEM
-  status         OemClaimStatus @default(DRAFT)
-  submittedValue Decimal        @default(0) @db.Decimal(18, 2)
-  approvedValue  Decimal        @default(0) @db.Decimal(18, 2)
-  rejectedValue  Decimal        @default(0) @db.Decimal(18, 2)
-  reimbursedValue Decimal       @default(0) @db.Decimal(18, 2)
-  submittedAt    DateTime?
-  decisionAt     DateTime?
-  notes          String?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id              String         @id @default(uuid()) @db.Uuid
+  name            String         @unique // OCLM-2026-00001
+  claimId         String         @db.Uuid
+  supplierId      String         @db.Uuid
+  oemClaimNo      String? // reference assigned by the OEM
+  status          OemClaimStatus @default(DRAFT)
+  submittedValue  Decimal        @default(0) @db.Decimal(18, 2)
+  approvedValue   Decimal        @default(0) @db.Decimal(18, 2)
+  rejectedValue   Decimal        @default(0) @db.Decimal(18, 2)
+  reimbursedValue Decimal        @default(0) @db.Decimal(18, 2)
+  submittedAt     DateTime?
+  decisionAt      DateTime?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  claim        WarrantyClaim      @relation(fields: [claimId], references: [id], onDelete: Cascade)
-  supplier     Supplier           @relation(fields: [supplierId], references: [id])
-  comms        OemCommunication[]
+  claim    WarrantyClaim      @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  supplier Supplier           @relation(fields: [supplierId], references: [id])
+  comms    OemCommunication[]
 
   @@index([claimId])
   @@index([status])
@@ -3570,14 +3616,14 @@ model NotificationRead {
 // API keys for the public lead-capture endpoint (website, ad platforms).
 // Only a SHA-256 hash is stored; the key is shown once on creation.
 model CrmApiKey {
-  id         String    @id @default(uuid()) @db.Uuid
-  name       String // e.g. "Website", "Meta Lead Ads"
-  prefix     String // first chars, to recognise a key in the list
-  keyHash    String    @unique
-  source     String    @default("Website") // lead source stamped on captured leads
-  active     Boolean   @default(true)
-  lastUsedAt DateTime?
-  createdAt  DateTime  @default(now())
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String // e.g. "Website", "Meta Lead Ads"
+  prefix      String // first chars, to recognise a key in the list
+  keyHash     String    @unique
+  source      String    @default("Website") // lead source stamped on captured leads
+  active      Boolean   @default(true)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
   windowStart DateTime? // rate limit: start of the current 1-minute window
   windowCount Int       @default(0)
 }

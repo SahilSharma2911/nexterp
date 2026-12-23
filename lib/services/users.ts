@@ -10,7 +10,10 @@ import type {
   UserUpdateValues,
 } from "@/features/users/schema";
 
-const WITH_DEALER = { dealer: { select: { name: true } } } as const;
+const WITH_DEALER = {
+  dealer: { select: { name: true } },
+  department: { select: { name: true } },
+} as const;
 type Row = Prisma.UserGetPayload<{ include: typeof WITH_DEALER }>;
 
 function toRow(r: Row): UserRow {
@@ -22,7 +25,8 @@ function toRow(r: Row): UserRow {
     disabled: r.disabled,
     dealerId: r.dealerId ?? null,
     dealerName: r.dealer?.name ?? null,
-    warehouseId: r.warehouseId ?? null,
+    departmentId: r.departmentId ?? null,
+    departmentName: r.department?.name ?? null,
     crmRole: r.crmRole ?? null,
     regionId: r.regionId ?? null,
     avatarUrl: r.avatarUrl ?? null,
@@ -40,12 +44,6 @@ function resolveDealerId(role: Role, dealerId?: string): string | null {
     return dealerId;
   }
   return null;
-}
-
-// PRODUCTION logins are pinned to one production store; every other role clears
-// the link (so switching a user away from PRODUCTION drops the scoping).
-function resolveWarehouseId(role: Role, warehouseId?: string | null): string | null {
-  return role === "PRODUCTION" ? warehouseId || null : null;
 }
 
 const DEALER_CRM_ROLES = new Set(["DEALER_OWNER", "DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"]);
@@ -91,6 +89,18 @@ async function releaseLeadsOf(userId: string) {
       event: "LeadsNeedReassignment", dealerId, central: false, severity: "ACTION",
       message: `${n} open lead${n === 1 ? "" : "s"} lost their salesperson — reassign them from My Leads`,
     });
+}
+
+export type UserOption = { id: string; name: string; email: string; role: string };
+
+// Internal staff logins (no dealer-portal accounts) for manager/member pickers.
+export async function userOptions(): Promise<UserOption[]> {
+  const rows = await prisma.user.findMany({
+    where: { disabled: false, role: { not: "DEALER" } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, email: true, role: true },
+  });
+  return rows;
 }
 
 export async function listUsers(
@@ -156,7 +166,7 @@ export async function createUser(v: UserCreateValues): Promise<UserCreated> {
       role: v.role,
       disabled: v.disabled,
       dealerId: resolveDealerId(v.role, v.dealerId || undefined),
-      warehouseId: resolveWarehouseId(v.role, v.warehouseId),
+      departmentId: v.departmentId || null,
       ...resolveCrm(v.role, v),
       passwordHash: await hashPassword(password),
     },
@@ -187,10 +197,9 @@ export async function updateUser(
       v.role === "DEALER"
         ? { connect: { id: resolveDealerId(v.role, v.dealerId || undefined)! } }
         : { disconnect: true },
-    warehouse: (() => {
-      const wid = resolveWarehouseId(v.role, v.warehouseId);
-      return wid ? { connect: { id: wid } } : { disconnect: true };
-    })(),
+    department: v.departmentId
+      ? { connect: { id: v.departmentId } }
+      : { disconnect: true },
   };
   const crm = resolveCrm(v.role, v, existing);
   data.crmRole = crm.crmRole;

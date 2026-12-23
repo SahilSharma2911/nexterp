@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function ProductionStoresPage() {
   const session = await getSession();
   const stores = await listProductionStores(session);
-  const scoped = isScopedProductionUser(session);
+  const scoped = await isScopedProductionUser(session);
 
   return (
     <>
@@ -55,6 +55,11 @@ export default async function ProductionStoresPage() {
                   >
                     {s.warehouseName}
                   </Link>
+                  {s.departmentName && (
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      {s.departmentName}
+                    </span>
+                  )}
                   <span className="text-muted-foreground">
                     · {s.itemCount} item{s.itemCount === 1 ? "" : "s"}
                   </span>

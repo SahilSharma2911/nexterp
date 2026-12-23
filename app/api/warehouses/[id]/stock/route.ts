@@ -11,8 +11,8 @@ export async function GET(
 ) {
   const { id } = await params;
   const session = await getSession();
-  // A production-team user may only read their own store's stock.
-  if (!canViewStore(session, id))
+  // A department-scoped user may only read their own store's stock.
+  if (!(await canViewStore(session, id)))
     return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   return NextResponse.json(await warehouseStock(id));
 }
