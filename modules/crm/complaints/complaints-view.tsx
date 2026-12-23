@@ -58,11 +58,11 @@ export function ComplaintsView() {
   if (!d) return <Skeleton className="h-96 w-full" />;
   const kpis: StatItem[] = [
     { label: "Open tickets", value: d.kpis.open, icon: LifeBuoy, color: "blue", sub: `${d.kpis.critical} high / critical` },
-    { label: "No response yet", value: d.kpis.firstResponseOverdue, icon: Clock, tone: d.kpis.firstResponseOverdue > 0 ? "negative" : "default", sub: "first-response time passed" },
-    { label: "Past SLA", value: d.kpis.overdue, icon: AlarmClock, tone: d.kpis.overdue > 0 ? "negative" : "default", sub: "not resolved in time" },
-    { label: "Waiting", value: d.kpis.waiting, icon: PauseCircle, color: "violet", sub: "on customer / parts, SLA paused" },
-    { label: "Resolved this month", value: d.kpis.resolvedThisMonth, icon: CheckCircle2, color: "green", sub: d.kpis.avgResolutionHours != null ? `avg ${d.kpis.avgResolutionHours} h to resolve` : undefined },
-    { label: "Customer rating", value: d.kpis.avgRating != null ? `${d.kpis.avgRating} / 5` : "—", icon: Star, color: "orange", sub: "from closed tickets" },
+    { label: "No reply yet", value: d.kpis.firstResponseOverdue, icon: Clock, tone: d.kpis.firstResponseOverdue > 0 ? "negative" : "default", sub: "reply time passed" },
+    { label: "Past SLA", value: d.kpis.overdue, icon: AlarmClock, tone: d.kpis.overdue > 0 ? "negative" : "default", sub: "late to resolve" },
+    { label: "Waiting", value: d.kpis.waiting, icon: PauseCircle, color: "violet", sub: "SLA paused" },
+    { label: "Resolved", value: d.kpis.resolvedThisMonth, icon: CheckCircle2, color: "green", sub: d.kpis.avgResolutionHours != null ? `this month · avg ${d.kpis.avgResolutionHours} h` : "this month" },
+    { label: "Rating", value: d.kpis.avgRating != null ? `${d.kpis.avgRating} / 5` : "—", icon: Star, color: "orange", sub: "closed tickets" },
   ];
   const totalOpen = d.byStage.reduce((a, x) => a + x.open, 0);
 
