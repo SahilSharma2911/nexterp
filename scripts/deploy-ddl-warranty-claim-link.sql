@@ -1,0 +1,1 @@
+ALTER TABLE "ItemRequest" ADD COLUMN IF NOT EXISTS "warrantyClaimId" UUID;

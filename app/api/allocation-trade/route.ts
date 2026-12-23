@@ -11,6 +11,7 @@ const bodySchema = z.object({
   purpose: z.enum(TRADE_PURPOSES),
   dealerWarehouseId: z.string().optional().nullable(),
   customerId: z.string().optional().nullable(),
+  warrantyClaimId: z.string().optional().nullable(),
   reference: z.string().trim().optional().nullable(),
   remarks: z.string().trim().optional().nullable(),
   items: z

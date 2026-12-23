@@ -631,3 +631,18 @@ export async function cancelClaim(id: string): Promise<void> {
     data: { status: "CANCELLED" },
   });
 }
+
+// Open claims for the warranty-issue picker (Distribution · Allocate & Sell). A
+// closed/rejected claim can't receive new parts, so only live ones are offered.
+export async function warrantyClaimOptions() {
+  const rows = await prisma.warrantyClaim.findMany({
+    where: { status: { in: ["DRAFT", "SUBMITTED", "APPROVED"] } },
+    orderBy: { claimDate: "desc" },
+    include: { warranty: { include: { vehicle: { select: { vin: true, model: true } } } } },
+    take: 200,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    label: `${r.name} · ${r.warranty.vehicle.vin}${r.warranty.vehicle.model ? ` (${r.warranty.vehicle.model})` : ""}`,
+  }));
+}

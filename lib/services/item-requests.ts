@@ -75,6 +75,7 @@ async function toRequest(r: Row): Promise<ItemRequest> {
     party: partyOf(r),
     referenceNo: r.referenceNo,
     usage: (r.usage as ItemRequest["usage"]) ?? null,
+    warrantyClaimId: r.warrantyClaimId,
     purpose: r.purpose,
     remarks: r.remarks,
     requestedBy: r.requestedBy,
@@ -134,6 +135,7 @@ export async function createItemRequest(
       customerId: v.channel === "INDEPENDENT_CUSTOMER" ? v.customerId || null : null,
       referenceNo: v.referenceNo?.trim() || null,
       usage: v.usage || null,
+      warrantyClaimId: v.usage === "WARRANTY_SERVICE" ? v.warrantyClaimId || null : null,
       purpose: v.purpose?.trim() || null,
       remarks: v.remarks?.trim() || null,
       requestedBy: requestedBy ?? null,
@@ -497,6 +499,24 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
       }
       await submitStockEntry(entry.id);
       entryName = entry.name;
+      // Warranty issue tied to a claim → record the parts on that claim so the
+      // warranty module tracks what was consumed under warranty.
+      if (isWarranty && r.warrantyClaimId) {
+        const named = await prisma.item.findMany({
+          where: { id: { in: lines.map((l) => l.itemId) } },
+          select: { id: true, itemCode: true, itemName: true },
+        });
+        const byId = new Map(named.map((i) => [i.id, i]));
+        await prisma.claimPart.createMany({
+          data: lines.map((l) => ({
+            claimId: r.warrantyClaimId!,
+            itemId: l.itemId,
+            partNumber: byId.get(l.itemId)?.itemCode ?? null,
+            partName: byId.get(l.itemId)?.itemName ?? "Part",
+            qty: l.approvedQty,
+          })),
+        });
+      }
     }
   } catch (e) {
     // Don't leave a stray draft behind.

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/axios";
@@ -54,6 +54,13 @@ export function AllocationTradeForm() {
   const { data: items = [] } = useItemOptions("sell");
   const { data: dealers = [] } = useDealerOptions();
   const { data: customers = [] } = useCustomerOptions();
+  // Open warranty claims to tie a warranty issue to (so parts are recorded on it).
+  const { data: claims = [] } = useQuery({
+    queryKey: ["warranty-claim-options"],
+    queryFn: async () =>
+      (await api.get<{ id: string; label: string }[]>("/warranty-claims/options")).data,
+    staleTime: 60_000,
+  });
   const [done, setDone] = useState<string | null>(null);
 
   const form = useForm<AllocationTradeValues>({
@@ -62,6 +69,7 @@ export function AllocationTradeForm() {
       purpose: "ALLOCATE_DEALER",
       dealerWarehouseId: "",
       customerId: "",
+      warrantyClaimId: "",
       reference: "",
       remarks: "",
       items: [{ itemId: "", qty: 1, rate: null }],
@@ -84,6 +92,7 @@ export function AllocationTradeForm() {
         purpose: v.purpose,
         dealerWarehouseId: v.dealerWarehouseId || null,
         customerId: v.customerId || null,
+        warrantyClaimId: v.warrantyClaimId || null,
         reference: v.reference || null,
         remarks: v.remarks || null,
         items: v.items
@@ -190,6 +199,12 @@ export function AllocationTradeForm() {
                         searchPlaceholder="Search customers…"
                       />
                     </FormControl>
+                    {customers.length === 0 && (
+                      <FormDescription className="text-amber-600 dark:text-amber-400">
+                        No approved customers yet — add &amp; approve one in Selling →
+                        Customers first (a sale needs an approved customer).
+                      </FormDescription>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}
@@ -198,13 +213,24 @@ export function AllocationTradeForm() {
             {purpose === "WARRANTY_ISSUE" && (
               <FormField
                 control={form.control}
-                name="reference"
+                name="warrantyClaimId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Warranty / claim ref.</FormLabel>
+                    <FormLabel>Warranty claim</FormLabel>
                     <FormControl>
-                      <Input placeholder="Optional — VIN, claim no…" {...field} value={field.value ?? ""} />
+                      <Combobox
+                        options={claims.map((c) => ({ value: c.id, label: c.label }))}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="Link to a warranty claim…"
+                        searchPlaceholder="Search claims (name / VIN)…"
+                      />
                     </FormControl>
+                    <FormDescription>
+                      {claims.length === 0
+                        ? "No open claims — issued parts won't be recorded on a claim."
+                        : "The issued parts get recorded on this claim for warranty tracking."}
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

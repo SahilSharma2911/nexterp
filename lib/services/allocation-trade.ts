@@ -15,6 +15,7 @@ export type AllocationTradeInput = {
   purpose: TradePurpose;
   dealerWarehouseId?: string | null;
   customerId?: string | null;
+  warrantyClaimId?: string | null;
   reference?: string | null;
   remarks?: string | null;
   items: AllocationLine[];
@@ -106,6 +107,7 @@ export async function createAllocationTrade(
         customerId: isDealer ? null : (input.customerId ?? null),
         referenceNo: input.reference?.trim() || undefined,
         usage: usage as never,
+        warrantyClaimId: p === "WARRANTY_ISSUE" ? (input.warrantyClaimId ?? null) : null,
         purpose: PURPOSE_META[p].label,
         remarks: input.remarks?.trim() || undefined,
         lines: gItems.map((i) => ({ itemId: i.itemId, qty: i.qty })),
