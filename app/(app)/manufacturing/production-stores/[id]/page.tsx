@@ -148,8 +148,6 @@ export default async function ProductionStoreDetailPage(props: {
                   <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
                     <th className="px-6 py-2.5 text-left font-medium">Item</th>
                     <th className="px-4 py-2.5 text-right font-medium">On hand</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Reserved</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Available</th>
                     <th className="px-6 py-2.5 text-right font-medium">Value</th>
                   </tr>
                 </thead>
@@ -168,12 +166,6 @@ export default async function ProductionStoreDetailPage(props: {
                       <td className="px-4 py-2.5 text-right font-medium tabular-nums">
                         {fmtQty(r.onHand)}
                         {r.uom ? ` ${r.uom}` : ""}
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">
-                        {fmtQty(r.reserved)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">
-                        {fmtQty(r.available)}
                       </td>
                       <td className="px-6 py-2.5 text-right tabular-nums">
                         {fmtMoney(r.stockValue)}
