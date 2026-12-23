@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS "Department" (
 ALTER TABLE "Department" ADD COLUMN IF NOT EXISTS "accessRole" "Role" NOT NULL DEFAULT 'PRODUCTION';
 ALTER TABLE "Department" DROP COLUMN IF EXISTS "type";
 
+-- Team photo on the department card/detail.
+ALTER TABLE "Department" ADD COLUMN IF NOT EXISTS "imageUrl" TEXT;
+
 -- Member link on User + distributor parent on Dealer
 ALTER TABLE "User"   ADD COLUMN IF NOT EXISTS "departmentId"        UUID;
 ALTER TABLE "Dealer" ADD COLUMN IF NOT EXISTS "parentDistributorId" UUID;

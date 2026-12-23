@@ -11,7 +11,7 @@ import type {
 const SORTABLE = ["name", "accessRole", "createdAt"] as const;
 
 const include = {
-  manager: { select: { name: true } },
+  manager: { select: { name: true, email: true } },
   warehouse: { select: { warehouseName: true } },
   _count: { select: { members: true } },
 } satisfies Prisma.DepartmentInclude;
@@ -23,6 +23,7 @@ function toItem(r: Row): DepartmentListItem {
     id: r.id,
     name: r.name,
     accessRole: r.accessRole,
+    imageUrl: r.imageUrl,
     managerId: r.managerId,
     managerName: r.manager?.name ?? null,
     warehouseId: r.warehouseId,
@@ -73,7 +74,7 @@ export async function getDepartment(id: string): Promise<DepartmentDetail | null
     },
   });
   if (!r) return null;
-  return { ...toItem(r), members: r.members };
+  return { ...toItem(r), managerEmail: r.manager?.email ?? null, members: r.members };
 }
 
 // Reassign exactly `memberIds` to this department: add the new ones, drop anyone
@@ -100,6 +101,7 @@ function toData(v: DepartmentFormValues) {
   return {
     name: v.name.trim(),
     accessRole: v.accessRole as Prisma.DepartmentCreateInput["accessRole"],
+    imageUrl: v.imageUrl?.trim() || null,
     managerId: v.managerId || null,
     warehouseId: v.accessRole === "PRODUCTION" ? v.warehouseId || null : null,
     disabled: v.disabled,

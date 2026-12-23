@@ -25,6 +25,7 @@ export const ACCESS_ROLE_LABELS: Record<string, string> = Object.fromEntries(
 export const departmentFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   accessRole: z.enum(ACCESS_ROLES),
+  imageUrl: z.string().optional().nullable(),
   managerId: z.string().uuid().optional().nullable().or(z.literal("")),
   // The store a PRODUCTION team owns (a WIP warehouse). Optional.
   warehouseId: z.string().uuid().optional().nullable().or(z.literal("")),
@@ -37,6 +38,7 @@ export type DepartmentFormValues = z.infer<typeof departmentFormSchema>;
 export const emptyDepartment: DepartmentFormValues = {
   name: "",
   accessRole: "PRODUCTION",
+  imageUrl: null,
   managerId: "",
   warehouseId: "",
   memberIds: [],
@@ -54,6 +56,7 @@ export type DepartmentListItem = {
   id: string;
   name: string;
   accessRole: string;
+  imageUrl: string | null;
   managerId: string | null;
   managerName: string | null;
   warehouseId: string | null;
@@ -63,6 +66,7 @@ export type DepartmentListItem = {
 };
 
 export type DepartmentDetail = DepartmentListItem & {
+  managerEmail: string | null;
   members: DepartmentMember[];
 };
 

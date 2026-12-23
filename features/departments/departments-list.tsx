@@ -1,22 +1,35 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { Pencil, Trash2, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Image from "next/image";
+import { Users, Warehouse, UserCog, Building2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ACCESS_ROLE_LABELS } from "./schema";
-import { useDepartments, useDeleteDepartment } from "./queries";
+import { useDepartments } from "./queries";
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+}
 
 export function DepartmentsList() {
   const { data, isLoading } = useDepartments({ page: 1, limit: 100, sort: "name", q: "" });
-  const del = useDeleteDepartment();
-  const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null);
 
-  if (isLoading) return <Skeleton className="h-48 w-full" />;
+  if (isLoading) {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-44 w-full" />
+        ))}
+      </div>
+    );
+  }
   const rows = data?.rows ?? [];
 
   if (rows.length === 0) {
@@ -30,79 +43,72 @@ export function DepartmentsList() {
   }
 
   return (
-    <>
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="p-3 text-left font-medium">Department</th>
-                  <th className="p-3 text-left font-medium">Access</th>
-                  <th className="p-3 text-left font-medium">Manager</th>
-                  <th className="p-3 text-left font-medium">Store</th>
-                  <th className="p-3 text-right font-medium">Members</th>
-                  <th className="p-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((d) => (
-                  <tr key={d.id} className="border-b last:border-0">
-                    <td className="p-3">
-                      <Link
-                        href={`/settings/departments/${d.id}/edit`}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {d.name}
-                      </Link>
-                      {d.disabled && (
-                        <Badge variant="secondary" className="ml-2">Disabled</Badge>
-                      )}
-                    </td>
-                    <td className="p-3">{ACCESS_ROLE_LABELS[d.accessRole] ?? d.accessRole}</td>
-                    <td className="p-3 text-muted-foreground">{d.managerName ?? "—"}</td>
-                    <td className="p-3 text-muted-foreground">{d.warehouseName ?? "—"}</td>
-                    <td className="p-3 text-right tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="size-3.5 text-muted-foreground" />
-                        {d.memberCount}
-                      </span>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex justify-end gap-1">
-                        <Button asChild variant="ghost" size="icon" className="size-8">
-                          <Link href={`/settings/departments/${d.id}/edit`}>
-                            <Pencil className="size-4" />
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-destructive"
-                          onClick={() => setToDelete({ id: d.id, name: d.name })}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {rows.map((d) => (
+        <Link key={d.id} href={`/settings/departments/${d.id}`} className="group">
+          <Card className="h-full overflow-hidden transition-shadow group-hover:shadow-md">
+            {/* Banner — team photo or a tinted fallback with initials. */}
+            <div className="relative h-24 bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900">
+              {d.imageUrl ? (
+                <Image
+                  src={d.imageUrl}
+                  alt=""
+                  fill
+                  sizes="400px"
+                  className="object-cover"
+                  unoptimized
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-2xl font-bold text-foreground/40">
+                  {initials(d.name)}
+                </div>
+              )}
+              {d.disabled && (
+                <Badge variant="secondary" className="absolute right-2 top-2">
+                  Disabled
+                </Badge>
+              )}
+            </div>
 
-      <ConfirmDialog
-        open={!!toDelete}
-        onOpenChange={(o) => !o && setToDelete(null)}
-        title={<>Delete {toDelete?.name}?</>}
-        description="Members keep their accounts — they just lose this department link. This can't be undone."
-        onConfirm={async () => {
-          if (toDelete) await del.mutateAsync(toDelete.id);
-          setToDelete(null);
-        }}
-      />
-    </>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="truncate font-semibold group-hover:text-primary">
+                  {d.name}
+                </h3>
+                <Badge variant="outline" className="shrink-0">
+                  {ACCESS_ROLE_LABELS[d.accessRole] ?? d.accessRole}
+                </Badge>
+              </div>
+
+              <dl className="space-y-1.5 text-sm">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <UserCog className="size-4 shrink-0" />
+                  <span className="truncate">
+                    {d.managerName ?? "No manager yet"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Users className="size-4 shrink-0" />
+                  <span>
+                    {d.memberCount} member{d.memberCount === 1 ? "" : "s"}
+                  </span>
+                </div>
+                {d.warehouseName ? (
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Warehouse className="size-4 shrink-0" />
+                    <span className="truncate">{d.warehouseName}</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-muted-foreground/60">
+                    <Building2 className="size-4 shrink-0" />
+                    <span>No store linked</span>
+                  </div>
+                )}
+              </dl>
+            </CardContent>
+          </Card>
+        </Link>
+      ))}
+    </div>
   );
 }

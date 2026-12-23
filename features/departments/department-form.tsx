@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ImageUpload } from "@/components/image-upload";
 import { useUserOptions } from "@/features/users/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { isProductionStore } from "@/features/warehouses/schema";
@@ -61,6 +62,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
       form.reset({
         name: existing.name,
         accessRole: existing.accessRole,
+        imageUrl: existing.imageUrl ?? null,
         managerId: existing.managerId ?? "",
         warehouseId: existing.warehouseId ?? "",
         memberIds: existing.members.map((m) => m.id),
@@ -101,6 +103,22 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
             <CardTitle className="text-sm">Department</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="imageUrl"
+              render={({ field }) => (
+                <FormItem className="sm:col-span-2">
+                  <FormLabel>Team photo</FormLabel>
+                  <FormControl>
+                    <ImageUpload value={field.value} onChange={field.onChange} />
+                  </FormControl>
+                  <FormDescription>
+                    Shown on the department card and its detail page.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="name"

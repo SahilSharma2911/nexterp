@@ -56,6 +56,7 @@ model Department {
   id          String     @id @default(uuid()) @db.Uuid
   name        String     @unique
   accessRole  Role       @default(PRODUCTION)
+  imageUrl    String? // team photo / banner shown on the department card + detail
   managerId   String?    @db.Uuid
   manager     User?      @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
   // Optional store this team owns (PRODUCTION → its WIP warehouse).
