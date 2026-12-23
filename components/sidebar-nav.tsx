@@ -112,6 +112,9 @@ export type NavItem = {
   icon: React.ElementType;
   // Optional per-item permission gate (for groups that span areas, e.g. Trade).
   area?: Area;
+  // Extra path prefixes that also mark this item active (e.g. a module whose
+  // tabs live under different routes).
+  altHrefs?: string[];
 };
 type NavGroup = { heading: string; items: NavItem[] };
 
@@ -170,7 +173,12 @@ const NAV: NavGroup[] = [
       // Batches & Serial Numbers are managed through Stock Entry (per unit on
       // receipt), not as standalone masters — their pages still exist by URL.
       { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
-      { href: "/stock/item-requests", label: "Distribution", icon: Share2 },
+      {
+        href: "/stock/item-requests",
+        label: "Distribution",
+        icon: Share2,
+        altHrefs: ["/stock/allocation"],
+      },
       { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
       { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
       { href: "/stock/rejections", label: "Rejections / Damage", icon: PackageX },
@@ -288,12 +296,17 @@ const HIDDEN_HEADINGS = new Set<string>([
   "Subsidies",
 ]);
 
-function isActive(pathname: string, href: string) {
+function matchesHref(pathname: string, href: string) {
   // Section-root links that are a prefix of their own siblings (the top-level
   // Overview and the Stock overview) only light up on an exact match, so they
   // don't stay highlighted across every child page.
   if (href === "/" || href === "/stock" || href === "/crm" || href === "/portal") return pathname === href;
   return pathname === href || pathname.startsWith(href + "/");
+}
+
+function isActive(pathname: string, item: NavItem) {
+  if (matchesHref(pathname, item.href)) return true;
+  return (item.altHrefs ?? []).some((h) => matchesHref(pathname, h));
 }
 
 // Nav groups this role is allowed to see (also feeds the header quick search).
@@ -350,7 +363,7 @@ export function SidebarNav({
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
   function NavLink({ item }: { item: NavItem }) {
-    const active = isActive(pathname, item.href);
+    const active = isActive(pathname, item);
     const Icon = item.icon;
     return (
       <Link
@@ -423,7 +436,7 @@ export function SidebarNav({
                 )}
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
-                    const active = isActive(pathname, item.href);
+                    const active = isActive(pathname, item);
                     const Icon = item.icon;
                     return (
                       <Tooltip key={item.href}>
@@ -454,7 +467,7 @@ export function SidebarNav({
           : // Expanded mode — every section is a collapsible dropdown.
             groups.map((group) => {
               const containsActive = group.items.some((i) =>
-                isActive(pathname, i.href),
+                isActive(pathname, i),
               );
               const isOpen = open[group.heading] ?? containsActive;
               return (
