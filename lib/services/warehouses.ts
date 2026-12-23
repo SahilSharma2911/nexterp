@@ -11,12 +11,19 @@ const SORTABLE = ["warehouseName", "warehouseType", "createdAt"] as const;
 
 // Management insights for the Warehouses list header.
 export async function warehouseAnalytics(): Promise<WarehouseAnalytics> {
-  const [total, stockVal, byWh, stockedItems, whRows] = await Promise.all([
-    prisma.warehouse.count(),
-    prisma.bin.aggregate({ _sum: { stockValue: true } }),
-    prisma.bin.groupBy({ by: ["warehouseId"], _sum: { stockValue: true } }),
-    prisma.bin.groupBy({ by: ["itemId"], where: { actualQty: { gt: 0 } } }),
-    prisma.warehouse.findMany({ select: { id: true, warehouseName: true } }),
+  // Scope to independent company warehouses — the same set the master list
+  // shows (excludes dealer stores and department-owned production stores).
+  const whRows = await prisma.warehouse.findMany({
+    where: { dealerId: null, departments: { none: {} } },
+    select: { id: true, warehouseName: true },
+  });
+  const ids = whRows.map((w) => w.id);
+  const binWhere = { warehouseId: { in: ids } };
+
+  const [stockVal, byWh, stockedItems] = await Promise.all([
+    prisma.bin.aggregate({ where: binWhere, _sum: { stockValue: true } }),
+    prisma.bin.groupBy({ by: ["warehouseId"], where: binWhere, _sum: { stockValue: true } }),
+    prisma.bin.groupBy({ by: ["itemId"], where: { ...binWhere, actualQty: { gt: 0 } } }),
   ]);
   const nameOf = new Map(whRows.map((w) => [w.id, w.warehouseName]));
   const byWarehouse = byWh
@@ -29,7 +36,7 @@ export async function warehouseAnalytics(): Promise<WarehouseAnalytics> {
     .slice(0, 8);
 
   return {
-    total,
+    total: ids.length,
     itemsStocked: stockedItems.length,
     stockValue: Number(stockVal._sum.stockValue ?? 0),
     byWarehouse,
@@ -89,14 +96,21 @@ function toData(v: WarehouseFormValues) {
 export async function listWarehouses(
   p: ListParams,
 ): Promise<ListResponse<Warehouse>> {
-  const where: Prisma.WarehouseWhereInput = p.search
-    ? {
-        OR: [
-          { warehouseName: { contains: p.search, mode: "insensitive" } },
-          { warehouseType: { contains: p.search, mode: "insensitive" } },
-        ],
-      }
-    : {};
+  // The master list shows only independent company warehouses. The sub-stores
+  // that belong to a dealer (its dealer store) or a production department (its
+  // WIP store) are managed from Dealers / Production Stores, not here.
+  const where: Prisma.WarehouseWhereInput = {
+    dealerId: null,
+    departments: { none: {} },
+    ...(p.search
+      ? {
+          OR: [
+            { warehouseName: { contains: p.search, mode: "insensitive" } },
+            { warehouseType: { contains: p.search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
   const orderBy = parseSort(p.sort, SORTABLE, { warehouseName: "asc" });
 
   const [rows, total] = await Promise.all([
