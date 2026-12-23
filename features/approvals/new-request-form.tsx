@@ -17,8 +17,6 @@ import {
 } from "@/components/ui/select";
 import { useItemOptions } from "@/features/items/queries";
 import { useCreateItemRequest } from "@/features/item-requests/queries";
-import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { isProductionStore } from "@/features/warehouses/schema";
 import {
   useCreateActionRequest,
   useTeamUsers,
@@ -33,7 +31,13 @@ import {
 // transferred into the store.
 const REQUEST_MATERIALS = "REQUEST_MATERIALS";
 
-export function NewRequestForm() {
+export function NewRequestForm({
+  // The production stores this user may request for — scoped on the server
+  // (a production-team user gets only their own; Admin/Director get all).
+  productionStores = [],
+}: {
+  productionStores?: { id: string; name: string }[];
+}) {
   const router = useRouter();
   const create = useCreateActionRequest();
   const createMaterials = useCreateItemRequest();
@@ -42,11 +46,12 @@ export function NewRequestForm() {
   const { data: products = [] } = useItemOptions("product");
   // Component items — for the optional BoM draft.
   const { data: componentOptions = [] } = useItemOptions("bomComponent");
-  // All items + production stores — for "Request production materials".
+  // All items — for "Request production materials".
   const { data: allItems = [] } = useItemOptions();
-  const { data: warehouses = [] } = useWarehouseOptions();
-  const productionStores = warehouses.filter((w) => isProductionStore(w.warehouseType));
-  const [materialsStoreId, setMaterialsStoreId] = useState("");
+  // Pre-select when the user owns exactly one store (an individual team member).
+  const [materialsStoreId, setMaterialsStoreId] = useState(
+    productionStores.length === 1 ? productionStores[0].id : "",
+  );
 
   // Deep-link support: a "Request stock" link can pre-set ?type= and ?for=.
   const sp = useSearchParams();
@@ -185,18 +190,29 @@ export function NewRequestForm() {
           <>
             <div className="grid gap-1.5">
               <label className="text-sm font-medium">Production store</label>
-              <div className="sm:max-w-sm">
-                <Combobox
-                  options={productionStores.map((w) => ({
-                    value: w.id,
-                    label: w.warehouseName,
-                  }))}
-                  value={materialsStoreId}
-                  onChange={setMaterialsStoreId}
-                  placeholder="Which production store needs it…"
-                  searchPlaceholder="Search stores…"
-                />
-              </div>
+              {productionStores.length === 1 ? (
+                // Individual team member — locked to their own store.
+                <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm sm:max-w-sm">
+                  <span className="font-medium">{productionStores[0].name}</span>{" "}
+                  <span className="text-muted-foreground">(your store)</span>
+                </div>
+              ) : productionStores.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  You&apos;re not assigned to a production team. Ask an admin to add
+                  you to one, or raise this from the store&apos;s page.
+                </p>
+              ) : (
+                // Admin / Director — can request for any store.
+                <div className="sm:max-w-sm">
+                  <Combobox
+                    options={productionStores.map((w) => ({ value: w.id, label: w.name }))}
+                    value={materialsStoreId}
+                    onChange={setMaterialsStoreId}
+                    placeholder="Which production store needs it…"
+                    searchPlaceholder="Search stores…"
+                  />
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
                 On approval the materials are transferred into this store. Approved
                 in Distribution › Requests.

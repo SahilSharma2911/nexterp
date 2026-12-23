@@ -43,6 +43,28 @@ export type TeamMember = {
   isManager: boolean;
 };
 
+// Lightweight scoped picker options: the production stores this session may
+// request for — a scoped production user gets only their own, Admin/Director get
+// all. Used by the /approvals "Request production materials" store picker.
+export async function productionStoreOptions(
+  s: SessionUser | null,
+): Promise<{ id: string; name: string }[]> {
+  const scope = await visibleStoreIds(s);
+  const stores = await prisma.warehouse.findMany({
+    where: { disabled: false, ...(scope ? { id: { in: scope } } : {}) },
+    orderBy: { warehouseName: "asc" },
+    select: {
+      id: true,
+      warehouseName: true,
+      warehouseType: true,
+      departments: { select: { name: true }, take: 1 },
+    },
+  });
+  return stores
+    .filter((w) => isProductionStore(w.warehouseType))
+    .map((w) => ({ id: w.id, name: w.departments[0]?.name ?? w.warehouseName }));
+}
+
 export type ProductionStoreSummary = {
   id: string;
   warehouseName: string;
