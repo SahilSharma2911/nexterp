@@ -80,7 +80,7 @@ export function AllocationTradeForm() {
 
   const run = useMutation({
     mutationFn: async (v: AllocationTradeValues) => {
-      const { data } = await api.post<{ docs: string[] }>("/allocation-trade", {
+      const { data } = await api.post<{ docs: string[]; pending: boolean }>("/allocation-trade", {
         purpose: v.purpose,
         dealerWarehouseId: v.dealerWarehouseId || null,
         customerId: v.customerId || null,
@@ -88,13 +88,17 @@ export function AllocationTradeForm() {
         remarks: v.remarks || null,
         items: v.items
           .filter((i) => i.itemId && i.qty > 0)
-          .map((i) => ({ itemId: i.itemId, qty: i.qty, rate: meta.charged ? i.rate ?? null : null })),
+          .map((i) => ({ itemId: i.itemId, qty: i.qty })),
       });
-      return data.docs;
+      return data;
     },
-    onSuccess: (docs) => {
-      toast.success(`${meta.label} — posted ${docs.join(", ")}`);
-      setDone(docs.join(", "));
+    onSuccess: ({ docs, pending }) => {
+      toast.success(
+        pending
+          ? `Raised ${docs.join(", ")} — awaiting Super Admin / Director approval`
+          : `${meta.label} — posted ${docs.join(", ")}`,
+      );
+      setDone(pending ? `pending:${docs.join(", ")}` : docs.join(", "));
     },
     onError: (e: unknown) => {
       const msg =
@@ -265,27 +269,6 @@ export function AllocationTradeForm() {
                       </FormItem>
                     )}
                   />
-                  {meta.charged && (
-                    <FormField
-                      control={form.control}
-                      name={`items.${i}.rate`}
-                      render={({ field }) => (
-                        <FormItem className="w-28">
-                          <FormControl>
-                            <Input
-                              type="number"
-                              step="any"
-                              min="0"
-                              placeholder="Rate ₹"
-                              value={field.value ?? ""}
-                              onChange={(e) => field.onChange(e.target.value === "" ? null : Number(e.target.value))}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
                   <Button
                     type="button"
                     variant="ghost"
@@ -301,7 +284,18 @@ export function AllocationTradeForm() {
             })}
             {meta.charged && (
               <p className="text-xs text-muted-foreground">
-                Leave Rate blank to use each item&apos;s standard selling price.
+                Sold at each item&apos;s standard selling price — the invoice is
+                raised on fulfilment and can be adjusted there.
+              </p>
+            )}
+            {isReturn ? (
+              <p className="text-xs text-muted-foreground">
+                A dealer return is inbound stock — it posts directly, no approval.
+              </p>
+            ) : (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                This is raised for approval — a Super Admin / Director must approve
+                before stock moves.
               </p>
             )}
             <FormField
@@ -321,8 +315,19 @@ export function AllocationTradeForm() {
 
         {done && (
           <div className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-500/10 dark:text-green-300">
-            Posted <span className="font-medium">{done}</span>. Stock has moved —
-            see it on the Allocation history / Dealer Stock.
+            {done.startsWith("pending:") ? (
+              <>
+                Raised <span className="font-medium">{done.slice(8)}</span> for
+                approval. A Super Admin / Director approves it on the{" "}
+                <span className="font-medium">Requests</span> tab, then it&apos;s
+                fulfilled and stock moves.
+              </>
+            ) : (
+              <>
+                Posted <span className="font-medium">{done}</span>. Stock has
+                moved — see the Allocate &amp; Sell history.
+              </>
+            )}
           </div>
         )}
 
@@ -331,7 +336,7 @@ export function AllocationTradeForm() {
             {done ? "Done" : "Cancel"}
           </Button>
           <Button type="submit" disabled={run.isPending}>
-            {run.isPending ? "Posting…" : meta.label}
+            {run.isPending ? "Submitting…" : isReturn ? "Post return" : "Raise for approval"}
           </Button>
         </div>
       </form>

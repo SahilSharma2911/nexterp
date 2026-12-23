@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api-server";
-import { canWriteServer } from "@/lib/auth";
+import { canWriteServer, getSession } from "@/lib/auth";
 import { createAllocationTrade } from "@/lib/services/allocation-trade";
 import { TRADE_PURPOSES } from "@/features/allocation-trade/schema";
 
@@ -22,8 +22,9 @@ export async function POST(req: NextRequest) {
   try {
     if (!(await canWriteServer("stock")))
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    const session = await getSession();
     const body = bodySchema.parse(await req.json());
-    const result = await createAllocationTrade(body);
+    const result = await createAllocationTrade(body, session?.email);
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
     return errorResponse(e);
