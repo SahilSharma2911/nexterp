@@ -76,6 +76,12 @@ export default async function ProductionStoreDetailPage(props: {
               </Link>
             </p>
           </div>
+          <Link
+            href={`/manufacturing/production-stores/${s.id}/request`}
+            className="mb-1 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+          >
+            <PackagePlus className="size-4" /> Request materials
+          </Link>
         </div>
       </div>
 
