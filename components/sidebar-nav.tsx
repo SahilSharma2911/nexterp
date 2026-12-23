@@ -168,7 +168,10 @@ const NAV: NavGroup[] = [
     heading: "Stock",
     items: [
       { href: "/stock/items", label: "Central Items", icon: Package },
-      { href: "/stock/product-items", label: "Product-level Items", icon: PackagePlus },
+      // Product-level Items — hidden for now (client: manage at Central level
+      // only). Routes still exist under /stock/product-items; re-enable here when
+      // the product tier is wanted back.
+      // { href: "/stock/product-items", label: "Product-level Items", icon: PackagePlus },
       { href: "/stock/products", label: "Products", icon: PackageCheck },
       // Batches & Serial Numbers are managed through Stock Entry (per unit on
       // receipt), not as standalone masters — their pages still exist by URL.

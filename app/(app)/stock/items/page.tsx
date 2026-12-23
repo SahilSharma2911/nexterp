@@ -16,7 +16,7 @@ export default function ItemsPage() {
     <>
       <PageHeader
         title="Central Items"
-        subtitle="Master catalogue — parts, components & materials. Product-level items and finished Products live on their own pages."
+        subtitle="Master catalogue — parts, components & materials. Finished Products live on their own page."
         actions={
           <div className="flex items-center gap-2">
             <Button asChild variant="outline">
