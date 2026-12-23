@@ -2,23 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Inbox, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Shared sub-navigation so Requests (incoming asks) and Allocate & Sell
-// (outgoing stock) feel like one "Distribution" module — every request lands in
-// one place, no per-channel splits.
+// (outgoing stock) feel like one "Distribution" module. Styled to match the
+// segmented Tabs on /approvals (no icons); Links because the two tabs are two
+// routes, not client-switched content.
 const TABS = [
   {
     href: "/stock/item-requests",
     label: "Requests",
-    icon: Inbox,
     match: (p: string) => p.startsWith("/stock/item-requests"),
   },
   {
     href: "/stock/allocation",
     label: "Allocate & Sell",
-    icon: Share2,
     match: (p: string) => p.startsWith("/stock/allocation"),
   },
 ];
@@ -26,7 +24,7 @@ const TABS = [
 export function DistributionNav() {
   const pathname = usePathname();
   return (
-    <nav className="mb-4 flex flex-wrap gap-1.5 border-b pb-3">
+    <div className="mb-4 inline-flex h-9 w-fit items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
       {TABS.map((t) => {
         const active = t.match(pathname);
         return (
@@ -34,17 +32,16 @@ export function DistributionNav() {
             key={t.href}
             href={t.href}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all",
               active
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                ? "bg-background text-foreground shadow-sm"
+                : "hover:text-foreground",
             )}
           >
-            <t.icon className="size-4" />
             {t.label}
           </Link>
         );
       })}
-    </nav>
+    </div>
   );
 }
