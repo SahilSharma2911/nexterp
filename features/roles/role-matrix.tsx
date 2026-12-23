@@ -6,6 +6,7 @@ import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLES, AREA_VALUES } from "@/lib/permissions";
 import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
@@ -42,6 +43,7 @@ export function RoleMatrixEditor() {
   const [matrix, setMatrix] = useState<RoleMatrix | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [tab, setTab] = useState("staff");
 
   useEffect(() => {
     api
@@ -106,7 +108,13 @@ export function RoleMatrixEditor() {
   }));
 
   return (
-    <div className="space-y-4">
+    <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="staff">Staff</TabsTrigger>
+        <TabsTrigger value="dealer">Dealer / Distributor</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="staff" className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
           Toggle each access level&apos;s rights per module. <strong>View</strong>{" "}
@@ -183,6 +191,18 @@ export function RoleMatrixEditor() {
         </Card>
       ))}
 
+      <p className="text-xs text-muted-foreground">
+        Changes take effect the next time each affected user signs in.
+      </p>
+      </TabsContent>
+
+      <TabsContent value="dealer" className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Dealer and distributor logins are external — both use the self-service
+        portal and only ever see their own dealership. This access is fixed and
+        not configurable (a distributor additionally sees its own dealers via the
+        portal).
+      </p>
       {/* Dealer Portal — hardwired, read-only. Shown so every role is visible,
           but access isn't editable (dealers only ever see their own portal). */}
       <Card className="border-dashed">
@@ -225,10 +245,7 @@ export function RoleMatrixEditor() {
           dealership portal.
         </div>
       </Card>
-
-      <p className="text-xs text-muted-foreground">
-        Changes take effect the next time each affected user signs in.
-      </p>
-    </div>
+      </TabsContent>
+    </Tabs>
   );
 }
