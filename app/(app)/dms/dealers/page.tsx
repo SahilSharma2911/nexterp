@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { NewButton } from "@/components/new-button";
 import { DealersTable } from "@/modules/dms/dealers/dealers-table";
 import { DealerAnalytics } from "@/modules/dms/dealers/dealer-analytics";
 
@@ -12,10 +11,7 @@ export default function DealersPage() {
     <>
       <PageHeader
         title="Dealers"
-        subtitle="Dealership network"
-        actions={
-          <NewButton href="/dms/dealers/new" label="New Dealer" area="dms" />
-        }
+        subtitle="Dealership network — onboard new dealers & distributors from Settings › Users"
       />
       <div className="space-y-6">
         <DealerAnalytics compact />

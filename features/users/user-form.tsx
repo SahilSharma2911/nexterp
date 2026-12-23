@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -43,7 +41,9 @@ import { TileSelect } from "@/components/tile-select";
 import { ROLES } from "@/lib/permissions";
 import { api } from "@/lib/axios";
 import { UserAvatar } from "@/components/user-avatar";
-import { useDealerOptions } from "@/modules/dms/dealers/queries";
+import { useDealerOptions, useDistributorOptions } from "@/modules/dms/dealers/queries";
+import * as dealersApi from "@/modules/dms/dealers/api";
+import { emptyDealer } from "@/modules/dms/dealers/schema";
 import { useDepartmentOptions } from "@/features/departments/queries";
 import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
 import { emptyUser, userFormSchema, type UserFormValues } from "./schema";
@@ -82,10 +82,14 @@ export function UserForm({ userId }: { userId?: string }) {
 
   // "Staff" (internal, department-driven access) vs "Dealer portal" (external).
   const [accountKind, setAccountKind] = useState<"staff" | "dealer">("staff");
+  // For a dealer portal account: create a brand-new dealer/distributor, or add a
+  // login to an existing one.
+  const [dealerMode, setDealerMode] = useState<"new" | "existing">("new");
   const role = form.watch("role");
   const crmRole = form.watch("crmRole");
   const departmentId = form.watch("departmentId");
   const dealers = useDealerOptions();
+  const { data: distributors = [] } = useDistributorOptions();
   const { data: departments = [] } = useDepartmentOptions();
   const selectedDept = departments.find((d) => d.id === departmentId);
   const deptIsCrm = selectedDept?.accessRole === "CRM";
@@ -93,11 +97,6 @@ export function UserForm({ userId }: { userId?: string }) {
   useEffect(() => {
     api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
   }, []);
-  // A brand-new dealership's first login is created with the dealership. Extra
-  // logins for an existing dealership (owner, manager, salespeople) are made
-  // here once its dealership is picked.
-  const dealerRedirect = !isEdit && accountKind === "dealer" && !form.watch("dealerId");
-
   // Keep the stored role coherent with the chosen account kind / department.
   // (The server re-derives staff roles from the department, so this is for
   // display + the dealer guard.)
@@ -112,37 +111,77 @@ export function UserForm({ userId }: { userId?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountKind, selectedDept?.accessRole]);
 
-  const pending = create.isPending || update.isPending;
+  const [creatingDealer, setCreatingDealer] = useState(false);
+  const pending = create.isPending || update.isPending || creatingDealer;
   const [created, setCreated] = useState<{ email: string; password: string } | null>(
     null,
   );
   const [showPw, setShowPw] = useState(false);
 
-  function onSubmit(values: UserFormValues) {
-    if (accountKind === "dealer" && !values.dealerId) {
-      form.setError("dealerId", { message: "Pick a dealer for a Dealer Portal login" });
-      return;
-    }
+  async function onSubmit(values: UserFormValues) {
     if (accountKind === "staff" && !values.departmentId) {
       form.setError("departmentId", { message: "Pick a department — it sets their access" });
       return;
     }
+    if (accountKind === "dealer" && dealerMode === "existing" && !values.dealerId) {
+      form.setError("dealerId", { message: "Pick the dealership this login belongs to" });
+      return;
+    }
+    if (accountKind === "dealer" && dealerMode === "new") {
+      if (!values.name.trim()) {
+        form.setError("name", { message: "Enter the dealer / distributor name" });
+        return;
+      }
+      if (!values.dealerCode?.trim()) {
+        form.setError("dealerCode", { message: "Enter a code" });
+        return;
+      }
+    }
     const done = () => router.push("/settings/users");
+
+    // External onboarding: spin up the dealer/distributor first, then attach the
+    // login to it. Essentials only — the full profile is edited on its page.
+    let dealerId = values.dealerId;
+    if (!isEdit && accountKind === "dealer" && dealerMode === "new") {
+      try {
+        setCreatingDealer(true);
+        const created = await dealersApi.createDealer({
+          ...emptyDealer,
+          partyType: values.dealerPartyType ?? "DEALER",
+          name: values.name.trim(),
+          code: values.dealerCode!.trim(),
+          parentDistributorId:
+            values.dealerPartyType === "DEALER" ? values.parentDistributorId || "" : "",
+        });
+        dealerId = created.id;
+      } catch (e) {
+        form.setError("dealerCode", {
+          message:
+            (e as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+            "Couldn't create the dealer",
+        });
+        return;
+      } finally {
+        setCreatingDealer(false);
+      }
+    }
+
+    const payload = { ...values, dealerId };
 
     if (isEdit && userId) {
       // On a password reset, surface it once so the admin can hand it over.
       update.mutate(
-        { id: userId, values },
+        { id: userId, values: payload },
         {
           onSuccess: () =>
-            values.password
-              ? setCreated({ email: values.email, password: values.password })
+            payload.password
+              ? setCreated({ email: payload.email, password: payload.password })
               : done(),
         },
       );
     } else {
       // Blank password → the server auto-generates and returns a temp one.
-      create.mutate(values, {
+      create.mutate(payload, {
         onSuccess: (data) => {
           if (data.tempPassword) {
             setCreated({ email: data.email, password: data.tempPassword });
@@ -229,7 +268,6 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
-            {!dealerRedirect && (
             <FormField
               control={form.control}
               name="password"
@@ -280,7 +318,6 @@ export function UserForm({ userId }: { userId?: string }) {
                 </FormItem>
               )}
             />
-            )}
             {/* Account type decides everything else: internal staff get their
                 access from a department; a dealer login is external. */}
             <FormItem className="sm:col-span-2">
@@ -366,47 +403,131 @@ export function UserForm({ userId }: { userId?: string }) {
                 />
               </>
             )}
-            {dealerRedirect && (
-              <div className="flex flex-col items-start gap-3 rounded-lg border bg-muted/30 p-4 sm:col-span-2">
-                <div className="flex items-start gap-2">
-                  <Building2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">
-                    Adding staff to an existing dealership? Pick it below. A brand-new
-                    dealership&apos;s first login is created with the dealership itself.
-                  </p>
-                </div>
-                <Button asChild>
-                  <Link href="/dms/dealers/new">
-                    Add a dealership <ArrowRight className="size-4" />
-                  </Link>
-                </Button>
-              </div>
-            )}
             {accountKind === "dealer" && (
-              <FormField
-                control={form.control}
-                name="dealerId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Dealership</FormLabel>
-                    <Select value={field.value || ""} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select the dealer this login belongs to" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {dealers.data?.map((dlr) => (
-                          <SelectItem key={dlr.id} value={dlr.id}>
-                            {dlr.name} — {dlr.code}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
+              <div className="space-y-4 rounded-lg border bg-muted/20 p-4 sm:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">
+                    {dealerMode === "new"
+                      ? "New dealer / distributor"
+                      : "Existing dealership"}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() =>
+                      setDealerMode((m) => (m === "new" ? "existing" : "new"))
+                    }
+                  >
+                    {dealerMode === "new"
+                      ? "Add a login to an existing one"
+                      : "Create a new one instead"}
+                  </Button>
+                </div>
+
+                {dealerMode === "existing" ? (
+                  <FormField
+                    control={form.control}
+                    name="dealerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Dealership</FormLabel>
+                        <Select value={field.value || ""} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select the dealer this login belongs to" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {dealers.data?.map((dlr) => (
+                              <SelectItem key={dlr.id} value={dlr.id}>
+                                {dlr.name} — {dlr.code}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="dealerPartyType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Type</FormLabel>
+                          <FormControl>
+                            <TileSelect
+                              value={field.value ?? "DEALER"}
+                              onChange={field.onChange}
+                              columns={2}
+                              options={[
+                                { value: "DEALER", label: "Dealer", description: "Sells to end customers" },
+                                { value: "DISTRIBUTOR", label: "Distributor", description: "Supplies a network of dealers" },
+                              ]}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    {form.watch("dealerPartyType") === "DEALER" && (
+                      <FormField
+                        control={form.control}
+                        name="parentDistributorId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Belongs to distributor</FormLabel>
+                            <Select
+                              value={field.value || "none"}
+                              onValueChange={(v) => field.onChange(v === "none" ? "" : v)}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="w-full">
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="none">Independent — no distributor</SelectItem>
+                                {distributors.map((d) => (
+                                  <SelectItem key={d.id} value={d.id}>
+                                    {d.name} — {d.code}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                    <FormField
+                      control={form.control}
+                      name="dealerCode"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            {form.watch("dealerPartyType") === "DISTRIBUTOR"
+                              ? "Distributor code"
+                              : "Dealer code"}
+                          </FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. DLR-05" {...field} />
+                          </FormControl>
+                          <FormDescription>
+                            Uses the <strong>Name</strong> above as the business name.
+                            Address, GSTIN &amp; routing are set later on its page.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
                 )}
-              />
+              </div>
             )}
             {accountKind === "staff" && deptIsCrm && (
               <FormField
@@ -486,11 +607,9 @@ export function UserForm({ userId }: { userId?: string }) {
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Cancel
           </Button>
-          {!dealerRedirect && (
-            <Button type="submit" disabled={pending}>
-              {pending ? "Saving…" : isEdit ? "Save changes" : "Create user"}
-            </Button>
-          )}
+          <Button type="submit" disabled={pending}>
+            {pending ? "Saving…" : isEdit ? "Save changes" : "Create user"}
+          </Button>
         </div>
       </form>
 

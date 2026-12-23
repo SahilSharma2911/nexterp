@@ -20,6 +20,12 @@ const base = {
   // Required only for DEALER logins — scopes the portal to one dealer. Enforced
   // in the service (a DEALER with no dealer is rejected).
   dealerId: z.string().uuid().optional().or(z.literal("")),
+  // External onboarding: create a new dealer/distributor inline with the login.
+  // Party type + its essentials; the full business profile is edited later.
+  dealerPartyType: z.enum(["DEALER", "DISTRIBUTOR"]).optional(),
+  dealerName: z.string().trim().optional(),
+  dealerCode: z.string().trim().optional(),
+  parentDistributorId: z.string().uuid().optional().nullable().or(z.literal("")),
   // Internal staff belong to a department, which decides their access (role).
   departmentId: z.string().uuid().optional().nullable().or(z.literal("")),
   // Position within the department — true makes this person its manager.
@@ -61,6 +67,10 @@ export const emptyUser: UserFormValues = {
   password: "",
   disabled: false,
   dealerId: "",
+  dealerPartyType: "DEALER",
+  dealerName: "",
+  dealerCode: "",
+  parentDistributorId: "",
   departmentId: "",
   isManager: false,
   crmRole: "",
