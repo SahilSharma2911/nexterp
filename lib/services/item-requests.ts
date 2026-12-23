@@ -130,7 +130,10 @@ export async function createItemRequest(
       priority: v.priority,
       requiredBy: v.requiredBy ? new Date(v.requiredBy) : null,
       sourceWarehouseId: v.sourceWarehouseId,
-      targetWarehouseId: isDealer ? v.targetWarehouseId || null : null,
+      // A dealer transfer delivers into the dealer warehouse; a "For production"
+      // grant transfers into a production (WIP) store. Both carry a target.
+      targetWarehouseId:
+        isDealer || v.channel === "MANUFACTURING" ? v.targetWarehouseId || null : null,
       dealerId: isDealer ? v.dealerId || null : null,
       customerId: v.channel === "INDEPENDENT_CUSTOMER" ? v.customerId || null : null,
       referenceNo: v.referenceNo?.trim() || null,
@@ -387,10 +390,16 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   // transfer to a dealer or book a sale.
   const isReject = r.usage === "REJECT";
   const isWarranty = r.usage === "WARRANTY_SERVICE";
-  const isTransfer = isDealer && !isWarranty && !isReject;
+  // A "For production" request GRANTS materials into a Production store (a WIP
+  // warehouse) rather than consuming them — the Work Order later builds from
+  // that store. So a MANUFACTURING request with a target store is a transfer,
+  // not an issue.
+  const isProductionGrant =
+    r.channel === "MANUFACTURING" && !!r.targetWarehouseId && !isWarranty && !isReject;
+  const isTransfer = (isDealer || isProductionGrant) && !isWarranty && !isReject;
   const bookAsSale = isSale && !isWarranty && !isReject;
   if (isTransfer && !r.targetWarehouseId)
-    throw new Error("Set the dealer warehouse to transfer into before fulfilling");
+    throw new Error("Set the warehouse to transfer into before fulfilling");
   if (bookAsSale && !r.customerId)
     throw new Error("Set the customer before fulfilling an independent-customer sale");
 

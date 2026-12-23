@@ -3,7 +3,8 @@ import { z } from "zod";
 export const workOrderFormSchema = z.object({
   bomId: z.string().min(1, "Select a BOM"),
   qty: z.number().positive("Quantity must be > 0"),
-  sourceWarehouseId: z.string().optional().nullable(),
+  // A Work Order builds only from a Production store (WIP warehouse).
+  sourceWarehouseId: z.string().min(1, "Select the production store to build from"),
   fgWarehouseId: z.string().optional().nullable(),
   useMultiLevelBom: z.boolean(),
   remarks: z.string().trim().optional(),
@@ -14,7 +15,7 @@ export type WorkOrderFormValues = z.infer<typeof workOrderFormSchema>;
 export const emptyWorkOrder: WorkOrderFormValues = {
   bomId: "",
   qty: 1,
-  sourceWarehouseId: null,
+  sourceWarehouseId: "",
   fgWarehouseId: null,
   useMultiLevelBom: true,
   remarks: "",

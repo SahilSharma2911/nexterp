@@ -209,28 +209,19 @@ export async function createWorkOrder(input: WorkOrderFormValues) {
     multiLevel && bom.explosionItems.length ? bom.explosionItems : bom.items;
   const factor = qty / (bom.quantity || 1);
 
-  // Each component is drawn from the BOM line's "Issue from" warehouse; when that
-  // is blank, fall back to the item's own Default Warehouse. The Work Order no
-  // longer carries a source warehouse — the parts already know where they live.
-  const itemDefaults = new Map(
-    (
-      await prisma.item.findMany({
-        where: { id: { in: source.map((i) => i.itemId) } },
-        select: { id: true, defaultWarehouseId: true },
-      })
-    ).map((i) => [i.id, i.defaultWarehouseId]),
-  );
-  const required = source.map((i) => {
-    const lineWh = ("warehouseId" in i
-      ? (i.warehouseId as string | null)
-      : null) as string | null;
-    return {
-      itemId: i.itemId,
-      requiredQty: round6(i.qty * factor),
-      rate: Number(i.rate),
-      warehouseId: lineWh ?? itemDefaults.get(i.itemId) ?? null,
-    };
-  });
+  // A Work Order builds ONLY from its Production store (a WIP warehouse): every
+  // component is consumed from there. Materials must first be granted to that
+  // store (via an approved "For production" request) — the WO never pulls from
+  // main inventory or the parts' own home warehouses.
+  const productionStore = input.sourceWarehouseId || null;
+  if (!productionStore)
+    throw new Error("Select the production store this Work Order builds from");
+  const required = source.map((i) => ({
+    itemId: i.itemId,
+    requiredQty: round6(i.qty * factor),
+    rate: Number(i.rate),
+    warehouseId: productionStore,
+  }));
 
   const year = new Date().getFullYear();
   const count = await prisma.workOrder.count();

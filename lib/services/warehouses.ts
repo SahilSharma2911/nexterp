@@ -115,11 +115,13 @@ export async function warehouseOptions() {
   const rows = await prisma.warehouse.findMany({
     where: { disabled: false },
     orderBy: { warehouseName: "asc" },
-    // kind/dealerId let pickers separate company stock from dealer warehouses.
+    // kind/type/dealerId let pickers separate company stock, production (WIP)
+    // stores, and dealer warehouses.
     select: {
       id: true,
       warehouseName: true,
       warehouseKind: true,
+      warehouseType: true,
       dealerId: true,
     },
   });

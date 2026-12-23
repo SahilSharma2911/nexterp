@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useBomOptions } from "@/features/bom/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { isProductionStore } from "@/features/warehouses/schema";
 import {
   emptyWorkOrder,
   workOrderFormSchema,
@@ -47,6 +48,9 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
   // Components are issued from, and finished goods received into, factory/company
   // stores — never a dealer's shop — so keep dealer warehouses out of both pickers.
   const storeOptions = warehouseOptions.filter((w) => w.warehouseKind !== "Dealer");
+  // A Work Order builds ONLY from a Production store (a WIP warehouse) — materials
+  // must first be issued/granted to production; it never pulls from main inventory.
+  const productionOptions = warehouseOptions.filter((w) => isProductionStore(w.warehouseType));
 
   // Components already know their own warehouse (BOM "Issue from", else the item's
   // Default Warehouse), so the Work Order only needs a destination. Pre-fill it to
@@ -143,6 +147,39 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
                   <FormLabel className="font-normal">
                     Use multi-level BOM (explode to raw materials)
                   </FormLabel>
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="sourceWarehouseId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Production store (build from)</FormLabel>
+                  <Select
+                    value={field.value ?? undefined}
+                    onValueChange={field.onChange}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a production store…" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {productionOptions.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.warehouseName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    {productionOptions.length === 0
+                      ? "No production store yet — create a warehouse with type 'WIP' first. Materials must be issued to it before building."
+                      : "Components are consumed from this store — materials must be granted to production first (not from main inventory)."}
+                  </FormDescription>
+                  <FormMessage />
                 </FormItem>
               )}
             />

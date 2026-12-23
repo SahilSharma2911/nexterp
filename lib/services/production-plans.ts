@@ -295,6 +295,22 @@ export async function generateWorkOrders(
   if (plan.status === "CANCELLED")
     throw new Error("This plan is cancelled");
 
+  // Work Orders build only from a Production store (a WIP warehouse). Resolve a
+  // default one for the generated orders — materials are granted into it before
+  // the build. If none exists, generation can't proceed.
+  const productionStore = await prisma.warehouse.findFirst({
+    where: {
+      disabled: false,
+      warehouseType: { in: ["Work In Progress", "WIP"] },
+    },
+    orderBy: { warehouseName: "asc" },
+    select: { id: true },
+  });
+  if (!productionStore)
+    throw new Error(
+      "No production store found — create a warehouse with type 'Work In Progress' before generating work orders.",
+    );
+
   let created = 0;
   const errors: string[] = [];
   for (const line of plan.items) {
@@ -307,6 +323,7 @@ export async function generateWorkOrders(
       const wo = await createWorkOrder({
         bomId: line.bomId,
         qty: line.qty,
+        sourceWarehouseId: productionStore.id,
         useMultiLevelBom: true,
       });
       await prisma.productionPlanItem.update({

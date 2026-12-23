@@ -13,6 +13,16 @@ export const WAREHOUSE_TYPES = [
   "Stores",
 ];
 
+// A "Production store" is a Work-In-Progress warehouse: materials are granted
+// into it (via an approved request) and Work Orders build only from it. Match
+// either the dropdown label or a short "WIP" seed value.
+export function isProductionStore(
+  warehouseType: string | null | undefined,
+): boolean {
+  const t = (warehouseType ?? "").trim().toLowerCase();
+  return t === "work in progress" || t === "wip";
+}
+
 // Physical kind in the network hierarchy.
 export const WAREHOUSE_KINDS = [
   "Factory",
@@ -81,6 +91,7 @@ export type WarehouseOption = {
   id: string;
   warehouseName: string;
   warehouseKind: string | null;
+  warehouseType: string | null;
   dealerId: string | null;
 };
 
