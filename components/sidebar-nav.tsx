@@ -136,6 +136,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/performance", label: "My Performance", icon: BarChart3 },
       { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
+      { href: "/crm/settings", label: "Settings", icon: SlidersHorizontal },
     ],
   },
   {

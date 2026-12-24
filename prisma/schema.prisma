@@ -36,6 +36,7 @@ model User {
   salesLeads   Lead[]   @relation("LeadSalesperson")
   assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
   managedDealers     Dealer[]       @relation("DealerSalesManager")
+  invites            UserInvite[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -2012,6 +2013,7 @@ model Dealer {
   // CRM data and performance against target).
   salesManagerId   String? @db.Uuid
   salesManager     User?   @relation("DealerSalesManager", fields: [salesManagerId], references: [id], onDelete: SetNull)
+  emailSettings    EmailSettings?
   leadCapacity     Int? // max open leads at a time; null = unlimited
   authorizedModels String?
   routingPriority  Int     @default(0)
@@ -2187,6 +2189,7 @@ model Quotation {
 
   @@index([status])
   @@index([customerId])
+  @@index([dealerId, createdAt]) // dealer-scoped lists & reports
 }
 
 enum BookingStatus {
@@ -2257,6 +2260,8 @@ model Booking {
 
   @@index([status])
   @@index([customerId])
+  @@index([dealerId, status]) // dealer-scoped lists & reports
+  @@index([vehicleId]) // dealer-scoped lists & reports
 }
 
 enum BookingKycStatus {
@@ -2407,6 +2412,7 @@ model TestDrive {
 
   @@index([status])
   @@index([customerId])
+  @@index([dealerId, scheduledAt]) // dealer-scoped lists & reports
 }
 
 enum LeadStatus {
@@ -2486,6 +2492,7 @@ model Lead {
   @@index([createdAt])
   @@index([salespersonId])
   @@index([externalRef])
+  @@index([dealerId, createdAt]) // dealer-scoped lists & reports
 }
 
 // Immutable assignment history — every (re)assignment is a separate record.
@@ -2506,6 +2513,7 @@ model LeadAssignment {
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
+  @@index([toDealerId, at]) // dealer-scoped lists & reports
 }
 
 // A PIN code mapped to a dealer. A PIN may map to several dealers (one primary);
@@ -3622,6 +3630,7 @@ model CrmComplaint {
   @@index([status])
   @@index([customerId])
   @@index([dealerId])
+  @@index([createdAt]) // dealer-scoped lists & reports
 }
 
 model CrmComplaintNote {
@@ -3650,4 +3659,53 @@ model CrmMessageTemplate {
   updatedBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ── Logins & email ──────────────────────────────────────────────────────────
+// One-time link that lets an invited user (e.g. a dealer's staff) set their
+// own password. Only a hash of the token is stored.
+model UserInvite {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdBy String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Outgoing email (SMTP) for the central team (dealerId null, scope "central")
+// or one dealership. The SMTP password is stored encrypted (lib/secret-box).
+model EmailSettings {
+  id          String   @id @default(uuid()) @db.Uuid
+  scope       String   @unique // "central" or the dealer id
+  dealerId    String?  @unique @db.Uuid
+  host        String
+  port        Int      @default(587)
+  secure      Boolean  @default(false) // true = SMTPS (465); false = STARTTLS
+  username    String
+  passwordEnc String
+  fromName    String
+  fromEmail   String
+  replyTo     String?
+  active      Boolean  @default(true)
+  lastTestAt  DateTime?
+  lastTestOk  Boolean?
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dealer Dealer? @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+}
+
+// Failed-login counter per email and per IP (fixed window) — brute-force guard.
+model LoginAttempt {
+  key         String    @id // "email:<email>" or "ip:<address>"
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
 }

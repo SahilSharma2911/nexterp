@@ -23,6 +23,7 @@ const DEALER_CRM_PAGES = [
   "/crm/complaints",
   "/crm/notifications",
   "/crm/performance", // the dealer's own numbers vs target
+  "/crm/settings", // the dealer's own team logins + email (SMTP)
 ];
 
 export async function proxy(req: NextRequest) {
@@ -36,6 +37,8 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   // Customer-facing support pages (raise / track a ticket) need no login.
   if (pathname === "/support" || pathname.startsWith("/support/")) return NextResponse.next();
+  // One-time "set your password" links for invited users.
+  if (pathname.startsWith("/invite/")) return NextResponse.next();
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;

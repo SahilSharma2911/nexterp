@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default function CrmSettingsPage() {
   return (
     <>
-      <PageHeader title="CRM Settings" subtitle="Authorised vehicle prices and the lead-capture API" />
+      <PageHeader title="CRM Settings" subtitle="Team logins, outgoing email, prices, customer messages and the website API" />
       <CrmSettings />
     </>
   );
