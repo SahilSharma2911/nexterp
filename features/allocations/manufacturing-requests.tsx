@@ -28,6 +28,7 @@ const label = (s: string) => s.replace(/_/g, " ").toLowerCase();
 type Row = {
   id: string;
   name: string;
+  kind: "procurement" | "internal";
   team: string | null;
   to: string;
   items: number;
@@ -36,6 +37,19 @@ type Row = {
   createdAt: string;
   href: string;
 };
+
+const KIND = {
+  procurement: {
+    label: "Procurement",
+    hint: "Buy — via Purchasing",
+    tone: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+  },
+  internal: {
+    label: "Independent",
+    hint: "Internal transfer — via Approvals",
+    tone: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  },
+} as const;
 
 // One simple list of the material requests production teams raise. New ones go
 // to Purchasing to procure (a purchase requisition); older internal requests
@@ -52,6 +66,7 @@ export function ManufacturingRequests() {
     ...procurement.map((r) => ({
       id: r.id,
       name: r.name,
+      kind: "procurement" as const,
       team: r.teamName,
       to: "Purchasing",
       items: r.itemCount,
@@ -63,6 +78,7 @@ export function ManufacturingRequests() {
     ...internal.map((r) => ({
       id: r.id,
       name: r.name,
+      kind: "internal" as const,
       team: r.teamName ?? r.storeName,
       to: r.decidedBy && DECIDED.has(r.status) ? r.decidedBy : approver,
       items: r.lineCount,
@@ -133,6 +149,7 @@ export function ManufacturingRequests() {
             <thead>
               <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
                 <th className="px-4 py-2.5 text-left font-medium">Ref</th>
+                <th className="px-4 py-2.5 text-left font-medium">Type</th>
                 <th className="px-4 py-2.5 text-left font-medium">Team</th>
                 <th className="px-4 py-2.5 text-left font-medium">To</th>
                 <th className="px-4 py-2.5 text-right font-medium">Items</th>
@@ -151,6 +168,15 @@ export function ManufacturingRequests() {
                     >
                       {r.name}
                     </Link>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <Badge
+                      variant="secondary"
+                      className={KIND[r.kind].tone}
+                      title={KIND[r.kind].hint}
+                    >
+                      {KIND[r.kind].label}
+                    </Badge>
                   </td>
                   <td className="px-4 py-2.5 font-medium">{r.team ?? "—"}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{r.to}</td>
