@@ -150,6 +150,9 @@ export type FinishedGoodRow = {
   // department that built it (its work order's production store). Seeded or
   // transferred-in stock is deliberately NOT counted.
   totalProduced: number;
+  builtValue: number; // produced × unit cost
+  workOrderCount: number;
+  rejected: number;
   byDepartment: { name: string; qty: number }[];
 };
 
@@ -175,7 +178,9 @@ async function teamByWarehouse(
   ]);
   const deptByWh = new Map(depts.map((d) => [d.warehouseId!, d.name]));
   const whName = new Map(whs.map((w) => [w.id, w.warehouseName]));
-  return (id) => (id && (deptByWh.get(id) ?? whName.get(id))) || "Unassigned";
+  // Prefer the owning department's name; fall back to the warehouse name, then a
+  // readable default (a work order with no production store set).
+  return (id) => (id && (deptByWh.get(id) ?? whName.get(id))) || "Main Factory";
 }
 
 // Finished Goods: the actual products that come out of manufacturing — i.e.
@@ -199,13 +204,14 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         itemCode: true,
         itemName: true,
         salesRate: true,
+        valuationRate: true,
         imageUrl: true,
         variantOf: { select: { itemName: true } },
       },
     }),
     prisma.workOrder.findMany({
       where: { productionItemId: { in: fgIds } },
-      select: { productionItemId: true, producedQty: true, sourceWarehouseId: true },
+      select: { productionItemId: true, producedQty: true, rejectedQty: true, sourceWarehouseId: true },
     }),
   ]);
 
@@ -213,14 +219,22 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
     wos.map((w) => w.sourceWarehouseId).filter((x): x is string => !!x),
   );
 
-  // Aggregate produced qty per item, split by the department that built it.
-  const perItem = new Map<string, { total: number; byDept: Map<string, number> }>();
+  // Aggregate production per item, split by the department that built it.
+  const perItem = new Map<
+    string,
+    { total: number; rejected: number; woCount: number; byDept: Map<string, number> }
+  >();
   for (const w of wos) {
-    if (w.producedQty <= 0) continue;
-    const agg = perItem.get(w.productionItemId) ?? { total: 0, byDept: new Map() };
-    agg.total += w.producedQty;
-    const team = teamFor(w.sourceWarehouseId);
-    agg.byDept.set(team, (agg.byDept.get(team) ?? 0) + w.producedQty);
+    const agg =
+      perItem.get(w.productionItemId) ??
+      { total: 0, rejected: 0, woCount: 0, byDept: new Map() };
+    agg.woCount += 1;
+    agg.rejected += w.rejectedQty;
+    if (w.producedQty > 0) {
+      agg.total += w.producedQty;
+      const team = teamFor(w.sourceWarehouseId);
+      agg.byDept.set(team, (agg.byDept.get(team) ?? 0) + w.producedQty);
+    }
     perItem.set(w.productionItemId, agg);
   }
 
@@ -232,6 +246,7 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
             .map(([name, qty]) => ({ name, qty: round2(qty) }))
             .sort((a, b) => b.qty - a.qty)
         : [];
+      const totalProduced = round2(agg?.total ?? 0);
       return {
         itemId: i.id,
         itemCode: i.itemCode,
@@ -239,7 +254,10 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         variantOf: i.variantOf?.itemName ?? null,
         salesRate: Number(i.salesRate),
         imageUrl: i.imageUrl ?? null,
-        totalProduced: round2(agg?.total ?? 0),
+        totalProduced,
+        builtValue: round2(totalProduced * Number(i.valuationRate)),
+        workOrderCount: agg?.woCount ?? 0,
+        rejected: round2(agg?.rejected ?? 0),
         byDepartment,
       };
     })
