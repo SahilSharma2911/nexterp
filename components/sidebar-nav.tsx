@@ -197,8 +197,8 @@ const NAV: NavGroup[] = [
       { href: "/manufacturing/production-stores", label: "Production Teams", icon: Users },
       { href: "/manufacturing/allocations", label: "Allocations", icon: Share2 },
       { href: "/manufacturing/work-order", label: "Work Order", icon: Factory },
-      { href: "/manufacturing/build-requests", label: "Build Requests", icon: PackagePlus },
       { href: "/manufacturing/finished-goods", label: "Finished Goods", icon: PackageCheck },
+      { href: "/manufacturing/build-requests", label: "Build Requests", icon: PackagePlus },
     ],
   },
   {
@@ -341,7 +341,14 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
     // then drop any group left with nothing visible.
     .map((g) => ({
       ...g,
-      items: g.items.filter((it) => !it.area || sessionCanNav(s, it.area)),
+      items: g.items
+        .filter((it) => !it.area || sessionCanNav(s, it.area))
+        // A production login only ever sees its own team — call it "My Production".
+        .map((it) =>
+          it.href === "/manufacturing/production-stores" && role === "PRODUCTION"
+            ? { ...it, label: "My Production" }
+            : it,
+        ),
     }))
     .filter((g) => g.items.length > 0);
 }

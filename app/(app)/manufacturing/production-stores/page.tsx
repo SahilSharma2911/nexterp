@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Boxes, Factory, Users, Warehouse } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,6 +20,12 @@ export default async function ProductionStoresPage() {
   const session = await getSession();
   const stores = await listProductionStores(session);
   const scoped = await isScopedProductionUser(session);
+
+  // A production login with exactly one team: skip the card list — open their
+  // team straight away ("My Production").
+  if (scoped && stores.length === 1) {
+    redirect(`/manufacturing/production-stores/${stores[0].id}`);
+  }
 
   return (
     <>
