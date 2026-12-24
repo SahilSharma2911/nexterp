@@ -2,6 +2,107 @@ import { prisma } from "@/lib/prisma";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+// All finished-good item ids (items with a non-cancelled BoM).
+async function finishedGoodIds(): Promise<string[]> {
+  const rows = await prisma.bom.findMany({
+    where: { status: { not: "CANCELLED" } },
+    select: { itemId: true },
+    distinct: ["itemId"],
+  });
+  return Array.from(new Set(rows.map((r) => r.itemId)));
+}
+
+export type FinishedGoodsAnalytics = {
+  total: number;
+  inStock: number;
+  outOfStock: number;
+  unitsOnHand: number;
+  stockValue: number;
+  topByStock: { name: string; value: number }[];
+  lifecycle: { name: string; value: number }[];
+  pipeline: number;
+  delivered: number;
+};
+
+// Lifecycle order a unit travels: built → held → assigned → moving → at the
+// dealer → inspected → handed over. Each finished unit is a Vehicle (VIN).
+const VEHICLE_FLOW: { status: string; label: string }[] = [
+  { status: "IN_STOCK", label: "In stock" },
+  { status: "ALLOCATED", label: "Allocated" },
+  { status: "IN_TRANSIT", label: "In transit" },
+  { status: "AT_DEALER", label: "At dealer" },
+  { status: "PDI_DONE", label: "PDI done" },
+  { status: "DELIVERED", label: "Delivered" },
+  { status: "IN_SERVICE", label: "In service" },
+];
+
+// Inventory-side analytics for finished goods: how much we hold and what it's
+// worth (at cost), which models are stocked deepest, and where every produced
+// unit sits on its journey from the factory floor to the customer.
+export async function finishedGoodsAnalytics(): Promise<FinishedGoodsAnalytics> {
+  const fgIds = await finishedGoodIds();
+  const empty: FinishedGoodsAnalytics = {
+    total: 0, inStock: 0, outOfStock: 0, unitsOnHand: 0, stockValue: 0,
+    topByStock: [], lifecycle: [], pipeline: 0, delivered: 0,
+  };
+  if (fgIds.length === 0) return empty;
+
+  const [items, bins, vehicles] = await Promise.all([
+    prisma.item.findMany({
+      where: { id: { in: fgIds }, disabled: false },
+      select: { id: true, itemName: true },
+    }),
+    prisma.bin.groupBy({
+      by: ["itemId"],
+      where: { itemId: { in: fgIds } },
+      _sum: { actualQty: true, reservedQty: true, heldQty: true, stockValue: true },
+    }),
+    // Every finished unit is a Vehicle (VIN) — the whole fleet's lifecycle, so
+    // the stage breakdown reflects all produced units in the field.
+    prisma.vehicle.groupBy({ by: ["status"], _count: true }),
+  ]);
+
+  const nameOf = new Map(items.map((i) => [i.id, i.itemName]));
+  const availByItem = new Map<string, number>();
+  let unitsOnHand = 0;
+  let stockValue = 0;
+  for (const b of bins) {
+    const avail =
+      (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0) - (b._sum.heldQty ?? 0);
+    availByItem.set(b.itemId, Math.max(0, avail));
+    unitsOnHand += Math.max(0, avail);
+    stockValue += Number(b._sum.stockValue ?? 0);
+  }
+
+  const inStock = items.filter((i) => (availByItem.get(i.id) ?? 0) > 0).length;
+  const topByStock = items
+    .map((i) => ({ name: i.itemName, value: round2(availByItem.get(i.id) ?? 0) }))
+    .filter((p) => p.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
+  const countByStatus = new Map<string, number>(
+    vehicles.map((v) => [v.status, v._count]),
+  );
+  const lifecycle = VEHICLE_FLOW
+    .map((f) => ({ name: f.label, value: countByStatus.get(f.status) ?? 0 }))
+    .filter((f) => f.value > 0);
+  const delivered = countByStatus.get("DELIVERED") ?? 0;
+  const pipeline = vehicles.reduce((s, v) => s + v._count, 0) - delivered;
+
+  return {
+    total: items.length,
+    inStock,
+    outOfStock: items.length - inStock,
+    unitsOnHand: round2(unitsOnHand),
+    stockValue: round2(stockValue),
+    topByStock,
+    lifecycle,
+    pipeline,
+    delivered,
+  };
+}
+
 export type FinishedGoodRow = {
   itemId: string;
   itemCode: string;

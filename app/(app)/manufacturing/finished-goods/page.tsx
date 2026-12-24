@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getFinishedGoods } from "@/lib/services/finished-goods";
+import { getFinishedGoods, finishedGoodsAnalytics } from "@/lib/services/finished-goods";
 import { productionOutput } from "@/lib/services/production-stats";
 import { FinishedGoodsAnalytics } from "@/features/finished-goods/finished-goods-analytics";
 
@@ -15,16 +15,11 @@ export const dynamic = "force-dynamic";
 // Finished product navigation: manufactured products and where they are
 // available (per-warehouse free stock), the internal view of a showroom.
 export default async function FinishedGoodsPage() {
-  const [products, output] = await Promise.all([
+  const [products, analytics, output] = await Promise.all([
     getFinishedGoods(),
+    finishedGoodsAnalytics(),
     productionOutput("day"),
   ]);
-  const inStock = products.filter((p) => p.totalAvailable > 0).length;
-  const unitsOnHand = products.reduce((s, p) => s + p.totalAvailable, 0);
-  const retailValue = products.reduce(
-    (s, p) => s + p.totalAvailable * p.salesRate,
-    0,
-  );
 
   return (
     <>
@@ -33,14 +28,7 @@ export default async function FinishedGoodsPage() {
         subtitle="Products made from a BoM — 'in stock' = produced units on hand now (built by Work Orders, less what's sold or allocated)"
       />
 
-      <FinishedGoodsAnalytics
-        total={products.length}
-        inStock={inStock}
-        outOfStock={products.length - inStock}
-        unitsOnHand={unitsOnHand}
-        retailValue={retailValue}
-        producedRecent={output.totalUnits}
-      />
+      <FinishedGoodsAnalytics data={analytics} producedRecent={output.totalUnits} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => {
