@@ -707,7 +707,21 @@ export async function finishWorkOrder(
   const produceQty = finishQty != null ? Number(finishQty) : remaining;
   // Damaged units made in this batch — recorded for the reject rate, not stocked.
   const rejected = rejectedQty != null ? round6(Math.max(0, Number(rejectedQty))) : 0;
-  if (!(produceQty > 0)) throw new Error("Nothing left to produce");
+
+  // Scrap-only: no good units, just log the damaged count. No materials are
+  // consumed and nothing is stocked — it only moves the reject rate.
+  if (produceQty <= 1e-6) {
+    if (rejected <= 1e-6) throw new Error("Enter how many were made or damaged");
+    await prisma.workOrder.update({
+      where: { id: wo.id },
+      data: {
+        rejectedQty: { increment: rejected },
+        ...(wo.status === "NOT_STARTED" ? { status: "IN_PROCESS" } : {}),
+      },
+    });
+    return;
+  }
+
   if (produceQty > remaining + 1e-6)
     throw new Error(`Only ${remaining} left to produce`);
 

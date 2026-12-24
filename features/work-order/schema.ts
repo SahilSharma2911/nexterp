@@ -22,7 +22,9 @@ export const emptyWorkOrder: WorkOrderFormValues = {
 };
 
 export const finishWorkOrderSchema = z.object({
-  qty: z.number().positive().optional(),
+  // 0 is valid for a scrap-only record (rejected > 0, nothing good). The
+  // service rejects the all-zero case.
+  qty: z.number().min(0).optional(),
   rejectedQty: z.number().min(0).optional(),
 });
 
