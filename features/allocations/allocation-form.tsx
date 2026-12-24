@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useForm,
@@ -31,7 +32,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Lock } from "lucide-react";
 import { fmtQty } from "@/lib/format";
+import { useCanWrite } from "@/components/session-context";
 import type { WarehouseOption } from "@/features/warehouses/schema";
 import { useWarehouseOptions, useWarehouseStock } from "@/features/warehouses/queries";
 import {
@@ -180,6 +183,7 @@ export function AllocationForm() {
   });
   const lines = useFieldArray({ control: form.control, name: "lines" });
 
+  const canAllocate = useCanWrite("stock");
   const departmentId = useWatch({ control: form.control, name: "departmentId" });
   const team = targets.find((t) => t.departmentId === departmentId);
 
@@ -198,6 +202,26 @@ export function AllocationForm() {
     create.mutate(values, {
       onSuccess: () => router.push("/manufacturing/allocations"),
     });
+  }
+
+  if (!canAllocate) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-lg border bg-muted/30 p-10 text-center">
+        <span className="flex size-12 items-center justify-center rounded-full bg-muted">
+          <Lock className="size-6 text-muted-foreground" />
+        </span>
+        <div>
+          <p className="font-medium">Allocating isn&apos;t available to your team</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Only Store / Admin push materials into a team&apos;s store. Short on
+            stock? Raise a request instead.
+          </p>
+        </div>
+        <Button asChild>
+          <Link href="/manufacturing/allocations/requests/new">Request materials</Link>
+        </Button>
+      </div>
+    );
   }
 
   return (

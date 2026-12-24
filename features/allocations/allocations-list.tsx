@@ -20,7 +20,7 @@ import { useAllocations } from "./queries";
 
 export function AllocationsList() {
   const { data: rows = [], isLoading } = useAllocations();
-  const canWrite = useCanWrite("manufacturing");
+  const canWrite = useCanWrite("stock");
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("all");
 

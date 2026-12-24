@@ -22,9 +22,11 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
-    if (!session || !sessionCanWrite(session, "manufacturing"))
+    // Allocating stock into a team's store is a stock/admin action — a
+    // production team requests materials, it does not allocate them.
+    if (!session || !sessionCanWrite(session, "stock"))
       return NextResponse.json(
-        { error: "You don't have permission to allocate materials" },
+        { error: "Only Store / Admin can allocate materials — your team can raise a request instead" },
         { status: 403 },
       );
     const values = allocationFormSchema.parse(await req.json());

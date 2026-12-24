@@ -12,28 +12,33 @@ import { AllocationsList } from "@/features/allocations/allocations-list";
 import { ManufacturingRequests } from "@/features/allocations/manufacturing-requests";
 
 export default function AllocationsPage() {
-  const canWrite = useCanWrite("manufacturing");
-  const [tab, setTab] = useState("allocations");
+  // Allocating = pushing stock into a team's store (Store/Admin). Requesting =
+  // what a production team does. Different permissions.
+  const canAllocate = useCanWrite("stock");
+  const canRequest = useCanWrite("manufacturing");
+  // A team that can't allocate lands on its own Requests tab.
+  const [tab, setTab] = useState(canAllocate ? "allocations" : "requests");
   return (
     <>
       <PageHeader
         title="Allocations & Requests"
         subtitle="Push materials to a team's store directly, or track the requests teams raise — the manufacturing view of the universal request flow"
         actions={
-          canWrite &&
-          (tab === "allocations" ? (
-            <Button asChild>
-              <Link href="/manufacturing/allocations/new">
-                <Plus className="size-4" /> New allocation
-              </Link>
-            </Button>
-          ) : (
-            <Button asChild>
-              <Link href="/approvals/new?type=REQUEST_MATERIALS">
-                <Plus className="size-4" /> New request
-              </Link>
-            </Button>
-          ))
+          tab === "allocations"
+            ? canAllocate && (
+                <Button asChild>
+                  <Link href="/manufacturing/allocations/new">
+                    <Plus className="size-4" /> New allocation
+                  </Link>
+                </Button>
+              )
+            : canRequest && (
+                <Button asChild>
+                  <Link href="/manufacturing/allocations/requests/new">
+                    <Plus className="size-4" /> New request
+                  </Link>
+                </Button>
+              )
         }
       />
       <Tabs value={tab} onValueChange={setTab}>

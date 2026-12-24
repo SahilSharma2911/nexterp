@@ -254,6 +254,12 @@ export function areaForPath(path: string): Area | null {
   if (path.startsWith("/portal") || path.startsWith("/api/portal")) return "portal";
 
   const apiMap: [string, Area][] = [
+    // Manufacturing allocations (must precede "/api/allocation" (dealer,
+    // singular), which this plural path would otherwise match). A production
+    // team may REQUEST materials (manufacturing); only Stock/Admin may ALLOCATE.
+    ["/api/allocations/requisitions", "manufacturing"],
+    ["/api/allocations/requests", "manufacturing"],
+    ["/api/allocations", "stock"],
     ["/api/vehicles", "dms"],
     ["/api/dealers", "dms"],
     ["/api/allocation", "dms"],
