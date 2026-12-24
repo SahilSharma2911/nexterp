@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import type { SessionUser } from "@/lib/session";
 import { isProductionStore } from "@/features/warehouses/schema";
 import { createStockEntry, submitStockEntry } from "./stock-entry";
+import { visibleStoreIds } from "./production-stores";
 
 // A direct allocation is a Super-Admin pushing materials straight into a team's
 // production store, bypassing the request/approval flow a team would normally
@@ -110,14 +112,25 @@ export type AllocationRow = {
   fromWarehouse: string | null;
   toWarehouse: string | null;
   itemCount: number;
+  units: number;
   totalValue: number;
   createdBy: string | null;
 };
 
-// All direct allocations, newest first.
-export async function listAllocations(): Promise<AllocationRow[]> {
+// All direct allocations, newest first. Scoped like the production stores:
+// Admin/Director see every allocation; a team user sees only the ones into
+// their own store (their history).
+export async function listAllocations(
+  s: SessionUser | null = null,
+): Promise<AllocationRow[]> {
+  const scope = await visibleStoreIds(s);
+  if (scope !== null && scope.length === 0) return [];
   const rows = await prisma.stockEntry.findMany({
-    where: { purpose: "MATERIAL_TRANSFER", referenceNo: ALLOCATION_TAG },
+    where: {
+      purpose: "MATERIAL_TRANSFER",
+      referenceNo: ALLOCATION_TAG,
+      ...(scope ? { toWarehouseId: { in: scope } } : {}),
+    },
     orderBy: { postingAt: "desc" },
     take: 200,
     select: {
@@ -125,7 +138,6 @@ export async function listAllocations(): Promise<AllocationRow[]> {
       name: true,
       postingAt: true,
       createdBy: true,
-      totalIncomingValue: true,
       fromWarehouse: { select: { warehouseName: true } },
       toWarehouse: {
         select: {
@@ -133,7 +145,7 @@ export async function listAllocations(): Promise<AllocationRow[]> {
           departments: { select: { name: true }, take: 1 },
         },
       },
-      _count: { select: { items: true } },
+      items: { select: { qty: true, amount: true } },
     },
   });
   return rows.map((r) => ({
@@ -143,8 +155,116 @@ export async function listAllocations(): Promise<AllocationRow[]> {
     departmentName: r.toWarehouse?.departments[0]?.name ?? null,
     fromWarehouse: r.fromWarehouse?.warehouseName ?? null,
     toWarehouse: r.toWarehouse?.warehouseName ?? null,
-    itemCount: r._count.items,
-    totalValue: Number(r.totalIncomingValue),
+    itemCount: r.items.length,
+    units: r.items.reduce((sum, i) => sum + i.qty, 0),
+    // A transfer books its value on the outgoing leg, so sum the line amounts
+    // (what actually moved) rather than totalIncomingValue (0 for transfers).
+    totalValue: r.items.reduce((sum, i) => sum + Number(i.amount), 0),
     createdBy: r.createdBy ?? null,
   }));
+}
+
+export type AllocationAnalytics = {
+  total: number;
+  units: number;
+  totalValue: number;
+  teams: number;
+};
+
+// Headline numbers for the Allocations page, scoped to what the session sees.
+export async function allocationAnalytics(
+  s: SessionUser | null = null,
+): Promise<AllocationAnalytics> {
+  const rows = await listAllocations(s);
+  const teams = new Set(rows.map((r) => r.toWarehouse).filter(Boolean));
+  return {
+    total: rows.length,
+    units: rows.reduce((sum, r) => sum + r.units, 0),
+    totalValue: rows.reduce((sum, r) => sum + r.totalValue, 0),
+    teams: teams.size,
+  };
+}
+
+export type AllocationLine = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  qty: number;
+  valuationRate: number;
+  amount: number;
+};
+
+export type AllocationDetail = {
+  id: string;
+  name: string;
+  postingAt: string;
+  departmentName: string | null;
+  fromWarehouse: string | null;
+  toWarehouse: string | null;
+  remarks: string | null;
+  createdBy: string | null;
+  units: number;
+  totalValue: number;
+  lines: AllocationLine[];
+};
+
+// One allocation in full — its line items and values. Null if the id isn't an
+// allocation or the session can't see that team's store.
+export async function getAllocation(
+  s: SessionUser | null,
+  id: string,
+): Promise<AllocationDetail | null> {
+  const e = await prisma.stockEntry.findFirst({
+    where: { id, purpose: "MATERIAL_TRANSFER", referenceNo: ALLOCATION_TAG },
+    select: {
+      id: true,
+      name: true,
+      postingAt: true,
+      remarks: true,
+      createdBy: true,
+      toWarehouseId: true,
+      fromWarehouse: { select: { warehouseName: true } },
+      toWarehouse: {
+        select: {
+          warehouseName: true,
+          departments: { select: { name: true }, take: 1 },
+        },
+      },
+      items: {
+        select: {
+          qty: true,
+          valuationRate: true,
+          amount: true,
+          item: { select: { id: true, itemCode: true, itemName: true, stockUom: true } },
+        },
+      },
+    },
+  });
+  if (!e) return null;
+  const scope = await visibleStoreIds(s);
+  if (scope !== null && (!e.toWarehouseId || !scope.includes(e.toWarehouseId)))
+    return null;
+
+  return {
+    id: e.id,
+    name: e.name,
+    postingAt: e.postingAt.toISOString(),
+    departmentName: e.toWarehouse?.departments[0]?.name ?? null,
+    fromWarehouse: e.fromWarehouse?.warehouseName ?? null,
+    toWarehouse: e.toWarehouse?.warehouseName ?? null,
+    remarks: e.remarks ?? null,
+    createdBy: e.createdBy ?? null,
+    units: e.items.reduce((sum, i) => sum + i.qty, 0),
+    totalValue: e.items.reduce((sum, i) => sum + Number(i.amount), 0),
+    lines: e.items.map((i) => ({
+      itemId: i.item.id,
+      itemCode: i.item.itemCode,
+      itemName: i.item.itemName,
+      uom: i.item.stockUom,
+      qty: i.qty,
+      valuationRate: Number(i.valuationRate),
+      amount: Number(i.amount),
+    })),
+  };
 }

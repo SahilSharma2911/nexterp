@@ -57,6 +57,7 @@ export function AllocationsList() {
             <th className="px-4 py-2.5 text-left font-medium">Team</th>
             <th className="px-4 py-2.5 text-left font-medium">Movement</th>
             <th className="px-4 py-2.5 text-right font-medium">Items</th>
+            <th className="px-4 py-2.5 text-right font-medium">Units</th>
             <th className="px-4 py-2.5 text-right font-medium">Value</th>
             <th className="px-4 py-2.5 text-left font-medium">When</th>
             <th className="px-4 py-2.5 text-left font-medium">By</th>
@@ -65,7 +66,14 @@ export function AllocationsList() {
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
-              <td className="px-4 py-2.5 font-mono text-xs">{r.name}</td>
+              <td className="px-4 py-2.5">
+                <Link
+                  href={`/manufacturing/allocations/${r.id}`}
+                  className="font-mono text-xs text-primary hover:underline"
+                >
+                  {r.name}
+                </Link>
+              </td>
               <td className="px-4 py-2.5 font-medium">{r.departmentName ?? "—"}</td>
               <td className="px-4 py-2.5 text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
@@ -75,6 +83,7 @@ export function AllocationsList() {
                 </span>
               </td>
               <td className="px-4 py-2.5 text-right tabular-nums">{fmtQty(r.itemCount)}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">{fmtQty(r.units)}</td>
               <td className="px-4 py-2.5 text-right tabular-nums">{fmtMoney(r.totalValue)}</td>
               <td className="px-4 py-2.5 text-muted-foreground">{fmtDateTime(r.postingAt)}</td>
               <td className="px-4 py-2.5 text-muted-foreground">{r.createdBy ?? "—"}</td>

@@ -8,12 +8,29 @@ import type { AllocationFormValues } from "./schema";
 export const allocationKeys = {
   all: ["allocations"] as const,
   targets: ["allocations", "targets"] as const,
+  analytics: ["allocations", "analytics"] as const,
+  detail: (id: string) => ["allocations", "detail", id] as const,
 };
 
 export function useAllocations() {
   return useQuery({
     queryKey: allocationKeys.all,
     queryFn: allocationsApi.fetchAllocations,
+  });
+}
+
+export function useAllocationAnalytics() {
+  return useQuery({
+    queryKey: allocationKeys.analytics,
+    queryFn: allocationsApi.fetchAllocationAnalytics,
+  });
+}
+
+export function useAllocation(id?: string) {
+  return useQuery({
+    queryKey: allocationKeys.detail(id ?? ""),
+    queryFn: () => allocationsApi.fetchAllocation(id as string),
+    enabled: !!id,
   });
 }
 

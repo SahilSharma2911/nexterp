@@ -1,5 +1,7 @@
 import { api } from "@/lib/axios";
 import type {
+  AllocationAnalytics,
+  AllocationDetail,
   AllocationFormValues,
   AllocationRow,
   AllocationTarget,
@@ -7,6 +9,16 @@ import type {
 
 export async function fetchAllocations(): Promise<AllocationRow[]> {
   const { data } = await api.get<AllocationRow[]>("/allocations");
+  return data;
+}
+
+export async function fetchAllocationAnalytics(): Promise<AllocationAnalytics> {
+  const { data } = await api.get<AllocationAnalytics>("/allocations/analytics");
+  return data;
+}
+
+export async function fetchAllocation(id: string): Promise<AllocationDetail> {
+  const { data } = await api.get<AllocationDetail>(`/allocations/${id}`);
   return data;
 }
 

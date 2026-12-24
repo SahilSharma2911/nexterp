@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { useCanWrite } from "@/components/session-context";
+import { AllocationsAnalytics } from "@/features/allocations/allocations-analytics";
 import { AllocationsList } from "@/features/allocations/allocations-list";
 
 export default function AllocationsPage() {
@@ -24,6 +25,7 @@ export default function AllocationsPage() {
           )
         }
       />
+      <AllocationsAnalytics />
       <AllocationsList />
     </>
   );

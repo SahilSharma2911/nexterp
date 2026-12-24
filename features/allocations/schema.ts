@@ -39,6 +39,38 @@ export type AllocationRow = {
   fromWarehouse: string | null;
   toWarehouse: string | null;
   itemCount: number;
+  units: number;
   totalValue: number;
   createdBy: string | null;
+};
+
+export type AllocationAnalytics = {
+  total: number;
+  units: number;
+  totalValue: number;
+  teams: number;
+};
+
+export type AllocationLine = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  qty: number;
+  valuationRate: number;
+  amount: number;
+};
+
+export type AllocationDetail = {
+  id: string;
+  name: string;
+  postingAt: string;
+  departmentName: string | null;
+  fromWarehouse: string | null;
+  toWarehouse: string | null;
+  remarks: string | null;
+  createdBy: string | null;
+  units: number;
+  totalValue: number;
+  lines: AllocationLine[];
 };

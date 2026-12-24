@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    return NextResponse.json(await listAllocations());
+    const session = await getSession();
+    return NextResponse.json(await listAllocations(session));
   } catch (e) {
     return errorResponse(e);
   }
