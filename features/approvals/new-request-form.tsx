@@ -48,16 +48,28 @@ export function NewRequestForm({
   const { data: componentOptions = [] } = useItemOptions("bomComponent");
   // All items — for "Request production materials".
   const { data: allItems = [] } = useItemOptions();
-  // Pre-select when the user owns exactly one store (an individual team member).
-  const [materialsStoreId, setMaterialsStoreId] = useState(
-    productionStores.length === 1 ? productionStores[0].id : "",
-  );
 
-  // Deep-link support: a "Request stock" link can pre-set ?type= and ?for=.
+  // Deep-link support: a link can pre-set ?type=, ?for= and (for materials)
+  // ?store= — e.g. the "Request materials" button on a production team's page.
   const sp = useSearchParams();
   const spType = sp.get("type");
+  const spStore = sp.get("store");
+  const startMaterials = spType === REQUEST_MATERIALS;
   const [type, setType] = useState(
-    ACTION_TYPES.some((t) => t.value === spType) ? (spType as string) : "CREATE_BOM",
+    spType === REQUEST_MATERIALS
+      ? REQUEST_MATERIALS
+      : ACTION_TYPES.some((t) => t.value === spType)
+        ? (spType as string)
+        : "CREATE_BOM",
+  );
+  // Pre-select the store: the deep-linked one if the user may use it, else their
+  // own store when they own exactly one (an individual team member).
+  const [materialsStoreId, setMaterialsStoreId] = useState(
+    spStore && productionStores.some((w) => w.id === spStore)
+      ? spStore
+      : productionStores.length === 1
+        ? productionStores[0].id
+        : "",
   );
   const [productId, setProductId] = useState("");
   const [forText, setForText] = useState(sp.get("for") ?? "");
@@ -68,7 +80,10 @@ export function NewRequestForm({
   const [bomQty, setBomQty] = useState(1);
   const [sePurpose, setSePurpose] = useState("MATERIAL_RECEIPT");
   const [draftRemarks, setDraftRemarks] = useState("");
-  const [lines, setLines] = useState<{ itemId: string; qty: number }[]>([]);
+  // Seed one material row when the form opens straight into the materials type.
+  const [lines, setLines] = useState<{ itemId: string; qty: number }[]>(
+    startMaterials ? [{ itemId: "", qty: 1 }] : [],
+  );
 
   const isMaterials = type === REQUEST_MATERIALS;
   const isBom = type === "CREATE_BOM";
