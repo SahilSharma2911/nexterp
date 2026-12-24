@@ -2,7 +2,12 @@
 
 import { createContext, useContext } from "react";
 import type { SessionUser } from "@/lib/session";
-import { sessionCanWrite, isAdmin, type Area } from "@/lib/permissions";
+import {
+  sessionCanWrite,
+  sessionCanApprove,
+  isAdmin,
+  type Area,
+} from "@/lib/permissions";
 
 // Makes the logged-in user available to client components so the UI can hide
 // controls the user isn't allowed to use. The server (proxy + route handlers)
@@ -30,6 +35,12 @@ export function useSession(): SessionUser {
 
 export function useCanWrite(area: Area): boolean {
   return sessionCanWrite(useSession(), area);
+}
+
+// Maker-checker: may this user approve documents in this area? Mirrors the
+// server gate (sessionCanApprove), driven by the Role Access matrix.
+export function useCanApprove(area: Area): boolean {
+  return sessionCanApprove(useSession(), area);
 }
 
 export function useIsAdmin(): boolean {

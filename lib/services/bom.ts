@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/notifications";
+import { approverLabelForArea } from "@/lib/services/rbac";
 import {
   createApprovalRequest,
   resolveApprovalRequest,
@@ -437,6 +438,10 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     : [];
   const subBomOf = new Map(subBoms.map((s) => [s.itemId, s.id]));
 
+  // Who may approve a BoM — derived live from the Role Access matrix (the
+  // Approve rights for Manufacturing), in access-level words.
+  const approverLabel = await approverLabelForArea("manufacturing");
+
   return {
     id: b.id,
     name: b.name,
@@ -444,6 +449,7 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     itemCode: b.item.itemCode,
     itemName: b.item.itemName,
     quantity: b.quantity,
+    approverLabel,
     uom: b.uom,
     version: b.version,
     status: b.status,

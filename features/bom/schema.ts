@@ -125,6 +125,8 @@ export type BomDetail = {
   itemCode: string;
   itemName: string;
   quantity: number;
+  // Who may approve this BoM, in access-level words (dynamic, from the matrix).
+  approverLabel: string;
   uom: string;
   version: number;
   status: string;

@@ -44,9 +44,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useCanWrite, useIsAdmin, useSession } from "@/components/session-context";
+import { useCanWrite, useCanApprove } from "@/components/session-context";
 import { useApproverUsers } from "@/features/approvals/queries";
-import { APPROVER_LABELS } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
@@ -80,10 +79,9 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function BomDetail({ bomId }: { bomId: string }) {
   const canWrite = useCanWrite("manufacturing");
-  // Production/R&D draft + submit; a Super Admin or Director approves & releases.
-  const isAdmin = useIsAdmin();
-  const role = useSession().role;
-  const canApproveBom = isAdmin || role === "DIRECTOR";
+  // Who may approve & release a BoM is driven by the Role Access matrix
+  // (Approve rights for Manufacturing) — not a hardcoded role.
+  const canApproveBom = useCanApprove("manufacturing");
   const router = useRouter();
   const { data: b, isLoading } = useBom(bomId);
   const submit = useSubmitBom();
@@ -193,7 +191,7 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   </Button>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    Awaiting {APPROVER_LABELS.bom} approval
+                    Awaiting {b.approverLabel} approval
                   </span>
                 )}
               </>
@@ -244,7 +242,7 @@ export function BomDetail({ bomId }: { bomId: string }) {
       {!isCancelled && (
         <ApprovalNotice
           status={ap}
-          reviewer={APPROVER_LABELS.bom}
+          reviewer={b.approverLabel}
           approvedBy={b.approvedBy}
           approvedAt={b.approvedAt}
           rejectedReason={b.rejectedReason}
@@ -670,18 +668,18 @@ export function BomDetail({ bomId }: { bomId: string }) {
             <DialogTitle>Submit {b.name} for approval</DialogTitle>
             <DialogDescription>
               Send to a specific approver, or leave it open for any{" "}
-              {APPROVER_LABELS.bom} to pick up.
+              {b.approverLabel} to pick up.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <label className="text-sm font-medium">Send to</label>
             <Select value={assignee} onValueChange={setAssignee}>
               <SelectTrigger>
-                <SelectValue placeholder={`Any ${APPROVER_LABELS.bom} (shared queue)`} />
+                <SelectValue placeholder={`Any ${b.approverLabel} (shared queue)`} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__any__">
-                  Any {APPROVER_LABELS.bom} (shared queue)
+                  Any {b.approverLabel} (shared queue)
                 </SelectItem>
                 {(approvers.data ?? []).map((u) => (
                   <SelectItem key={u.id} value={u.id}>

@@ -8,6 +8,7 @@ import {
   type Area,
   type Role,
 } from "@/lib/permissions";
+import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
 
 // DB-backed, admin-editable per-module access matrix. ADMIN is always full
 // access and is never stored or editable. A missing (role, area) row falls back
@@ -124,6 +125,17 @@ export async function approverRolesForArea(area: Area): Promise<Role[]> {
     if (matrix[role]?.[area]?.canApprove) out.push(role);
   }
   return out;
+}
+
+// Human label for who may approve in an area — in the access-level vocabulary
+// (e.g. "Management or Oversight"), derived live from the matrix. Replaces the
+// old hardcoded "Super Admin or Director".
+export async function approverLabelForArea(area: Area): Promise<string> {
+  const roles = await approverRolesForArea(area);
+  const labels = [...new Set(roles.map((r) => ACCESS_ROLE_LABELS[r] ?? r))];
+  if (labels.length === 0) return "an approver";
+  if (labels.length === 1) return labels[0];
+  return `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}`;
 }
 
 export async function resetRoleMatrix(): Promise<void> {
