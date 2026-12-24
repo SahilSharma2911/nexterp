@@ -2,20 +2,25 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, History, Save } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { AlertTriangle, CheckCircle2, History, Save, ClipboardList } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/axios";
 import { fmtMoney, fmtQty } from "@/lib/format";
+import { useCanWrite } from "@/components/session-context";
 import { useBomOptions } from "@/features/bom/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useBomRequirement, useSaveMaterialPlanRun } from "./queries";
 
 export function MaterialPlanner() {
+  const router = useRouter();
+  const canWrite = useCanWrite("manufacturing");
   const { data: boms = [] } = useBomOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   // Prefill the BOM when arriving from a BOM's "Check stock" link (?bom=…).
@@ -27,9 +32,39 @@ export function MaterialPlanner() {
   const qty = Math.max(1, Math.floor(Number(qtyInput) || 1));
   const [warehouseId, setWarehouseId] = useState("");
   const [onlyShort, setOnlyShort] = useState(false);
+  const [procuring, setProcuring] = useState(false);
 
   const { data, isFetching } = useBomRequirement(bomId, qty, warehouseId);
   const save = useSaveMaterialPlanRun();
+
+  // Must-procure → save this plan and hand Purchasing a requisition for the net
+  // shortage. The requisition carries the BoM, finished item and target qty, so
+  // whoever manages Stock Trade sees exactly what it's for.
+  async function procure() {
+    if (!data) return;
+    setProcuring(true);
+    try {
+      const run = await save.mutateAsync({
+        bomId,
+        targetQty: qty,
+        warehouseId: warehouseId || undefined,
+      });
+      const { data: req } = await api.post<{ id: string; name: string; itemCount: number }>(
+        `/material-planning/runs/${(run as { id: string }).id}/requisition`,
+      );
+      toast.success(`Raised ${req.name} → Purchasing`, {
+        description: `${req.itemCount} item(s) to procure — for ${data.finishedItemName} (${data.bomName})`,
+        action: {
+          label: "View",
+          onClick: () => router.push(`/buying/purchase-requisition/${req.id}`),
+        },
+      });
+    } catch {
+      toast.error("Couldn't raise the purchase request");
+    } finally {
+      setProcuring(false);
+    }
+  }
 
   const lines = data
     ? onlyShort
@@ -46,8 +81,9 @@ export function MaterialPlanner() {
           </Link>
         </Button>
         <Button
+          variant="outline"
           size="sm"
-          disabled={!data || save.isPending}
+          disabled={!data || save.isPending || procuring}
           onClick={() =>
             save.mutate({
               bomId,
@@ -58,6 +94,12 @@ export function MaterialPlanner() {
         >
           <Save className="size-4" /> {save.isPending ? "Saving…" : "Save plan"}
         </Button>
+        {canWrite && data?.anyNetShortage && (
+          <Button size="sm" disabled={procuring} onClick={procure}>
+            <ClipboardList className="size-4" />
+            {procuring ? "Raising…" : "Raise purchase request"}
+          </Button>
+        )}
       </div>
       <Card>
         <CardHeader>
