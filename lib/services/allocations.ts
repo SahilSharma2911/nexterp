@@ -21,6 +21,16 @@ export const RETURN_REASONS = [
   "Replacement needed",
 ] as const;
 
+// Damaged / for-replacement stock is written off — it leaves inventory for good
+// (a Material Issue), it does NOT go back to a warehouse as usable stock. Good
+// stock (excess / wrong item) is transferred back.
+export const WRITE_OFF_REASONS: readonly string[] = [
+  "Damaged / defective",
+  "Replacement needed",
+];
+export const isWriteOffReason = (reason: string) =>
+  WRITE_OFF_REASONS.includes(reason.trim());
+
 export type ManufacturingRequestRow = {
   id: string;
   name: string;
@@ -227,19 +237,24 @@ export async function returnFromDepartment(
   if (!dept.warehouseId || !isProductionStore(dept.warehouse?.warehouseType))
     throw new Error(`"${dept.name}" has no production store to return from`);
   const storeId = dept.warehouseId;
-  if (!input.destinationWarehouseId) throw new Error("Pick where to return it to");
-  if (input.destinationWarehouseId === storeId)
-    throw new Error("Return destination must differ from the team's own store");
   const lines = input.lines.filter((l) => l.itemId && Number(l.qty) > 0);
   if (lines.length === 0) throw new Error("Add at least one item to return");
 
   const reason = input.reason?.trim() || "Excess / unused";
+  const writeOff = isWriteOffReason(reason);
+  // Good stock goes back to a warehouse; damaged / for-replacement is written off.
+  if (!writeOff) {
+    if (!input.destinationWarehouseId)
+      throw new Error("Pick where to return it to");
+    if (input.destinationWarehouseId === storeId)
+      throw new Error("Return destination must differ from the team's own store");
+  }
   const note = input.remarks?.trim();
   const entry = await createStockEntry(
     {
-      purpose: "MATERIAL_TRANSFER",
+      purpose: writeOff ? "MATERIAL_ISSUE" : "MATERIAL_TRANSFER",
       fromWarehouseId: storeId,
-      toWarehouseId: input.destinationWarehouseId,
+      toWarehouseId: writeOff ? null : input.destinationWarehouseId,
       remarks: `Return (${reason}) · ${dept.name}${note ? ` — ${note}` : ""}`,
       items: lines.map((l) => ({
         itemId: l.itemId,
@@ -268,6 +283,7 @@ export type ReturnRow = {
   postingAt: string;
   teamName: string | null;
   destination: string | null;
+  writeOff: boolean;
   reason: string | null;
   itemCount: number;
   units: number;
@@ -284,7 +300,6 @@ export async function listReturns(
   if (scope !== null && scope.length === 0) return [];
   const rows = await prisma.stockEntry.findMany({
     where: {
-      purpose: "MATERIAL_TRANSFER",
       referenceNo: RETURN_TAG,
       ...(scope ? { fromWarehouseId: { in: scope } } : {}),
     },
@@ -296,6 +311,7 @@ export async function listReturns(
       postingAt: true,
       createdBy: true,
       remarks: true,
+      purpose: true,
       fromWarehouse: {
         select: { departments: { select: { name: true }, take: 1 } },
       },
@@ -308,7 +324,12 @@ export async function listReturns(
     name: r.name,
     postingAt: r.postingAt.toISOString(),
     teamName: r.fromWarehouse?.departments[0]?.name ?? null,
-    destination: r.toWarehouse?.warehouseName ?? null,
+    writeOff: r.purpose === "MATERIAL_ISSUE",
+    // A write-off (Material Issue) has no destination — it left inventory.
+    destination:
+      r.purpose === "MATERIAL_ISSUE"
+        ? "Written off"
+        : (r.toWarehouse?.warehouseName ?? null),
     reason: r.remarks?.match(/Return \(([^)]+)\)/)?.[1] ?? null,
     itemCount: r.items.length,
     units: r.items.reduce((sum, i) => sum + i.qty, 0),
@@ -324,6 +345,7 @@ export type ReturnDetail = {
   teamName: string | null;
   fromStore: string | null;
   destination: string | null;
+  writeOff: boolean;
   reason: string | null;
   remarks: string | null;
   createdBy: string | null;
@@ -347,13 +369,14 @@ export async function getReturn(
   id: string,
 ): Promise<ReturnDetail | null> {
   const e = await prisma.stockEntry.findFirst({
-    where: { id, purpose: "MATERIAL_TRANSFER", referenceNo: RETURN_TAG },
+    where: { id, referenceNo: RETURN_TAG },
     select: {
       id: true,
       name: true,
       postingAt: true,
       remarks: true,
       createdBy: true,
+      purpose: true,
       fromWarehouseId: true,
       fromWarehouse: {
         select: {
@@ -383,7 +406,11 @@ export async function getReturn(
     postingAt: e.postingAt.toISOString(),
     teamName: e.fromWarehouse?.departments[0]?.name ?? null,
     fromStore: e.fromWarehouse?.warehouseName ?? null,
-    destination: e.toWarehouse?.warehouseName ?? null,
+    writeOff: e.purpose === "MATERIAL_ISSUE",
+    destination:
+      e.purpose === "MATERIAL_ISSUE"
+        ? "Written off"
+        : (e.toWarehouse?.warehouseName ?? null),
     reason: e.remarks?.match(/Return \(([^)]+)\)/)?.[1] ?? null,
     remarks: e.remarks ?? null,
     createdBy: e.createdBy ?? null,

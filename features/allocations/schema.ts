@@ -72,20 +72,38 @@ export const RETURN_REASONS = [
   "Replacement needed",
 ] as const;
 
-export const returnFormSchema = z.object({
-  departmentId: z.string().min(1, "Pick a team"),
-  destinationWarehouseId: z.string().min(1, "Pick where to return it"),
-  reason: z.string().min(1, "Pick a reason"),
-  remarks: z.string().trim().optional().nullable(),
-  lines: z
-    .array(
-      z.object({
-        itemId: z.string().min(1, "Select an item"),
-        qty: z.number().positive("Qty must be > 0"),
-      }),
-    )
-    .min(1, "Add at least one item"),
-});
+// Damaged / for-replacement is written off (leaves inventory); the rest go back
+// to a warehouse (so a destination is required).
+export const RETURN_WRITE_OFF_REASONS: readonly string[] = [
+  "Damaged / defective",
+  "Replacement needed",
+];
+export const isReturnWriteOff = (reason: string) =>
+  RETURN_WRITE_OFF_REASONS.includes(reason);
+
+export const returnFormSchema = z
+  .object({
+    departmentId: z.string().min(1, "Pick a team"),
+    destinationWarehouseId: z.string().optional().nullable(),
+    reason: z.string().min(1, "Pick a reason"),
+    remarks: z.string().trim().optional().nullable(),
+    lines: z
+      .array(
+        z.object({
+          itemId: z.string().min(1, "Select an item"),
+          qty: z.number().positive("Qty must be > 0"),
+        }),
+      )
+      .min(1, "Add at least one item"),
+  })
+  .superRefine((v, ctx) => {
+    if (!isReturnWriteOff(v.reason) && !v.destinationWarehouseId)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Pick where to return it",
+        path: ["destinationWarehouseId"],
+      });
+  });
 export type ReturnFormValues = z.infer<typeof returnFormSchema>;
 export const emptyReturn: ReturnFormValues = {
   departmentId: "",
@@ -101,6 +119,7 @@ export type ReturnRow = {
   postingAt: string;
   teamName: string | null;
   destination: string | null;
+  writeOff: boolean;
   reason: string | null;
   itemCount: number;
   units: number;

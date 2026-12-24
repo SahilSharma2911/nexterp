@@ -87,11 +87,17 @@ export function ReturnsList() {
                     </Link>
                   </td>
                   <td className="px-4 py-2.5 font-medium">{r.teamName ?? "—"}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ArrowRight className="size-3.5" />
-                      {r.destination ?? "—"}
-                    </span>
+                  <td className="px-4 py-2.5">
+                    {r.writeOff ? (
+                      <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                        Written off
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <ArrowRight className="size-3.5" />
+                        {r.destination ?? "—"}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2.5">
                     {r.reason ? <Badge variant="secondary">{r.reason}</Badge> : "—"}

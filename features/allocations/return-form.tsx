@@ -32,6 +32,7 @@ import {
   returnFormSchema,
   emptyReturn,
   RETURN_REASONS,
+  isReturnWriteOff,
   type ReturnFormValues,
 } from "./schema";
 import { useAllocationTargets, useCreateReturn } from "./queries";
@@ -57,6 +58,7 @@ export function ReturnForm() {
 
   const departmentId = form.watch("departmentId");
   const team = targets.find((t) => t.departmentId === departmentId);
+  const writeOff = isReturnWriteOff(form.watch("reason"));
 
   // Items available to return = what's actually in the team's store.
   const { data: stock = [] } = useWarehouseStock(team?.warehouseId || undefined);
@@ -117,30 +119,43 @@ export function ReturnForm() {
                 )}
               />
             )}
-            <FormField
-              control={form.control}
-              name="destinationWarehouseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Return to</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pick a warehouse" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {destOptions.map((w) => (
-                        <SelectItem key={w.id} value={w.id}>
-                          {w.warehouseName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {writeOff ? (
+              <FormItem>
+                <FormLabel>Return to</FormLabel>
+                <div className="flex h-9 items-center rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                  Written off — out of inventory
+                </div>
+                <FormDescription>
+                  Damaged / for-replacement stock is removed permanently (like
+                  scrap), not returned to a warehouse.
+                </FormDescription>
+              </FormItem>
+            ) : (
+              <FormField
+                control={form.control}
+                name="destinationWarehouseId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Return to</FormLabel>
+                    <Select value={field.value ?? ""} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Pick a warehouse" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {destOptions.map((w) => (
+                          <SelectItem key={w.id} value={w.id}>
+                            {w.warehouseName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="reason"
@@ -170,7 +185,9 @@ export function ReturnForm() {
                 <span className="font-medium text-foreground">{team.warehouseName}</span>
                 <ArrowRight className="size-4" />
                 <span className="font-medium text-foreground">
-                  {destOptions.find((w) => w.id === form.watch("destinationWarehouseId"))?.warehouseName ?? "…"}
+                  {writeOff
+                    ? "Written off (out of inventory)"
+                    : (destOptions.find((w) => w.id === form.watch("destinationWarehouseId"))?.warehouseName ?? "…")}
                 </span>
               </p>
             )}
