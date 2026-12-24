@@ -92,6 +92,14 @@ export function useItemStock(id?: string) {
   });
 }
 
+export function useItemProductionTeams(id?: string) {
+  return useQuery({
+    queryKey: [...itemKeys.detail(id ?? ""), "production-teams"] as const,
+    queryFn: () => itemsApi.fetchItemProductionTeams(id as string),
+    enabled: !!id,
+  });
+}
+
 export function useItemReservations(id?: string) {
   return useQuery({
     queryKey: [...itemKeys.detail(id ?? ""), "reservations"] as const,

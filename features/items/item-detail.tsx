@@ -32,6 +32,7 @@ import { ITEM_LIFECYCLE_LABELS, type ItemLifecycle } from "./governance";
 import { ItemBatches } from "@/features/batches/item-batches";
 import { ItemSerials } from "@/features/serials/item-serials";
 import { ItemStock } from "./item-stock";
+import { ItemProductionTeams } from "./item-production-teams";
 import { ItemVehicleUnits } from "./item-vehicle-units";
 import { ItemInventoryPanel } from "./item-inventory-panel";
 import { ItemMovements } from "./item-movements";
@@ -472,6 +473,7 @@ export function ItemDetail({
           <TabsContent value="inventory" className="space-y-6">
             <ItemInventoryPanel itemId={it.id} uom={it.stockUom} />
             <ItemStock itemId={it.id} />
+            <ItemProductionTeams itemId={it.id} uom={it.stockUom} />
           </TabsContent>
         )}
         {it.isStockItem && (

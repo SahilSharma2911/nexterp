@@ -931,6 +931,49 @@ export type ItemStockRow = {
   stockValue: number;
 };
 
+export type ItemProductionTeamRow = {
+  teamId: string | null;
+  teamName: string;
+  storeId: string;
+  storeName: string;
+  onHand: number;
+  value: number;
+};
+
+// Which production teams currently hold this item — i.e. how much of it has been
+// allocated to production. One row per production store (a WIP warehouse) that
+// has it, labelled with the owning team (department).
+export async function itemProductionTeams(
+  itemId: string,
+): Promise<ItemProductionTeamRow[]> {
+  const bins = await prisma.bin.findMany({
+    where: {
+      itemId,
+      warehouse: { warehouseType: { in: ["Work In Progress", "WIP"] } },
+    },
+    include: {
+      warehouse: {
+        select: {
+          id: true,
+          warehouseName: true,
+          departments: { select: { id: true, name: true }, take: 1 },
+        },
+      },
+    },
+    orderBy: { warehouse: { warehouseName: "asc" } },
+  });
+  return bins
+    .filter((b) => b.actualQty !== 0)
+    .map((b) => ({
+      teamId: b.warehouse.departments[0]?.id ?? null,
+      teamName: b.warehouse.departments[0]?.name ?? b.warehouse.warehouseName,
+      storeId: b.warehouse.id,
+      storeName: b.warehouse.warehouseName,
+      onHand: b.actualQty,
+      value: Number(b.stockValue),
+    }));
+}
+
 // Per-warehouse stock positions for one item (for the Item detail page).
 export async function getItemStock(itemId: string): Promise<ItemStockRow[]> {
   const bins = await prisma.bin.findMany({

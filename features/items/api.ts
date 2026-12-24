@@ -71,6 +71,22 @@ export async function fetchItemStock(id: string) {
   return data;
 }
 
+export type ItemProductionTeamRow = {
+  teamId: string | null;
+  teamName: string;
+  storeId: string;
+  storeName: string;
+  onHand: number;
+  value: number;
+};
+
+export async function fetchItemProductionTeams(id: string) {
+  const { data } = await api.get<ItemProductionTeamRow[]>(
+    `/items/${id}/production-teams`,
+  );
+  return data;
+}
+
 export async function fetchItemHolds(id: string) {
   const { data } = await api.get<StockHoldRow[]>(`/items/${id}/holds`);
   return data;
