@@ -71,8 +71,6 @@ export type ProductionStoreSummary = {
   warehouseName: string;
   departmentId: string | null;
   departmentName: string | null;
-  imageUrl: string | null;
-  accessRole: string | null;
   managerName: string | null;
   coordinatorName: string | null;
   team: TeamMember[];
@@ -102,8 +100,6 @@ export async function listProductionStores(
         select: {
           id: true,
           name: true,
-          imageUrl: true,
-          accessRole: true,
           managerId: true,
           manager: { select: { id: true, name: true, email: true, role: true } },
           coordinatorId: true,
@@ -140,8 +136,6 @@ export async function listProductionStores(
           warehouseName: w.warehouseName,
           departmentId: dept?.id ?? null,
           departmentName: dept?.name ?? null,
-          imageUrl: dept?.imageUrl ?? null,
-          accessRole: dept?.accessRole ?? null,
           managerName: dept?.manager?.name ?? null,
           coordinatorName: dept?.coordinator?.name ?? null,
           team,

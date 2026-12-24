@@ -94,23 +94,26 @@ export default async function MyDepartmentPage() {
     <>
       <PageHeader title="My Department" subtitle="Your team and its members" />
 
-      {/* Team header */}
-      <Card className="overflow-hidden">
-        {dept.imageUrl && (
+      {/* Banner header — same look as the Production Team page: a banner strip
+          (team photo if set, gradient otherwise) with an overlapping avatar. */}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        {dept.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={dept.imageUrl} alt="" className="h-32 w-full object-cover" />
+          <img src={dept.imageUrl} alt="" className="h-28 w-full object-cover" />
+        ) : (
+          <div className="h-28 bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
         )}
-        <CardContent className="flex flex-wrap items-center gap-4 p-6">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Building2 className="size-7" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold tracking-tight">
-              {dept.name}
+        <div className="-mt-10 flex flex-wrap items-end gap-4 px-6 pb-4">
+          <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-background text-xl font-bold shadow-md ring-4 ring-background">
+            {initials(dept.name)}
+          </div>
+          <div className="min-w-0 flex-1 pb-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">{dept.name}</h1>
               <Badge variant="secondary">{accessLabel} access</Badge>
               {dept.disabled && <Badge variant="outline">Disabled</Badge>}
-            </h2>
-            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            </div>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <Users className="size-3.5" /> {dept.memberCount}{" "}
                 {dept.memberCount === 1 ? "member" : "members"}
@@ -122,8 +125,8 @@ export default async function MyDepartmentPage() {
               )}
             </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Who runs it */}
       <Card className="mt-4">
