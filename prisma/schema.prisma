@@ -928,6 +928,7 @@ model StockReconciliationItem {
   valuationRate    Decimal @default(0) @db.Decimal(18, 6)
   currentQty       Float   @default(0) // snapshot before submit (for cancel)
   currentRate      Decimal @default(0) @db.Decimal(18, 6)
+  reason           String? // why the count changed: damage, return, expiry, loss…
 
   reconciliation StockReconciliation @relation(fields: [reconciliationId], references: [id], onDelete: Cascade)
   item           Item                @relation("SRItem", fields: [itemId], references: [id])

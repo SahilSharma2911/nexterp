@@ -129,6 +129,7 @@ export function ReconciliationDetail({ reconId }: { reconId: string }) {
                   </>
                 )}
                 <th className="p-3 text-right font-medium">Val. Rate</th>
+                <th className="p-3 font-medium">Reason</th>
               </tr>
             </thead>
             <tbody>
@@ -177,6 +178,7 @@ export function ReconciliationDetail({ reconId }: { reconId: string }) {
                   <td className="p-3 text-right tabular-nums">
                     {fmtRate(it.valuationRate)}
                   </td>
+                  <td className="p-3 text-muted-foreground">{it.reason ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

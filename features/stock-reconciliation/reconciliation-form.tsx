@@ -29,6 +29,7 @@ import {
   emptyReconItem,
   emptyReconciliation,
   reconciliationFormSchema,
+  RECON_REASONS,
   type ReconciliationFormValues,
 } from "./schema";
 import {
@@ -64,6 +65,7 @@ export function ReconciliationForm({ reconId }: { reconId?: string }) {
           warehouseId: it.warehouseId,
           qty: it.qty,
           valuationRate: it.valuationRate,
+          reason: it.reason ?? "",
         })),
       });
     }
@@ -129,6 +131,7 @@ export function ReconciliationForm({ reconId }: { reconId?: string }) {
                     <th className="p-3 font-medium">Warehouse</th>
                     <th className="w-28 p-3 font-medium">Counted Qty</th>
                     <th className="w-32 p-3 font-medium">Valuation Rate</th>
+                    <th className="w-44 p-3 font-medium">Reason</th>
                     <th className="w-10 p-3" />
                   </tr>
                 </thead>
@@ -244,6 +247,34 @@ export function ReconciliationForm({ reconId }: { reconId?: string }) {
                                   }
                                 />
                               </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </td>
+                      <td className="p-2 align-top">
+                        <FormField
+                          control={form.control}
+                          name={`items.${i}.reason`}
+                          render={({ field }) => (
+                            <FormItem>
+                              <Select
+                                value={field.value || undefined}
+                                onValueChange={field.onChange}
+                              >
+                                <FormControl>
+                                  <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Why? (optional)" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {RECON_REASONS.map((r) => (
+                                    <SelectItem key={r} value={r}>
+                                      {r}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                               <FormMessage />
                             </FormItem>
                           )}
