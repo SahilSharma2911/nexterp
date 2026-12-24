@@ -703,21 +703,38 @@ export async function finishWorkOrder(
       );
   }
 
-  const remaining = round6(wo.qty - wo.producedQty);
+  // A unit is "attempted" whether it comes out good or scrapped, so both count
+  // toward the order's completion — scrap the last unit and the WO is done.
+  const remaining = round6(wo.qty - wo.producedQty - wo.rejectedQty);
   const produceQty = finishQty != null ? Number(finishQty) : remaining;
   // Damaged units made in this batch — recorded for the reject rate, not stocked.
   const rejected = rejectedQty != null ? round6(Math.max(0, Number(rejectedQty))) : 0;
 
   // Scrap-only: no good units, just log the damaged count. No materials are
-  // consumed and nothing is stocked — it only moves the reject rate.
+  // consumed and nothing is stocked — it only moves the reject rate and counts
+  // toward completion (so scrapping the final unit completes the work order).
   if (produceQty <= 1e-6) {
     if (rejected <= 1e-6) throw new Error("Enter how many were made or damaged");
-    await prisma.workOrder.update({
-      where: { id: wo.id },
-      data: {
-        rejectedQty: { increment: rejected },
-        ...(wo.status === "NOT_STARTED" ? { status: "IN_PROCESS" } : {}),
-      },
+    if (rejected > remaining + 1e-6)
+      throw new Error(`Only ${remaining} left on this work order`);
+    const isFinal = round6(wo.producedQty + wo.rejectedQty + rejected) >= wo.qty - 1e-6;
+    await prisma.$transaction(async (tx) => {
+      await tx.workOrder.update({
+        where: { id: wo.id },
+        data: {
+          rejectedQty: { increment: rejected },
+          status: isFinal ? "COMPLETED" : "IN_PROCESS",
+          ...(isFinal ? { materialsReserved: false } : {}),
+        },
+      });
+      // On completion, free any components still reserved for the un-made units.
+      if (isFinal) {
+        for (const it of wo.items) {
+          const relWh = it.warehouseId ?? wo.sourceWarehouseId;
+          if (it.reservedQty > 1e-6 && relWh)
+            await releaseWoReservation(tx, wo.name, it.id, it.itemId, relWh, it.reservedQty);
+        }
+      }
     });
     return;
   }
@@ -790,7 +807,9 @@ export async function finishWorkOrder(
     }
 
     const newProduced = round6(wo.producedQty + produceQty);
-    const isFinal = newProduced >= wo.qty - 1e-6;
+    // Good + rejected both count toward the order qty.
+    const isFinal =
+      round6(newProduced + wo.rejectedQty + rejected) >= wo.qty - 1e-6;
     // FG absorbs the WIP available (this batch + any previously-issued, unabsorbed
     // value). Pure backflush → wipAvail == consumedValue (unchanged behaviour).
     const wipAvail = round2(

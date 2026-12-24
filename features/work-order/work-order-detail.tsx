@@ -155,7 +155,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
     if (lines.length) returnMat.mutate({ id: w.id, lines });
   }
 
-  const remaining = w ? round6(w.qty - w.producedQty) : 0;
+  // Good + scrapped units both count toward the order — scrapping the last one
+  // completes the WO, so "remaining to make" nets out rejects too.
+  const remaining = w ? round6(w.qty - w.producedQty - w.rejectedQty) : 0;
 
   function openIssue() {
     if (!w) return;
@@ -255,6 +257,10 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   );
   const unusedIssued = unusedTotal > 1e-6;
   const pct = w.qty > 0 ? Math.min(100, (w.producedQty / w.qty) * 100) : 0;
+  // Rejected units also count toward the order — show them as a second segment
+  // so the bar reaches 100% when everything's been attempted (good + scrapped).
+  const pctRej = w.qty > 0 ? Math.min(100 - pct, (w.rejectedQty / w.qty) * 100) : 0;
+  const pctDone = Math.round(pct + pctRej);
   const wip = round6(w.consumedValue - w.receivedValue);
 
   return (
@@ -400,12 +406,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     / {fmtQty(w.qty)} {w.uom}
                   </span>
                 </span>
-                <span className="text-sm font-semibold tabular-nums text-primary">{Math.round(pct)}%</span>
+                <span className="text-sm font-semibold tabular-nums text-primary">{pctDone}%</span>
               </div>
-              <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+              <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                <div className="h-full bg-rose-500/70 transition-all" style={{ width: `${pctRej}%` }} />
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">produced so far</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {fmtQty(w.producedQty)} good
+                {w.rejectedQty > 0 && <span className="text-rose-600 dark:text-rose-400"> · {fmtQty(w.rejectedQty)} scrapped</span>}
+                {remaining > 1e-6 ? ` · ${fmtQty(remaining)} to make` : " · complete"}
+              </p>
             </div>
           </div>
 
@@ -1010,12 +1021,18 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <p className="text-sm font-medium">Scrap on this work order</p>
                 <p className="mb-2 text-xs text-muted-foreground">
                   Log {dmgQty > 0 ? fmtQty(dmgQty) : "the"} {w.uom} as rejected
-                  output here — counts toward this WO&apos;s reject rate; not stocked.
+                  output — counts toward the order (completing it if these are the
+                  last units) and the reject rate; not stocked.
                 </p>
+                {dmgQty > remaining + 1e-6 && (
+                  <p className="mb-2 text-xs text-rose-600 dark:text-rose-400">
+                    Only {fmtQty(remaining)} {w.uom} left on this work order.
+                  </p>
+                )}
                 <Button
                   size="sm"
                   variant="destructive"
-                  disabled={finish.isPending || !(dmgQty > 0)}
+                  disabled={finish.isPending || !(dmgQty > 0) || dmgQty > remaining + 1e-6}
                   onClick={() =>
                     finish.mutate(
                       { id: w.id, qty: 0, rejectedQty: dmgQty },
