@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   Boxes,
+  Crown,
   Factory,
   PackagePlus,
+  UserCog,
   Users,
   Warehouse,
   Wallet,
@@ -14,9 +16,43 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import { productionStoreDetail } from "@/lib/services/production-stores";
+import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
 
 export const metadata = { title: "Production Team · Seeka Motor" };
 export const dynamic = "force-dynamic";
+
+// Matches the "My Department" people cards — avatar, name, email, role badge.
+function PersonRow({
+  name,
+  email,
+  tag,
+  Icon,
+}: {
+  name: string | null;
+  email: string | null;
+  tag?: string;
+  Icon?: typeof Crown;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border bg-card p-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+        {initials(name ?? "")}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 truncate text-sm font-medium">
+          {Icon && <Icon className="size-3.5 text-muted-foreground" />}
+          {name ?? "—"}
+        </p>
+        {email && <p className="truncate text-xs text-muted-foreground">{email}</p>}
+      </div>
+      {tag && (
+        <Badge variant="secondary" className="shrink-0 text-xs">
+          {tag}
+        </Badge>
+      )}
+    </div>
+  );
+}
 
 const WO_STATUS: Record<string, { label: string; tone: string }> = {
   NOT_STARTED: { label: "Not started", tone: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
@@ -38,6 +74,10 @@ export default async function ProductionStoreDetailPage(props: {
   if (!s) notFound();
 
   const title = s.departmentName ?? s.warehouseName;
+  const accessLabel = s.accessRole ? ACCESS_ROLE_LABELS[s.accessRole] ?? s.accessRole : null;
+  const manager = s.team.find((m) => m.isManager) ?? null;
+  const coordinator = s.team.find((m) => m.isCoordinator) ?? null;
+  const otherMembers = s.team.filter((m) => !m.isManager && !m.isCoordinator);
 
   // Rendered inline (server component) — can't pass icon components to a client
   // <StatCards>. Each tile: icon disc + label + value.
@@ -57,33 +97,46 @@ export default async function ProductionStoreDetailPage(props: {
         <ArrowLeft className="size-4" /> Production Teams
       </Link>
 
-      {/* Banner header — matches the Departments look. */}
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div className="h-28 bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
-        <div className="-mt-10 flex flex-wrap items-end gap-4 px-6 pb-4">
-          <div className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-background text-xl font-bold shadow-md ring-4 ring-background">
-            {initials(title)}
-          </div>
-          <div className="flex-1 pb-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+      {/* Banner header — same look as "My Department": team photo (or a gradient
+          fallback), icon, name + access badge, meta, and the request action. */}
+      <Card className="overflow-hidden">
+        {s.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={s.imageUrl} alt="" className="h-32 w-full object-cover" />
+        ) : (
+          <div className="h-28 bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900" />
+        )}
+        <CardContent className="flex flex-wrap items-center gap-4 p-6">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Factory className="size-7" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight">
+              {title}
+              {accessLabel && <Badge variant="secondary">{accessLabel} access</Badge>}
               <Badge variant="outline">Production team</Badge>
-            </div>
-            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Warehouse className="size-3.5" />
-              <Link href={`/stock/warehouses/${s.id}`} className="hover:underline">
-                {s.warehouseName}
-              </Link>
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <Users className="size-3.5" /> {s.team.length}{" "}
+                {s.team.length === 1 ? "member" : "members"}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Warehouse className="size-3.5" />
+                <Link href={`/stock/warehouses/${s.id}`} className="hover:underline">
+                  {s.warehouseName}
+                </Link>
+              </span>
             </p>
           </div>
           <Link
             href="/manufacturing/allocations/requests/new"
-            className="mb-1 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
           >
             <PackagePlus className="size-4" /> Request materials
           </Link>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((st) => (
@@ -105,33 +158,57 @@ export default async function ProductionStoreDetailPage(props: {
         ))}
       </div>
 
-      {/* Team chips */}
-      {s.team.length > 0 && (
+      {/* Team leads — manager + coordinator (same cards as My Department). */}
+      {(manager || coordinator) && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Users className="size-4 text-muted-foreground" />
-              Team ({s.team.length})
-            </CardTitle>
+            <CardTitle className="text-sm">Team leads</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {s.team.map((m) => (
-              <span
-                key={m.id}
-                className="inline-flex items-center gap-1.5 rounded-full border bg-background py-1 pl-1 pr-2.5 text-xs"
-                title={m.email}
-              >
-                <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
-                  {initials(m.name)}
-                </span>
-                {m.name}
-                {m.isManager && <span className="font-medium text-primary">· manager</span>}
-                {m.isCoordinator && <span className="font-medium text-primary">· coordinator</span>}
-              </span>
-            ))}
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {manager ? (
+              <PersonRow name={manager.name} email={manager.email} tag="Manager" Icon={Crown} />
+            ) : (
+              <div className="flex items-center rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+                No manager assigned
+              </div>
+            )}
+            {coordinator ? (
+              <PersonRow name={coordinator.name} email={coordinator.email} tag="Coordinator" Icon={UserCog} />
+            ) : (
+              <div className="flex items-center rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+                No coordinator assigned
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
+
+      {/* Members grid */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Users className="size-4 text-muted-foreground" /> Members · {otherMembers.length}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {otherMembers.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">
+              No other members yet.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {otherMembers.map((m) => (
+                <PersonRow
+                  key={m.id}
+                  name={m.name}
+                  email={m.email}
+                  tag={ACCESS_ROLE_LABELS[m.role] ?? m.role}
+                />
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Inventory on hand */}
       <Card>
