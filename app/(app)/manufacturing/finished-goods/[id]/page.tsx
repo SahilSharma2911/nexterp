@@ -8,7 +8,6 @@ import {
   Layers,
   PackageCheck,
   Truck,
-  Wallet,
   Warehouse,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -34,11 +33,12 @@ export default async function FinishedGoodDetailPage(props: {
   const fg = await getFinishedGood(id);
   if (!fg) notFound();
 
-  const inStock = fg.totalAvailable > 0;
+  const built = fg.workOrders.reduce((s, w) => s + w.producedQty, 0);
+  const inStock = built > 0;
   const stats = [
-    { label: "Available now", value: `${fmtQty(fg.totalAvailable)} ${fg.uom}`, Icon: PackageCheck, chip: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/20" },
-    { label: "Stock value", value: fmtMoney(fg.stockValue), Icon: Wallet, chip: "bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/20" },
-    { label: "Work orders", value: String(fg.workOrders.length), Icon: Factory, chip: "bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/20" },
+    { label: "Built via work orders", value: `${fmtQty(built)} ${fg.uom}`, Icon: Factory, chip: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/20" },
+    { label: "Physically in stock", value: `${fmtQty(fg.totalAvailable)} ${fg.uom}`, Icon: PackageCheck, chip: "bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/20" },
+    { label: "Work orders", value: String(fg.workOrders.length), Icon: Boxes, chip: "bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/20" },
     { label: "Units allocated", value: String(fg.units.length), Icon: Car, chip: "bg-violet-50 text-violet-600 ring-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/20" },
   ];
 

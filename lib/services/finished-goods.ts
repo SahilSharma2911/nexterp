@@ -47,36 +47,41 @@ export async function finishedGoodsAnalytics(): Promise<FinishedGoodsAnalytics> 
   };
   if (fgIds.length === 0) return empty;
 
-  const [items, bins, vehicles] = await Promise.all([
+  const [items, wos, vehicles] = await Promise.all([
     prisma.item.findMany({
       where: { id: { in: fgIds }, disabled: false },
-      select: { id: true, itemName: true },
+      select: { id: true, itemName: true, valuationRate: true },
     }),
-    prisma.bin.groupBy({
-      by: ["itemId"],
-      where: { itemId: { in: fgIds } },
-      _sum: { actualQty: true, reservedQty: true, heldQty: true, stockValue: true },
+    // Finished goods = what Work Orders actually built (not bin stock, which can
+    // include seeded / transferred-in units).
+    prisma.workOrder.findMany({
+      where: { productionItemId: { in: fgIds } },
+      select: { productionItemId: true, producedQty: true },
     }),
     // Every finished unit is a Vehicle (VIN) — the whole fleet's lifecycle, so
     // the stage breakdown reflects all produced units in the field.
     prisma.vehicle.groupBy({ by: ["status"], _count: true }),
   ]);
 
-  const nameOf = new Map(items.map((i) => [i.id, i.itemName]));
-  const availByItem = new Map<string, number>();
+  const producedByItem = new Map<string, number>();
+  for (const w of wos) {
+    if (w.producedQty <= 0) continue;
+    producedByItem.set(
+      w.productionItemId,
+      (producedByItem.get(w.productionItemId) ?? 0) + w.producedQty,
+    );
+  }
   let unitsOnHand = 0;
   let stockValue = 0;
-  for (const b of bins) {
-    const avail =
-      (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0) - (b._sum.heldQty ?? 0);
-    availByItem.set(b.itemId, Math.max(0, avail));
-    unitsOnHand += Math.max(0, avail);
-    stockValue += Number(b._sum.stockValue ?? 0);
+  for (const i of items) {
+    const produced = producedByItem.get(i.id) ?? 0;
+    unitsOnHand += produced;
+    stockValue += produced * Number(i.valuationRate);
   }
 
-  const inStock = items.filter((i) => (availByItem.get(i.id) ?? 0) > 0).length;
+  const inStock = items.filter((i) => (producedByItem.get(i.id) ?? 0) > 0).length;
   const topByStock = items
-    .map((i) => ({ name: i.itemName, value: round2(availByItem.get(i.id) ?? 0) }))
+    .map((i) => ({ name: i.itemName, value: round2(producedByItem.get(i.id) ?? 0) }))
     .filter((p) => p.value > 0)
     .sort((a, b) => b.value - a.value)
     .slice(0, 5);
@@ -110,9 +115,37 @@ export type FinishedGoodRow = {
   variantOf: string | null;
   salesRate: number;
   imageUrl: string | null;
-  totalAvailable: number;
-  warehouses: { warehouseId: string; name: string; available: number }[];
+  // On-hand = what was actually built via Work Orders, attributed to the
+  // department that built it (its work order's production store). Seeded or
+  // transferred-in stock is deliberately NOT counted.
+  totalProduced: number;
+  byDepartment: { name: string; qty: number }[];
 };
+
+// Map each production (source) warehouse to the department that owns it — that's
+// the team credited with building whatever its work orders produced.
+async function teamByWarehouse(
+  warehouseIds: string[],
+): Promise<(id: string | null) => string> {
+  const ids = Array.from(new Set(warehouseIds.filter(Boolean))) as string[];
+  const [depts, whs] = await Promise.all([
+    ids.length
+      ? prisma.department.findMany({
+          where: { warehouseId: { in: ids } },
+          select: { warehouseId: true, name: true },
+        })
+      : Promise.resolve([] as { warehouseId: string | null; name: string }[]),
+    ids.length
+      ? prisma.warehouse.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, warehouseName: true },
+        })
+      : Promise.resolve([] as { id: string; warehouseName: string }[]),
+  ]);
+  const deptByWh = new Map(depts.map((d) => [d.warehouseId!, d.name]));
+  const whName = new Map(whs.map((w) => [w.id, w.warehouseName]));
+  return (id) => (id && (deptByWh.get(id) ?? whName.get(id))) || "Unassigned";
+}
 
 // Finished Goods: the actual products that come out of manufacturing — i.e.
 // items produced by a BoM (a non-cancelled BoM). This is the same set the
@@ -127,7 +160,7 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
   const fgIds = Array.from(new Set(bomFg.map((b) => b.itemId)));
   if (fgIds.length === 0) return [];
 
-  const [items, bins] = await Promise.all([
+  const [items, wos] = await Promise.all([
     prisma.item.findMany({
       where: { id: { in: fgIds }, disabled: false },
       select: {
@@ -139,42 +172,35 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         variantOf: { select: { itemName: true } },
       },
     }),
-    prisma.bin.groupBy({
-      by: ["itemId", "warehouseId"],
-      where: { itemId: { in: fgIds } },
-      _sum: { actualQty: true, reservedQty: true, heldQty: true },
+    prisma.workOrder.findMany({
+      where: { productionItemId: { in: fgIds } },
+      select: { productionItemId: true, producedQty: true, sourceWarehouseId: true },
     }),
   ]);
 
-  const whIds = Array.from(new Set(bins.map((b) => b.warehouseId)));
-  const whs = whIds.length
-    ? await prisma.warehouse.findMany({
-        where: { id: { in: whIds } },
-        select: { id: true, warehouseName: true },
-      })
-    : [];
-  const whName = new Map(whs.map((w) => [w.id, w.warehouseName]));
+  const teamFor = await teamByWarehouse(
+    wos.map((w) => w.sourceWarehouseId).filter((x): x is string => !!x),
+  );
 
-  // per-item warehouse availability (only locations with free stock)
-  const byItem = new Map<string, { warehouseId: string; name: string; available: number }[]>();
-  for (const b of bins) {
-    const available =
-      (b._sum.actualQty ?? 0) - (b._sum.reservedQty ?? 0) - (b._sum.heldQty ?? 0);
-    if (available <= 0) continue;
-    const list = byItem.get(b.itemId) ?? [];
-    list.push({
-      warehouseId: b.warehouseId,
-      name: whName.get(b.warehouseId) ?? "—",
-      available: round2(available),
-    });
-    byItem.set(b.itemId, list);
+  // Aggregate produced qty per item, split by the department that built it.
+  const perItem = new Map<string, { total: number; byDept: Map<string, number> }>();
+  for (const w of wos) {
+    if (w.producedQty <= 0) continue;
+    const agg = perItem.get(w.productionItemId) ?? { total: 0, byDept: new Map() };
+    agg.total += w.producedQty;
+    const team = teamFor(w.sourceWarehouseId);
+    agg.byDept.set(team, (agg.byDept.get(team) ?? 0) + w.producedQty);
+    perItem.set(w.productionItemId, agg);
   }
 
   return items
     .map((i) => {
-      const warehouses = (byItem.get(i.id) ?? []).sort(
-        (a, b) => b.available - a.available,
-      );
+      const agg = perItem.get(i.id);
+      const byDepartment = agg
+        ? [...agg.byDept.entries()]
+            .map(([name, qty]) => ({ name, qty: round2(qty) }))
+            .sort((a, b) => b.qty - a.qty)
+        : [];
       return {
         itemId: i.id,
         itemCode: i.itemCode,
@@ -182,13 +208,13 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         variantOf: i.variantOf?.itemName ?? null,
         salesRate: Number(i.salesRate),
         imageUrl: i.imageUrl ?? null,
-        totalAvailable: round2(warehouses.reduce((s, w) => s + w.available, 0)),
-        warehouses,
+        totalProduced: round2(agg?.total ?? 0),
+        byDepartment,
       };
     })
     .sort(
       (a, b) =>
-        b.totalAvailable - a.totalAvailable || a.itemName.localeCompare(b.itemName),
+        b.totalProduced - a.totalProduced || a.itemName.localeCompare(b.itemName),
     );
 }
 

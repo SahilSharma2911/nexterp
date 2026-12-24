@@ -19,18 +19,18 @@ export function FinishedGoodsAnalytics({
 }) {
   const items: StatItem[] = [
     {
-      label: "Units on hand",
+      label: "Units produced",
       value: fmtQty(data.unitsOnHand),
       icon: Layers,
       color: "blue",
-      sub: `${data.inStock} of ${data.total} models in stock`,
+      sub: `${data.inStock} of ${data.total} models built`,
     },
     {
-      label: "Stock value (at cost)",
+      label: "Produced value (at cost)",
       value: fmtMoney(data.stockValue),
       icon: Wallet,
       color: "green",
-      sub: "on-hand finished goods",
+      sub: "built via work orders",
     },
     {
       label: "In the pipeline",
@@ -40,11 +40,11 @@ export function FinishedGoodsAnalytics({
       sub: "units allocated → at dealer, not yet delivered",
     },
     {
-      label: "Build to order",
+      label: "Not yet built",
       value: data.outOfStock,
       icon: PackageX,
       tone: data.outOfStock > 0 ? "warning" : "positive",
-      sub: data.outOfStock > 0 ? "models with no stock" : "every model stocked",
+      sub: data.outOfStock > 0 ? "models never produced" : "every model built",
     },
   ];
 
@@ -61,10 +61,10 @@ export function FinishedGoodsAnalytics({
         />
         {/* Which models we're holding the most of. */}
         <CategoryBarChart
-          title="Most-stocked models"
+          title="Most-produced models"
           data={data.topByStock}
-          valueFormatter={(v) => `${fmtQty(v)} units`}
-          emptyMessage="Nothing in stock yet."
+          valueFormatter={(v) => `${fmtQty(v)} built`}
+          emptyMessage="Nothing built yet."
         />
         {/* Interlink: what production fed into stock lately → Work Orders. */}
         <Link href="/manufacturing/work-order" className="group">

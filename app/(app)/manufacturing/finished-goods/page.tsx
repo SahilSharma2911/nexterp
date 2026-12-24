@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Factory, MapPin, PackageCheck, Truck } from "lucide-react";
+import { Factory, Users, PackageCheck, Truck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,14 +25,14 @@ export default async function FinishedGoodsPage() {
     <>
       <PageHeader
         title="Finished Goods"
-        subtitle="Products made from a BoM — 'in stock' = produced units on hand now (built by Work Orders, less what's sold or allocated)"
+        subtitle="Products made from a BoM — quantity = units actually built via Work Orders, credited to the department that built them (seeded or transferred-in stock isn't counted)"
       />
 
       <FinishedGoodsAnalytics data={analytics} producedRecent={output.totalUnits} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => {
-          const inStock = p.totalAvailable > 0;
+          const built = p.totalProduced > 0;
           return (
             <Card key={p.itemId} className="overflow-hidden pt-0 transition-shadow hover:shadow-md">
               <Link href={`/manufacturing/finished-goods/${p.itemId}`}>
@@ -47,13 +47,13 @@ export default async function FinishedGoodsPage() {
                   <span
                     className={cn(
                       "absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                      inStock
+                      built
                         ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
                         : "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
                     )}
                   >
                     <PackageCheck className="size-3" />
-                    {inStock ? `${fmtQty(p.totalAvailable)} in stock` : "Build to order"}
+                    {built ? `${fmtQty(p.totalProduced)} built` : "Build to order"}
                   </span>
                 </div>
               </Link>
@@ -79,26 +79,29 @@ export default async function FinishedGoodsPage() {
                   )}
                 </div>
 
-                {p.warehouses.length > 0 ? (
+                {p.byDepartment.length > 0 ? (
                   <ul className="space-y-1 border-t pt-2">
-                    {p.warehouses.slice(0, 3).map((w) => (
-                      <li key={w.warehouseId} className="flex items-center justify-between text-xs">
+                    <li className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Built by
+                    </li>
+                    {p.byDepartment.slice(0, 3).map((d) => (
+                      <li key={d.name} className="flex items-center justify-between text-xs">
                         <span className="flex items-center gap-1 text-muted-foreground">
-                          <MapPin className="size-3" />
-                          {w.name}
+                          <Users className="size-3" />
+                          {d.name}
                         </span>
-                        <span className="tabular-nums">{fmtQty(w.available)}</span>
+                        <span className="tabular-nums">{fmtQty(d.qty)}</span>
                       </li>
                     ))}
-                    {p.warehouses.length > 3 && (
+                    {p.byDepartment.length > 3 && (
                       <li className="text-[11px] text-muted-foreground">
-                        +{p.warehouses.length - 3} more
+                        +{p.byDepartment.length - 3} more
                       </li>
                     )}
                   </ul>
                 ) : (
                   <p className="border-t pt-2 text-xs text-muted-foreground">
-                    None in stock — produce it with a Work Order.
+                    Not built yet — produce it with a Work Order.
                   </p>
                 )}
 
