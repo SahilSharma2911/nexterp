@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtQty, fmtDateTime } from "@/lib/format";
 import { useCanWrite } from "@/components/session-context";
-import { useItemRequests } from "@/features/item-requests/queries";
+import { useManufacturingRequests } from "./queries";
 
 const STATUS_TONE: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
@@ -24,7 +24,7 @@ const label = (s: string) => s.replace(/_/g, " ").toLowerCase();
 // requests production teams raise to pull stock into their store. The universal
 // Approvals page carries every channel; this is the shop-floor lens.
 export function ManufacturingRequests() {
-  const { data: rows = [], isLoading } = useItemRequests({ channel: "MANUFACTURING" });
+  const { data: rows = [], isLoading } = useManufacturingRequests();
   const canWrite = useCanWrite("manufacturing");
 
   return (
@@ -80,6 +80,7 @@ export function ManufacturingRequests() {
             <thead>
               <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
                 <th className="px-4 py-2.5 text-left font-medium">Ref</th>
+                <th className="px-4 py-2.5 text-left font-medium">Team (requested for)</th>
                 <th className="px-4 py-2.5 text-left font-medium">From</th>
                 <th className="px-4 py-2.5 text-right font-medium">Items</th>
                 <th className="px-4 py-2.5 text-right font-medium">Qty</th>
@@ -97,6 +98,14 @@ export function ManufacturingRequests() {
                     >
                       {r.name}
                     </Link>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="font-medium">{r.teamName ?? r.storeName ?? "—"}</span>
+                    {r.requestedBy && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        by {r.requestedBy}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{r.sourceWarehouse}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{fmtQty(r.lineCount)}</td>

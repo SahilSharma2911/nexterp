@@ -10,6 +10,64 @@ import { visibleStoreIds } from "./production-stores";
 // tagged referenceNo = "ALLOCATION" so it's distinguishable from other transfers.
 const ALLOCATION_TAG = "ALLOCATION";
 
+export type ManufacturingRequestRow = {
+  id: string;
+  name: string;
+  status: string;
+  teamName: string | null;
+  storeName: string | null;
+  sourceWarehouse: string;
+  lineCount: number;
+  requestedQty: number;
+  requestedBy: string | null;
+  createdAt: string;
+};
+
+// The MANUFACTURING-channel material requests, tagged with which production team
+// they're for (the target store's department). Scoped like allocations: a team
+// user sees only requests into their own store; Admin/Director see all.
+export async function manufacturingRequests(
+  s: SessionUser | null = null,
+): Promise<ManufacturingRequestRow[]> {
+  const scope = await visibleStoreIds(s);
+  if (scope !== null && scope.length === 0) return [];
+  const rows = await prisma.itemRequest.findMany({
+    where: {
+      channel: "MANUFACTURING",
+      ...(scope ? { targetWarehouseId: { in: scope } } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      requestedBy: true,
+      createdAt: true,
+      sourceWarehouse: { select: { warehouseName: true } },
+      targetWarehouse: {
+        select: {
+          warehouseName: true,
+          departments: { select: { name: true }, take: 1 },
+        },
+      },
+      lines: { select: { requestedQty: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    status: r.status,
+    teamName: r.targetWarehouse?.departments[0]?.name ?? null,
+    storeName: r.targetWarehouse?.warehouseName ?? null,
+    sourceWarehouse: r.sourceWarehouse.warehouseName,
+    lineCount: r.lines.length,
+    requestedQty: r.lines.reduce((sum, l) => sum + l.requestedQty, 0),
+    requestedBy: r.requestedBy ?? null,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
 export type AllocationTarget = {
   departmentId: string;
   departmentName: string;

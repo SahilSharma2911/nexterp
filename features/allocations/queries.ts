@@ -19,6 +19,13 @@ export function useAllocations() {
   });
 }
 
+export function useManufacturingRequests() {
+  return useQuery({
+    queryKey: ["manufacturing-requests"] as const,
+    queryFn: allocationsApi.fetchManufacturingRequests,
+  });
+}
+
 export function useAllocationAnalytics() {
   return useQuery({
     queryKey: allocationKeys.analytics,

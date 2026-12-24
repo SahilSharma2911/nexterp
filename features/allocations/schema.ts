@@ -32,6 +32,19 @@ export type AllocationTarget = {
   warehouseName: string;
 };
 
+export type ManufacturingRequestRow = {
+  id: string;
+  name: string;
+  status: string;
+  teamName: string | null;
+  storeName: string | null;
+  sourceWarehouse: string;
+  lineCount: number;
+  requestedQty: number;
+  requestedBy: string | null;
+  createdAt: string;
+};
+
 export type AllocationRow = {
   id: string;
   name: string;

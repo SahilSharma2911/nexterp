@@ -5,10 +5,16 @@ import type {
   AllocationFormValues,
   AllocationRow,
   AllocationTarget,
+  ManufacturingRequestRow,
 } from "./schema";
 
 export async function fetchAllocations(): Promise<AllocationRow[]> {
   const { data } = await api.get<AllocationRow[]>("/allocations");
+  return data;
+}
+
+export async function fetchManufacturingRequests(): Promise<ManufacturingRequestRow[]> {
+  const { data } = await api.get<ManufacturingRequestRow[]>("/allocations/requests");
   return data;
 }
 
