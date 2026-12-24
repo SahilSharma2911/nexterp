@@ -190,11 +190,8 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const hasShortage =
     canProduce && remaining > 1e-6 && maxBuildable < remaining - 1e-6;
   const cantBuildAny = canProduce && remaining > 1e-6 && maxBuildable <= 1e-6;
-  // "Request material" → internal transfer request into this WO's store
-  // (the production team asks another warehouse to send the short components).
-  const requestStockHref = `/approvals/new?type=REQUEST_MATERIALS${
-    w.sourceWarehouseId ? `&store=${encodeURIComponent(w.sourceWarehouseId)}` : ""
-  }`;
+  // "Request material" → the manufacturing material request form (procurement).
+  const requestStockHref = `/manufacturing/allocations/requests/new`;
 
   // "Report damage" pre-fills the rejection form from this WO's context.
   const reportDamageHref =
@@ -313,23 +310,16 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             ))}
           </ul>
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            {canWrite && <RaiseWorkOrderRequisitionButton workOrderId={w.id} />}
             <Button asChild size="sm" variant="outline">
-              <Link href={requestStockHref}>Request material →</Link>
+              <Link href={requestStockHref}>Request materials →</Link>
             </Button>
-            {canWrite && (
-              <RaiseWorkOrderRequisitionButton workOrderId={w.id} />
-            )}
           </div>
           <p className="mt-1.5 text-xs text-rose-700/80 dark:text-rose-300/70">
-            <span className="font-medium">Request material</span> asks another
-            warehouse to transfer stock in; <span className="font-medium">Raise
-            purchase request</span> sends a requisition to Purchasing to buy it —
-            with this work order&apos;s details attached. Need a one-off from
-            anywhere?{" "}
-            <Link href="/approvals/new" className="underline hover:text-rose-800">
-              Make a universal request
-            </Link>
-            .
+            <span className="font-medium">Raise purchase request</span> sends a
+            requisition to Purchasing to buy the shortfall — with this work
+            order&apos;s details attached. Or raise one yourself in{" "}
+            <span className="font-medium">Manufacturing › Allocations &amp; Requests</span>.
           </p>
         </div>
       )}

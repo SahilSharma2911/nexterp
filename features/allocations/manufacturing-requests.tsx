@@ -93,19 +93,8 @@ export function ManufacturingRequests() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Material requests your teams raise.{" "}
-          {canWrite && (
-            <>
-              Need an internal transfer instead?{" "}
-              <Link
-                href="/approvals/new?type=REQUEST_MATERIALS"
-                className="text-primary hover:underline"
-              >
-                Make an independent request
-              </Link>
-              .
-            </>
-          )}
+          Material requests your teams raise — procurement goes to Purchasing to
+          buy.
         </p>
         {canWrite && (
           <Button asChild size="sm">

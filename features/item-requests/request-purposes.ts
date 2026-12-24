@@ -1,11 +1,12 @@
 // Purpose tiles for raising a request — the mirror of the Allocate & Sell
 // purposes, phrased from the "someone is asking" side. Each maps to the
 // ItemRequest channel + usage underneath, so the backend is unchanged.
+// Distribution-side purposes only. Production material requests live in
+// Manufacturing › Allocations & Requests, not here.
 export const REQUEST_PURPOSES = [
   "DEALER_ORDER",
   "CUSTOMER_SALE",
   "WARRANTY_REQUEST",
-  "PRODUCTION",
 ] as const;
 export type RequestPurpose = (typeof REQUEST_PURPOSES)[number];
 
@@ -15,7 +16,7 @@ export const REQUEST_PURPOSE_META: Record<
     label: string;
     blurb: string;
     party: "dealer" | "customer" | "none";
-    channel: "DEALER" | "INDEPENDENT_CUSTOMER" | "MANUFACTURING";
+    channel: "DEALER" | "INDEPENDENT_CUSTOMER";
     usage: "FOR_SALE" | "WARRANTY_SERVICE" | null;
   }
 > = {
@@ -39,12 +40,5 @@ export const REQUEST_PURPOSE_META: Record<
     party: "customer",
     channel: "INDEPENDENT_CUSTOMER",
     usage: "WARRANTY_SERVICE",
-  },
-  PRODUCTION: {
-    label: "For production",
-    blurb: "Materials requested for a work order / manufacturing.",
-    party: "none",
-    channel: "MANUFACTURING",
-    usage: null,
   },
 };

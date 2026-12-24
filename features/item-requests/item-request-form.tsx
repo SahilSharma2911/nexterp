@@ -23,8 +23,6 @@ import { TileSelect } from "@/components/tile-select";
 import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { useCustomerOptions } from "@/features/customers/queries";
-import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { isProductionStore } from "@/features/warehouses/schema";
 import { useCreateItemRequest } from "./queries";
 import {
   REQUEST_PURPOSES,
@@ -39,9 +37,6 @@ const schema = z
     purpose: z.enum(REQUEST_PURPOSES),
     dealerId: z.string().optional().nullable(),
     customerId: z.string().optional().nullable(),
-    // Production store (WIP warehouse) materials are granted into — required
-    // for a "For production" request.
-    productionStoreId: z.string().optional().nullable(),
     reference: z.string().trim().optional().nullable(),
     remarks: z.string().trim().optional().nullable(),
     items: z
@@ -52,14 +47,6 @@ const schema = z
         }),
       )
       .min(1, "Add at least one item"),
-  })
-  .superRefine((v, ctx) => {
-    if (v.purpose === "PRODUCTION" && !v.productionStoreId)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Select the production store to grant into",
-        path: ["productionStoreId"],
-      });
   });
 type Values = z.infer<typeof schema>;
 
@@ -81,7 +68,6 @@ export function ItemRequestForm() {
   const { data: items = [] } = useItemOptions();
   const { data: dealers = [] } = useDealerOptions();
   const { data: customers = [] } = useCustomerOptions();
-  const { data: warehouses = [] } = useWarehouseOptions();
   const create = useCreateItemRequest();
 
   const form = useForm<Values>({
@@ -90,7 +76,6 @@ export function ItemRequestForm() {
       purpose: "DEALER_ORDER",
       dealerId: "",
       customerId: "",
-      productionStoreId: "",
       reference: "",
       remarks: "",
       items: [{ itemId: "", qty: 1 }],
@@ -107,8 +92,6 @@ export function ItemRequestForm() {
     .filter((d) => d.warehouseId)
     .map((d) => ({ value: d.id, label: `${d.name} · ${d.code}`, warehouseId: d.warehouseId as string }));
   const dealerWhById = new Map(dealerOpts.map((d) => [d.value, d.warehouseId]));
-  // Production stores = WIP warehouses; materials are granted into one of these.
-  const productionStores = warehouses.filter((w) => isProductionStore(w.warehouseType));
 
   function onSubmit(v: Values) {
     // Supply from the first requested item's home (default) warehouse.
@@ -121,11 +104,9 @@ export function ItemRequestForm() {
         requiredBy: null,
         sourceWarehouseId: firstHome as string,
         targetWarehouseId:
-          v.purpose === "PRODUCTION"
-            ? v.productionStoreId || null
-            : meta.party === "dealer"
-              ? (dealerWhById.get(v.dealerId ?? "") ?? null)
-              : null,
+          meta.party === "dealer"
+            ? (dealerWhById.get(v.dealerId ?? "") ?? null)
+            : null,
         dealerId: meta.party === "dealer" ? v.dealerId || null : null,
         customerId: meta.party === "customer" ? v.customerId || null : null,
         referenceNo: v.reference?.trim() || undefined,
@@ -169,40 +150,6 @@ export function ItemRequestForm() {
             />
           </CardContent>
         </Card>
-
-        {purpose === "PRODUCTION" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Production store</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="productionStoreId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Grant materials into</FormLabel>
-                    <FormControl>
-                      <Combobox
-                        options={productionStores.map((w) => ({ value: w.id, label: w.warehouseName }))}
-                        value={field.value ?? ""}
-                        onChange={field.onChange}
-                        placeholder="Select a production store…"
-                        searchPlaceholder="Search stores…"
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      {productionStores.length === 0
-                        ? "No production store yet — create a warehouse with type 'Work In Progress' first."
-                        : "On approval, materials are transferred into this store. The Work Order then builds from it — never straight from main inventory."}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </CardContent>
-          </Card>
-        )}
 
         {meta.party !== "none" && (
           <Card>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
@@ -69,18 +68,9 @@ export function MaterialRequestForm() {
           <Info className="mt-0.5 size-4 shrink-0" />
           <p>
             This raises a <span className="font-medium">purchase requisition</span>{" "}
-            that goes to Purchasing to procure — track it in{" "}
-            <Link href="/buying/purchase-requisition" className="underline">
-              Purchase Requisition
-            </Link>
-            . Just need an internal transfer of stock we already have?{" "}
-            <Link
-              href="/approvals/new?type=REQUEST_MATERIALS"
-              className="font-medium underline"
-            >
-              Make a universal (independent) request
-            </Link>{" "}
-            instead — that one isn&apos;t sent to procurement.
+            that goes to Purchasing to procure — track it under{" "}
+            <span className="font-medium">Material requests</span>. Short on stock
+            another team already holds? Ask an admin to allocate it to you.
           </p>
         </div>
 

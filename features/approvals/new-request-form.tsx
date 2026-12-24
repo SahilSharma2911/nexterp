@@ -54,13 +54,11 @@ export function NewRequestForm({
   const sp = useSearchParams();
   const spType = sp.get("type");
   const spStore = sp.get("store");
-  const startMaterials = spType === REQUEST_MATERIALS;
+  // Production material requests now live in Manufacturing › Allocations &
+  // Requests — this form no longer starts in (or offers) that mode.
+  const startMaterials = false;
   const [type, setType] = useState(
-    spType === REQUEST_MATERIALS
-      ? REQUEST_MATERIALS
-      : ACTION_TYPES.some((t) => t.value === spType)
-        ? (spType as string)
-        : "CREATE_BOM",
+    ACTION_TYPES.some((t) => t.value === spType) ? (spType as string) : "CREATE_BOM",
   );
   // Pre-select the store: the deep-linked one if the user may use it, else their
   // own store when they own exactly one (an individual team member).
@@ -194,9 +192,8 @@ export function NewRequestForm({
                   {t.label}
                 </SelectItem>
               ))}
-              <SelectItem value={REQUEST_MATERIALS}>
-                Request production materials
-              </SelectItem>
+              {/* Production material requests moved to Manufacturing ›
+                  Allocations & Requests — not raised from here anymore. */}
             </SelectContent>
           </Select>
         </div>
