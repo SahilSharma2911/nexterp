@@ -95,8 +95,8 @@ export default async function FinishedGoodDetailPage(props: {
         {stats.map((st) => (
           <Card key={st.label}>
             <CardContent className="flex items-center gap-3.5 p-4">
-              <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ring-4 ${st.chip}`}>
-                <st.Icon className="size-5" />
+              <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${st.chip}`}>
+                <st.Icon className="size-[18px]" />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-muted-foreground">{st.label}</p>
