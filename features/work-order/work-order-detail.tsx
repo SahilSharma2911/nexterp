@@ -59,6 +59,34 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+// A compact figure tile for the work order's own real numbers.
+function Figure({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "danger";
+}) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      <p
+        className={
+          "mt-0.5 text-lg font-bold tabular-nums leading-tight" +
+          (tone === "danger" ? " text-red-600 dark:text-red-400" : "")
+        }
+      >
+        {value}
+      </p>
+      {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
 export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const canWrite = useCanWrite("manufacturing");
   const { data: w, isLoading } = useWorkOrder(workOrderId);
@@ -334,80 +362,76 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         </div>
       )}
 
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Meta
-              label="Production Item"
-              value={
-                <Link href={`/stock/items/${w.productionItemId}`} className="text-primary hover:underline">
-                  {w.itemCode} — {w.itemName}
-                </Link>
-              }
-            />
-            <Meta
-              label="BOM"
-              value={
-                <Link href={`/manufacturing/bom/${w.bomId}`} className="font-mono text-xs text-primary hover:underline">
+      <Card className="overflow-hidden">
+        <CardContent className="p-5">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            {/* What's being built */}
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground">Producing</p>
+              <Link
+                href={`/stock/items/${w.productionItemId}`}
+                className="text-lg font-semibold tracking-tight hover:text-primary hover:underline"
+              >
+                {w.itemName}
+              </Link>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="font-mono">{w.itemCode}</span>
+                <span>·</span>
+                <Link href={`/manufacturing/bom/${w.bomId}`} className="font-mono text-primary hover:underline">
                   {w.bomName}
                 </Link>
-              }
-            />
-            <Meta
-              label="Produced"
-              value={`${fmtQty(w.producedQty)} / ${fmtQty(w.qty)} ${w.uom}`}
-            />
-            {w.rejectedQty > 0 && (
-              <Meta
-                label="Rejected (QC)"
-                value={
-                  <span className="text-red-600">
-                    {fmtQty(w.rejectedQty)} {w.uom}
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      (
-                      {Math.round(
-                        (w.rejectedQty / (w.producedQty + w.rejectedQty)) * 100,
-                      )}
-                      % reject rate)
+                {w.fgWarehouseId && (
+                  <>
+                    <span>·</span>
+                    <span>
+                      into{" "}
+                      <Link href={`/stock/warehouses/${w.fgWarehouseId}`} className="text-primary hover:underline">
+                        {w.fgWarehouse}
+                      </Link>
                     </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Produced progress */}
+            <div className="lg:w-72 lg:shrink-0">
+              <div className="flex items-baseline justify-between">
+                <span className="text-2xl font-bold tabular-nums">
+                  {fmtQty(w.producedQty)}
+                  <span className="ml-1 text-sm font-medium text-muted-foreground">
+                    / {fmtQty(w.qty)} {w.uom}
                   </span>
-                }
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-primary">{Math.round(pct)}%</span>
+              </div>
+              <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">produced so far</p>
+            </div>
+          </div>
+
+          {/* Real figures for this run — its own numbers, not dashboard stats. */}
+          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-4">
+            {w.rejectedQty > 0 && (
+              <Figure
+                label="Rejected (QC)"
+                value={`${fmtQty(w.rejectedQty)} ${w.uom}`}
+                sub={`${Math.round((w.rejectedQty / (w.producedQty + w.rejectedQty)) * 100)}% of output`}
+                tone="danger"
               />
             )}
-            <Meta
-              label="WIP value"
-              value={
-                <span title="Material value issued but not yet absorbed by finished goods">
-                  {fmtMoney(wip)}
-                </span>
-              }
-            />
-            <Meta
-              label="Finished Goods"
-              value={
-                w.fgWarehouseId ? (
-                  <Link href={`/stock/warehouses/${w.fgWarehouseId}`} className="text-primary hover:underline">
-                    {w.fgWarehouse}
-                  </Link>
-                ) : (
-                  "—"
-                )
-              }
-            />
-            <Meta label="Issued value" value={fmtMoney(w.consumedValue)} />
-            <Meta label="Received value" value={fmtMoney(w.receivedValue)} />
-            {w.remarks && (
-              <div className="sm:col-span-2 lg:col-span-4">
-                <Meta label="Remarks" value={w.remarks} />
-              </div>
-            )}
+            <Figure label="WIP value" value={fmtMoney(wip)} sub="issued − absorbed" />
+            <Figure label="Issued value" value={fmtMoney(w.consumedValue)} sub="materials to WIP" />
+            <Figure label="Received value" value={fmtMoney(w.receivedValue)} sub="absorbed by FG" />
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+
+          {w.remarks && (
+            <p className="mt-4 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+              {w.remarks}
+            </p>
+          )}
         </CardContent>
       </Card>
 
