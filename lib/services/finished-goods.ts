@@ -264,6 +264,20 @@ export type FinishedGoodDetail = {
   boms: { id: string; name: string; version: number; status: string; approvalStatus: string; totalCost: number }[];
   workOrders: { id: string; name: string; qty: number; producedQty: number; rejectedQty: number; status: string; createdAt: string }[];
   units: { id: string; vin: string; status: string; dealerName: string | null }[];
+  // What was actually built, by the team that built it (via work orders).
+  totalBuilt: number;
+  byDepartment: { name: string; produced: number; workOrders: number; rejected: number }[];
+  buildSeries: OverTime;
+  // Production activity log — one row per MANUFACTURE posting.
+  activity: {
+    id: string;
+    when: string;
+    qty: number;
+    department: string;
+    woId: string | null;
+    woName: string | null;
+    entryNo: string;
+  }[];
 };
 
 // Full detail for one finished good — the product, its live stock, the BoM(s)
@@ -286,7 +300,7 @@ export async function getFinishedGood(
   });
   if (!item) return null;
 
-  const [boms, bins, workOrders, units] = await Promise.all([
+  const [boms, bins, workOrders, units, buildEntries] = await Promise.all([
     prisma.bom.findMany({
       where: { itemId, status: { not: "CANCELLED" } },
       orderBy: { version: "desc" },
@@ -300,13 +314,26 @@ export async function getFinishedGood(
       where: { productionItemId: itemId },
       orderBy: { createdAt: "desc" },
       take: 50,
-      select: { id: true, name: true, qty: true, producedQty: true, rejectedQty: true, status: true, createdAt: true },
+      select: { id: true, name: true, qty: true, producedQty: true, rejectedQty: true, status: true, createdAt: true, sourceWarehouseId: true },
     }),
     prisma.vehicle.findMany({
       where: { itemId },
       orderBy: { createdAt: "desc" },
       take: 100,
       select: { id: true, vin: true, status: true, dealer: { select: { name: true } } },
+    }),
+    // Dated production events — each MANUFACTURE posting of this item.
+    prisma.stockEntry.findMany({
+      where: { purpose: "MANUFACTURE", workOrder: { productionItemId: itemId } },
+      orderBy: { postingAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        name: true,
+        postingAt: true,
+        items: { where: { isFinishedItem: true }, select: { qty: true } },
+        workOrder: { select: { id: true, name: true, sourceWarehouseId: true } },
+      },
     }),
   ]);
 
@@ -323,7 +350,47 @@ export async function getFinishedGood(
     }))
     .sort((a, b) => b.available - a.available);
 
+  // Who built it — produced per department (the team whose store ran the WO).
+  const teamFor = await teamByWarehouse([
+    ...workOrders.map((w) => w.sourceWarehouseId),
+    ...buildEntries.map((e) => e.workOrder?.sourceWarehouseId ?? null),
+  ].filter((x): x is string => !!x));
+
+  const deptAgg = new Map<string, { produced: number; workOrders: number; rejected: number }>();
+  for (const w of workOrders) {
+    const team = teamFor(w.sourceWarehouseId);
+    const d = deptAgg.get(team) ?? { produced: 0, workOrders: 0, rejected: 0 };
+    d.produced += w.producedQty;
+    d.workOrders += 1;
+    d.rejected += w.rejectedQty;
+    deptAgg.set(team, d);
+  }
+  const byDepartment = [...deptAgg.entries()]
+    .map(([name, v]) => ({ name, produced: round2(v.produced), workOrders: v.workOrders, rejected: round2(v.rejected) }))
+    .filter((d) => d.produced > 0 || d.workOrders > 0)
+    .sort((a, b) => b.produced - a.produced);
+
+  const totalBuilt = round2(workOrders.reduce((s, w) => s + w.producedQty, 0));
+
+  const activity = buildEntries.map((e) => ({
+    id: e.id,
+    when: e.postingAt.toISOString(),
+    qty: round2(e.items.reduce((a, i) => a + i.qty, 0)),
+    department: teamFor(e.workOrder?.sourceWarehouseId ?? null),
+    woId: e.workOrder?.id ?? null,
+    woName: e.workOrder?.name ?? null,
+    entryNo: e.name,
+  }));
+  const buildSeries = overTime(
+    buildEntries.map((e) => ({ at: e.postingAt, v: e.items.reduce((a, i) => a + i.qty, 0) })),
+    new Date(),
+  );
+
   return {
+    totalBuilt,
+    byDepartment,
+    buildSeries,
+    activity,
     itemId: item.id,
     itemCode: item.itemCode,
     itemName: item.itemName,

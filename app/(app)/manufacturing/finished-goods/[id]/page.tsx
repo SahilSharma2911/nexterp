@@ -8,13 +8,16 @@ import {
   Layers,
   PackageCheck,
   Truck,
+  Users,
   Warehouse,
+  History,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getFinishedGood } from "@/lib/services/finished-goods";
+import { FinishedGoodBuildTrend } from "@/features/finished-goods/fg-build-trend";
 
 export const metadata = { title: "Finished Good · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -33,7 +36,7 @@ export default async function FinishedGoodDetailPage(props: {
   const fg = await getFinishedGood(id);
   if (!fg) notFound();
 
-  const built = fg.workOrders.reduce((s, w) => s + w.producedQty, 0);
+  const built = fg.totalBuilt;
   const inStock = built > 0;
   const stats = [
     { label: "Built via work orders", value: `${fmtQty(built)} ${fg.uom}`, Icon: Factory, chip: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/20" },
@@ -107,20 +110,86 @@ export default async function FinishedGoodDetailPage(props: {
         ))}
       </div>
 
-      {/* Stock by warehouse */}
+      {/* Built by department + build trend — the production truth. */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Users className="size-4 text-muted-foreground" />
+              Built by department
+              <span className="font-normal text-muted-foreground">· who produced it</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {fg.byDepartment.length === 0 ? (
+              <p className="flex items-center gap-2 px-6 pb-6 text-sm text-muted-foreground">
+                <Factory className="size-4" /> Not built yet — produce it with a Work Order.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
+                      <th className="px-6 py-2.5 text-left font-medium">Department</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Built</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Work orders</th>
+                      <th className="px-6 py-2.5 text-right font-medium">Rejected</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fg.byDepartment.map((d) => (
+                      <tr key={d.name} className="border-b last:border-0 hover:bg-muted/30">
+                        <td className="px-6 py-2.5 font-medium">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary">
+                              <Factory className="size-3" />
+                            </span>
+                            {d.name}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
+                          {fmtQty(d.produced)} {fg.uom}
+                        </td>
+                        <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">
+                          {d.workOrders}
+                        </td>
+                        <td className="px-6 py-2.5 text-right tabular-nums">
+                          {d.rejected > 0 ? (
+                            <span className="text-rose-600 dark:text-rose-400">{fmtQty(d.rejected)}</span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Build rate over time. */}
+        <Card>
+          <CardContent className="pt-5">
+            <FinishedGoodBuildTrend series={fg.buildSeries} />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Physical stock locations (all sources, incl. transfers in). */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-sm">
             <Warehouse className="size-4 text-muted-foreground" />
-            In stock now
-            <span className="font-normal text-muted-foreground">· where it&apos;s available</span>
+            Physically in stock
+            <span className="font-normal text-muted-foreground">· all locations &amp; sources</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {fg.warehouses.length === 0 ? (
             <p className="flex items-center gap-2 px-6 pb-6 text-sm text-muted-foreground">
-              <Boxes className="size-4" /> None in stock. It&apos;s &ldquo;build to
-              order&rdquo; — produce units with a Work Order and they&apos;ll show here.
+              <Boxes className="size-4" /> None in stock anywhere yet.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -217,6 +286,61 @@ export default async function FinishedGoodDetailPage(props: {
           </CardContent>
         </Card>
       </div>
+
+      {/* Production activity log — every build posting, newest first. */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <History className="size-4 text-muted-foreground" />
+            Production activity
+            <span className="font-normal text-muted-foreground">· {fg.activity.length} build event(s)</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {fg.activity.length === 0 ? (
+            <p className="px-6 pb-6 text-sm text-muted-foreground">
+              No production recorded yet. Completing a Work Order logs each build here.
+            </p>
+          ) : (
+            <div className="max-h-[22rem] overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 z-10">
+                  <tr className="border-y bg-muted text-xs text-muted-foreground">
+                    <th className="px-6 py-2.5 text-left font-medium">When</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Built</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Department</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Work order</th>
+                    <th className="px-6 py-2.5 text-left font-medium">Entry</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fg.activity.map((a) => (
+                    <tr key={a.id} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="whitespace-nowrap px-6 py-2.5 text-muted-foreground">
+                        {fmtDateTime(a.when)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
+                        +{fmtQty(a.qty)} {fg.uom}
+                      </td>
+                      <td className="px-4 py-2.5">{a.department}</td>
+                      <td className="px-4 py-2.5">
+                        {a.woId ? (
+                          <Link href={`/manufacturing/work-order/${a.woId}`} className="text-primary hover:underline">
+                            {a.woName}
+                          </Link>
+                        ) : (
+                          a.woName ?? "—"
+                        )}
+                      </td>
+                      <td className="px-6 py-2.5 font-mono text-xs text-muted-foreground">{a.entryNo}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Allocated units (vehicles) */}
       <Card>
