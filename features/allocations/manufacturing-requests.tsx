@@ -92,7 +92,7 @@ export function ManufacturingRequests() {
                 <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
                   <td className="px-4 py-2.5">
                     <Link
-                      href={`/stock/item-requests/${r.id}`}
+                      href={`/manufacturing/allocations/requests/${r.id}`}
                       className="font-mono text-xs text-primary hover:underline"
                     >
                       {r.name}
