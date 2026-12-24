@@ -153,12 +153,22 @@ export async function proxy(req: NextRequest) {
     const receiptAllowed =
       isReceiptPath(pathname) && sessionCanWrite(session, "stock");
 
+    // Raising a material request is a shop-floor action: a Manufacturing writer
+    // (a production team) may CREATE an item request even though the request
+    // module lives under "stock". Only the create (POST /api/item-requests) —
+    // approving/fulfilling stays with Stock/approvers.
+    const raiseRequestAllowed =
+      pathname === "/api/item-requests" &&
+      req.method === "POST" &&
+      sessionCanWrite(session, "manufacturing");
+
     // Write-gate: block mutations the role isn't allowed to make (API + pages).
     if (
       area &&
       MUTATING.has(req.method) &&
       !sessionCanWrite(session, area) &&
-      !receiptAllowed
+      !receiptAllowed &&
+      !raiseRequestAllowed
     ) {
       if (isApi) {
         return NextResponse.json(
