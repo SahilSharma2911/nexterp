@@ -67,7 +67,7 @@ export function ProductionTracker() {
             Production output
           </h2>
           <p className="text-xs text-muted-foreground">
-            Finished goods actually built, tracked {g === "day" ? "day by day" : "week by week"}
+            Units your work orders completed — the build rate, {g === "day" ? "day by day" : "week by week"}
           </p>
         </div>
         <div className="inline-flex rounded-lg border p-0.5">
