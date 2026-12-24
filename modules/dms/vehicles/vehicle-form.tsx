@@ -50,9 +50,10 @@ export function VehicleForm({
   const { data: existing, isLoading } = useVehicle(vehicleId);
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: dealerOptions = [] } = useDealerOptions();
-  // A vehicle is a unit of a finished product — only offer products (finished
-  // goods), not spare parts / raw materials.
-  const { data: itemOptions = [] } = useItemOptions("product");
+  // A vehicle is a unit of a finished good — a product actually produced by
+  // manufacturing (has a BoM). Not spare parts, raw materials, or catalog-only
+  // products with no BoM.
+  const { data: itemOptions = [] } = useItemOptions("finishedGood");
   const create = useCreateVehicle();
   const update = useUpdateVehicle();
 
@@ -159,7 +160,7 @@ export function VehicleForm({
               name="itemId"
               render={({ field }) => (
                 <FormItem className="sm:col-span-2">
-                  <FormLabel>Model (from catalog)</FormLabel>
+                  <FormLabel>Finished good (model)</FormLabel>
                   {lockedToItem ? (
                     <FormControl>
                       <Input
@@ -191,8 +192,8 @@ export function VehicleForm({
                   )}
                   <FormDescription>
                     {lockedToItem
-                      ? "Adding a unit of this catalog model."
-                      : "Pick the model this unit belongs to — its variant, colour, specs, image and price come from there."}
+                      ? "Adding a unit of this finished good."
+                      : "Pick the finished good (a product made from a BoM) this unit is. Its variant, colour, specs, image and price come from there."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

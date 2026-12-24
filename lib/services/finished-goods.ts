@@ -12,24 +12,17 @@ export type FinishedGoodRow = {
   warehouses: { warehouseId: string; name: string; available: number }[];
 };
 
-// Finished Goods catalog ("finished product navigation"): every manufactured
-// product — items flagged FINISHED_GOOD or produced by a BOM — with its selling
-// price and where it is available (per-warehouse free stock = on-hand − reserved).
+// Finished Goods: the actual products that come out of manufacturing — i.e.
+// items produced by a BoM (a non-cancelled BoM). This is the same set the
+// vehicle "model" picker allocates from, so manufacturing and DMS stay in sync.
+// Catalog items with no BoM (not manufactured here) are intentionally excluded.
 export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
-  const [bomFg, typedFg] = await Promise.all([
-    prisma.bom.findMany({
-      where: { status: { not: "CANCELLED" } },
-      select: { itemId: true },
-      distinct: ["itemId"],
-    }),
-    prisma.item.findMany({
-      where: { operationalType: "FINISHED_GOOD", disabled: false },
-      select: { id: true },
-    }),
-  ]);
-  const fgIds = Array.from(
-    new Set([...bomFg.map((b) => b.itemId), ...typedFg.map((i) => i.id)]),
-  );
+  const bomFg = await prisma.bom.findMany({
+    where: { status: { not: "CANCELLED" } },
+    select: { itemId: true },
+    distinct: ["itemId"],
+  });
+  const fgIds = Array.from(new Set(bomFg.map((b) => b.itemId)));
   if (fgIds.length === 0) return [];
 
   const [items, bins] = await Promise.all([

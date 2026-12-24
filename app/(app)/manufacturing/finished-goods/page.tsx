@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Factory, MapPin, PackageCheck } from "lucide-react";
+import { Factory, MapPin, PackageCheck, Truck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -103,17 +103,20 @@ export default async function FinishedGoodsPage() {
                 </p>
               )}
 
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className="mt-3 w-full"
-              >
-                <Link href="/manufacturing/work-order/new">
-                  <Factory className="size-4" />
-                  Build
-                </Link>
-              </Button>
+              <div className="mt-3 flex gap-2">
+                <Button asChild size="sm" variant="outline" className="flex-1">
+                  <Link href="/manufacturing/work-order/new">
+                    <Factory className="size-4" />
+                    Build
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="flex-1">
+                  <Link href={`/dms/vehicles/new?itemId=${p.itemId}`}>
+                    <Truck className="size-4" />
+                    Allocate
+                  </Link>
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}

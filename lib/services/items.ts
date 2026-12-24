@@ -488,6 +488,7 @@ export async function listItems(
 // UI never offers a choice the backend would reject.
 export type ItemOptionRole =
   | "product"
+  | "finishedGood"
   | "bomComponent"
   | "sell"
   | "purchase"
@@ -505,6 +506,10 @@ export async function itemOptions(role?: ItemOptionRole) {
   // unit). It's the same marker the Products page and item form use, so every
   // product-scoped picker stays in sync with /stock/products.
   if (role === "product") where.operationalType = "FINISHED_GOOD";
+  // "finishedGood" = an item actually produced by manufacturing — i.e. it has a
+  // (non-cancelled) BoM. This is what a vehicle unit is allocated from.
+  else if (role === "finishedGood")
+    where.boms = { some: { status: { not: "CANCELLED" } } };
   else if (role === "bomComponent") where.canBeBomComponent = true;
   else if (role === "sell") where.canSell = true;
   else if (role === "purchase") where.canPurchase = true;
