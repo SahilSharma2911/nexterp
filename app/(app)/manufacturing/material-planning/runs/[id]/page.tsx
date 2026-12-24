@@ -1,10 +1,12 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ClipboardList } from "lucide-react";
 import { getMaterialPlanRun } from "@/lib/services/material-planning";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { fmtDateTime, fmtMoney, fmtQty } from "@/lib/format";
-import { RaiseRequisitionButton } from "@/features/purchase-requisition/raise-requisition-button";
 import { ProceedToProductionButton } from "@/features/production-plans/proceed-to-production-button";
 
 export const metadata = { title: "Saved Plan · Seeka Motor" };
@@ -19,6 +21,18 @@ export default async function PlanRunDetailPage({
   const run = await getMaterialPlanRun(id);
   if (!run) notFound();
 
+  // Must-procure → open the material request form, prefilled with the net
+  // shortage and a reference to this plan (same form used everywhere).
+  const procureHref =
+    `/manufacturing/allocations/requests/new?items=${encodeURIComponent(
+      run.lines
+        .filter((l) => l.netShortage > 0)
+        .map((l) => `${l.itemId}:${Math.ceil(l.netShortage)}`)
+        .join(","),
+    )}&ref=${encodeURIComponent(
+      `Material plan: ${run.finishedItemCode} ×${run.targetQty} (${run.bomName})`,
+    )}`;
+
   return (
     <>
       <PageHeader
@@ -26,7 +40,13 @@ export default async function PlanRunDetailPage({
         subtitle={`Snapshot saved ${fmtDateTime(run.createdAt)}${run.runBy ? ` by ${run.runBy}` : ""}${run.warehouseName ? ` · ${run.warehouseName}` : " · all warehouses"}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {run.anyNetShortage && <RaiseRequisitionButton runId={run.id} />}
+            {run.anyNetShortage && (
+              <Button asChild size="sm">
+                <Link href={procureHref}>
+                  <ClipboardList className="size-4" /> Raise purchase request
+                </Link>
+              </Button>
+            )}
             <ProceedToProductionButton bomId={run.bomId} />
           </div>
         }
