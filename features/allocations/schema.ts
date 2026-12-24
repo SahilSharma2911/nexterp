@@ -105,6 +105,7 @@ export const emptyReturn: ReturnFormValues = {
 export type ReturnRow = {
   id: string;
   name: string;
+  status: string;
   postingAt: string;
   teamName: string | null;
   destination: string | null;

@@ -31,6 +31,14 @@ export const WRITE_OFF_REASONS: readonly string[] = [
 export const isWriteOffReason = (reason: string) =>
   WRITE_OFF_REASONS.includes(reason.trim());
 
+// A return is raised as a DRAFT stock entry; Stock/Admin accepts (submits) or
+// rejects (cancels) it. We surface those as friendly statuses.
+const RETURN_STATUS: Record<string, string> = {
+  DRAFT: "Pending",
+  SUBMITTED: "Accepted",
+  CANCELLED: "Rejected",
+};
+
 export type ManufacturingRequestRow = {
   id: string;
   name: string;
@@ -253,12 +261,13 @@ export async function returnFromDepartment(
     batchExpiry: "",
     serials: "",
   });
-  const tagAndSubmit = async (entry: { id: string; name: string }) => {
+  // Returns are raised as DRAFT — they move no stock until Stock/Admin accepts
+  // them (submits the entry). Just tag it on create.
+  const tag = async (entry: { id: string; name: string }) => {
     await prisma.stockEntry.update({
       where: { id: entry.id },
       data: { referenceNo: RETURN_TAG },
     });
-    await submitStockEntry(entry.id);
     return entry;
   };
 
@@ -274,7 +283,7 @@ export async function returnFromDepartment(
       },
       by,
     );
-    return { entries: [await tagAndSubmit(entry)] };
+    return { entries: [await tag(entry)] };
   }
 
   // Good stock → back to each item's own default warehouse (grouped).
@@ -311,14 +320,47 @@ export async function returnFromDepartment(
       },
       by,
     );
-    entries.push(await tagAndSubmit(entry));
+    entries.push(await tag(entry));
   }
   return { entries };
+}
+
+// Stock / Admin accepts a pending return — posts the stock movement (good stock
+// back to its home warehouse, or a write-off for damaged / replacement).
+export async function acceptReturn(
+  id: string,
+): Promise<{ id: string; name: string }> {
+  const e = await prisma.stockEntry.findFirst({
+    where: { id, referenceNo: RETURN_TAG },
+    select: { id: true, name: true, status: true },
+  });
+  if (!e) throw new Error("Return not found");
+  if (e.status !== "DRAFT")
+    throw new Error("This return has already been accepted or rejected");
+  await submitStockEntry(id);
+  return { id: e.id, name: e.name };
+}
+
+// Stock / Admin rejects a pending return — nothing moves; the material stays in
+// the team's store.
+export async function rejectReturn(id: string): Promise<void> {
+  const e = await prisma.stockEntry.findFirst({
+    where: { id, referenceNo: RETURN_TAG },
+    select: { id: true, status: true },
+  });
+  if (!e) throw new Error("Return not found");
+  if (e.status !== "DRAFT")
+    throw new Error("Only a pending return can be rejected");
+  await prisma.stockEntry.update({
+    where: { id },
+    data: { status: "CANCELLED", cancelledAt: new Date() },
+  });
 }
 
 export type ReturnRow = {
   id: string;
   name: string;
+  status: string;
   postingAt: string;
   teamName: string | null;
   destination: string | null;
@@ -347,6 +389,7 @@ export async function listReturns(
     select: {
       id: true,
       name: true,
+      status: true,
       postingAt: true,
       createdBy: true,
       remarks: true,
@@ -361,6 +404,7 @@ export async function listReturns(
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    status: RETURN_STATUS[r.status] ?? r.status,
     postingAt: r.postingAt.toISOString(),
     teamName: r.fromWarehouse?.departments[0]?.name ?? null,
     writeOff: r.purpose === "MATERIAL_ISSUE",
@@ -380,6 +424,7 @@ export async function listReturns(
 export type ReturnDetail = {
   id: string;
   name: string;
+  status: string;
   postingAt: string;
   teamName: string | null;
   fromStore: string | null;
@@ -412,6 +457,7 @@ export async function getReturn(
     select: {
       id: true,
       name: true,
+      status: true,
       postingAt: true,
       remarks: true,
       createdBy: true,
@@ -442,6 +488,7 @@ export async function getReturn(
   return {
     id: e.id,
     name: e.name,
+    status: RETURN_STATUS[e.status] ?? e.status,
     postingAt: e.postingAt.toISOString(),
     teamName: e.fromWarehouse?.departments[0]?.name ?? null,
     fromStore: e.fromWarehouse?.warehouseName ?? null,

@@ -40,6 +40,33 @@ export function useReturns() {
   });
 }
 
+export function useAcceptReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => allocationsApi.acceptReturn(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["allocation-returns"] });
+      qc.invalidateQueries({ queryKey: ["items"] });
+      qc.invalidateQueries({ queryKey: ["warehouses"] });
+      qc.invalidateQueries({ queryKey: ["production-stores"] });
+      toast.success("Return accepted — stock updated");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRejectReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => allocationsApi.rejectReturn(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["allocation-returns"] });
+      toast.success("Return rejected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useCreateReturn() {
   const qc = useQueryClient();
   return useMutation({
