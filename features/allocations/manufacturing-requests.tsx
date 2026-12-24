@@ -73,7 +73,7 @@ export function ManufacturingRequests() {
       qty: r.totalQty,
       status: r.status,
       createdAt: r.createdAt,
-      href: `/buying/purchase-requisition/${r.id}`,
+      href: `/manufacturing/allocations/requisitions/${r.id}`,
     })),
     ...internal.map((r) => ({
       id: r.id,

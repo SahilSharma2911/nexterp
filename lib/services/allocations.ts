@@ -79,8 +79,13 @@ export type AllocationTarget = {
   warehouseName: string;
 };
 
-// The teams you can allocate to: departments that own a production (WIP) store.
-export async function allocationTargets(): Promise<AllocationTarget[]> {
+// The teams you can allocate to / request for: departments that own a
+// production (WIP) store. With onlyMine, scoped to the session's own team(s)
+// (so a production user's request form pre-selects their team).
+export async function allocationTargets(
+  session: SessionUser | null = null,
+  onlyMine = false,
+): Promise<AllocationTarget[]> {
   const depts = await prisma.department.findMany({
     where: { disabled: false, warehouseId: { not: null } },
     orderBy: { name: "asc" },
@@ -93,7 +98,7 @@ export async function allocationTargets(): Promise<AllocationTarget[]> {
       },
     },
   });
-  return depts
+  let list = depts
     .filter((d) => d.warehouse && isProductionStore(d.warehouse.warehouseType))
     .map((d) => ({
       departmentId: d.id,
@@ -102,6 +107,11 @@ export async function allocationTargets(): Promise<AllocationTarget[]> {
       warehouseId: d.warehouse!.id,
       warehouseName: d.warehouse!.warehouseName,
     }));
+  if (onlyMine) {
+    const scope = await visibleStoreIds(session);
+    if (scope !== null) list = list.filter((t) => scope.includes(t.warehouseId));
+  }
+  return list;
 }
 
 export type AllocationInput = {

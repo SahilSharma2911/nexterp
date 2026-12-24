@@ -63,10 +63,10 @@ export function useAllocation(id?: string) {
   });
 }
 
-export function useAllocationTargets() {
+export function useAllocationTargets(mine = false) {
   return useQuery({
-    queryKey: allocationKeys.targets,
-    queryFn: allocationsApi.fetchAllocationTargets,
+    queryKey: [...allocationKeys.targets, mine] as const,
+    queryFn: () => allocationsApi.fetchAllocationTargets(mine),
     staleTime: 5 * 60_000,
   });
 }

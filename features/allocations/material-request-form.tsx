@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,7 +30,9 @@ import { useAllocationTargets, useCreateMaterialRequest } from "./queries";
 
 export function MaterialRequestForm() {
   const router = useRouter();
-  const { data: targets = [] } = useAllocationTargets();
+  // Scoped to the user's own team(s): a production user gets just theirs, so we
+  // can pre-select it; an admin gets all and picks.
+  const { data: targets = [] } = useAllocationTargets(true);
   const { data: items = [] } = useItemOptions();
   const create = useCreateMaterialRequest();
 
@@ -42,6 +45,13 @@ export function MaterialRequestForm() {
     value: i.id,
     label: `${i.itemName} · ${i.itemCode}`,
   }));
+
+  // One team → it's clearly yours; lock it in. Many (admin) → let them choose.
+  const soleTeam = targets.length === 1 ? targets[0] : null;
+  useEffect(() => {
+    if (soleTeam) form.setValue("departmentId", soleTeam.departmentId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soleTeam?.departmentId]);
 
   function onSubmit(values: MaterialRequestFormValues) {
     create.mutate(values, {
@@ -76,29 +86,39 @@ export function MaterialRequestForm() {
             <CardTitle className="text-sm">Request details</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="departmentId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Team (optional)</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={targets.map((t) => ({
-                        value: t.departmentId,
-                        label: t.departmentName,
-                      }))}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      placeholder="Which production team is this for?"
-                      searchPlaceholder="Search teams…"
-                    />
-                  </FormControl>
-                  <FormDescription>Tags the request to a team.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {soleTeam ? (
+              <FormItem>
+                <FormLabel>Team</FormLabel>
+                <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">
+                  {soleTeam.departmentName}
+                </div>
+                <FormDescription>Your team — requested for you.</FormDescription>
+              </FormItem>
+            ) : (
+              <FormField
+                control={form.control}
+                name="departmentId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Team</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={targets.map((t) => ({
+                          value: t.departmentId,
+                          label: t.departmentName,
+                        }))}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                        placeholder="Which production team is this for?"
+                        searchPlaceholder="Search teams…"
+                      />
+                    </FormControl>
+                    <FormDescription>Tags the request to a team.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="requiredBy"

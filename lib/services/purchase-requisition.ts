@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import type { SessionUser } from "@/lib/session";
 import { createPurchaseOrder } from "@/lib/services/purchase-order";
 import { getWorkOrder } from "@/lib/services/work-order";
+import { visibleStoreIds } from "@/lib/services/production-stores";
 
 // Material Purchase Request flow (manager feedback M-5/M-6). Material Planning
 // raises a requisition from a plan's net shortages — it does NOT create POs.
@@ -297,6 +299,26 @@ export type RequisitionDetail = {
     createdAt: string;
   }[];
 };
+
+// Manufacturing-side read of a team's procurement request — same detail, but
+// scoped (a production user only sees requisitions into their own store) and
+// reachable without Buying access, so a team can track where it is in
+// procurement without opening Stock Trade.
+export async function getManufacturingRequisition(
+  session: SessionUser | null,
+  id: string,
+): Promise<RequisitionDetail | null> {
+  const scope = await visibleStoreIds(session);
+  if (scope !== null) {
+    if (scope.length === 0) return null;
+    const r = await prisma.purchaseRequisition.findUnique({
+      where: { id },
+      select: { warehouseId: true },
+    });
+    if (!r?.warehouseId || !scope.includes(r.warehouseId)) return null;
+  }
+  return getRequisition(id);
+}
 
 export async function getRequisition(id: string): Promise<RequisitionDetail | null> {
   const r = await prisma.purchaseRequisition.findUnique({

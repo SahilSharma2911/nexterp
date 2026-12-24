@@ -45,8 +45,12 @@ export async function fetchAllocation(id: string): Promise<AllocationDetail> {
   return data;
 }
 
-export async function fetchAllocationTargets(): Promise<AllocationTarget[]> {
-  const { data } = await api.get<AllocationTarget[]>("/allocations/targets");
+export async function fetchAllocationTargets(
+  mine = false,
+): Promise<AllocationTarget[]> {
+  const { data } = await api.get<AllocationTarget[]>("/allocations/targets", {
+    params: mine ? { mine: 1 } : undefined,
+  });
   return data;
 }
 
