@@ -121,7 +121,14 @@ export type WorkOrderDetail = {
   fgWarehouse: string | null;
   remarks: string | null;
   items: WorkOrderItemRow[];
-  stockEntries: { id: string; name: string; status: string }[];
+  stockEntries: {
+    id: string;
+    name: string;
+    status: string;
+    purpose: string;
+    postingAt: string;
+    lines: { itemCode: string; itemName: string; qty: number; isFinished: boolean }[];
+  }[];
 };
 
 export type WorkOrdersTableMeta = {

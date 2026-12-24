@@ -26,7 +26,7 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
-import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
+import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import { WorkOrderStatusBadge } from "./status-badge";
 import {
   useCancelWorkOrder,
@@ -40,6 +40,15 @@ import {
 } from "./queries";
 
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
+
+// Friendly verb for each stock-entry purpose in the production history.
+const SE_PURPOSE: Record<string, string> = {
+  MANUFACTURE: "Produced",
+  MATERIAL_ISSUE: "Materials consumed",
+  MATERIAL_TRANSFER: "Materials transferred in",
+  MATERIAL_RECEIPT: "Materials received",
+  REPACK: "Repacked",
+};
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -659,22 +668,50 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
       {w.stockEntries.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Manufacturing Entries</CardTitle>
+            <CardTitle className="text-sm">Production history</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Past stock movements this work order made — materials consumed and
+              finished goods produced.
+            </p>
           </CardHeader>
           <CardContent className="p-0">
             <ul className="divide-y">
               {w.stockEntries.map((se) => (
-                <li
-                  key={se.id}
-                  className="flex items-center justify-between px-4 py-2.5 text-sm"
-                >
-                  <Link
-                    href={`/stock/stock-entry/${se.id}`}
-                    className="font-mono text-xs text-primary hover:underline"
-                  >
-                    {se.name}
-                  </Link>
-                  <span className="text-muted-foreground">{se.status}</span>
+                <li key={se.id} className="px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <span className="font-medium">{SE_PURPOSE[se.purpose] ?? se.purpose}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{se.name}</span>
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        {se.status}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {fmtDateTime(se.postingAt)}
+                      <Link
+                        href={`/stock/stock-entry/${se.id}`}
+                        className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                      >
+                        See in Stock Trade →
+                      </Link>
+                    </span>
+                  </div>
+                  {se.lines.length > 0 && (
+                    <ul className="mt-1.5 space-y-0.5">
+                      {se.lines.map((l, i) => (
+                        <li key={i} className="flex items-center gap-2 text-xs">
+                          <span className="font-mono text-muted-foreground">{l.itemCode}</span>
+                          <span className="truncate">{l.itemName}</span>
+                          {l.isFinished && (
+                            <span className="rounded bg-emerald-100 px-1 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              finished
+                            </span>
+                          )}
+                          <span className="ml-auto tabular-nums">{fmtQty(l.qty)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>

@@ -103,7 +103,23 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
           warehouse: { select: { warehouseName: true } },
         },
       },
-      stockEntries: { select: { id: true, name: true, status: true } },
+      stockEntries: {
+        orderBy: { postingAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          purpose: true,
+          postingAt: true,
+          items: {
+            select: {
+              qty: true,
+              isFinishedItem: true,
+              item: { select: { itemCode: true, itemName: true } },
+            },
+          },
+        },
+      },
     },
   });
   if (!w) return null;
@@ -187,7 +203,19 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
           `${i.itemId}:${i.warehouseId ?? w.sourceWarehouseId}`,
         ) ?? 0,
     })),
-    stockEntries: w.stockEntries,
+    stockEntries: w.stockEntries.map((se) => ({
+      id: se.id,
+      name: se.name,
+      status: se.status,
+      purpose: se.purpose as string,
+      postingAt: se.postingAt.toISOString(),
+      lines: se.items.map((it) => ({
+        itemCode: it.item.itemCode,
+        itemName: it.item.itemName,
+        qty: it.qty,
+        isFinished: it.isFinishedItem,
+      })),
+    })),
   };
 }
 
