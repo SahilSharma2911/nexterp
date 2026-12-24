@@ -78,6 +78,8 @@ const HEADING_AREA: Record<string, Area | null> = {
   // Group shows for everyone; the deep-dashboard items inside are gated per area.
   Dashboards: null,
   Requests: null,
+  // Self-service "my team" view — staff only (admins manage teams in Settings).
+  "My Workspace": null,
   "My Dealership": "portal",
   "My CRM": "portal",
   Stock: "stock",
@@ -97,6 +99,7 @@ const HEADING_AREA: Record<string, Area | null> = {
 const HEADING_MODULE: Record<string, ModuleId | null> = {
   Dashboards: null,
   Requests: null,
+  "My Workspace": null,
   "My Dealership": null,
   "My CRM": "dms",
   Stock: "erp",
@@ -169,6 +172,13 @@ const NAV: NavGroup[] = [
     // waiting on you, track what you raised. Open to everyone.
     heading: "Requests",
     items: [{ href: "/approvals", label: "My Inbox", icon: Inbox }],
+  },
+  {
+    // Self-service — a staff member's own team info (members, leads, store).
+    heading: "My Workspace",
+    items: [
+      { href: "/account/department", label: "My Department", icon: Building2 },
+    ],
   },
   {
     // One Stock section, ordered along the manager's flow: masters →
@@ -344,6 +354,8 @@ export function visibleNavGroups(
     const mod = HEADING_MODULE[g.heading];
     if (mod && !isModuleEnabled(mod)) return false;
     if (g.heading === "Settings") return isAdmin(role);
+    // Self-service team view — staff only; admins manage teams in Settings.
+    if (g.heading === "My Workspace") return !isAdmin(role);
     const area = HEADING_AREA[g.heading];
     // The dealer portal is DEALER-only — never show it to internal roles, even
     // ADMIN/VIEWER who otherwise see every area. (DEALER returned above.)

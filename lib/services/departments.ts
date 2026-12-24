@@ -85,6 +85,28 @@ export async function getDepartment(id: string): Promise<DepartmentDetail | null
   };
 }
 
+// The current user's own department (self-service, read-only view). A user is
+// linked via membership (User.departmentId), or by being the manager /
+// coordinator. Returns null if they're not on any team.
+export async function getMyDepartment(
+  userId: string,
+): Promise<DepartmentDetail | null> {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      departmentId: true,
+      managedDepartments: { select: { id: true }, take: 1 },
+      coordinatedDepartments: { select: { id: true }, take: 1 },
+    },
+  });
+  const deptId =
+    u?.departmentId ??
+    u?.managedDepartments[0]?.id ??
+    u?.coordinatedDepartments[0]?.id ??
+    null;
+  return deptId ? getDepartment(deptId) : null;
+}
+
 // Reassign exactly `memberIds` to this department: add the new ones, drop anyone
 // previously here who isn't listed. Runs in one transaction so membership never
 // half-updates. The manager is implicitly a member too.
