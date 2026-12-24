@@ -27,12 +27,12 @@ export async function createReturn(
   return data;
 }
 
-export async function acceptReturn(id: string) {
-  await api.post(`/allocations/returns/${id}/accept`);
+export async function acceptReturn(id: string, note?: string) {
+  await api.post(`/allocations/returns/${id}/accept`, { note });
 }
 
-export async function rejectReturn(id: string) {
-  await api.post(`/allocations/returns/${id}/reject`);
+export async function rejectReturn(id: string, note?: string) {
+  await api.post(`/allocations/returns/${id}/reject`, { note });
 }
 
 export async function fetchProcurementRequests(): Promise<ProcurementRequestRow[]> {

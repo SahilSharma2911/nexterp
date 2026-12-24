@@ -43,7 +43,8 @@ export function useReturns() {
 export function useAcceptReturn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => allocationsApi.acceptReturn(id),
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      allocationsApi.acceptReturn(id, note),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["allocation-returns"] });
       qc.invalidateQueries({ queryKey: ["items"] });
@@ -58,7 +59,8 @@ export function useAcceptReturn() {
 export function useRejectReturn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => allocationsApi.rejectReturn(id),
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      allocationsApi.rejectReturn(id, note),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["allocation-returns"] });
       toast.success("Return rejected");

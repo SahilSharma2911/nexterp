@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import { getReturn } from "@/lib/services/allocations";
+import { ReturnReviewActions } from "@/features/allocations/return-review-actions";
 
 export const metadata = { title: "Return · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -52,6 +53,9 @@ export default async function ReturnDetailPage(props: {
           nothing moved; it stays in the team&apos;s store.
         </div>
       )}
+
+      {/* Stock / Admin reviews the return here — accept (restock / scrap) or reject. */}
+      <ReturnReviewActions id={r.id} status={r.status} writeOff={r.writeOff} />
 
       <div className="rounded-2xl border bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">

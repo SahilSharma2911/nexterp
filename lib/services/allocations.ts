@@ -329,32 +329,51 @@ export async function returnFromDepartment(
 // back to its home warehouse, or a write-off for damaged / replacement).
 export async function acceptReturn(
   id: string,
+  note?: string,
 ): Promise<{ id: string; name: string }> {
   const e = await prisma.stockEntry.findFirst({
     where: { id, referenceNo: RETURN_TAG },
-    select: { id: true, name: true, status: true },
+    select: { id: true, name: true, status: true, remarks: true },
   });
   if (!e) throw new Error("Return not found");
   if (e.status !== "DRAFT")
     throw new Error("This return has already been accepted or rejected");
+  const reviewNote = note?.trim();
+  if (reviewNote)
+    await prisma.stockEntry.update({
+      where: { id },
+      data: { remarks: appendReviewNote(e.remarks, `Accepted: ${reviewNote}`) },
+    });
   await submitStockEntry(id);
   return { id: e.id, name: e.name };
 }
 
 // Stock / Admin rejects a pending return — nothing moves; the material stays in
 // the team's store.
-export async function rejectReturn(id: string): Promise<void> {
+export async function rejectReturn(id: string, note?: string): Promise<void> {
   const e = await prisma.stockEntry.findFirst({
     where: { id, referenceNo: RETURN_TAG },
-    select: { id: true, status: true },
+    select: { id: true, status: true, remarks: true },
   });
   if (!e) throw new Error("Return not found");
   if (e.status !== "DRAFT")
     throw new Error("Only a pending return can be rejected");
+  const reviewNote = note?.trim();
   await prisma.stockEntry.update({
     where: { id },
-    data: { status: "CANCELLED", cancelledAt: new Date() },
+    data: {
+      status: "CANCELLED",
+      cancelledAt: new Date(),
+      ...(reviewNote
+        ? { remarks: appendReviewNote(e.remarks, `Rejected: ${reviewNote}`) }
+        : {}),
+    },
   });
+}
+
+// Keep the team's original note; append the reviewer's note on its own line.
+function appendReviewNote(existing: string | null, line: string): string {
+  return existing ? `${existing}\n${line}` : line;
 }
 
 export type ReturnRow = {

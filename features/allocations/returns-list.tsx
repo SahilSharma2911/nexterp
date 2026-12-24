@@ -120,7 +120,7 @@ export function ReturnsList() {
                             size="sm"
                             variant="outline"
                             disabled={busy}
-                            onClick={() => accept.mutate(r.id)}
+                            onClick={() => accept.mutate({ id: r.id })}
                           >
                             <Check className="size-3.5" /> Accept
                           </Button>
@@ -129,7 +129,7 @@ export function ReturnsList() {
                             variant="ghost"
                             className="text-destructive"
                             disabled={busy}
-                            onClick={() => reject.mutate(r.id)}
+                            onClick={() => reject.mutate({ id: r.id })}
                           >
                             <X className="size-3.5" />
                           </Button>

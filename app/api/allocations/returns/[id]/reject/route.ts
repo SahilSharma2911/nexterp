@@ -7,7 +7,7 @@ import { rejectReturn } from "@/lib/services/allocations";
 export const dynamic = "force-dynamic";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -18,7 +18,8 @@ export async function POST(
         { error: "Only Store / Admin can reject a return" },
         { status: 403 },
       );
-    await rejectReturn(id);
+    const { note } = await req.json().catch(() => ({ note: undefined }));
+    await rejectReturn(id, note);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);
