@@ -20,6 +20,7 @@ export type ManufacturingRequestRow = {
   lineCount: number;
   requestedQty: number;
   requestedBy: string | null;
+  decidedBy: string | null;
   createdAt: string;
 };
 
@@ -43,6 +44,7 @@ export async function manufacturingRequests(
       name: true,
       status: true,
       requestedBy: true,
+      decidedBy: true,
       createdAt: true,
       sourceWarehouse: { select: { warehouseName: true } },
       targetWarehouse: {
@@ -64,6 +66,7 @@ export async function manufacturingRequests(
     lineCount: r.lines.length,
     requestedQty: r.lines.reduce((sum, l) => sum + l.requestedQty, 0),
     requestedBy: r.requestedBy ?? null,
+    decidedBy: r.decidedBy ?? null,
     createdAt: r.createdAt.toISOString(),
   }));
 }

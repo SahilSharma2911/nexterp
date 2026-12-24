@@ -42,6 +42,7 @@ export type ManufacturingRequestRow = {
   lineCount: number;
   requestedQty: number;
   requestedBy: string | null;
+  decidedBy: string | null;
   createdAt: string;
 };
 

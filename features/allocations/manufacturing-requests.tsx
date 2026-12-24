@@ -8,7 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtQty, fmtDateTime } from "@/lib/format";
 import { useCanWrite } from "@/components/session-context";
+import { useApproverLabel } from "@/features/approvals/queries";
 import { useManufacturingRequests } from "./queries";
+
+const DECIDED = new Set(["APPROVED", "PARTIALLY_APPROVED", "FULFILLED", "REJECTED"]);
 
 const STATUS_TONE: Record<string, string> = {
   PENDING: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
@@ -26,13 +29,15 @@ const label = (s: string) => s.replace(/_/g, " ").toLowerCase();
 export function ManufacturingRequests() {
   const { data: rows = [], isLoading } = useManufacturingRequests();
   const canWrite = useCanWrite("manufacturing");
+  const approver = useApproverLabel("stock");
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
         <span className="text-muted-foreground">
-          Material requests raised by production teams. Approve &amp; fulfil them
-          from{" "}
+          Material requests raised by production teams — they go to{" "}
+          <span className="font-medium text-foreground">{approver}</span> for
+          approval. Review &amp; fulfil from{" "}
           <Link href="/approvals" className="font-medium text-primary hover:underline">
             Approvals
           </Link>
@@ -82,6 +87,7 @@ export function ManufacturingRequests() {
                 <th className="px-4 py-2.5 text-left font-medium">Ref</th>
                 <th className="px-4 py-2.5 text-left font-medium">Team (requested for)</th>
                 <th className="px-4 py-2.5 text-left font-medium">From</th>
+                <th className="px-4 py-2.5 text-left font-medium">To / decided by</th>
                 <th className="px-4 py-2.5 text-right font-medium">Items</th>
                 <th className="px-4 py-2.5 text-right font-medium">Qty</th>
                 <th className="px-4 py-2.5 text-left font-medium">Status</th>
@@ -108,6 +114,13 @@ export function ManufacturingRequests() {
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{r.sourceWarehouse}</td>
+                  <td className="px-4 py-2.5">
+                    {r.decidedBy && DECIDED.has(r.status) ? (
+                      <span className="text-foreground">{r.decidedBy}</span>
+                    ) : (
+                      <span className="text-muted-foreground">→ {approver}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{fmtQty(r.lineCount)}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{fmtQty(r.requestedQty)}</td>
                   <td className="px-4 py-2.5">
