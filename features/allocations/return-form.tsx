@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2, Undo2, ArrowRight } from "lucide-react";
@@ -40,6 +40,10 @@ import { useAllocationTargets, useCreateReturn } from "./queries";
 
 export function ReturnForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  // Optional context carried in from elsewhere (e.g. a Work Order's damaged
+  // output) — shown as a banner and seeded into the note.
+  const ref = searchParams.get("ref") ?? "";
   const { data: targets = [] } = useAllocationTargets(true);
   const { data: warehouses = [] } = useWarehouseOptions();
   const { data: allItems = [] } = useItemOptions();
@@ -57,6 +61,12 @@ export function ReturnForm() {
     if (soleTeam) form.setValue("departmentId", soleTeam.departmentId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soleTeam?.departmentId]);
+
+  // Seed the note with the incoming reference once.
+  useEffect(() => {
+    if (ref) form.setValue("remarks", `For ${ref}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ref]);
 
   const departmentId = form.watch("departmentId");
   const team = targets.find((t) => t.departmentId === departmentId);
@@ -90,6 +100,11 @@ export function ReturnForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {ref && (
+          <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+            <span className="font-medium text-primary">For {ref}</span>
+          </div>
+        )}
         <div className="flex items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           <Undo2 className="mt-0.5 size-4 shrink-0" />
           <p>

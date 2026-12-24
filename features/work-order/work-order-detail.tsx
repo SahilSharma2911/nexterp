@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
@@ -107,6 +108,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const [rejectQty, setRejectQty] = useState(0);
   const [finishQty, setFinishQty] = useState(0);
   const [dmgQty, setDmgQty] = useState(0);
+  const [prodTab, setProdTab] = useState<"good" | "damaged">("good");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // null = closed; "return" | "scrap" = which material action modal is open
   const [matAction, setMatAction] = useState<null | "return" | "scrap">(null);
@@ -175,6 +177,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   function openFinish() {
     setFinishQty(remaining);
     setDmgQty(0);
+    setProdTab("good");
     setFinishOpen(true);
   }
 
@@ -233,15 +236,20 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
     )}&ref=${encodeURIComponent(`Work Order ${w.name} (${w.bomName})`)}`;
 
   // "Report damage" pre-fills the rejection form from this WO's context.
-  const reportDamageHref =
+  const reportDamageHref = (qty: number) =>
     `/stock/rejections/new?` +
     new URLSearchParams({
       item: w.productionItemId,
       wh: w.fgWarehouseId ?? "",
-      qty: String(w.rejectedQty || ""),
+      qty: String(qty || ""),
       source: "PRODUCTION",
       reason: `Damaged in production — ${w.name}`,
     }).toString();
+  // "Raise a return / replacement" carries the work-order context across.
+  const returnHref = (qty: number) =>
+    `/manufacturing/allocations/returns/new?ref=${encodeURIComponent(
+      `Work Order ${w.name} (${w.bomName})${qty ? ` — ${fmtQty(qty)} damaged` : ""}`,
+    )}`;
   const outstandingToIssue = w.items.some(
     (it) => round6(it.requiredQty - it.issuedQty) > 1e-6,
   );
@@ -308,7 +316,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             report it in Rejections.
           </span>
           <Button asChild size="sm" variant="outline">
-            <Link href={reportDamageHref}>Report damage →</Link>
+            <Link href={reportDamageHref(w.rejectedQty)}>Report damage →</Link>
           </Button>
         </div>
       )}
@@ -898,92 +906,150 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           <DialogHeader>
             <DialogTitle>Record production</DialogTitle>
             <DialogDescription>
-              How many did this run make? Each component is taken from its own
-              warehouse automatically and good units go to {w.fgWarehouse}.{" "}
-              {fmtQty(remaining)} {w.uom} still to make.
+              {fmtQty(remaining)} {w.uom} still to make. Pick what happened on
+              this run — good units, or units that came out damaged.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="finish-qty" className="text-emerald-700 dark:text-emerald-400">
-                Good units made
-              </Label>
-              <Input
-                id="finish-qty"
-                type="number"
-                step="0.001"
-                min="0"
-                max={remaining}
-                value={finishQty}
-                onChange={(e) =>
-                  setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="dmg-qty" className="text-red-700 dark:text-red-400">
-                Damaged (optional)
-              </Label>
-              <Input
-                id="dmg-qty"
-                type="number"
-                step="0.001"
-                min="0"
-                value={dmgQty}
-                onChange={(e) =>
-                  setDmgQty(e.target.value === "" ? 0 : Number(e.target.value))
-                }
-              />
-            </div>
-          </div>
-          {finishQty > 0 && finishQty < remaining - 1e-6 && (
-            <p className="text-xs text-muted-foreground">
-              Made fewer than planned? That&apos;s fine — the material for the{" "}
-              {fmtQty(round6(remaining - finishQty))} unmade {w.uom} just stays
-              in the store. Nothing to return.
-            </p>
-          )}
-          {dmgQty > 0 && (
-            <p className="text-xs text-red-700 dark:text-red-400">
-              Damaged units are logged as a count here (not stocked). To write off
-              a damaged physical part, use{" "}
-              <Link href={reportDamageHref} className="underline">
-                Report damage
-              </Link>{" "}
-              (pre-filled: this product, Found in production).
-            </p>
-          )}
-          {finishQty > maxBuildable + 1e-6 && (
-            <p className="rounded-md border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
-              Not enough stock for {fmtQty(finishQty)} {w.uom} —{" "}
-              {maxBuildable > 0
-                ? `you can make at most ${fmtQty(maxBuildable)} right now.`
-                : "no component stock available."}{" "}
-              {shortItems.length > 0 &&
-                `Short: ${shortItems.map((x) => `${x.it.itemCode} by ${fmtQty(x.short)}`).join(", ")}.`}
-            </p>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setFinishOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                finish.isPending ||
-                !(finishQty > 0) ||
-                finishQty > remaining + 1e-6 ||
-                finishQty > maxBuildable + 1e-6
-              }
-              onClick={() =>
-                finish.mutate(
-                  { id: w.id, qty: finishQty, rejectedQty: dmgQty || undefined },
-                  { onSuccess: () => setFinishOpen(false) },
-                )
-              }
-            >
-              {finish.isPending ? "Posting…" : "Record production"}
-            </Button>
-          </DialogFooter>
+
+          <Tabs value={prodTab} onValueChange={(v) => setProdTab(v as "good" | "damaged")}>
+            <TabsList className="w-full">
+              <TabsTrigger value="good" className="flex-1">Good units</TabsTrigger>
+              <TabsTrigger value="damaged" className="flex-1">Damaged</TabsTrigger>
+            </TabsList>
+
+            {/* ---- Good units: stock them to finished goods ---- */}
+            <TabsContent value="good" className="mt-4 space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="finish-qty" className="text-emerald-700 dark:text-emerald-400">
+                  Good units made
+                </Label>
+                <Input
+                  id="finish-qty"
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  max={remaining}
+                  value={finishQty}
+                  onChange={(e) =>
+                    setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Components are taken from their own warehouse automatically;
+                  good units go to <span className="font-medium">{w.fgWarehouse}</span>.
+                </p>
+              </div>
+              {finishQty > 0 && finishQty < remaining - 1e-6 && (
+                <p className="text-xs text-muted-foreground">
+                  Made fewer than planned? That&apos;s fine — the material for the{" "}
+                  {fmtQty(round6(remaining - finishQty))} unmade {w.uom} just stays
+                  in the store. Nothing to return.
+                </p>
+              )}
+              {finishQty > maxBuildable + 1e-6 && (
+                <p className="rounded-md border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                  Not enough stock for {fmtQty(finishQty)} {w.uom} —{" "}
+                  {maxBuildable > 0
+                    ? `you can make at most ${fmtQty(maxBuildable)} right now.`
+                    : "no component stock available."}{" "}
+                  {shortItems.length > 0 &&
+                    `Short: ${shortItems.map((x) => `${x.it.itemCode} by ${fmtQty(x.short)}`).join(", ")}.`}
+                </p>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setFinishOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={
+                    finish.isPending ||
+                    !(finishQty > 0) ||
+                    finishQty > remaining + 1e-6 ||
+                    finishQty > maxBuildable + 1e-6
+                  }
+                  onClick={() =>
+                    finish.mutate(
+                      { id: w.id, qty: finishQty },
+                      { onSuccess: () => setFinishOpen(false) },
+                    )
+                  }
+                >
+                  {finish.isPending ? "Posting…" : "Record good units"}
+                </Button>
+              </DialogFooter>
+            </TabsContent>
+
+            {/* ---- Damaged: report elsewhere OR scrap on this WO ---- */}
+            <TabsContent value="damaged" className="mt-4 space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="dmg-qty" className="text-red-700 dark:text-red-400">
+                  How many came out damaged?
+                </Label>
+                <Input
+                  id="dmg-qty"
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  value={dmgQty}
+                  onChange={(e) =>
+                    setDmgQty(e.target.value === "" ? 0 : Number(e.target.value))
+                  }
+                />
+              </div>
+
+              {/* Option 1 — handle it in the damage / return flow, with a link
+                  back to this work order. Does NOT count against this WO. */}
+              <div className="rounded-lg border p-3">
+                <p className="text-sm font-medium">Report it (recommended)</p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Handle it in the damage register / returns — carries a reference
+                  back to this work order. Nothing is scrapped against the WO here.
+                </p>
+                {dmgQty > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={reportDamageHref(dmgQty)}>Report damage →</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={returnHref(dmgQty)}>Return / replacement →</Link>
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Enter a damaged quantity above to continue.
+                  </p>
+                )}
+              </div>
+
+              {/* Option 2 — scrap it right here (logged as rejected output). */}
+              <div className="rounded-lg border p-3">
+                <p className="text-sm font-medium">Scrap on this work order</p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Log {dmgQty > 0 ? fmtQty(dmgQty) : "the"} {w.uom} as rejected
+                  output here — counts toward this WO&apos;s reject rate; not stocked.
+                </p>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={finish.isPending || !(dmgQty > 0)}
+                  onClick={() =>
+                    finish.mutate(
+                      { id: w.id, qty: 0, rejectedQty: dmgQty },
+                      { onSuccess: () => setFinishOpen(false) },
+                    )
+                  }
+                >
+                  {finish.isPending ? "Posting…" : `Scrap ${dmgQty > 0 ? fmtQty(dmgQty) : ""} ${w.uom}`}
+                </Button>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setFinishOpen(false)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
