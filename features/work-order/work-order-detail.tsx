@@ -29,6 +29,7 @@ import { PageHeader } from "@/components/page-header";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import { WorkOrderGenealogyPanel } from "@/features/genealogy/wo-genealogy-panel";
 import { WorkOrderStatusBadge } from "./status-badge";
+import { RaiseWorkOrderRequisitionButton } from "./raise-wo-requisition-button";
 import {
   useCancelWorkOrder,
   useFinishWorkOrder,
@@ -189,11 +190,11 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const hasShortage =
     canProduce && remaining > 1e-6 && maxBuildable < remaining - 1e-6;
   const cantBuildAny = canProduce && remaining > 1e-6 && maxBuildable <= 1e-6;
-  // "Request stock" → New Request, pre-set to raise a Purchase Order for the
-  // short components.
-  const requestStockHref = `/approvals/new?type=RAISE_PURCHASE_ORDER&for=${encodeURIComponent(
-    `Components for ${w.name}`,
-  )}`;
+  // "Request material" → internal transfer request into this WO's store
+  // (the production team asks another warehouse to send the short components).
+  const requestStockHref = `/approvals/new?type=REQUEST_MATERIALS${
+    w.sourceWarehouseId ? `&store=${encodeURIComponent(w.sourceWarehouseId)}` : ""
+  }`;
 
   // "Report damage" pre-fills the rejection form from this WO's context.
   const reportDamageHref =
@@ -311,14 +312,25 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               </li>
             ))}
           </ul>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link href={requestStockHref}>Request stock →</Link>
+              <Link href={requestStockHref}>Request material →</Link>
             </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/buying/purchase-order/new">Raise Purchase Order</Link>
-            </Button>
+            {canWrite && (
+              <RaiseWorkOrderRequisitionButton workOrderId={w.id} />
+            )}
           </div>
+          <p className="mt-1.5 text-xs text-rose-700/80 dark:text-rose-300/70">
+            <span className="font-medium">Request material</span> asks another
+            warehouse to transfer stock in; <span className="font-medium">Raise
+            purchase request</span> sends a requisition to Purchasing to buy it —
+            with this work order&apos;s details attached. Need a one-off from
+            anywhere?{" "}
+            <Link href="/approvals/new" className="underline hover:text-rose-800">
+              Make a universal request
+            </Link>
+            .
+          </p>
         </div>
       )}
 

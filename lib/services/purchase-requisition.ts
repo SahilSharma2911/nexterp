@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { createPurchaseOrder } from "@/lib/services/purchase-order";
+import { getWorkOrder } from "@/lib/services/work-order";
 
 // Material Purchase Request flow (manager feedback M-5/M-6). Material Planning
 // raises a requisition from a plan's net shortages — it does NOT create POs.
@@ -55,6 +56,58 @@ export async function createRequisitionFromPlanRun(
     },
   });
   return { id: req.id, name: req.name, itemCount: shortLines.length };
+}
+
+// ---- raise from a work order's live shortage ----
+
+// A work order can't build because a component is short → let the operator buy
+// the missing quantities. Computes each component's shortfall the same way the
+// WO screen does, and hands Purchasing a requisition that carries the full
+// context (which work order, BoM, finished item and target qty).
+export async function createRequisitionFromWorkOrder(
+  workOrderId: string,
+  by?: string | null,
+): Promise<{ id: string; name: string; itemCount: number }> {
+  const w = await getWorkOrder(workOrderId);
+  if (!w) throw new Error("Work order not found");
+  const remaining = Math.max(0, round6(w.qty - w.producedQty));
+  if (remaining <= 0) throw new Error("This work order has nothing left to build");
+
+  const shorts = w.items
+    .map((it) => {
+      const perUnit = w.qty > 0 ? it.requiredQty / w.qty : 0;
+      const outstanding = Math.max(0, round6(it.requiredQty - it.issuedQty));
+      const effAvail = it.available + it.reservedQty;
+      const needed = Math.min(perUnit * remaining, outstanding);
+      return { it, short: Math.max(0, round6(needed - effAvail)) };
+    })
+    .filter((x) => x.short > 1e-6);
+
+  if (shorts.length === 0)
+    throw new Error("No shortage to procure — stock covers this work order");
+
+  const name = await nextReqName();
+  const req = await prisma.purchaseRequisition.create({
+    data: {
+      name,
+      status: "PENDING",
+      warehouseId: w.sourceWarehouseId ?? null,
+      bomName: w.bomName,
+      finishedItemCode: w.itemCode,
+      targetQty: remaining,
+      createdBy: by ?? null,
+      remarks: `Raised from Work Order ${w.name} — building ${remaining} × ${w.itemName} (BoM ${w.bomName})`,
+      items: {
+        create: shorts.map(({ it, short }) => ({
+          itemId: it.itemId,
+          qty: round6(short),
+          uom: "Nos",
+          estRate: round6(it.rate),
+        })),
+      },
+    },
+  });
+  return { id: req.id, name: req.name, itemCount: shorts.length };
 }
 
 // ---- list (Purchasing inbox) ----
