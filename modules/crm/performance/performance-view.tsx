@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
-import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import type { CrmPerformance } from "./schema";
 
@@ -49,7 +48,6 @@ const thisMonth = () => {
 };
 
 export function PerformanceView() {
-  const { data: dealers = [] } = useDealerOptions();
   const [data, setData] = useState<CrmPerformance | null>(null);
   const [period, setPeriod] = useState(thisMonth());
   const [tDealer, setTDealer] = useState("");
@@ -150,7 +148,7 @@ export function PerformanceView() {
             <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(110px,1fr))_auto]">
               <div className="space-y-2">
                 <Label>Dealer / distributor</Label>
-                <Combobox options={dealers.map((d) => ({ value: d.id, label: d.name }))} value={tDealer} onChange={setTDealer} placeholder="Pick a dealer…" searchPlaceholder="Search dealers…" />
+                <Combobox options={data.dealers.map((d) => ({ value: d.dealerId, label: d.dealer }))} value={tDealer} onChange={setTDealer} placeholder="Pick a dealer…" searchPlaceholder="Search dealers…" />
               </div>
               <div className="space-y-2"><Label htmlFor="t-leads">Leads</Label><Input id="t-leads" type="number" min={0} placeholder="0" value={tLeads} onChange={(e) => setTLeads(e.target.value)} /></div>
               <div className="space-y-2"><Label htmlFor="t-td">Test drives</Label><Input id="t-td" type="number" min={0} placeholder="0" value={tTd} onChange={(e) => setTTd(e.target.value)} /></div>

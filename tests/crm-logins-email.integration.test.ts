@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/auth";
 import { open, seal } from "@/lib/secret-box";
-import { checkLoginThrottle, clearLoginFailures, MAX_FAILURES, noteLoginFailure } from "@/lib/services/login-throttle";
+import { checkLoginThrottle, clearLoginFailures, MAX_FAILURES, MAX_IP_FAILURES, noteLoginFailure } from "@/lib/services/login-throttle";
 import { acceptInvite, inviteInfo, inviteUser, listTeam, passwordError, resendInvite, setLoginDisabled } from "@/lib/services/user-invites";
 import { emailConfigured, getEmailSettings, saveEmailSettings } from "@/lib/services/email-settings";
 import { resetDb } from "./helpers";
@@ -113,12 +113,16 @@ describe("CRM — email (SMTP) settings", () => {
 describe("sign-in brute-force guard", () => {
   beforeEach(resetDb);
 
-  it(`locks an email after ${MAX_FAILURES} failures; success clears it; IPs are counted separately`, async () => {
+  it(`locks an email after ${MAX_FAILURES} failures; success clears it; a shared office IP only locks on a real flood`, async () => {
     for (let i = 0; i < MAX_FAILURES - 1; i++) await noteLoginFailure({ email: "a@b.com", ip: "1.1.1.1" });
     await expect(checkLoginThrottle({ email: "a@b.com" })).resolves.toBeUndefined();
     await noteLoginFailure({ email: "A@b.com", ip: "1.1.1.1" });
     await expect(checkLoginThrottle({ email: "a@b.com" })).rejects.toThrow(/Too many attempts/);
-    await expect(checkLoginThrottle({ ip: "1.1.1.1" })).rejects.toThrow(/Too many attempts/);
+    // the shared office IP is NOT locked by one person's typos…
+    await expect(checkLoginThrottle({ email: "colleague@b.com", ip: "1.1.1.1" })).resolves.toBeUndefined();
+    // …only by a real flood from it
+    for (let i = 0; i < MAX_IP_FAILURES; i++) await noteLoginFailure({ ip: "9.9.9.9" });
+    await expect(checkLoginThrottle({ ip: "9.9.9.9" })).rejects.toThrow(/Too many attempts/);
     await expect(checkLoginThrottle({ email: "other@b.com", ip: "2.2.2.2" })).resolves.toBeUndefined();
     await clearLoginFailures("a@b.com");
     await expect(checkLoginThrottle({ email: "a@b.com" })).resolves.toBeUndefined();

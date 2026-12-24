@@ -84,10 +84,11 @@ export function Combobox({
               value={query}
               onChange={(e) => { setQuery(e.target.value); onQueryChange?.(e.target.value); }}
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
               className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <div className="mt-1 max-h-48 overflow-y-auto">
+          <div role="listbox" className="mt-1 max-h-48 overflow-y-auto">
             {filtered.length === 0 ? (
               <p className="px-2 py-3 text-center text-xs text-muted-foreground">
                 {emptyText}
@@ -97,6 +98,8 @@ export function Combobox({
                 <button
                   key={o.value}
                   type="button"
+                  role="option"
+                  aria-selected={o.value === value}
                   onClick={() => {
                     onChange(o.value);
                     setOpen(false);

@@ -63,7 +63,7 @@ export function NotificationsView() {
               {rows.map((n) => (
                 <li key={n.id} className={"flex items-center justify-between gap-3 px-4 py-2.5 " + (n.read ? "" : "bg-primary/5")}>
                   <span className="min-w-0">
-                    <Badge variant="outline" className={"mr-2 text-[11px] " + eventTone(n.event)}>{n.event.replace(/([a-z])([A-Z])/g, "$1 $2")}</Badge>
+                    <Badge variant="outline" className={"mr-2 text-[11px] " + eventTone(n.event)}>{n.event.replace(/^Complaint/, "Ticket").replace(/([a-z])([A-Z])/g, "$1 $2")}</Badge>
                     {n.href ? <Link href={n.href} className="hover:underline">{n.message}</Link> : n.message}
                   </span>
                   <span className="flex shrink-0 items-center gap-2">

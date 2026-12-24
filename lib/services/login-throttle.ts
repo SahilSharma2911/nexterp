@@ -6,7 +6,9 @@ import { HttpError } from "@/lib/api-server";
 // instance agrees. Too many → locked for LOCK_MINUTES. A success clears the
 // email's counter.
 
-export const MAX_FAILURES = 5;
+export const MAX_FAILURES = 5; // per email
+/** Per IP: much higher — a dealership office shares one IP, so one person's typos mustn't lock the whole team out. */
+export const MAX_IP_FAILURES = 50;
 export const WINDOW_MINUTES = 15;
 export const LOCK_MINUTES = 15;
 
@@ -30,7 +32,8 @@ export async function noteLoginFailure(v: { email?: string | null; ip?: string |
     const r = await prisma.loginAttempt.findUnique({ where: { key } });
     const fresh = !r || r.windowStart < windowFrom;
     const count = fresh ? 1 : r!.count + 1;
-    const lockedUntil = count >= MAX_FAILURES ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null;
+    const limit = key.startsWith("ip:") ? MAX_IP_FAILURES : MAX_FAILURES;
+    const lockedUntil = count >= limit ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null;
     await prisma.loginAttempt.upsert({
       where: { key },
       update: { count: lockedUntil ? 0 : count, windowStart: fresh ? now : r!.windowStart, lockedUntil },

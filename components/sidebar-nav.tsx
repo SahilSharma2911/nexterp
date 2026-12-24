@@ -59,6 +59,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { sessionCanNav, isAdmin, type Area, type Role } from "@/lib/permissions";
 import { isModuleEnabled, type ModuleId } from "@/lib/modules";
 import {
@@ -340,7 +341,13 @@ export function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const groups = visibleNavGroups(role, nav);
+  // Dealer staff below owner / manager have nothing to manage in Settings.
+  const { data: crmMe } = useCrmMe(role === "DEALER");
+  const groups = visibleNavGroups(role, nav).map((g) =>
+    role === "DEALER" && crmMe && !crmMe.canApproveDiscount
+      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings") }
+      : g,
+  );
 
   // Explicit open/closed overrides per section (expanded mode). A section with
   // no override defaults to open when it contains the active route.

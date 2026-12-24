@@ -87,6 +87,9 @@ export async function proxy(req: NextRequest) {
       // Self-service account page is available to every role, dealers included.
       pathname === "/account" ||
       pathname.startsWith("/api/me") ||
+      // Header bell — the service shows a dealer only notifications addressed to them.
+      pathname === "/api/notifications" ||
+      pathname.startsWith("/api/notifications/") ||
       pathname === "/api/uploads" ||
       // Booking KYC / insurance / RC documents.
       pathname === "/api/uploads/file" ||
