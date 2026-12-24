@@ -120,6 +120,29 @@ export function PerformanceView() {
       </div>
       <StatCards items={kpis} count={6} className="lg:grid-cols-3 xl:grid-cols-6" />
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Who brought the sale in · {period}</CardTitle>
+          <p className="text-sm text-muted-foreground">Leads Seeka brought in (website, ads, central team) versus the dealerships&apos; own walk-ins and calls — and how many of each were sold.</p>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          {([
+            ["Seeka brought in", "Website, Google / Facebook ads, central team", t.seeka, "bg-primary"],
+            ["Dealers' own", "Walk-ins and calls the dealership captured", t.own, "bg-emerald-500"],
+          ] as const).map(([title, sub, x, bar]) => (
+            <div key={title} className="rounded-xl border p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-semibold">{title}</p>
+                <p className="text-2xl font-bold tabular-nums">{x.conversionPct}%</p>
+              </div>
+              <p className="text-xs text-muted-foreground">{sub}</p>
+              <div className="mt-3 h-2 rounded-full bg-muted"><div className={cn("h-2 rounded-full", bar)} style={{ width: `${Math.min(x.conversionPct, 100)}%` }} /></div>
+              <p className="mt-2 text-sm"><span className="font-semibold tabular-nums">{x.converted}</span> sold of <span className="font-semibold tabular-nums">{x.leads}</span> leads</p>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       {data.canSetTargets && (
         <Card id="set-target">
           <CardHeader><CardTitle className="text-base">Set a monthly target · {period}</CardTitle></CardHeader>
@@ -155,7 +178,8 @@ export function PerformanceView() {
                   <th className="p-3 text-right font-medium">Test drives</th>
                   <th className="p-3 text-right font-medium">Bookings</th>
                   <th className="p-3 text-right font-medium">Deliveries</th>
-                  <th className="p-3 text-right font-medium">Conv %</th>
+                  <th className="p-3 text-right font-medium" title="Leads Seeka brought in (website, ads, central team) → sold">Seeka leads → sold</th>
+                  <th className="p-3 text-right font-medium" title="The dealership's own walk-ins / calls → sold">Own leads → sold</th>
                   <th className="p-3 text-right font-medium">Accepted / rejected</th>
                   <th className="p-3 text-right font-medium">Avg response</th>
                   <th className="p-3 text-right font-medium">Follow-ups done / overdue</th>
@@ -201,7 +225,14 @@ export function PerformanceView() {
                     <td className="p-3 text-right"><VsTarget actual={r.testDrivesCompleted} target={r.target?.testDrives} /></td>
                     <td className="p-3 text-right"><VsTarget actual={r.bookings} target={r.target?.bookings} /></td>
                     <td className="p-3 text-right"><VsTarget actual={r.deliveries} target={r.target?.deliveries} /></td>
-                    <td className={`p-3 text-right font-medium tabular-nums ${pctTone(r.conversionPct)}`}>{r.conversionPct}%</td>
+                    <td className="p-3 text-right tabular-nums">
+                      <span className="font-semibold">{r.seeka.converted}</span><span className="text-muted-foreground"> / {r.seeka.leads}</span>
+                      <span className={`block text-xs font-medium ${pctTone(r.seeka.conversionPct)}`}>{r.seeka.conversionPct}%</span>
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      <span className="font-semibold">{r.own.converted}</span><span className="text-muted-foreground"> / {r.own.leads}</span>
+                      <span className={`block text-xs font-medium ${pctTone(r.own.conversionPct)}`}>{r.own.conversionPct}%</span>
+                    </td>
                     <td className="p-3 text-right tabular-nums">{r.accepted} / <span className={r.rejected ? "text-rose-600" : ""}>{r.rejected}</span></td>
                     <td className="p-3 text-right tabular-nums">{r.avgResponseHours == null ? "—" : `${r.avgResponseHours}h`}</td>
                     <td className="p-3 text-right tabular-nums">{r.followUpsCompleted} / {r.overdueFollowUps > 0 ? <span className="text-amber-600">{r.overdueFollowUps}</span> : 0}</td>

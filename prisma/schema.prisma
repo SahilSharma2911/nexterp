@@ -2447,6 +2447,10 @@ model Lead {
   campaign         String?
   interestedModel  String?
   vehicleCategory  String?
+  /** Accessories / add-ons the customer picked on the website configurator. */
+  accessories      String[] @default([])
+  /** Where the lead came from for conversion credit: CENTRAL (Seeka — website, ads, central team) or DEALER (the dealership's own walk-in / call). */
+  origin           String   @default("CENTRAL")
   purchaseTimeline String?
   priority         String           @default("NORMAL") // NORMAL / HIGH
   status           LeadStatus       @default(NEW)

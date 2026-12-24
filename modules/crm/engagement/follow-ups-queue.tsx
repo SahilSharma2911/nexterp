@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Plus } from "lucide-react";
+import { Check, MessageCircle, Phone, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,6 +64,18 @@ export function FollowUpsQueue() {
     if (newOpen && leads.length === 0)
       api.get<ListResponse<LeadRow>>("/crm/leads?limit=100").then(({ data }) => setLeads(data.rows)).catch(() => {});
   }, [newOpen, leads.length]);
+
+  // WhatsApp opens the customer's chat (app or web) with a greeting ready —
+  // the salesperson sends it themselves; nothing goes through a provider.
+  const waLink = (f: FollowUpRow) =>
+    `https://wa.me/91${f.mobile}?text=${encodeURIComponent(`Hi ${f.customer.split(" ")[0]}, this is your Seeka Motor sales team, following up on your enquiry.`)}`;
+  // Each tap is recorded on the lead's timeline (and moves a new lead to Contacted).
+  function logContact(f: FollowUpRow, type: "CALL" | "WHATSAPP") {
+    api.post("/crm/activities", {
+      customerId: f.customerId, leadId: f.leadId, type,
+      summary: type === "CALL" ? `Called ${f.mobile} from the follow-up list` : `WhatsApp chat opened from the follow-up list`,
+    }).catch(() => undefined);
+  }
 
   async function complete(id: string) {
     try { await api.patch(`/crm/follow-ups/${id}`, { action: "complete" }); toast.success("Completed"); load(); }
@@ -136,7 +148,15 @@ export function FollowUpsQueue() {
                       {f.description ? ` — ${f.description}` : ""}
                     </span>
                   </span>
-                  <Button size="sm" variant="outline" onClick={() => complete(f.id)}><Check className="size-4" /> Done</Button>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Button asChild size="sm" variant="outline" title={`Call ${f.mobile}`}>
+                      <a href={`tel:+91${f.mobile}`} onClick={() => logContact(f, "CALL")}><Phone className="size-4" /> Call</a>
+                    </Button>
+                    <Button asChild size="sm" variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50" title={`WhatsApp ${f.mobile}`}>
+                      <a href={waLink(f)} target="_blank" rel="noreferrer" onClick={() => logContact(f, "WHATSAPP")}><MessageCircle className="size-4" /> WhatsApp</a>
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => complete(f.id)}><Check className="size-4" /> Done</Button>
+                  </span>
                 </li>
               ))}
             </ul>

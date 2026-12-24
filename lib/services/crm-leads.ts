@@ -204,6 +204,9 @@ export async function captureLead(
         utmCampaign: v.utmCampaign?.trim() || null,
         externalRef: v.externalRef || null,
         interestedModel: v.interestedModel?.trim() || null,
+        accessories: [...new Set((v.accessories ?? []).map((a) => a.trim()).filter(Boolean))].slice(0, 20),
+        // Conversion credit: a lead a dealership captures itself is its own; everything else Seeka brought in.
+        origin: ownDealer ? "DEALER" : "CENTRAL",
         vehicleCategory: v.vehicleCategory?.trim() || null,
         purchaseTimeline: v.purchaseTimeline?.trim() || null,
         priority: v.priority || "NORMAL",
@@ -485,6 +488,8 @@ export async function getLead(s: CrmScope, id: string): Promise<LeadDetail> {
       : null,
     interestedModel: r.interestedModel,
     purchaseTimeline: r.purchaseTimeline,
+    accessories: r.accessories,
+    origin: r.origin,
     priority: r.priority,
     message: r.message,
     lostReason: r.lostReason,

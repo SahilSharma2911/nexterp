@@ -67,10 +67,10 @@ export async function addActivity(
 }
 
 // ── Follow-ups ──────────────────────────────────────────────────────────────
-type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true } } } }>;
+type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true; mobile: true } } } }>;
 function fuRow(f: FuPayload): FollowUpRow {
   return {
-    id: f.id, leadId: f.leadId, leadName: f.lead.name, customer: f.customer.name,
+    id: f.id, leadId: f.leadId, leadName: f.lead.name, customer: f.customer.name, customerId: f.customerId, mobile: f.customer.mobile,
     dealer: f.lead.dealer?.name ?? null, owner: f.salesperson,
     type: f.type, scheduledAt: f.scheduledAt.toISOString(), status: f.status,
     priority: f.priority, description: f.description,
@@ -78,7 +78,7 @@ function fuRow(f: FuPayload): FollowUpRow {
     escalated: !!f.escalatedAt && f.status === "PENDING",
   };
 }
-const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true } } } as const;
+const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true, mobile: true } } } as const;
 
 export async function createFollowUp(
   s: CrmScope,

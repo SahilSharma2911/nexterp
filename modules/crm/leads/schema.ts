@@ -47,6 +47,8 @@ export const captureLeadSchema = z.object({
   utmCampaign: z.string().trim().optional().nullable(),
   vehicleCategory: z.string().trim().optional().nullable(),
   interestedModel: z.string().trim().optional().nullable(),
+  /** Accessories / add-ons picked on the website configurator (e.g. "Helmet", "Extended warranty"). */
+  accessories: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
   purchaseTimeline: z.string().trim().optional().nullable(),
   priority: z.string().optional().nullable(),
   message: z.string().trim().optional().nullable(),
@@ -105,6 +107,9 @@ export type LeadDetail = {
   source: string; campaign: string | null; referralName: string | null;
   utm: { source: string | null; medium: string | null; campaign: string | null } | null;
   interestedModel: string | null; purchaseTimeline: string | null;
+  accessories: string[];
+  /** CENTRAL = brought in by Seeka (website, ads, central team); DEALER = the dealership's own walk-in / call. */
+  origin: string;
   priority: string; message: string | null; lostReason: string | null;
   dealerId: string | null; dealer: string | null;
   salespersonId: string | null; salesperson: string | null;

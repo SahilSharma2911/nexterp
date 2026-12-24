@@ -37,7 +37,7 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
 
   const [leadsByStatus, accepted, rejected, responses, contacted, tdAll, tdDone, quotesShared, bookings, deliveries, fuDone, overdue, targets] =
     await Promise.all([
-      prisma.lead.groupBy({ by: ["dealerId", "status"], _count: true, where: { ...onDealers, createdAt: inPeriod } }),
+      prisma.lead.groupBy({ by: ["dealerId", "status", "origin"], _count: true, where: { ...onDealers, createdAt: inPeriod } }),
       prisma.leadAssignment.groupBy({ by: ["toDealerId"], _count: true, where: { toDealerId: { in: ids }, response: "ACCEPTED", at: inPeriod } }),
       prisma.leadAssignment.groupBy({ by: ["toDealerId"], _count: true, where: { toDealerId: { in: ids }, response: { in: ["REJECTED", "TIMED_OUT"] }, at: inPeriod } }),
       prisma.leadAssignment.findMany({ where: { toDealerId: { in: ids }, respondedAt: { not: null }, at: inPeriod, type: { not: "MANUAL" } }, select: { toDealerId: true, at: true, respondedAt: true } }),
@@ -56,7 +56,8 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   for (const d of dealers)
     perDealer.set(d.id, {
       dealerId: d.id, dealer: d.name, partyType: d.partyType, salesManager: d.salesManager, leads: 0, accepted: 0, rejected: 0, avgResponseHours: null, contacted: 0,
-      converted: 0, lost: 0, open: 0, conversionPct: 0, testDrives: 0, testDrivesCompleted: 0, quotationsShared: 0,
+      converted: 0, lost: 0, open: 0, conversionPct: 0,
+      seeka: { leads: 0, converted: 0, conversionPct: 0 }, own: { leads: 0, converted: 0, conversionPct: 0 }, testDrives: 0, testDrivesCompleted: 0, quotationsShared: 0,
       bookings: 0, deliveries: 0, followUpsCompleted: 0, overdueFollowUps: 0, target: null,
       progress: { status: "NO_TARGET", pct: null },
     });
@@ -67,6 +68,12 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
 
   for (const g of leadsByStatus) {
     add(g.dealerId, "leads", g._count);
+    const row = g.dealerId ? perDealer.get(g.dealerId) : undefined;
+    if (row) {
+      const side = g.origin === "DEALER" ? row.own : row.seeka;
+      side.leads += g._count;
+      if (g.status === "CONVERTED") side.converted += g._count;
+    }
     if (g.status === "CONVERTED") add(g.dealerId, "converted", g._count);
     else if (g.status === "LOST") add(g.dealerId, "lost", g._count);
   }
@@ -100,6 +107,7 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   const rows = [...perDealer.values()].map((r) => {
     r.open = r.leads - r.converted - r.lost;
     r.conversionPct = r.leads > 0 ? round1((r.converted / r.leads) * 100) : 0;
+    for (const side of [r.seeka, r.own]) side.conversionPct = side.leads > 0 ? round1((side.converted / side.leads) * 100) : 0;
     const p = targetProgress(r, r.target, period);
     r.progress = { status: p.status, pct: p.pct };
     return r;
@@ -115,6 +123,11 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
 
   const sum = (k: keyof DealerPerfRow) => active.reduce((acc, r) => acc + (r[k] as number), 0);
   const totLeads = sum("leads");
+  const split = (k: "seeka" | "own") => {
+    const leads = active.reduce((a, r) => a + r[k].leads, 0);
+    const converted = active.reduce((a, r) => a + r[k].converted, 0);
+    return { leads, converted, conversionPct: leads > 0 ? round1((converted / leads) * 100) : 0 };
+  };
   const totConv = sum("converted");
   return {
     period,
@@ -127,6 +140,8 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
       behind: withTarget.filter((r) => r.progress.status === "BEHIND" || r.progress.status === "MISSED").length,
     },
     totals: {
+      seeka: split("seeka"),
+      own: split("own"),
       leads: totLeads,
       converted: totConv,
       conversionPct: totLeads > 0 ? round1((totConv / totLeads) * 100) : 0,

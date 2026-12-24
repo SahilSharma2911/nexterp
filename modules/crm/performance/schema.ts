@@ -29,6 +29,9 @@ export type DealerPerfRow = {
   lost: number;
   open: number;
   conversionPct: number;
+  /** Leads Seeka brought in (website, ads, central team) vs the dealership's own walk-ins / calls. */
+  seeka: { leads: number; converted: number; conversionPct: number };
+  own: { leads: number; converted: number; conversionPct: number };
   testDrives: number;
   testDrivesCompleted: number;
   quotationsShared: number;
@@ -46,6 +49,9 @@ export type CrmPerformance = {
   /** Central only: sales managers that can be put on a dealer. */
   salesManagers: { id: string; name: string }[];
   targetSummary: { withTarget: number; achieved: number; onTrack: number; behind: number };
-  totals: { leads: number; converted: number; conversionPct: number; bookings: number; testDrives: number; deliveries: number; activeDealers: number };
+  totals: {
+    seeka: { leads: number; converted: number; conversionPct: number };
+    own: { leads: number; converted: number; conversionPct: number };
+    leads: number; converted: number; conversionPct: number; bookings: number; testDrives: number; deliveries: number; activeDealers: number };
   dealers: DealerPerfRow[];
 };
