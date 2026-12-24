@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { fmtQty } from "@/lib/format";
+import { useItemOptions } from "@/features/items/queries";
 import { useWarehouseOptions, useWarehouseStock } from "@/features/warehouses/queries";
 import {
   returnFormSchema,
@@ -41,6 +42,7 @@ export function ReturnForm() {
   const router = useRouter();
   const { data: targets = [] } = useAllocationTargets(true);
   const { data: warehouses = [] } = useWarehouseOptions();
+  const { data: allItems = [] } = useItemOptions();
   const create = useCreateReturn();
 
   const form = useForm<ReturnFormValues>({
@@ -70,8 +72,14 @@ export function ReturnForm() {
   const availFor = (itemId: string) =>
     inStore.find((s) => s.itemId === itemId)?.available ?? null;
 
-  // Return anywhere except the team's own store.
-  const destOptions = warehouses.filter((w) => w.id !== team?.warehouseId);
+  // Good stock returns to each item's own home (default) warehouse — shown, not
+  // picked. Damaged / for-replacement is written off instead.
+  const whName = new Map(warehouses.map((w) => [w.id, w.warehouseName]));
+  const homeById = new Map(allItems.map((i) => [i.id, i.defaultWarehouseId]));
+  const homeNameFor = (itemId: string) => {
+    const h = homeById.get(itemId);
+    return h ? (whName.get(h) ?? null) : null;
+  };
 
   function onSubmit(values: ReturnFormValues) {
     create.mutate(values, {
@@ -119,43 +127,6 @@ export function ReturnForm() {
                 )}
               />
             )}
-            {writeOff ? (
-              <FormItem>
-                <FormLabel>Return to</FormLabel>
-                <div className="flex h-9 items-center rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  Written off — out of inventory
-                </div>
-                <FormDescription>
-                  Damaged / for-replacement stock is removed permanently (like
-                  scrap), not returned to a warehouse.
-                </FormDescription>
-              </FormItem>
-            ) : (
-              <FormField
-                control={form.control}
-                name="destinationWarehouseId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Return to</FormLabel>
-                    <Select value={field.value ?? ""} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Pick a warehouse" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {destOptions.map((w) => (
-                          <SelectItem key={w.id} value={w.id}>
-                            {w.warehouseName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
             <FormField
               control={form.control}
               name="reason"
@@ -180,17 +151,21 @@ export function ReturnForm() {
                 </FormItem>
               )}
             />
-            {team && (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
-                <span className="font-medium text-foreground">{team.warehouseName}</span>
-                <ArrowRight className="size-4" />
-                <span className="font-medium text-foreground">
-                  {writeOff
-                    ? "Written off (out of inventory)"
-                    : (destOptions.find((w) => w.id === form.watch("destinationWarehouseId"))?.warehouseName ?? "…")}
-                </span>
-              </p>
-            )}
+            {/* Disposition — where it goes, derived (not picked). */}
+            {team &&
+              (writeOff ? (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                  <span className="font-medium">Written off</span> — removed from
+                  inventory permanently (like scrap). It isn&apos;t returned to a
+                  warehouse.
+                </p>
+              ) : (
+                <p className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground sm:col-span-2">
+                  <span className="font-medium text-foreground">{team.warehouseName}</span>
+                  <ArrowRight className="size-4" />
+                  <span>each item&apos;s own home warehouse (shown per item below)</span>
+                </p>
+              ))}
           </CardContent>
         </Card>
 
@@ -235,6 +210,15 @@ export function ReturnForm() {
                               searchPlaceholder="Search store items…"
                             />
                           </FormControl>
+                          {!writeOff && itemId && (
+                            <FormDescription
+                              className={homeNameFor(itemId) ? undefined : "text-destructive"}
+                            >
+                              {homeNameFor(itemId)
+                                ? `returns to ${homeNameFor(itemId)}`
+                                : "no home warehouse set on this item"}
+                            </FormDescription>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}

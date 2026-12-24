@@ -49,7 +49,12 @@ export function useCreateReturn() {
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["warehouses"] });
       qc.invalidateQueries({ queryKey: ["production-stores"] });
-      toast.success(`Returned — ${res.name} posted`);
+      const n = res.entries.length;
+      toast.success(
+        n <= 1
+          ? `Returned — ${res.entries[0]?.name ?? "posted"}`
+          : `Returned — ${n} entries posted`,
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });

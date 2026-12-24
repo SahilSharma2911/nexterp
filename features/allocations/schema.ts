@@ -81,33 +81,22 @@ export const RETURN_WRITE_OFF_REASONS: readonly string[] = [
 export const isReturnWriteOff = (reason: string) =>
   RETURN_WRITE_OFF_REASONS.includes(reason);
 
-export const returnFormSchema = z
-  .object({
-    departmentId: z.string().min(1, "Pick a team"),
-    destinationWarehouseId: z.string().optional().nullable(),
-    reason: z.string().min(1, "Pick a reason"),
-    remarks: z.string().trim().optional().nullable(),
-    lines: z
-      .array(
-        z.object({
-          itemId: z.string().min(1, "Select an item"),
-          qty: z.number().positive("Qty must be > 0"),
-        }),
-      )
-      .min(1, "Add at least one item"),
-  })
-  .superRefine((v, ctx) => {
-    if (!isReturnWriteOff(v.reason) && !v.destinationWarehouseId)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Pick where to return it",
-        path: ["destinationWarehouseId"],
-      });
-  });
+export const returnFormSchema = z.object({
+  departmentId: z.string().min(1, "Pick a team"),
+  reason: z.string().min(1, "Pick a reason"),
+  remarks: z.string().trim().optional().nullable(),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1, "Select an item"),
+        qty: z.number().positive("Qty must be > 0"),
+      }),
+    )
+    .min(1, "Add at least one item"),
+});
 export type ReturnFormValues = z.infer<typeof returnFormSchema>;
 export const emptyReturn: ReturnFormValues = {
   departmentId: "",
-  destinationWarehouseId: "",
   reason: "Excess / unused",
   remarks: "",
   lines: [{ itemId: "", qty: 1 }],

@@ -19,8 +19,8 @@ export async function fetchReturns(): Promise<ReturnRow[]> {
 
 export async function createReturn(
   values: ReturnFormValues,
-): Promise<{ id: string; name: string }> {
-  const { data } = await api.post<{ id: string; name: string }>(
+): Promise<{ entries: { id: string; name: string }[] }> {
+  const { data } = await api.post<{ entries: { id: string; name: string }[] }>(
     "/allocations/returns",
     values,
   );

@@ -212,19 +212,18 @@ export async function allocateToDepartment(
 
 export type ReturnInput = {
   departmentId: string;
-  destinationWarehouseId: string;
   reason: string;
   remarks?: string | null;
   lines: { itemId: string; qty: number }[];
 };
 
-// A team returns materials out of its store (excess / damaged / wrong / for
-// replacement) to a destination warehouse. Posted Material Transfer, store →
-// destination; the stock engine enforces the store actually holds the qty.
+// A team returns materials out of its store. Good stock (excess / wrong item)
+// goes back to each item's own default (home) warehouse — no manual pick.
+// Damaged / for-replacement is written off (Material Issue) — gone for good.
 export async function returnFromDepartment(
   input: ReturnInput,
   by?: string | null,
-): Promise<{ id: string; name: string }> {
+): Promise<{ entries: { id: string; name: string }[] }> {
   const dept = await prisma.department.findUnique({
     where: { id: input.departmentId },
     select: {
@@ -242,39 +241,79 @@ export async function returnFromDepartment(
 
   const reason = input.reason?.trim() || "Excess / unused";
   const writeOff = isWriteOffReason(reason);
-  // Good stock goes back to a warehouse; damaged / for-replacement is written off.
-  if (!writeOff) {
-    if (!input.destinationWarehouseId)
-      throw new Error("Pick where to return it to");
-    if (input.destinationWarehouseId === storeId)
-      throw new Error("Return destination must differ from the team's own store");
-  }
   const note = input.remarks?.trim();
-  const entry = await createStockEntry(
-    {
-      purpose: writeOff ? "MATERIAL_ISSUE" : "MATERIAL_TRANSFER",
-      fromWarehouseId: storeId,
-      toWarehouseId: writeOff ? null : input.destinationWarehouseId,
-      remarks: `Return (${reason}) · ${dept.name}${note ? ` — ${note}` : ""}`,
-      items: lines.map((l) => ({
-        itemId: l.itemId,
-        qty: Number(l.qty),
-        basicRate: 0,
-        isFinishedItem: false,
-        note: `Return · ${dept.name}`,
-        batchNo: "",
-        batchExpiry: "",
-        serials: "",
-      })),
-    },
-    by,
-  );
-  await prisma.stockEntry.update({
-    where: { id: entry.id },
-    data: { referenceNo: RETURN_TAG },
+  const remarks = `Return (${reason}) · ${dept.name}${note ? ` — ${note}` : ""}`;
+  const toLine = (l: { itemId: string; qty: number }) => ({
+    itemId: l.itemId,
+    qty: Number(l.qty),
+    basicRate: 0,
+    isFinishedItem: false,
+    note: `Return · ${dept.name}`,
+    batchNo: "",
+    batchExpiry: "",
+    serials: "",
   });
-  await submitStockEntry(entry.id);
-  return entry;
+  const tagAndSubmit = async (entry: { id: string; name: string }) => {
+    await prisma.stockEntry.update({
+      where: { id: entry.id },
+      data: { referenceNo: RETURN_TAG },
+    });
+    await submitStockEntry(entry.id);
+    return entry;
+  };
+
+  // Written off → single Material Issue out of the store (no destination).
+  if (writeOff) {
+    const entry = await createStockEntry(
+      {
+        purpose: "MATERIAL_ISSUE",
+        fromWarehouseId: storeId,
+        toWarehouseId: null,
+        remarks,
+        items: lines.map(toLine),
+      },
+      by,
+    );
+    return { entries: [await tagAndSubmit(entry)] };
+  }
+
+  // Good stock → back to each item's own default warehouse (grouped).
+  const items = await prisma.item.findMany({
+    where: { id: { in: lines.map((l) => l.itemId) } },
+    select: { id: true, itemCode: true, defaultWarehouseId: true },
+  });
+  const homeOf = new Map(items.map((i) => [i.id, i.defaultWarehouseId]));
+  const codeOf = new Map(items.map((i) => [i.id, i.itemCode]));
+  const byHome = new Map<string, typeof lines>();
+  for (const l of lines) {
+    const home = homeOf.get(l.itemId) ?? null;
+    if (!home)
+      throw new Error(
+        `No default warehouse set for ${codeOf.get(l.itemId) ?? "an item"} — set one on the item to return it`,
+      );
+    if (home === storeId)
+      throw new Error(
+        `${codeOf.get(l.itemId)}'s home warehouse is the team's own store`,
+      );
+    const g = byHome.get(home) ?? [];
+    g.push(l);
+    byHome.set(home, g);
+  }
+  const entries: { id: string; name: string }[] = [];
+  for (const [home, group] of byHome) {
+    const entry = await createStockEntry(
+      {
+        purpose: "MATERIAL_TRANSFER",
+        fromWarehouseId: storeId,
+        toWarehouseId: home,
+        remarks,
+        items: group.map(toLine),
+      },
+      by,
+    );
+    entries.push(await tagAndSubmit(entry));
+  }
+  return { entries };
 }
 
 export type ReturnRow = {

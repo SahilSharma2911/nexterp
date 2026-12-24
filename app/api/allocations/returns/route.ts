@@ -9,7 +9,6 @@ export const dynamic = "force-dynamic";
 
 const schema = z.object({
   departmentId: z.string().min(1),
-  destinationWarehouseId: z.string().min(1),
   reason: z.string().min(1),
   remarks: z.string().optional().nullable(),
   lines: z
