@@ -9,7 +9,6 @@ import {
   PackageCheck,
   Truck,
   Users,
-  Warehouse,
   History,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -38,11 +37,12 @@ export default async function FinishedGoodDetailPage(props: {
 
   const built = fg.totalBuilt;
   const inStock = built > 0;
+  const rejected = fg.workOrders.reduce((s, w) => s + w.rejectedQty, 0);
   const stats = [
     { label: "Built via work orders", value: `${fmtQty(built)} ${fg.uom}`, Icon: Factory, chip: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/20" },
-    { label: "Physically in stock", value: `${fmtQty(fg.totalAvailable)} ${fg.uom}`, Icon: PackageCheck, chip: "bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/20" },
+    { label: "Produced value", value: fmtMoney(built * fg.valuationRate), Icon: PackageCheck, chip: "bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-500/20" },
     { label: "Work orders", value: String(fg.workOrders.length), Icon: Boxes, chip: "bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/20" },
-    { label: "Units allocated", value: String(fg.units.length), Icon: Car, chip: "bg-violet-50 text-violet-600 ring-violet-100 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/20" },
+    { label: "Rejected", value: `${fmtQty(rejected)} ${fg.uom}`, Icon: Car, chip: "bg-rose-50 text-rose-600 ring-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/20" },
   ];
 
   return (
@@ -70,7 +70,7 @@ export default async function FinishedGoodDetailPage(props: {
               <h1 className="text-2xl font-bold tracking-tight">{fg.itemName}</h1>
               <Badge variant="outline">Finished good</Badge>
               <Badge className={inStock ? "" : "bg-amber-100 text-amber-700 hover:bg-amber-100 dark:bg-amber-500/20 dark:text-amber-300"}>
-                {inStock ? `${fmtQty(fg.totalAvailable)} in stock` : "Build to order"}
+                {inStock ? `${fmtQty(built)} ${fg.uom} built` : "Build to order"}
               </Badge>
             </div>
             <p className="mt-0.5 font-mono text-sm text-muted-foreground">
@@ -176,49 +176,6 @@ export default async function FinishedGoodDetailPage(props: {
           </CardContent>
         </Card>
       </div>
-
-      {/* Physical stock locations (all sources, incl. transfers in). */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Warehouse className="size-4 text-muted-foreground" />
-            Physically in stock
-            <span className="font-normal text-muted-foreground">· all locations &amp; sources</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {fg.warehouses.length === 0 ? (
-            <p className="flex items-center gap-2 px-6 pb-6 text-sm text-muted-foreground">
-              <Boxes className="size-4" /> None in stock anywhere yet.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
-                    <th className="px-6 py-2.5 text-left font-medium">Warehouse</th>
-                    <th className="px-4 py-2.5 text-right font-medium">On hand</th>
-                    <th className="px-6 py-2.5 text-right font-medium">Available</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fg.warehouses.map((w) => (
-                    <tr key={w.warehouseId} className="border-b last:border-0 hover:bg-muted/30">
-                      <td className="px-6 py-2.5">
-                        <Link href={`/stock/warehouses/${w.warehouseId}`} className="text-primary hover:underline">
-                          {w.name}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{fmtQty(w.onHand)} {fg.uom}</td>
-                      <td className="px-6 py-2.5 text-right font-medium tabular-nums">{fmtQty(w.available)} {fg.uom}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* BoMs that build it */}
