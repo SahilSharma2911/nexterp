@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+export const allocationLineSchema = z.object({
+  itemId: z.string().min(1, "Select an item"),
+  qty: z.number().positive("Qty must be > 0"),
+});
+
+export const allocationFormSchema = z.object({
+  departmentId: z.string().min(1, "Pick a team"),
+  sourceWarehouseId: z.string().min(1, "Pick a source warehouse"),
+  remarks: z.string().trim().optional().nullable(),
+  lines: z.array(allocationLineSchema).min(1, "Add at least one item"),
+});
+
+export type AllocationFormValues = z.infer<typeof allocationFormSchema>;
+
+export const emptyAllocationLine = { itemId: "", qty: 1 };
+
+export const emptyAllocation: AllocationFormValues = {
+  departmentId: "",
+  sourceWarehouseId: "",
+  remarks: "",
+  lines: [{ ...emptyAllocationLine }],
+};
+
+export type AllocationTarget = {
+  departmentId: string;
+  departmentName: string;
+  accessRole: string;
+  warehouseId: string;
+  warehouseName: string;
+};
+
+export type AllocationRow = {
+  id: string;
+  name: string;
+  postingAt: string;
+  departmentName: string | null;
+  fromWarehouse: string | null;
+  toWarehouse: string | null;
+  itemCount: number;
+  totalValue: number;
+  createdBy: string | null;
+};

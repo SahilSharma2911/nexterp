@@ -1,0 +1,42 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import * as allocationsApi from "./api";
+import type { AllocationFormValues } from "./schema";
+
+export const allocationKeys = {
+  all: ["allocations"] as const,
+  targets: ["allocations", "targets"] as const,
+};
+
+export function useAllocations() {
+  return useQuery({
+    queryKey: allocationKeys.all,
+    queryFn: allocationsApi.fetchAllocations,
+  });
+}
+
+export function useAllocationTargets() {
+  return useQuery({
+    queryKey: allocationKeys.targets,
+    queryFn: allocationsApi.fetchAllocationTargets,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useCreateAllocation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (values: AllocationFormValues) =>
+      allocationsApi.createAllocation(values),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: allocationKeys.all });
+      qc.invalidateQueries({ queryKey: ["items"] });
+      qc.invalidateQueries({ queryKey: ["warehouses"] });
+      qc.invalidateQueries({ queryKey: ["production-stores"] });
+      toast.success(`Allocated — ${res.name} posted`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
