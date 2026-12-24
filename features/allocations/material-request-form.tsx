@@ -55,7 +55,10 @@ export function MaterialRequestForm() {
 
   function onSubmit(values: MaterialRequestFormValues) {
     create.mutate(values, {
-      onSuccess: (res) => router.push(`/buying/purchase-requisition/${res.id}`),
+      // Land on the manufacturing-side detail — a production team can't open
+      // Buying, so never send them there.
+      onSuccess: (res) =>
+        router.push(`/manufacturing/allocations/requisitions/${res.id}`),
     });
   }
 
