@@ -18,6 +18,13 @@ export const workOrderKeys = {
   detail: (id: string) => [...workOrderKeys.all, "detail", id] as const,
 };
 
+export function useProductionOutput(granularity: "day" | "week") {
+  return useQuery({
+    queryKey: ["production-output", granularity] as const,
+    queryFn: () => woApi.fetchProductionOutput(granularity),
+  });
+}
+
 export function useWorkOrders(params: woApi.WorkOrdersQuery) {
   return useQuery({
     queryKey: workOrderKeys.list(params),

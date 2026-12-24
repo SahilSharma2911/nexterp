@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { WorkOrdersTable } from "@/features/work-order/work-orders-table";
 import { WorkOrderAnalytics } from "@/features/work-order/work-order-analytics";
+import { ProductionTracker } from "@/features/work-order/production-tracker";
 import { workOrderStats } from "@/lib/services/work-order";
 
 export const metadata = { title: "Work Order · Seeka Motor" };
@@ -24,6 +25,7 @@ export default async function WorkOrderListPage() {
         }
       />
       <WorkOrderAnalytics stats={stats} />
+      <ProductionTracker />
       <WorkOrdersTable />
     </>
   );
