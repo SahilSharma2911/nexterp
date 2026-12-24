@@ -126,10 +126,10 @@ export default async function ProductionStoreDetailPage(props: {
               store yet.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[20rem] overflow-auto">
               <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
+                <thead className="sticky top-0 z-10">
+                  <tr className="border-y bg-muted text-xs text-muted-foreground">
                     <th className="px-6 py-2.5 text-left font-medium">Item</th>
                     <th className="px-4 py-2.5 text-right font-medium">On hand</th>
                     <th className="px-6 py-2.5 text-right font-medium">Value</th>
@@ -181,35 +181,47 @@ export default async function ProductionStoreDetailPage(props: {
                 request targeting this store.
               </p>
             ) : (
-              <ul className="divide-y">
-                {s.grants.map((g) => (
-                  <li key={g.id} className="px-6 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/stock/item-requests/${g.id}`}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {g.name}
-                      </Link>
-                      <Badge variant="secondary" className="shrink-0">{g.status}</Badge>
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {g.lines.map((l, i) => (
-                        <span
-                          key={i}
-                          className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+              <div className="max-h-[20rem] overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="border-y bg-muted text-xs text-muted-foreground">
+                      <th className="px-6 py-2.5 text-left font-medium">Request</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Items</th>
+                      <th className="px-3 py-2.5 text-left font-medium">From</th>
+                      <th className="px-6 py-2.5 text-right font-medium">When</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.grants.map((g) => (
+                      <tr key={g.id} className="border-b last:border-0 hover:bg-muted/30">
+                        <td className="px-6 py-2.5">
+                          <Link
+                            href={`/stock/item-requests/${g.id}`}
+                            className="font-mono text-xs text-primary hover:underline"
+                          >
+                            {g.name}
+                          </Link>
+                          <Badge variant="secondary" className="ml-2 align-middle text-[10px]">
+                            {g.status}
+                          </Badge>
+                        </td>
+                        <td
+                          className="px-3 py-2.5 text-right tabular-nums"
+                          title={g.lines.map((l) => `${l.itemCode} ×${fmtQty(l.qty)}`).join(", ")}
                         >
-                          {l.itemCode} ×{fmtQty(l.qty)}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      {g.fromWarehouse ? `From ${g.fromWarehouse} · ` : ""}
-                      {fmtDateTime(g.createdAt)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+                          {g.lines.length}
+                        </td>
+                        <td className="px-3 py-2.5 text-muted-foreground">
+                          {g.fromWarehouse ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-2.5 text-right text-xs text-muted-foreground">
+                          {fmtDateTime(g.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -230,37 +242,55 @@ export default async function ProductionStoreDetailPage(props: {
                 its production store will appear here.
               </p>
             ) : (
-              <ul className="divide-y">
-                {s.workOrders.map((w) => {
-                  const st = WO_STATUS[w.status] ?? { label: w.status, tone: "bg-muted text-muted-foreground" };
-                  return (
-                    <li key={w.id} className="px-6 py-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <Link
-                          href={`/manufacturing/work-order/${w.id}`}
-                          className="font-medium text-primary hover:underline"
-                        >
-                          {w.name}
-                        </Link>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${st.tone}`}>
-                          {st.label}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-sm">
-                        {w.product}
-                        <span className="text-muted-foreground"> · {w.bomName}</span>
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        Qty {fmtQty(w.qty)} · produced {fmtQty(w.producedQty)}
-                        {w.rejectedQty > 0 && (
-                          <span className="text-rose-600"> · {fmtQty(w.rejectedQty)} rejected</span>
-                        )}{" "}
-                        · {fmtDateTime(w.createdAt)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="max-h-[20rem] overflow-auto">
+                <table className="w-full text-sm">
+                  <thead className="sticky top-0 z-10">
+                    <tr className="border-y bg-muted text-xs text-muted-foreground">
+                      <th className="px-6 py-2.5 text-left font-medium">Finished good</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Produced</th>
+                      <th className="px-3 py-2.5 text-left font-medium">Status</th>
+                      <th className="px-6 py-2.5 text-right font-medium">When</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.workOrders.map((w) => {
+                      const st = WO_STATUS[w.status] ?? { label: w.status, tone: "bg-muted text-muted-foreground" };
+                      return (
+                        <tr key={w.id} className="border-b last:border-0 hover:bg-muted/30">
+                          <td className="px-6 py-2.5">
+                            <Link
+                              href={`/manufacturing/work-order/${w.id}`}
+                              className="font-medium text-primary hover:underline"
+                            >
+                              {w.product}
+                            </Link>
+                            <span className="block text-[11px] text-muted-foreground">
+                              {w.name} · {w.bomName}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-right tabular-nums">
+                            {fmtQty(w.producedQty)}
+                            <span className="text-muted-foreground">/{fmtQty(w.qty)}</span>
+                            {w.rejectedQty > 0 && (
+                              <span className="block text-[11px] text-rose-600">
+                                {fmtQty(w.rejectedQty)} rej
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${st.tone}`}>
+                              {st.label}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-2.5 text-right text-xs text-muted-foreground">
+                            {fmtDateTime(w.createdAt)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </CardContent>
         </Card>
