@@ -33,6 +33,28 @@ export function useProcurementRequests() {
   });
 }
 
+export function useReturns() {
+  return useQuery({
+    queryKey: ["allocation-returns"] as const,
+    queryFn: allocationsApi.fetchReturns,
+  });
+}
+
+export function useCreateReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: allocationsApi.createReturn,
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["allocation-returns"] });
+      qc.invalidateQueries({ queryKey: ["items"] });
+      qc.invalidateQueries({ queryKey: ["warehouses"] });
+      qc.invalidateQueries({ queryKey: ["production-stores"] });
+      toast.success(`Returned — ${res.name} posted`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useCreateMaterialRequest() {
   const qc = useQueryClient();
   return useMutation({

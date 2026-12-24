@@ -8,7 +8,24 @@ import type {
   ManufacturingRequestRow,
   MaterialRequestFormValues,
   ProcurementRequestRow,
+  ReturnFormValues,
+  ReturnRow,
 } from "./schema";
+
+export async function fetchReturns(): Promise<ReturnRow[]> {
+  const { data } = await api.get<ReturnRow[]>("/allocations/returns");
+  return data;
+}
+
+export async function createReturn(
+  values: ReturnFormValues,
+): Promise<{ id: string; name: string }> {
+  const { data } = await api.post<{ id: string; name: string }>(
+    "/allocations/returns",
+    values,
+  );
+  return data;
+}
 
 export async function fetchProcurementRequests(): Promise<ProcurementRequestRow[]> {
   const { data } = await api.get<ProcurementRequestRow[]>("/allocations/requisitions");

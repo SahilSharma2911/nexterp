@@ -9,6 +9,17 @@ import { visibleStoreIds } from "./production-stores";
 // use. Under the hood it's a posted Material Transfer (source → team store),
 // tagged referenceNo = "ALLOCATION" so it's distinguishable from other transfers.
 const ALLOCATION_TAG = "ALLOCATION";
+// A return is the reverse: a team sends materials back out of its store (excess,
+// damaged, wrong item, or for replacement). Also a posted Material Transfer,
+// tagged RETURN so it's distinct from allocations and request-grants.
+const RETURN_TAG = "RETURN";
+
+export const RETURN_REASONS = [
+  "Excess / unused",
+  "Damaged / defective",
+  "Wrong item",
+  "Replacement needed",
+] as const;
 
 export type ManufacturingRequestRow = {
   id: string;
@@ -187,6 +198,123 @@ export async function allocateToDepartment(
     entries.push(entry);
   }
   return { entries };
+}
+
+export type ReturnInput = {
+  departmentId: string;
+  destinationWarehouseId: string;
+  reason: string;
+  remarks?: string | null;
+  lines: { itemId: string; qty: number }[];
+};
+
+// A team returns materials out of its store (excess / damaged / wrong / for
+// replacement) to a destination warehouse. Posted Material Transfer, store →
+// destination; the stock engine enforces the store actually holds the qty.
+export async function returnFromDepartment(
+  input: ReturnInput,
+  by?: string | null,
+): Promise<{ id: string; name: string }> {
+  const dept = await prisma.department.findUnique({
+    where: { id: input.departmentId },
+    select: {
+      name: true,
+      warehouseId: true,
+      warehouse: { select: { warehouseType: true } },
+    },
+  });
+  if (!dept) throw new Error("Department not found");
+  if (!dept.warehouseId || !isProductionStore(dept.warehouse?.warehouseType))
+    throw new Error(`"${dept.name}" has no production store to return from`);
+  const storeId = dept.warehouseId;
+  if (!input.destinationWarehouseId) throw new Error("Pick where to return it to");
+  if (input.destinationWarehouseId === storeId)
+    throw new Error("Return destination must differ from the team's own store");
+  const lines = input.lines.filter((l) => l.itemId && Number(l.qty) > 0);
+  if (lines.length === 0) throw new Error("Add at least one item to return");
+
+  const reason = input.reason?.trim() || "Excess / unused";
+  const note = input.remarks?.trim();
+  const entry = await createStockEntry(
+    {
+      purpose: "MATERIAL_TRANSFER",
+      fromWarehouseId: storeId,
+      toWarehouseId: input.destinationWarehouseId,
+      remarks: `Return (${reason}) · ${dept.name}${note ? ` — ${note}` : ""}`,
+      items: lines.map((l) => ({
+        itemId: l.itemId,
+        qty: Number(l.qty),
+        basicRate: 0,
+        isFinishedItem: false,
+        note: `Return · ${dept.name}`,
+        batchNo: "",
+        batchExpiry: "",
+        serials: "",
+      })),
+    },
+    by,
+  );
+  await prisma.stockEntry.update({
+    where: { id: entry.id },
+    data: { referenceNo: RETURN_TAG },
+  });
+  await submitStockEntry(entry.id);
+  return entry;
+}
+
+export type ReturnRow = {
+  id: string;
+  name: string;
+  postingAt: string;
+  teamName: string | null;
+  destination: string | null;
+  reason: string | null;
+  itemCount: number;
+  units: number;
+  totalValue: number;
+  createdBy: string | null;
+};
+
+// Returns are scoped like allocations: a team sees returns OUT OF its own
+// store; Admin/Director see all.
+export async function listReturns(
+  s: SessionUser | null = null,
+): Promise<ReturnRow[]> {
+  const scope = await visibleStoreIds(s);
+  if (scope !== null && scope.length === 0) return [];
+  const rows = await prisma.stockEntry.findMany({
+    where: {
+      purpose: "MATERIAL_TRANSFER",
+      referenceNo: RETURN_TAG,
+      ...(scope ? { fromWarehouseId: { in: scope } } : {}),
+    },
+    orderBy: { postingAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      name: true,
+      postingAt: true,
+      createdBy: true,
+      remarks: true,
+      fromWarehouse: {
+        select: { departments: { select: { name: true }, take: 1 } },
+      },
+      toWarehouse: { select: { warehouseName: true } },
+      items: { select: { qty: true, amount: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    postingAt: r.postingAt.toISOString(),
+    teamName: r.fromWarehouse?.departments[0]?.name ?? null,
+    destination: r.toWarehouse?.warehouseName ?? null,
+    reason: r.remarks?.match(/Return \(([^)]+)\)/)?.[1] ?? null,
+    itemCount: r.items.length,
+    units: r.items.reduce((sum, i) => sum + i.qty, 0),
+    totalValue: r.items.reduce((sum, i) => sum + Number(i.amount), 0),
+    createdBy: r.createdBy ?? null,
+  }));
 }
 
 export type AllocationRow = {

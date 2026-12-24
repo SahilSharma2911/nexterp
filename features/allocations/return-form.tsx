@@ -1,0 +1,305 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus, Trash2, Undo2, ArrowRight } from "lucide-react";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Combobox } from "@/components/ui/combobox";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { fmtQty } from "@/lib/format";
+import { useWarehouseOptions, useWarehouseStock } from "@/features/warehouses/queries";
+import {
+  returnFormSchema,
+  emptyReturn,
+  RETURN_REASONS,
+  type ReturnFormValues,
+} from "./schema";
+import { useAllocationTargets, useCreateReturn } from "./queries";
+
+export function ReturnForm() {
+  const router = useRouter();
+  const { data: targets = [] } = useAllocationTargets(true);
+  const { data: warehouses = [] } = useWarehouseOptions();
+  const create = useCreateReturn();
+
+  const form = useForm<ReturnFormValues>({
+    resolver: zodResolver(returnFormSchema),
+    defaultValues: emptyReturn,
+  });
+  const lines = useFieldArray({ control: form.control, name: "lines" });
+
+  // One team → lock it; many (admin) → pick.
+  const soleTeam = targets.length === 1 ? targets[0] : null;
+  useEffect(() => {
+    if (soleTeam) form.setValue("departmentId", soleTeam.departmentId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soleTeam?.departmentId]);
+
+  const departmentId = form.watch("departmentId");
+  const team = targets.find((t) => t.departmentId === departmentId);
+
+  // Items available to return = what's actually in the team's store.
+  const { data: stock = [] } = useWarehouseStock(team?.warehouseId || undefined);
+  const inStore = stock.filter((s) => s.available > 0);
+  const itemOptions = inStore.map((s) => ({
+    value: s.itemId,
+    label: `${s.itemName} · ${s.itemCode} — ${fmtQty(s.available)} ${s.uom} in store`,
+  }));
+  const availFor = (itemId: string) =>
+    inStore.find((s) => s.itemId === itemId)?.available ?? null;
+
+  // Return anywhere except the team's own store.
+  const destOptions = warehouses.filter((w) => w.id !== team?.warehouseId);
+
+  function onSubmit(values: ReturnFormValues) {
+    create.mutate(values, {
+      onSuccess: () => router.push("/manufacturing/allocations"),
+    });
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">What&apos;s coming back</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            {soleTeam ? (
+              <FormItem>
+                <FormLabel>From team</FormLabel>
+                <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">
+                  {soleTeam.departmentName}
+                </div>
+                <FormDescription>Your store — returning from here.</FormDescription>
+              </FormItem>
+            ) : (
+              <FormField
+                control={form.control}
+                name="departmentId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>From team</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={targets.map((t) => ({
+                          value: t.departmentId,
+                          label: t.departmentName,
+                        }))}
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Which team is returning?"
+                        searchPlaceholder="Search teams…"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            <FormField
+              control={form.control}
+              name="destinationWarehouseId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Return to</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Pick a warehouse" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {destOptions.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.warehouseName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="reason"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Reason</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Why returning?" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {RETURN_REASONS.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {team && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground sm:col-span-2">
+                <span className="font-medium text-foreground">{team.warehouseName}</span>
+                <ArrowRight className="size-4" />
+                <span className="font-medium text-foreground">
+                  {destOptions.find((w) => w.id === form.watch("destinationWarehouseId"))?.warehouseName ?? "…"}
+                </span>
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-sm">Items to return</CardTitle>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => lines.append({ itemId: "", qty: 1 })}
+            >
+              <Plus className="size-4" /> Add item
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {!team ? (
+              <p className="text-sm text-muted-foreground">Pick a team first.</p>
+            ) : inStore.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                This store has no stock to return.
+              </p>
+            ) : (
+              lines.fields.map((row, i) => {
+                const itemId = form.watch(`lines.${i}.itemId`);
+                const qty = form.watch(`lines.${i}.qty`);
+                const avail = availFor(itemId);
+                const over = avail != null && qty > avail;
+                return (
+                  <div key={row.id} className="flex items-start gap-2">
+                    <FormField
+                      control={form.control}
+                      name={`lines.${i}.itemId`}
+                      render={({ field }) => (
+                        <FormItem className="min-w-0 flex-1">
+                          <FormControl>
+                            <Combobox
+                              options={itemOptions}
+                              value={field.value}
+                              onChange={field.onChange}
+                              placeholder="Pick an item in the store…"
+                              searchPlaceholder="Search store items…"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`lines.${i}.qty`}
+                      render={({ field }) => (
+                        <FormItem className="w-24">
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min={0}
+                              step="any"
+                              {...field}
+                              onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                            />
+                          </FormControl>
+                          {avail != null && (
+                            <FormDescription className={over ? "text-destructive" : undefined}>
+                              {over ? "over " : ""}
+                              {fmtQty(avail)} in store
+                            </FormDescription>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="mt-0.5 shrink-0"
+                      onClick={() => lines.remove(i)}
+                      disabled={lines.fields.length === 1}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <FormField
+              control={form.control}
+              name="remarks"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Note (optional)</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      rows={2}
+                      placeholder="Anything about this return…"
+                      {...field}
+                      value={field.value ?? ""}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push("/manufacturing/allocations")}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={create.isPending}>
+            <Undo2 className="size-4" />
+            {create.isPending ? "Returning…" : "Return materials"}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

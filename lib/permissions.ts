@@ -259,6 +259,7 @@ export function areaForPath(path: string): Area | null {
     // team may REQUEST materials (manufacturing); only Stock/Admin may ALLOCATE.
     ["/api/allocations/requisitions", "manufacturing"],
     ["/api/allocations/requests", "manufacturing"],
+    ["/api/allocations/returns", "manufacturing"],
     ["/api/allocations", "stock"],
     ["/api/vehicles", "dms"],
     ["/api/dealers", "dms"],

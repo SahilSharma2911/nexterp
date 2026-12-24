@@ -65,6 +65,49 @@ export type ProcurementRequestRow = {
   createdAt: string;
 };
 
+export const RETURN_REASONS = [
+  "Excess / unused",
+  "Damaged / defective",
+  "Wrong item",
+  "Replacement needed",
+] as const;
+
+export const returnFormSchema = z.object({
+  departmentId: z.string().min(1, "Pick a team"),
+  destinationWarehouseId: z.string().min(1, "Pick where to return it"),
+  reason: z.string().min(1, "Pick a reason"),
+  remarks: z.string().trim().optional().nullable(),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1, "Select an item"),
+        qty: z.number().positive("Qty must be > 0"),
+      }),
+    )
+    .min(1, "Add at least one item"),
+});
+export type ReturnFormValues = z.infer<typeof returnFormSchema>;
+export const emptyReturn: ReturnFormValues = {
+  departmentId: "",
+  destinationWarehouseId: "",
+  reason: "Excess / unused",
+  remarks: "",
+  lines: [{ itemId: "", qty: 1 }],
+};
+
+export type ReturnRow = {
+  id: string;
+  name: string;
+  postingAt: string;
+  teamName: string | null;
+  destination: string | null;
+  reason: string | null;
+  itemCount: number;
+  units: number;
+  totalValue: number;
+  createdBy: string | null;
+};
+
 export type ManufacturingRequestRow = {
   id: string;
   name: string;
