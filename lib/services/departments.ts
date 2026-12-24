@@ -12,6 +12,7 @@ const SORTABLE = ["name", "accessRole", "createdAt"] as const;
 
 const include = {
   manager: { select: { name: true, email: true } },
+  coordinator: { select: { name: true, email: true } },
   warehouse: { select: { warehouseName: true } },
   _count: { select: { members: true } },
 } satisfies Prisma.DepartmentInclude;
@@ -26,6 +27,8 @@ function toItem(r: Row): DepartmentListItem {
     imageUrl: r.imageUrl,
     managerId: r.managerId,
     managerName: r.manager?.name ?? null,
+    coordinatorId: r.coordinatorId,
+    coordinatorName: r.coordinator?.name ?? null,
     warehouseId: r.warehouseId,
     warehouseName: r.warehouse?.warehouseName ?? null,
     memberCount: r._count.members,
@@ -74,15 +77,26 @@ export async function getDepartment(id: string): Promise<DepartmentDetail | null
     },
   });
   if (!r) return null;
-  return { ...toItem(r), managerEmail: r.manager?.email ?? null, members: r.members };
+  return {
+    ...toItem(r),
+    managerEmail: r.manager?.email ?? null,
+    coordinatorEmail: r.coordinator?.email ?? null,
+    members: r.members,
+  };
 }
 
 // Reassign exactly `memberIds` to this department: add the new ones, drop anyone
 // previously here who isn't listed. Runs in one transaction so membership never
 // half-updates. The manager is implicitly a member too.
-async function syncMembers(deptId: string, memberIds: string[], managerId?: string | null) {
+async function syncMembers(
+  deptId: string,
+  memberIds: string[],
+  managerId?: string | null,
+  coordinatorId?: string | null,
+) {
   const want = new Set(memberIds);
   if (managerId) want.add(managerId);
+  if (coordinatorId) want.add(coordinatorId);
   const ids = [...want];
   await prisma.$transaction([
     // Drop anyone currently in this dept who shouldn't be.
@@ -103,6 +117,7 @@ function toData(v: DepartmentFormValues) {
     accessRole: v.accessRole as Prisma.DepartmentCreateInput["accessRole"],
     imageUrl: v.imageUrl?.trim() || null,
     managerId: v.managerId || null,
+    coordinatorId: v.coordinatorId || null,
     warehouseId: v.accessRole === "PRODUCTION" ? v.warehouseId || null : null,
     disabled: v.disabled,
   };
@@ -143,7 +158,7 @@ export async function createDepartment(v: DepartmentFormValues): Promise<Departm
   const data = toData(v);
   data.warehouseId = await ensureProductionStore(v.accessRole, name, data.warehouseId);
   const r = await prisma.department.create({ data, include });
-  await syncMembers(r.id, v.memberIds, v.managerId);
+  await syncMembers(r.id, v.memberIds, v.managerId, v.coordinatorId);
   return toItem(await reload(r.id));
 }
 
@@ -161,7 +176,7 @@ export async function updateDepartment(
   const data = toData(v);
   data.warehouseId = await ensureProductionStore(v.accessRole, name, data.warehouseId);
   await prisma.department.update({ where: { id }, data });
-  await syncMembers(id, v.memberIds, v.managerId);
+  await syncMembers(id, v.memberIds, v.managerId, v.coordinatorId);
   return toItem(await reload(id));
 }
 

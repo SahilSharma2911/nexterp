@@ -126,6 +126,7 @@ export default async function ProductionStoreDetailPage(props: {
                 </span>
                 {m.name}
                 {m.isManager && <span className="font-medium text-primary">· manager</span>}
+                {m.isCoordinator && <span className="font-medium text-primary">· coordinator</span>}
               </span>
             ))}
           </CardContent>

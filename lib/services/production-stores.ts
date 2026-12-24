@@ -41,6 +41,7 @@ export type TeamMember = {
   email: string;
   role: string;
   isManager: boolean;
+  isCoordinator: boolean;
 };
 
 // Lightweight scoped picker options: the production stores this session may
@@ -71,6 +72,7 @@ export type ProductionStoreSummary = {
   departmentId: string | null;
   departmentName: string | null;
   managerName: string | null;
+  coordinatorName: string | null;
   team: TeamMember[];
   itemCount: number;
   totalValue: number;
@@ -100,6 +102,8 @@ export async function listProductionStores(
           name: true,
           managerId: true,
           manager: { select: { id: true, name: true, email: true, role: true } },
+          coordinatorId: true,
+          coordinator: { select: { name: true } },
           members: {
             orderBy: { name: "asc" },
             select: { id: true, name: true, email: true, role: true },
@@ -115,16 +119,25 @@ export async function listProductionStores(
       .map(async (w) => {
         const rows = await warehouseStock(w.id);
         const dept = w.departments[0] ?? null;
-        // Manager first, then the rest of the members (manager is also a member).
+        // Manager first, then coordinator, then the rest (both are members too).
         const team: TeamMember[] = (dept?.members ?? [])
-          .map((m) => ({ ...m, isManager: m.id === dept?.managerId }))
-          .sort((a, b) => Number(b.isManager) - Number(a.isManager));
+          .map((m) => ({
+            ...m,
+            isManager: m.id === dept?.managerId,
+            isCoordinator: m.id === dept?.coordinatorId,
+          }))
+          .sort(
+            (a, b) =>
+              Number(b.isManager) - Number(a.isManager) ||
+              Number(b.isCoordinator) - Number(a.isCoordinator),
+          );
         return {
           id: w.id,
           warehouseName: w.warehouseName,
           departmentId: dept?.id ?? null,
           departmentName: dept?.name ?? null,
           managerName: dept?.manager?.name ?? null,
+          coordinatorName: dept?.coordinator?.name ?? null,
           team,
           itemCount: rows.length,
           totalValue: rows.reduce((sum, r) => sum + r.stockValue, 0),

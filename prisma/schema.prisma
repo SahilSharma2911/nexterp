@@ -32,6 +32,7 @@ model User {
   departmentId       String?        @db.Uuid
   department         Department?    @relation("DepartmentMembers", fields: [departmentId], references: [id], onDelete: SetNull)
   managedDepartments Department[]   @relation("DepartmentManager")
+  coordinatedDepartments Department[] @relation("DepartmentCoordinator")
   // CRM hierarchy role (PRD §3): CENTRAL_ADMIN / CRM_SUPPORT / REGIONAL_MANAGER /
   // DEALER_OWNER / DEALER_MANAGER / SALES_MANAGER / SALES_EXECUTIVE. Drives
   // record-level CRM scoping (lib/crm-scope.ts). null = by login role.
@@ -59,6 +60,10 @@ model Department {
   imageUrl    String? // team photo / banner shown on the department card + detail
   managerId   String?    @db.Uuid
   manager     User?      @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
+  // Second-in-charge who runs the team's store/resources (e.g. the production
+  // store keeper). Universal across teams; implicitly a member too.
+  coordinatorId String?  @db.Uuid
+  coordinator User?      @relation("DepartmentCoordinator", fields: [coordinatorId], references: [id], onDelete: SetNull)
   // Optional store this team owns (PRODUCTION → its WIP warehouse).
   warehouseId String?    @db.Uuid
   warehouse   Warehouse? @relation("DepartmentWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
@@ -69,6 +74,7 @@ model Department {
   members User[] @relation("DepartmentMembers")
 
   @@index([managerId])
+  @@index([coordinatorId])
   @@index([warehouseId])
 }
 

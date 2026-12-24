@@ -64,6 +64,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
         accessRole: existing.accessRole,
         imageUrl: existing.imageUrl ?? null,
         managerId: existing.managerId ?? "",
+        coordinatorId: existing.coordinatorId ?? "",
         warehouseId: existing.warehouseId ?? "",
         memberIds: existing.members.map((m) => m.id),
         disabled: existing.disabled,
@@ -74,6 +75,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
 
   const accessRole = form.watch("accessRole");
   const managerId = form.watch("managerId");
+  const coordinatorId = form.watch("coordinatorId");
   const memberIds = form.watch("memberIds");
   const pending = create.isPending || update.isPending;
 
@@ -181,6 +183,31 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="coordinatorId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Coordinator</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={users
+                        .filter((u) => u.id !== managerId)
+                        .map((u) => ({ value: u.id, label: `${u.name} · ${u.email}` }))}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      placeholder="Pick a coordinator…"
+                      searchPlaceholder="Search people…"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Second-in-charge who runs the team&apos;s store/resources (e.g.
+                    the production store keeper). Added as a member automatically.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             {accessRole === "PRODUCTION" && (
               <FormField
                 control={form.control}
@@ -239,7 +266,10 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
             ) : (
               <div className="grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2">
                 {users.map((u) => {
-                  const checked = memberIds.includes(u.id) || managerId === u.id;
+                  const isManager = managerId === u.id;
+                  const isCoordinator = coordinatorId === u.id;
+                  const locked = isManager || isCoordinator;
+                  const checked = memberIds.includes(u.id) || locked;
                   return (
                     <label
                       key={u.id}
@@ -247,15 +277,18 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
                     >
                       <Checkbox
                         checked={checked}
-                        disabled={managerId === u.id}
+                        disabled={locked}
                         onCheckedChange={(v) => toggleMember(u.id, !!v)}
                       />
                       <span className="min-w-0 flex-1 truncate">
                         {u.name}
                         <span className="text-muted-foreground"> · {u.email}</span>
                       </span>
-                      {managerId === u.id && (
+                      {isManager && (
                         <span className="text-xs text-primary">manager</span>
+                      )}
+                      {isCoordinator && (
+                        <span className="text-xs text-primary">coordinator</span>
                       )}
                     </label>
                   );

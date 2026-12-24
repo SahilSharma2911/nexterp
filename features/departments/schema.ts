@@ -27,6 +27,8 @@ export const departmentFormSchema = z.object({
   accessRole: z.enum(ACCESS_ROLES),
   imageUrl: z.string().optional().nullable(),
   managerId: z.string().uuid().optional().nullable().or(z.literal("")),
+  // Second-in-charge who runs the team's store/resources. Optional.
+  coordinatorId: z.string().uuid().optional().nullable().or(z.literal("")),
   // The store a PRODUCTION team owns (a WIP warehouse). Optional.
   warehouseId: z.string().uuid().optional().nullable().or(z.literal("")),
   memberIds: z.array(z.string().uuid()),
@@ -40,6 +42,7 @@ export const emptyDepartment: DepartmentFormValues = {
   accessRole: "PRODUCTION",
   imageUrl: null,
   managerId: "",
+  coordinatorId: "",
   warehouseId: "",
   memberIds: [],
   disabled: false,
@@ -59,6 +62,8 @@ export type DepartmentListItem = {
   imageUrl: string | null;
   managerId: string | null;
   managerName: string | null;
+  coordinatorId: string | null;
+  coordinatorName: string | null;
   warehouseId: string | null;
   warehouseName: string | null;
   memberCount: number;
@@ -67,6 +72,7 @@ export type DepartmentListItem = {
 
 export type DepartmentDetail = DepartmentListItem & {
   managerEmail: string | null;
+  coordinatorEmail: string | null;
   members: DepartmentMember[];
 };
 

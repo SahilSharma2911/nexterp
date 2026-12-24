@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Users, Warehouse, UserCog, Mail, ShieldCheck } from "lucide-react";
+import { Pencil, Trash2, Users, Warehouse, UserCog, Boxes, Mail, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,7 +87,7 @@ export function DepartmentDetail({ departmentId }: { departmentId: string }) {
       </div>
 
       {/* Facts */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="flex items-start gap-3 p-4">
             <ShieldCheck className="mt-0.5 size-5 text-muted-foreground" />
@@ -108,6 +108,20 @@ export function DepartmentDetail({ departmentId }: { departmentId: string }) {
               {d.managerEmail && (
                 <p className="truncate text-xs text-muted-foreground">
                   {d.managerEmail}
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-start gap-3 p-4">
+            <Boxes className="mt-0.5 size-5 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Coordinator</p>
+              <p className="truncate font-medium">{d.coordinatorName ?? "—"}</p>
+              {d.coordinatorEmail && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {d.coordinatorEmail}
                 </p>
               )}
             </div>
@@ -154,6 +168,7 @@ export function DepartmentDetail({ departmentId }: { departmentId: string }) {
             <ul className="divide-y">
               {d.members.map((m) => {
                 const isManager = m.id === d.managerId;
+                const isCoordinator = m.id === d.coordinatorId;
                 return (
                   <li key={m.id} className="flex items-center gap-3 px-4 py-3">
                     <UserAvatar name={m.name} className="size-9" />
@@ -163,6 +178,11 @@ export function DepartmentDetail({ departmentId }: { departmentId: string }) {
                         {isManager && (
                           <Badge variant="outline" className="text-[10px] text-primary">
                             Manager
+                          </Badge>
+                        )}
+                        {isCoordinator && (
+                          <Badge variant="outline" className="text-[10px] text-primary">
+                            Coordinator
                           </Badge>
                         )}
                       </p>
