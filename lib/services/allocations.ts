@@ -169,19 +169,120 @@ export type AllocationAnalytics = {
   units: number;
   totalValue: number;
   teams: number;
+  thisMonthValue: number;
+  thisMonthCount: number;
+  momDeltaPct: number | null;
+  avgValue: number;
+  series: { name: string; value: number }[];
+  topTeams: { name: string; value: number; units: number }[];
+  topItems: { name: string; qty: number; value: number }[];
 };
 
-// Headline numbers for the Allocations page, scoped to what the session sees.
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
+
+// The analytics cockpit: headline KPIs, a 6-month value trend, and the teams /
+// materials that moved the most — scoped to what the session may see.
 export async function allocationAnalytics(
   s: SessionUser | null = null,
 ): Promise<AllocationAnalytics> {
-  const rows = await listAllocations(s);
-  const teams = new Set(rows.map((r) => r.toWarehouse).filter(Boolean));
+  const scope = await visibleStoreIds(s);
+  const empty: AllocationAnalytics = {
+    total: 0, units: 0, totalValue: 0, teams: 0,
+    thisMonthValue: 0, thisMonthCount: 0, momDeltaPct: null, avgValue: 0,
+    series: [], topTeams: [], topItems: [],
+  };
+  if (scope !== null && scope.length === 0) return empty;
+
+  const entries = await prisma.stockEntry.findMany({
+    where: {
+      purpose: "MATERIAL_TRANSFER",
+      referenceNo: ALLOCATION_TAG,
+      ...(scope ? { toWarehouseId: { in: scope } } : {}),
+    },
+    orderBy: { postingAt: "desc" },
+    take: 2000,
+    select: {
+      postingAt: true,
+      toWarehouse: {
+        select: { departments: { select: { name: true }, take: 1 } },
+      },
+      items: {
+        select: { qty: true, amount: true, item: { select: { itemName: true } } },
+      },
+    },
+  });
+
+  const now = new Date();
+  // 6-month buckets ending with the current month.
+  const buckets: { key: string; name: string; value: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    buckets.push({ key: monthKey(d), name: MONTHS[d.getMonth()], value: 0 });
+  }
+  const bucketOf = new Map(buckets.map((b, i) => [b.key, i]));
+  const thisKey = monthKey(new Date(now.getFullYear(), now.getMonth(), 1));
+  const lastKey = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+
+  const teamAgg = new Map<string, { value: number; units: number }>();
+  const itemAgg = new Map<string, { qty: number; value: number }>();
+  let total = 0, units = 0, totalValue = 0;
+  let thisMonthValue = 0, thisMonthCount = 0, lastMonthValue = 0;
+  const teams = new Set<string>();
+
+  for (const e of entries) {
+    const val = e.items.reduce((s, i) => s + Number(i.amount), 0);
+    const qty = e.items.reduce((s, i) => s + i.qty, 0);
+    const teamName = e.toWarehouse?.departments[0]?.name ?? "—";
+    total += 1;
+    units += qty;
+    totalValue += val;
+    teams.add(teamName);
+
+    const k = monthKey(new Date(e.postingAt.getFullYear(), e.postingAt.getMonth(), 1));
+    const bi = bucketOf.get(k);
+    if (bi != null) buckets[bi].value += val;
+    if (k === thisKey) { thisMonthValue += val; thisMonthCount += 1; }
+    if (k === lastKey) lastMonthValue += val;
+
+    const t = teamAgg.get(teamName) ?? { value: 0, units: 0 };
+    t.value += val; t.units += qty; teamAgg.set(teamName, t);
+    for (const i of e.items) {
+      const a = itemAgg.get(i.item.itemName) ?? { qty: 0, value: 0 };
+      a.qty += i.qty; a.value += Number(i.amount);
+      itemAgg.set(i.item.itemName, a);
+    }
+  }
+
+  const momDeltaPct =
+    lastMonthValue > 0
+      ? Math.round(((thisMonthValue - lastMonthValue) / lastMonthValue) * 100)
+      : null;
+
+  const topTeams = [...teamAgg.entries()]
+    .map(([name, v]) => ({ name, ...v }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+  const topItems = [...itemAgg.entries()]
+    .map(([name, v]) => ({ name, ...v }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
   return {
-    total: rows.length,
-    units: rows.reduce((sum, r) => sum + r.units, 0),
-    totalValue: rows.reduce((sum, r) => sum + r.totalValue, 0),
+    total,
+    units,
+    totalValue,
     teams: teams.size,
+    thisMonthValue,
+    thisMonthCount,
+    momDeltaPct,
+    avgValue: total ? Math.round(totalValue / total) : 0,
+    series: buckets.map((b) => ({ name: b.name, value: b.value })),
+    topTeams,
+    topItems,
   };
 }
 

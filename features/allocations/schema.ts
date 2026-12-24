@@ -49,6 +49,13 @@ export type AllocationAnalytics = {
   units: number;
   totalValue: number;
   teams: number;
+  thisMonthValue: number;
+  thisMonthCount: number;
+  momDeltaPct: number | null;
+  avgValue: number;
+  series: { name: string; value: number }[];
+  topTeams: { name: string; value: number; units: number }[];
+  topItems: { name: string; qty: number; value: number }[];
 };
 
 export type AllocationLine = {
