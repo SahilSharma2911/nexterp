@@ -9,7 +9,7 @@ import {
   isScopedProductionUser,
 } from "@/lib/services/production-stores";
 
-export const metadata = { title: "Production Stores · Seeka Motor" };
+export const metadata = { title: "Production Teams · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
 // What each production team holds. Materials are granted into a production store
@@ -23,23 +23,28 @@ export default async function ProductionStoresPage() {
   return (
     <>
       <PageHeader
-        title="Production Stores"
+        title="Production Teams"
         subtitle={
           scoped
             ? "Stock your production team currently holds"
-            : "Stock held by each production team — granted in before a build"
+            : "Each production team and the stock granted to it before a build"
         }
       />
 
       {stores.length === 0 ? (
         <Card>
-          <CardContent className="p-6 text-sm text-muted-foreground">
-            No production store yet. Create a warehouse with type{" "}
-            <span className="font-medium">Work In Progress</span> in{" "}
-            <Link href="/stock/warehouses/new" className="text-primary hover:underline">
-              Stock › Warehouses
+          <CardContent className="space-y-3 p-6 text-sm text-muted-foreground">
+            <p>
+              No production team yet. Create a department with access level{" "}
+              <span className="font-medium">Production</span> — it automatically
+              gets its own store to hold granted materials.
+            </p>
+            <Link
+              href="/settings/departments/new"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Create a production team
             </Link>
-            , then grant materials to it from a &ldquo;For production&rdquo; request.
           </CardContent>
         </Card>
       ) : (

@@ -108,11 +108,41 @@ function toData(v: DepartmentFormValues) {
   };
 }
 
+// A production team always owns a store (a WIP warehouse) so it can hold granted
+// materials and build Work Orders from it. If none is linked, auto-create one —
+// so creating a Production department is all it takes to get a working team.
+export async function ensureProductionStore(
+  accessRole: string,
+  name: string,
+  warehouseId: string | null,
+): Promise<string | null> {
+  if (accessRole !== "PRODUCTION") return null;
+  if (warehouseId) return warehouseId;
+  const storeName = /production/i.test(name)
+    ? `${name} Store`
+    : `Production · ${name}`;
+  const existing = await prisma.warehouse.findUnique({
+    where: { warehouseName: storeName },
+  });
+  if (existing) return existing.id;
+  const w = await prisma.warehouse.create({
+    data: {
+      warehouseName: storeName,
+      warehouseType: "Work In Progress",
+      warehouseKind: "Factory",
+    },
+    select: { id: true },
+  });
+  return w.id;
+}
+
 export async function createDepartment(v: DepartmentFormValues): Promise<DepartmentListItem> {
   const name = v.name.trim();
   const dupe = await prisma.department.findUnique({ where: { name } });
   if (dupe) throw new Error(`Department "${name}" already exists`);
-  const r = await prisma.department.create({ data: toData(v), include });
+  const data = toData(v);
+  data.warehouseId = await ensureProductionStore(v.accessRole, name, data.warehouseId);
+  const r = await prisma.department.create({ data, include });
   await syncMembers(r.id, v.memberIds, v.managerId);
   return toItem(await reload(r.id));
 }
@@ -128,7 +158,9 @@ export async function updateDepartment(
     const dupe = await prisma.department.findUnique({ where: { name } });
     if (dupe) throw new Error(`Department "${name}" already exists`);
   }
-  await prisma.department.update({ where: { id }, data: toData(v) });
+  const data = toData(v);
+  data.warehouseId = await ensureProductionStore(v.accessRole, name, data.warehouseId);
+  await prisma.department.update({ where: { id }, data });
   await syncMembers(id, v.memberIds, v.managerId);
   return toItem(await reload(id));
 }

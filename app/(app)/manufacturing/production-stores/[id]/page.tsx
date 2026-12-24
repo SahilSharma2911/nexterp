@@ -15,7 +15,7 @@ import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getSession } from "@/lib/auth";
 import { productionStoreDetail } from "@/lib/services/production-stores";
 
-export const metadata = { title: "Production Store · Seeka Motor" };
+export const metadata = { title: "Production Team · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
 const WO_STATUS: Record<string, { label: string; tone: string }> = {
@@ -54,7 +54,7 @@ export default async function ProductionStoreDetailPage(props: {
         href="/manufacturing/production-stores"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Production Stores
+        <ArrowLeft className="size-4" /> Production Teams
       </Link>
 
       {/* Banner header — matches the Departments look. */}
