@@ -45,18 +45,18 @@ export async function allocationTargets(): Promise<AllocationTarget[]> {
 
 export type AllocationInput = {
   departmentId: string;
-  sourceWarehouseId: string;
   remarks?: string | null;
-  lines: { itemId: string; qty: number }[];
+  lines: { itemId: string; qty: number; sourceWarehouseId: string }[];
 };
 
-// Post a direct allocation. Validates the team has a store, then creates and
-// submits the Material Transfer in one shot — the stock engine enforces source
-// availability (throws if short), so no partial moves slip through.
+// Post a direct allocation. Lines are grouped by source warehouse and each
+// group becomes its own Material Transfer into the team store — so one
+// allocation can draw materials from several warehouses at once. The stock
+// engine enforces availability per transfer (throws if short).
 export async function allocateToDepartment(
   input: AllocationInput,
   by?: string | null,
-): Promise<{ id: string; name: string }> {
+): Promise<{ entries: { id: string; name: string }[] }> {
   const dept = await prisma.department.findUnique({
     where: { id: input.departmentId },
     select: {
@@ -68,40 +68,54 @@ export async function allocateToDepartment(
   if (!dept) throw new Error("Department not found");
   if (!dept.warehouseId || !isProductionStore(dept.warehouse?.warehouseType))
     throw new Error(`"${dept.name}" has no production store to allocate into`);
-  if (!input.sourceWarehouseId) throw new Error("Pick a source warehouse");
-  if (input.sourceWarehouseId === dept.warehouseId)
-    throw new Error("Source and the team's store must differ");
+  const storeId = dept.warehouseId;
 
-  const lines = input.lines.filter((l) => l.itemId && Number(l.qty) > 0);
+  const lines = input.lines.filter(
+    (l) => l.itemId && Number(l.qty) > 0 && l.sourceWarehouseId,
+  );
   if (lines.length === 0) throw new Error("Add at least one item with a quantity");
 
-  const entry = await createStockEntry(
-    {
-      purpose: "MATERIAL_TRANSFER",
-      fromWarehouseId: input.sourceWarehouseId,
-      toWarehouseId: dept.warehouseId,
-      remarks: input.remarks?.trim() || `Allocation to ${dept.name}`,
-      items: lines.map((l) => ({
-        itemId: l.itemId,
-        qty: Number(l.qty),
-        basicRate: 0,
-        isFinishedItem: false,
-        note: `Allocation · ${dept.name}`,
-        batchNo: "",
-        batchExpiry: "",
-        serials: "",
-      })),
-    },
-    by,
-  );
-  // Tag it so the Allocations list can tell direct allocations apart from the
-  // request-driven grants (which are also transfers into the store).
-  await prisma.stockEntry.update({
-    where: { id: entry.id },
-    data: { referenceNo: ALLOCATION_TAG },
-  });
-  await submitStockEntry(entry.id);
-  return entry;
+  // Group the lines by source warehouse → one transfer per source.
+  const bySource = new Map<string, typeof lines>();
+  for (const l of lines) {
+    if (l.sourceWarehouseId === storeId)
+      throw new Error("A source warehouse can't be the team's own store");
+    const list = bySource.get(l.sourceWarehouseId) ?? [];
+    list.push(l);
+    bySource.set(l.sourceWarehouseId, list);
+  }
+
+  const entries: { id: string; name: string }[] = [];
+  for (const [sourceWarehouseId, group] of bySource) {
+    const entry = await createStockEntry(
+      {
+        purpose: "MATERIAL_TRANSFER",
+        fromWarehouseId: sourceWarehouseId,
+        toWarehouseId: storeId,
+        remarks: input.remarks?.trim() || `Allocation to ${dept.name}`,
+        items: group.map((l) => ({
+          itemId: l.itemId,
+          qty: Number(l.qty),
+          basicRate: 0,
+          isFinishedItem: false,
+          note: `Allocation · ${dept.name}`,
+          batchNo: "",
+          batchExpiry: "",
+          serials: "",
+        })),
+      },
+      by,
+    );
+    // Tag it so the Allocations list can tell direct allocations apart from the
+    // request-driven grants (which are also transfers into the store).
+    await prisma.stockEntry.update({
+      where: { id: entry.id },
+      data: { referenceNo: ALLOCATION_TAG },
+    });
+    await submitStockEntry(entry.id);
+    entries.push(entry);
+  }
+  return { entries };
 }
 
 export type AllocationRow = {

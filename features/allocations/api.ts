@@ -29,8 +29,8 @@ export async function fetchAllocationTargets(): Promise<AllocationTarget[]> {
 
 export async function createAllocation(
   values: AllocationFormValues,
-): Promise<{ id: string; name: string }> {
-  const { data } = await api.post<{ id: string; name: string }>(
+): Promise<{ entries: { id: string; name: string }[] }> {
+  const { data } = await api.post<{ entries: { id: string; name: string }[] }>(
     "/allocations",
     values,
   );

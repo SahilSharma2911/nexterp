@@ -52,7 +52,12 @@ export function useCreateAllocation() {
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["warehouses"] });
       qc.invalidateQueries({ queryKey: ["production-stores"] });
-      toast.success(`Allocated — ${res.name} posted`);
+      const n = res.entries.length;
+      toast.success(
+        n === 1
+          ? `Allocated — ${res.entries[0].name} posted`
+          : `Allocated — ${n} transfers posted (one per warehouse)`,
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });

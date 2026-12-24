@@ -1,9 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useForm, useFieldArray } from "react-hook-form";
+import {
+  useForm,
+  useFieldArray,
+  useWatch,
+  type Control,
+  type UseFormReturn,
+} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2, Boxes, ArrowRight } from "lucide-react";
+import { Plus, Trash2, Boxes, ArrowRight, Warehouse } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -26,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { fmtQty } from "@/lib/format";
+import type { WarehouseOption } from "@/features/warehouses/schema";
 import { useWarehouseOptions, useWarehouseStock } from "@/features/warehouses/queries";
 import {
   allocationFormSchema,
@@ -34,6 +41,132 @@ import {
   type AllocationFormValues,
 } from "./schema";
 import { useAllocationTargets, useCreateAllocation } from "./queries";
+
+// One material line — picks its own source warehouse, then an item from that
+// warehouse's live stock. Kept as its own component so each row can load its
+// warehouse's stock independently (hook-per-row).
+function LineRow({
+  form,
+  index,
+  sourceOptions,
+  onRemove,
+  canRemove,
+}: {
+  form: UseFormReturn<AllocationFormValues>;
+  index: number;
+  sourceOptions: WarehouseOption[];
+  onRemove: () => void;
+  canRemove: boolean;
+}) {
+  const control = form.control as Control<AllocationFormValues>;
+  const source = useWatch({ control, name: `lines.${index}.sourceWarehouseId` });
+  const itemId = useWatch({ control, name: `lines.${index}.itemId` });
+  const qty = useWatch({ control, name: `lines.${index}.qty` });
+
+  const { data: stock = [], isFetching } = useWarehouseStock(source || undefined);
+  const inStock = stock.filter((s) => s.available > 0);
+  const itemOptions = inStock.map((s) => ({
+    value: s.itemId,
+    label: `${s.itemName} · ${s.itemCode} — ${fmtQty(s.available)} ${s.uom} free`,
+  }));
+  const avail = inStock.find((s) => s.itemId === itemId)?.available ?? null;
+  const over = avail != null && qty > avail;
+
+  return (
+    <div className="flex flex-wrap items-start gap-2 rounded-lg border bg-muted/20 p-2.5 sm:flex-nowrap">
+      <FormField
+        control={form.control}
+        name={`lines.${index}.sourceWarehouseId`}
+        render={({ field }) => (
+          <FormItem className="w-full sm:w-52">
+            <Select
+              value={field.value}
+              onValueChange={(v) => {
+                field.onChange(v);
+                // The previously-picked item may not exist in the new warehouse.
+                form.setValue(`lines.${index}.itemId`, "", { shouldDirty: true });
+              }}
+            >
+              <FormControl>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="From warehouse" />
+                </SelectTrigger>
+              </FormControl>
+              <SelectContent>
+                {sourceOptions.map((w) => (
+                  <SelectItem key={w.id} value={w.id}>
+                    {w.warehouseName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name={`lines.${index}.itemId`}
+        render={({ field }) => (
+          <FormItem className="min-w-0 flex-1">
+            <FormControl>
+              <Combobox
+                options={itemOptions}
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={
+                  !source
+                    ? "Pick a warehouse first"
+                    : isFetching
+                      ? "Loading stock…"
+                      : inStock.length === 0
+                        ? "No free stock here"
+                        : "Pick a material…"
+                }
+                searchPlaceholder="Search items in this warehouse…"
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name={`lines.${index}.qty`}
+        render={({ field }) => (
+          <FormItem className="w-24">
+            <FormControl>
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                {...field}
+                onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+              />
+            </FormControl>
+            {avail != null && (
+              <FormDescription className={over ? "text-destructive" : undefined}>
+                {over ? "over " : ""}
+                {fmtQty(avail)} free
+              </FormDescription>
+            )}
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="mt-0.5 shrink-0"
+        onClick={onRemove}
+        disabled={!canRemove}
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </div>
+  );
+}
 
 export function AllocationForm() {
   const router = useRouter();
@@ -47,24 +180,19 @@ export function AllocationForm() {
   });
   const lines = useFieldArray({ control: form.control, name: "lines" });
 
-  const departmentId = form.watch("departmentId");
-  const sourceWarehouseId = form.watch("sourceWarehouseId");
+  const departmentId = useWatch({ control: form.control, name: "departmentId" });
   const team = targets.find((t) => t.departmentId === departmentId);
 
-  // Only materials actually in the source warehouse can be allocated — the
-  // picker and available quantities come straight from its live stock.
-  const { data: stock = [], isFetching: stockLoading } =
-    useWarehouseStock(sourceWarehouseId || undefined);
-  const inStock = stock.filter((s) => s.available > 0);
-  const itemOptions = inStock.map((s) => ({
-    value: s.itemId,
-    label: `${s.itemName} · ${s.itemCode} — ${fmtQty(s.available)} ${s.uom} free`,
-  }));
-  const availFor = (itemId: string) =>
-    inStock.find((s) => s.itemId === itemId)?.available ?? null;
-
-  // The source can't be the team's own store.
+  // A source can be any warehouse except the team's own store.
   const sourceOptions = warehouses.filter((w) => w.id !== team?.warehouseId);
+
+  function addLine() {
+    const last = form.getValues("lines").at(-1);
+    lines.append({
+      ...emptyAllocationLine,
+      sourceWarehouseId: last?.sourceWarehouseId ?? "",
+    });
+  }
 
   function onSubmit(values: AllocationFormValues) {
     create.mutate(values, {
@@ -79,12 +207,12 @@ export function AllocationForm() {
           <CardHeader>
             <CardTitle className="text-sm">Where it goes</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="space-y-3">
             <FormField
               control={form.control}
               name="departmentId"
               render={({ field }) => (
-                <FormItem>
+                <FormItem className="sm:max-w-md">
                   <FormLabel>Team</FormLabel>
                   <FormControl>
                     <Combobox
@@ -107,36 +235,10 @@ export function AllocationForm() {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="sourceWarehouseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>From warehouse</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pick a source warehouse" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {sourceOptions.map((w) => (
-                        <SelectItem key={w.id} value={w.id}>
-                          {w.warehouseName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormDescription>Stock is drawn from here.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {team && sourceWarehouseId && (
-              <p className="sm:col-span-2 flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  {sourceOptions.find((w) => w.id === sourceWarehouseId)?.warehouseName}
-                </span>
+            {team && (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Warehouse className="size-4" />
+                Everything below is delivered into
                 <ArrowRight className="size-4" />
                 <span className="font-medium text-foreground">{team.warehouseName}</span>
               </p>
@@ -146,92 +248,37 @@ export function AllocationForm() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm">Materials</CardTitle>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => lines.append({ ...emptyAllocationLine })}
-            >
+            <div>
+              <CardTitle className="text-sm">Materials</CardTitle>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Each line is drawn from its own warehouse — mix sources freely.
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={addLine}>
               <Plus className="size-4" /> Add item
             </Button>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {!sourceWarehouseId ? (
+          <CardContent className="space-y-2">
+            <div className="hidden gap-2 px-2.5 text-[11px] font-medium text-muted-foreground sm:flex">
+              <span className="w-52">Source warehouse</span>
+              <span className="flex-1">Material</span>
+              <span className="w-24">Qty</span>
+              <span className="w-9" />
+            </div>
+            {lines.fields.map((row, i) => (
+              <LineRow
+                key={row.id}
+                form={form}
+                index={i}
+                sourceOptions={sourceOptions}
+                onRemove={() => lines.remove(i)}
+                canRemove={lines.fields.length > 1}
+              />
+            ))}
+            {lines.fields.length === 0 && (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Boxes className="size-4" /> Pick a source warehouse to choose from
-                its stock.
+                <Boxes className="size-4" /> Add at least one material.
               </p>
-            ) : inStock.length === 0 && !stockLoading ? (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Boxes className="size-4" /> This warehouse has no free stock to
-                allocate.
-              </p>
-            ) : (
-              lines.fields.map((row, i) => {
-                const itemId = form.watch(`lines.${i}.itemId`);
-                const qty = form.watch(`lines.${i}.qty`);
-                const avail = availFor(itemId);
-                const over = avail != null && qty > avail;
-                return (
-                  <div key={row.id} className="flex items-start gap-2">
-                    <FormField
-                      control={form.control}
-                      name={`lines.${i}.itemId`}
-                      render={({ field }) => (
-                        <FormItem className="flex-1">
-                          <FormControl>
-                            <Combobox
-                              options={itemOptions}
-                              value={field.value}
-                              onChange={field.onChange}
-                              placeholder="Pick a material…"
-                              searchPlaceholder="Search items in this warehouse…"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name={`lines.${i}.qty`}
-                      render={({ field }) => (
-                        <FormItem className="w-32">
-                          <FormControl>
-                            <Input
-                              type="number"
-                              min={0}
-                              step="any"
-                              {...field}
-                              onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
-                            />
-                          </FormControl>
-                          {avail != null && (
-                            <FormDescription
-                              className={over ? "text-destructive" : undefined}
-                            >
-                              {over ? "over " : ""}
-                              {fmtQty(avail)} free
-                            </FormDescription>
-                          )}
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="mt-0.5"
-                      onClick={() => lines.remove(i)}
-                      disabled={lines.fields.length === 1}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                );
-              })
             )}
           </CardContent>
         </Card>
@@ -267,7 +314,7 @@ export function AllocationForm() {
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={create.isPending || !sourceWarehouseId}>
+          <Button type="submit" disabled={create.isPending}>
             {create.isPending ? "Allocating…" : "Allocate materials"}
           </Button>
         </div>
