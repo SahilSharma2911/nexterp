@@ -250,3 +250,162 @@ export async function productionStoreDetail(
 
   return { ...summary, grants, workOrders };
 }
+
+// ---------------------------------------------------------------------------
+// Analytics for one production store — the manager's cockpit. Real data only:
+// output posted as MANUFACTURE entries, materials received as transfers in,
+// WO status mix and the on-hand value. Over-time series are pre-bucketed at
+// three granularities so the UI can toggle Daily / Weekly / Monthly client-side.
+// ---------------------------------------------------------------------------
+export type SeriesPoint = { name: string; value: number };
+export type Granularity = "daily" | "weekly" | "monthly";
+export type OverTime = Record<Granularity, SeriesPoint[]>;
+
+export type ProductionStoreAnalytics = {
+  kpis: {
+    producedUnits: number;
+    rejectRate: number | null; // % of (produced + rejected)
+    activeWorkOrders: number;
+    totalWorkOrders: number;
+    wipValue: number;
+    receivedValue: number;
+  };
+  output: OverTime; // finished units produced
+  received: OverTime; // value of materials transferred in
+  woStatus: SeriesPoint[]; // work-order status mix
+  topMaterials: SeriesPoint[]; // on-hand value by item
+};
+
+const MONTHS3 = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// Monday-based week start.
+function weekStart(d: Date) {
+  const x = dayStart(d);
+  const dow = (x.getDay() + 6) % 7; // Mon=0 … Sun=6
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+
+type Ev = { at: Date; v: number };
+
+// Build the three pre-bucketed series (14 days, 8 weeks, 6 months) from dated
+// events, each bucket keyed and summed.
+function overTime(events: Ev[], now: Date): OverTime {
+  const bucketize = (
+    buckets: { name: string; start: number; end: number }[],
+  ): SeriesPoint[] => {
+    const vals = buckets.map(() => 0);
+    for (const e of events) {
+      const t = e.at.getTime();
+      for (let i = 0; i < buckets.length; i++) {
+        if (t >= buckets[i].start && t < buckets[i].end) {
+          vals[i] += e.v;
+          break;
+        }
+      }
+    }
+    return buckets.map((b, i) => ({ name: b.name, value: Math.round(vals[i] * 100) / 100 }));
+  };
+
+  // Daily — last 14 days.
+  const daily = [];
+  for (let i = 13; i >= 0; i--) {
+    const s = dayStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
+    const e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1);
+    daily.push({ key: `d${i}`, name: `${s.getDate()}/${s.getMonth() + 1}`, start: s.getTime(), end: e.getTime() });
+  }
+  // Weekly — last 8 weeks (Mon-start).
+  const weekly = [];
+  const thisWeek = weekStart(now);
+  for (let i = 7; i >= 0; i--) {
+    const s = new Date(thisWeek.getFullYear(), thisWeek.getMonth(), thisWeek.getDate() - i * 7);
+    const e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7);
+    weekly.push({ key: `w${i}`, name: `${s.getDate()} ${MONTHS3[s.getMonth()]}`, start: s.getTime(), end: e.getTime() });
+  }
+  // Monthly — last 6 months.
+  const monthly = [];
+  for (let i = 5; i >= 0; i--) {
+    const s = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const e = new Date(s.getFullYear(), s.getMonth() + 1, 1);
+    monthly.push({ key: `m${i}`, name: MONTHS3[s.getMonth()], start: s.getTime(), end: e.getTime() });
+  }
+  return { daily: bucketize(daily), weekly: bucketize(weekly), monthly: bucketize(monthly) };
+}
+
+const WO_LABEL: Record<string, string> = {
+  NOT_STARTED: "Not started",
+  IN_PROCESS: "In progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+export async function productionStoreAnalytics(
+  s: SessionUser | null,
+  id: string,
+): Promise<ProductionStoreAnalytics | null> {
+  if (!(await canViewStore(s, id))) return null;
+
+  const [wos, rows] = await Promise.all([
+    prisma.workOrder.findMany({
+      where: { sourceWarehouseId: id },
+      select: { id: true, qty: true, producedQty: true, rejectedQty: true, status: true },
+    }),
+    warehouseStock(id),
+  ]);
+  const woIds = wos.map((w) => w.id);
+
+  // Output posted against those work orders (finished-item lines), and material
+  // received into this store (transfers in).
+  const [prodEntries, inEntries] = await Promise.all([
+    woIds.length
+      ? prisma.stockEntry.findMany({
+          where: { purpose: "MANUFACTURE", workOrderId: { in: woIds } },
+          select: { postingAt: true, items: { where: { isFinishedItem: true }, select: { qty: true } } },
+        })
+      : Promise.resolve([] as { postingAt: Date; items: { qty: number }[] }[]),
+    prisma.stockEntry.findMany({
+      where: { toWarehouseId: id, purpose: "MATERIAL_TRANSFER" },
+      select: { postingAt: true, items: { select: { amount: true } } },
+    }),
+  ]);
+
+  const now = new Date();
+  const outputEvents: Ev[] = prodEntries.map((e) => ({
+    at: e.postingAt,
+    v: e.items.reduce((a, i) => a + i.qty, 0),
+  }));
+  const receivedEvents: Ev[] = inEntries.map((e) => ({
+    at: e.postingAt,
+    v: e.items.reduce((a, i) => a + Number(i.amount), 0),
+  }));
+
+  const producedUnits = wos.reduce((a, w) => a + w.producedQty, 0);
+  const rejected = wos.reduce((a, w) => a + w.rejectedQty, 0);
+  const denom = producedUnits + rejected;
+  const activeWorkOrders = wos.filter(
+    (w) => w.status === "IN_PROCESS" || w.status === "NOT_STARTED",
+  ).length;
+
+  const statusAgg = new Map<string, number>();
+  for (const w of wos) statusAgg.set(w.status, (statusAgg.get(w.status) ?? 0) + 1);
+
+  return {
+    kpis: {
+      producedUnits,
+      rejectRate: denom > 0 ? Math.round((rejected / denom) * 1000) / 10 : null,
+      activeWorkOrders,
+      totalWorkOrders: wos.length,
+      wipValue: rows.reduce((a, r) => a + r.stockValue, 0),
+      receivedValue: receivedEvents.reduce((a, e) => a + e.v, 0),
+    },
+    output: overTime(outputEvents, now),
+    received: overTime(receivedEvents, now),
+    woStatus: [...statusAgg.entries()].map(([k, v]) => ({ name: WO_LABEL[k] ?? k, value: v })),
+    topMaterials: rows
+      .slice()
+      .sort((a, b) => b.stockValue - a.stockValue)
+      .slice(0, 6)
+      .map((r) => ({ name: r.itemName || r.itemCode, value: r.stockValue })),
+  };
+}
