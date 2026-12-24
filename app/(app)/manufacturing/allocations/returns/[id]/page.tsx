@@ -33,6 +33,26 @@ export default async function ReturnDetailPage(props: {
         <ArrowLeft className="size-4" /> Distribution
       </Link>
 
+      {/* Review status — who reviews this and where it stands. */}
+      {r.status === "Pending" ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          <span className="font-medium">Awaiting review</span> — Store / Admin
+          will accept this (
+          {r.writeOff ? "scrapping it" : "returning it to stock"}) or reject it.
+          No stock moves until then.
+        </div>
+      ) : r.status === "Accepted" ? (
+        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <span className="font-medium">Accepted</span> by Store / Admin —{" "}
+          {r.writeOff ? "written off (out of inventory)" : "returned to stock"}.
+        </div>
+      ) : (
+        <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+          <span className="font-medium">Rejected</span> by Store / Admin —
+          nothing moved; it stays in the team&apos;s store.
+        </div>
+      )}
+
       <div className="rounded-2xl border bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

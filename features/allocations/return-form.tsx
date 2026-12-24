@@ -90,6 +90,15 @@ export function ReturnForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <div className="flex items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          <Undo2 className="mt-0.5 size-4 shrink-0" />
+          <p>
+            This raises a return for{" "}
+            <span className="font-medium text-foreground">Store / Admin</span> to
+            review — stock only moves once they accept it (good stock back to its
+            home warehouse, damaged / replacement is scrapped).
+          </p>
+        </div>
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">What&apos;s coming back</CardTitle>

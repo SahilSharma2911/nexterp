@@ -57,6 +57,13 @@ export default async function ManufacturingRequisitionPage(props: {
         <ArrowLeft className="size-4" /> Allocations &amp; Requests
       </Link>
 
+      {/* Who reviews this request. */}
+      <div className="rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">Reviewed by Purchasing</span>{" "}
+        — they confirm suppliers and raise the purchase orders. Current status:{" "}
+        <span className="font-medium text-foreground">{st.label}</span>.
+      </div>
+
       {/* Buying link — only for people who can open Stock Trade. */}
       {canSeeBuying && (
         <Link href={`/buying/purchase-requisition/${r.id}`} className="group block">

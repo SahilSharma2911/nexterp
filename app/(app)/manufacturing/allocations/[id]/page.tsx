@@ -32,6 +32,15 @@ export default async function AllocationDetailPage(props: {
         <ArrowLeft className="size-4" /> Allocations
       </Link>
 
+      {/* Allocations are a direct Store/Admin push — no separate review. */}
+      <div className="rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">
+          Posted directly{a.createdBy ? ` by ${a.createdBy}` : ""}
+        </span>{" "}
+        — an allocation is a Store / Admin action, so the stock moved on posting
+        (no review step).
+      </div>
+
       {/* Header */}
       <div className="rounded-2xl border bg-card p-6 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
