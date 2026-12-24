@@ -1,11 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import {
   AREA_VALUES,
+  FEATURE_VALUES,
   ROLES,
   defaultApproveAreas,
   defaultNavAreas,
+  defaultNavFeatures,
   defaultWriteAreas,
+  featureArea,
   type Area,
+  type Feature,
   type Role,
 } from "@/lib/permissions";
 import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
@@ -17,6 +21,8 @@ import { ACCESS_ROLE_LABELS } from "@/features/departments/schema";
 
 export type AreaPerm = { canNav: boolean; canWrite: boolean; canApprove: boolean };
 export type RoleMatrix = Record<string, Record<string, AreaPerm>>;
+// role → feature key → canNav. Features refine nav visibility within an area.
+export type FeatureMatrix = Record<string, Record<string, boolean>>;
 
 // Only the assignable roles appear in the editable matrix (ADMIN is always
 // full). Legacy/hidden roles still resolve via built-in defaults (defaultsFor).
@@ -24,7 +30,7 @@ const EDITABLE_ROLES = ROLES.map((r) => r.value).filter(
   (r) => r !== "ADMIN",
 ) as Role[];
 
-let cache: { matrix: RoleMatrix; at: number } | null = null;
+let cache: { matrix: RoleMatrix; features: FeatureMatrix; at: number } | null = null;
 const TTL_MS = 15_000;
 
 function defaultsFor(role: Role): Record<string, AreaPerm> {
@@ -37,41 +43,80 @@ function defaultsFor(role: Role): Record<string, AreaPerm> {
   return out;
 }
 
-async function loadMatrix(): Promise<RoleMatrix> {
+function defaultFeaturesFor(role: Role): Record<string, boolean> {
+  const granted = new Set(defaultNavFeatures(role));
+  const out: Record<string, boolean> = {};
+  for (const f of FEATURE_VALUES) out[f] = granted.has(f);
+  return out;
+}
+
+// Feature rows live in the same table with the feature key stored in `area`
+// (namespaced "<area>:<key>", so they never collide with real area rows).
+async function load(): Promise<{ matrix: RoleMatrix; features: FeatureMatrix }> {
   const rows = await prisma.rolePermission.findMany();
-  const byRole = new Map<string, Map<string, AreaPerm>>();
+  const areaByRole = new Map<string, Map<string, AreaPerm>>();
+  const featByRole = new Map<string, Map<string, boolean>>();
   for (const r of rows) {
-    if (!byRole.has(r.role)) byRole.set(r.role, new Map());
-    byRole.get(r.role)!.set(r.area, { canNav: r.canNav, canWrite: r.canWrite, canApprove: r.canApprove });
+    if (r.area.includes(":")) {
+      if (!featByRole.has(r.role)) featByRole.set(r.role, new Map());
+      featByRole.get(r.role)!.set(r.area, r.canNav);
+    } else {
+      if (!areaByRole.has(r.role)) areaByRole.set(r.role, new Map());
+      areaByRole.get(r.role)!.set(r.area, {
+        canNav: r.canNav,
+        canWrite: r.canWrite,
+        canApprove: r.canApprove,
+      });
+    }
   }
   const matrix: RoleMatrix = {};
+  const features: FeatureMatrix = {};
   for (const role of EDITABLE_ROLES) {
     const defaults = defaultsFor(role);
-    const stored = byRole.get(role);
+    const stored = areaByRole.get(role);
     matrix[role] = {};
-    for (const a of AREA_VALUES)
-      matrix[role][a] = stored?.get(a) ?? defaults[a];
+    for (const a of AREA_VALUES) matrix[role][a] = stored?.get(a) ?? defaults[a];
+
+    const fDefaults = defaultFeaturesFor(role);
+    const fStored = featByRole.get(role);
+    features[role] = {};
+    for (const f of FEATURE_VALUES)
+      features[role][f] = fStored?.get(f) ?? fDefaults[f];
   }
-  return matrix;
+  return { matrix, features };
+}
+
+async function getBoth(force = false) {
+  const now = Date.now();
+  if (!force && cache && now - cache.at < TTL_MS) return cache;
+  const { matrix, features } = await load();
+  cache = { matrix, features, at: now };
+  return cache;
 }
 
 export async function getRoleMatrix(force = false): Promise<RoleMatrix> {
-  const now = Date.now();
-  if (!force && cache && now - cache.at < TTL_MS) return cache.matrix;
-  const matrix = await loadMatrix();
-  cache = { matrix, at: now };
-  return matrix;
+  return (await getBoth(force)).matrix;
+}
+
+export async function getFeatureMatrix(force = false): Promise<FeatureMatrix> {
+  return (await getBoth(force)).features;
 }
 
 // Effective permission arrays for a role — what gets baked into the session at
 // login. ADMIN gets everything.
 export async function effectivePerms(
   role: Role,
-): Promise<{ w: Area[]; n: Area[]; a: Area[] }> {
+): Promise<{ w: Area[]; n: Area[]; a: Area[]; f: Feature[] }> {
   if (role === "ADMIN")
-    return { w: [...AREA_VALUES], n: [...AREA_VALUES], a: [...AREA_VALUES] };
-  const matrix = await getRoleMatrix();
+    return {
+      w: [...AREA_VALUES],
+      n: [...AREA_VALUES],
+      a: [...AREA_VALUES],
+      f: [...FEATURE_VALUES],
+    };
+  const { matrix, features } = await getBoth();
   const row = matrix[role] ?? defaultsFor(role);
+  const frow = features[role] ?? defaultFeaturesFor(role);
   const w: Area[] = [];
   const n: Area[] = [];
   const a: Area[] = [];
@@ -80,7 +125,11 @@ export async function effectivePerms(
     if (row[area]?.canNav) n.push(area as Area);
     if (row[area]?.canApprove) a.push(area as Area);
   }
-  return { w, n, a };
+  // A feature is granted only if its area is navigable AND the feature is on.
+  const f = FEATURE_VALUES.filter(
+    (feat) => row[featureArea(feat)]?.canNav && frow[feat],
+  );
+  return { w, n, a, f };
 }
 
 export async function saveRoleMatrix(
@@ -95,7 +144,8 @@ export async function saveRoleMatrix(
   const valid = updates.filter(
     (u) =>
       EDITABLE_ROLES.includes(u.role as Role) &&
-      AREA_VALUES.includes(u.area as Area),
+      (AREA_VALUES.includes(u.area as Area) ||
+        FEATURE_VALUES.includes(u.area as Feature)),
   );
   await prisma.$transaction(
     valid.map((u) =>

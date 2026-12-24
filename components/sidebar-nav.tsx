@@ -59,7 +59,14 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { sessionCanNav, isAdmin, type Area, type Role } from "@/lib/permissions";
+import {
+  sessionCanNav,
+  sessionCanNavFeature,
+  isAdmin,
+  type Area,
+  type Feature,
+  type Role,
+} from "@/lib/permissions";
 import { isModuleEnabled, type ModuleId } from "@/lib/modules";
 import {
   Tooltip,
@@ -110,6 +117,9 @@ export type NavItem = {
   icon: React.ElementType;
   // Optional per-item permission gate (for groups that span areas, e.g. Trade).
   area?: Area;
+  // Optional finer gate: a feature within the group's area. Hidden unless the
+  // role is granted this feature (e.g. Production sees Stock but not the ledger).
+  feature?: Feature;
   // Extra path prefixes that also mark this item active (e.g. a module whose
   // tabs live under different routes).
   altHrefs?: string[];
@@ -165,26 +175,27 @@ const NAV: NavGroup[] = [
     // traceability → locations → operations → control.
     heading: "Stock",
     items: [
-      { href: "/stock/items", label: "Central Items", icon: Package },
+      { href: "/stock/items", label: "Central Items", icon: Package, feature: "stock:masters" },
       // Product-level Items — hidden for now (client: manage at Central level
       // only). Routes still exist under /stock/product-items; re-enable here when
       // the product tier is wanted back.
       // { href: "/stock/product-items", label: "Product-level Items", icon: PackagePlus },
-      { href: "/stock/products", label: "Products", icon: PackageCheck },
+      { href: "/stock/products", label: "Products", icon: PackageCheck, feature: "stock:masters" },
       // Batches & Serial Numbers are managed through Stock Entry (per unit on
       // receipt), not as standalone masters — their pages still exist by URL.
-      { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
+      { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse, feature: "stock:masters" },
       {
         href: "/stock/item-requests",
         label: "Distribution",
         icon: Share2,
         altHrefs: ["/stock/allocation"],
+        feature: "stock:distribution",
       },
-      { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
-      { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
-      { href: "/stock/ledger", label: "Stock Ledger", icon: ScrollText },
-      { href: "/stock/balance", label: "Stock Balance", icon: Scale },
-      { href: "/stock/low-stock", label: "Low Stock Alerts", icon: TriangleAlert },
+      { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight, feature: "stock:operations" },
+      { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck, feature: "stock:operations" },
+      { href: "/stock/ledger", label: "Stock Ledger", icon: ScrollText, feature: "stock:control" },
+      { href: "/stock/balance", label: "Stock Balance", icon: Scale, feature: "stock:control" },
+      { href: "/stock/low-stock", label: "Low Stock Alerts", icon: TriangleAlert, feature: "stock:control" },
     ],
   },
   {
@@ -314,8 +325,12 @@ function isActive(pathname: string, item: NavItem) {
 // Nav groups this role is allowed to see (also feeds the header quick search).
 // `nav` is the user's effective navigable areas from the editable role matrix;
 // omit it to fall back to role defaults.
-export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
-  const s = { role, n: nav };
+export function visibleNavGroups(
+  role: Role,
+  nav?: Area[],
+  features?: Feature[],
+): NavGroup[] {
+  const s = { role, n: nav, f: features };
   // Dealer-portal logins only ever see their own portal section.
   if (role === "DEALER") {
     return NAV.filter((g) => {
@@ -341,6 +356,8 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
       ...g,
       items: g.items
         .filter((it) => !it.area || sessionCanNav(s, it.area))
+        // Finer gate: hide feature-screens the role isn't granted within the area.
+        .filter((it) => !it.feature || sessionCanNavFeature(s, it.feature))
         // A production login only ever sees its own team — call it "My Production".
         .map((it) =>
           it.href === "/manufacturing/production-stores" && role === "PRODUCTION"
@@ -354,18 +371,20 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
 export function SidebarNav({
   role,
   nav,
+  features,
   collapsed = false,
   onToggleCollapse,
   onNavigate,
 }: {
   role: Role;
   nav?: Area[];
+  features?: Feature[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const groups = visibleNavGroups(role, nav);
+  const groups = visibleNavGroups(role, nav, features);
 
   // Explicit open/closed overrides per section (expanded mode). A section with
   // no override defaults to open when it contains the active route.

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
-import { getRoleMatrix, saveRoleMatrix } from "@/lib/services/rbac";
+import { getRoleMatrix, getFeatureMatrix, saveRoleMatrix } from "@/lib/services/rbac";
 import { recordAudit } from "@/lib/services/audit-log";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +10,11 @@ export const dynamic = "force-dynamic";
 // Admin-only (enforced in the proxy via isAdminOnlyPath).
 export async function GET() {
   try {
-    return NextResponse.json({ matrix: await getRoleMatrix(true) });
+    const [matrix, features] = await Promise.all([
+      getRoleMatrix(true),
+      getFeatureMatrix(true),
+    ]);
+    return NextResponse.json({ matrix, features });
   } catch (e) {
     return errorResponse(e);
   }
@@ -31,7 +35,11 @@ export async function PUT(req: NextRequest) {
       actor: session?.email,
       detail: { changes: body.updates.length },
     });
-    return NextResponse.json({ matrix: await getRoleMatrix(true) });
+    const [matrix, features] = await Promise.all([
+      getRoleMatrix(true),
+      getFeatureMatrix(true),
+    ]);
+    return NextResponse.json({ matrix, features });
   } catch (e) {
     return errorResponse(e);
   }

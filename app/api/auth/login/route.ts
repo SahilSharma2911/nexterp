@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
     w: perms.w,
     n: perms.n,
     a: perms.a,
+    f: perms.f,
     dealerId: user.dealerId ?? undefined,
     avatarUrl: user.avatarUrl ?? undefined,
   });

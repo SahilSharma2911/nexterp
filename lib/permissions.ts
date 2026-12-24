@@ -106,6 +106,78 @@ export const AREA_VALUES: Area[] = [
   "portal",
 ];
 
+// ---------------------------------------------------------------------------
+// Feature-level access — a refinement *within* an area. An area still gates the
+// whole module (a role either sees Stock or it doesn't); features sub-divide it
+// so a role with secondary access (e.g. Production, which needs Stock only to
+// request materials) sees just the relevant parts, not the ledger/reconcile/
+// operations screens. Areas with no features behave exactly as before.
+// Namespaced "<area>:<key>".
+// ---------------------------------------------------------------------------
+export type Feature =
+  | "stock:masters"
+  | "stock:distribution"
+  | "stock:operations"
+  | "stock:control";
+
+export const FEATURES: { key: Feature; area: Area; label: string; hint: string }[] = [
+  { key: "stock:masters", area: "stock", label: "Items & Warehouses", hint: "Central items, products, warehouses, batches & serials" },
+  { key: "stock:distribution", area: "stock", label: "Distribution", hint: "Material requests, allocations & returns" },
+  { key: "stock:operations", area: "stock", label: "Stock Operations", hint: "Stock entry & reconciliation — adjusts balances" },
+  { key: "stock:control", area: "stock", label: "Control & Reports", hint: "Ledger, balance, ageing, low-stock, rejections" },
+];
+
+export const FEATURE_VALUES = FEATURES.map((f) => f.key) as Feature[];
+const FEATURE_AREA = Object.fromEntries(
+  FEATURES.map((f) => [f.key, f.area]),
+) as Record<Feature, Area>;
+
+export function featureArea(f: Feature): Area {
+  return FEATURE_AREA[f];
+}
+export function featuresForArea(area: Area): Feature[] {
+  return FEATURES.filter((f) => f.area === area).map((f) => f.key);
+}
+export const areaHasFeatures = (area: Area): boolean =>
+  FEATURES.some((f) => f.area === area);
+
+// Which features each role sees by default. "all" = every feature of any area it
+// can nav. An explicit list restricts ONLY the areas it mentions (features in
+// any other feature-area stay fully granted), so naming Stock features never
+// accidentally hides a role's home module when more areas get features later.
+const NAV_FEATURES: Record<Role, Feature[] | "all"> = {
+  ADMIN: "all",
+  DIRECTOR: "all", // oversight sees everything
+  VIEWER: "all",
+  STORE: "all", // owns Stock end-to-end
+  STOCK: "all", // legacy stock role
+  ACCOUNTS: "all",
+  CRM: "all",
+  DEALER: "all",
+  // Secondary Stock access — curated to what each role actually needs:
+  PRODUCTION: ["stock:masters", "stock:distribution"], // reference items + request/return
+  RND: ["stock:masters", "stock:distribution", "stock:control"], // design + availability
+  BUYING: ["stock:masters", "stock:control"], // what to buy + stock levels
+  SELLING: ["stock:masters", "stock:control"], // what's on hand to sell
+};
+
+export function defaultNavFeatures(role: Role): Feature[] {
+  const spec = NAV_FEATURES[role];
+  const explicitAreas =
+    spec === "all" ? new Set<Area>() : new Set(spec.map(featureArea));
+  const out: Feature[] = [];
+  for (const area of AREA_VALUES) {
+    if (!areaHasFeatures(area) || !canSeeNav(role, area)) continue;
+    const feats = featuresForArea(area);
+    if (spec !== "all" && explicitAreas.has(area)) {
+      for (const k of feats) if (spec.includes(k)) out.push(k);
+    } else {
+      out.push(...feats);
+    }
+  }
+  return out;
+}
+
 // Built-in defaults, expanded to concrete area lists. Used to seed the editable
 // matrix and as a fallback when a role/area has no stored row (or an old
 // session token without embedded perms).
@@ -131,7 +203,13 @@ export function canSeeNav(role: Role, area: Area): boolean {
 // Session-aware checks. Permissions are embedded in the session at login
 // (session.w / session.n); if absent (older token), fall back to role defaults.
 // ADMIN is always full access.
-type SessionLike = { role: Role; w?: Area[]; n?: Area[]; a?: Area[] };
+type SessionLike = {
+  role: Role;
+  w?: Area[];
+  n?: Area[];
+  a?: Area[];
+  f?: Feature[];
+};
 
 export function sessionCanWrite(s: SessionLike, area: Area): boolean {
   if (s.role === "ADMIN") return true;
@@ -141,6 +219,15 @@ export function sessionCanWrite(s: SessionLike, area: Area): boolean {
 export function sessionCanNav(s: SessionLike, area: Area): boolean {
   if (s.role === "ADMIN") return true;
   return (s.n ?? defaultNavAreas(s.role)).includes(area);
+}
+
+// Finer than sessionCanNav: can the session see this feature within its area.
+// The area must be navigable first; then the embedded feature grants (or role
+// defaults for an older token) decide.
+export function sessionCanNavFeature(s: SessionLike, feature: Feature): boolean {
+  if (s.role === "ADMIN") return true;
+  if (!sessionCanNav(s, featureArea(feature))) return false;
+  return (s.f ?? defaultNavFeatures(s.role)).includes(feature);
 }
 
 export const isAdmin = (role: Role) => role === "ADMIN";
@@ -296,5 +383,38 @@ export function areaForPath(path: string): Area | null {
     ["/api/payment-entries", "accounts"],
   ];
   for (const [prefix, area] of apiMap) if (path.startsWith(prefix)) return area;
+  return null;
+}
+
+// Map a request path to its Stock feature (for the finer nav/read-gate). null =
+// not a feature-gated path (falls back to the area gate). Pages are gated on
+// read; API mutations fall through to the area write-gate, so only page
+// visibility is refined here (reference GETs stay open, like the area model).
+export function featureForPath(path: string): Feature | null {
+  // --- Stock module pages ---
+  if (path.startsWith("/stock/item-requests") || path.startsWith("/stock/allocation"))
+    return "stock:distribution";
+  if (path.startsWith("/stock/stock-entry") || path.startsWith("/stock/reconciliation"))
+    return "stock:operations";
+  if (
+    path.startsWith("/stock/ledger") ||
+    path.startsWith("/stock/balance") ||
+    path.startsWith("/stock/ageing") ||
+    path.startsWith("/stock/low-stock") ||
+    path.startsWith("/stock/rejections") ||
+    path.startsWith("/stock/locations")
+  )
+    return "stock:control";
+  if (
+    path.startsWith("/stock/items") ||
+    path.startsWith("/stock/products") ||
+    path.startsWith("/stock/product-items") ||
+    path.startsWith("/stock/warehouses") ||
+    path.startsWith("/stock/batches") ||
+    path.startsWith("/stock/serials") ||
+    path.startsWith("/stock/bins") ||
+    path.startsWith("/stock/racks")
+  )
+    return "stock:masters";
   return null;
 }
