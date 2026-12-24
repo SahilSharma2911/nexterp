@@ -22,7 +22,7 @@ import { PageHeader } from "@/components/page-header";
 import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { useCanWrite } from "@/components/session-context";
-import { APPROVER_LABELS } from "@/lib/permissions";
+import { useApproverLabel } from "@/features/approvals/queries";
 import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,6 +48,7 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 export function StockEntryDetail({ entryId }: { entryId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
+  const stockApprovers = useApproverLabel("stock");
   const { data: e, isLoading } = useStockEntry(entryId);
   const submit = useSubmitStockEntry();
   const cancel = useCancelStockEntry();
@@ -144,7 +145,7 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
                       Send for approval
                     </Button>
                     <span className="self-center text-xs text-muted-foreground">
-                      Review by {APPROVER_LABELS.stockEntry}
+                      Review by {stockApprovers}
                     </span>
                   </>
                 )}
@@ -186,7 +187,7 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
       {e.approvalStatus && (
         <ApprovalNotice
           status={e.approvalStatus}
-          reviewer={APPROVER_LABELS.stockEntry}
+          reviewer={stockApprovers}
           approvedBy={e.approvedBy}
           approvedAt={e.approvedAt}
           rejectedReason={e.rejectionReason}

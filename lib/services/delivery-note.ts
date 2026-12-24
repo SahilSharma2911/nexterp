@@ -753,12 +753,16 @@ export async function dispatchDeliveryNote(
     destination?: string | null;
   },
   approverRole?: string,
+  // Dynamic Selling approve right from the Role Access matrix. Falls back to the
+  // legacy role gate when not supplied (seeds/scripts).
+  canAuthorize?: boolean,
 ) {
-  // Maker-checker (Stock-Trade PRD): the warehouse prepares the delivery, but
-  // the Dispatch/Warehouse Manager (Director) authorizes the actual dispatch —
-  // the point goods leave. Admin can always authorize.
-  if (approverRole !== "ADMIN" && approverRole !== "DIRECTOR")
-    throw new Error("Only the Director (or Admin) can authorize dispatch.");
+  // Maker-checker: authorizing dispatch (the point goods leave) is gated on
+  // Selling approve rights.
+  const mayAuthorize =
+    canAuthorize ?? (approverRole === "ADMIN" || approverRole === "DIRECTOR");
+  if (!mayAuthorize)
+    throw new Error("You don't have approval rights to authorize dispatch.");
   const dn = await liveNote(id);
   if (dn.deliveryStatus !== "NOT_DISPATCHED")
     throw new Error("Already dispatched");

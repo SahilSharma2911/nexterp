@@ -5,7 +5,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowRight } from "lucide-react";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
-import { APPROVER_LABELS } from "@/lib/permissions";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { APPROVAL_LABELS, entryLabel, type StockEntryListItem } from "./schema";
 
@@ -79,7 +78,7 @@ export const columns: ColumnDef<StockEntryListItem>[] = [
         )}
         {row.original.approvalStatus === "PENDING" && (
           <span className="text-[11px] text-muted-foreground">
-            · Review by {APPROVER_LABELS.stockEntry}
+            · Under review
           </span>
         )}
       </span>

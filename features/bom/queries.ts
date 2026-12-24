@@ -7,7 +7,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { APPROVER_LABELS } from "@/lib/permissions";
 import * as bomApi from "./api";
 import type { BomFormValues } from "./schema";
 import type { BulkBomRow } from "./bulk-schema";
@@ -90,7 +89,7 @@ export function useSubmitBom() {
     onSuccess: (_d, args) => {
       qc.invalidateQueries({ queryKey: bomKeys.all });
       qc.invalidateQueries({ queryKey: bomKeys.detail(args.id) });
-      toast.success(`Submitted for approval — awaiting ${APPROVER_LABELS.bom}`);
+      toast.success(`Submitted for approval`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

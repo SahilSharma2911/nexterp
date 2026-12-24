@@ -7,7 +7,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { APPROVER_LABELS } from "@/lib/permissions";
 import * as soApi from "./api";
 import type { SalesOrderFormValues } from "./schema";
 
@@ -88,7 +87,7 @@ export function useSubmitSalesOrder() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: salesOrderKeys.all });
       qc.invalidateQueries({ queryKey: salesOrderKeys.detail(id) });
-      toast.success(`Sent for approval — awaiting ${APPROVER_LABELS.salesOrder}`);
+      toast.success(`Sent for approval`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

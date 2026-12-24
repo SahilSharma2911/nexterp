@@ -154,6 +154,22 @@ export function useApproverUsers(docType?: string) {
   });
 }
 
+// "Who can approve" label for an area (access-level words), from the matrix.
+// Returns "an approver" until loaded. Use for approval notices/labels.
+export function useApproverLabel(area: string): string {
+  const { data } = useQuery({
+    queryKey: ["approver-label", area] as const,
+    queryFn: async () => {
+      const { data } = await api.get<{ label: string }>("/approvals/label", {
+        params: { area },
+      });
+      return data.label;
+    },
+    staleTime: 5 * 60_000,
+  });
+  return data ?? "an approver";
+}
+
 export function useDecideApproval() {
   const qc = useQueryClient();
   return useMutation({

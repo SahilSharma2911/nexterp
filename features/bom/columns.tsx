@@ -5,7 +5,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { DocStatusBadge } from "@/components/doc-status-badge";
-import { APPROVER_LABELS } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import {
@@ -108,7 +107,7 @@ export const columns: ColumnDef<BomListItem>[] = [
           {(row.original.approvalStatus === "PENDING" ||
             row.original.approvalStatus === "DRAFT") && (
             <span className="text-[11px] text-muted-foreground">
-              Review by {APPROVER_LABELS.bom}
+              Under review
             </span>
           )}
         </div>

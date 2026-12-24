@@ -7,7 +7,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { APPROVER_LABELS } from "@/lib/permissions";
 import * as seApi from "./api";
 import type { StockEntryFormValues } from "./schema";
 
@@ -106,7 +105,7 @@ export function useRequestStockEntryApproval() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: stockEntryKeys.all });
       qc.invalidateQueries({ queryKey: stockEntryKeys.detail(id) });
-      toast.success(`Sent for approval — awaiting ${APPROVER_LABELS.stockEntry}`);
+      toast.success(`Sent for approval`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

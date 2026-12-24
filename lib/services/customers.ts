@@ -238,17 +238,20 @@ export async function approveCustomer(
   id: string,
   approver?: string,
   approverRole?: string,
+  // Dynamic approve rights from the Role Access matrix (computed at the route).
+  perms?: { canApprove: boolean; canApproveFinance: boolean },
 ) {
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) throw new Error("Customer not found");
-  // Maker-checker (Stock-Trade PRD): Sales creates, the Director approves;
-  // a customer with a credit limit needs Finance (Accounts) to sign off the
-  // credit terms. Admin can always approve.
+  // Maker-checker: Selling approves; a customer with a credit limit additionally
+  // needs Finance (Accounts) to sign off the credit terms. Dynamic via the
+  // matrix; falls back to the legacy role gate when perms aren't supplied.
   const needsFinance = c.creditLimit != null && Number(c.creditLimit) > 0;
   const ar = approverRole ?? "";
-  const mayApprove =
-    ar === "ADMIN" ||
-    (needsFinance ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
+  const mayApprove = perms
+    ? (needsFinance ? perms.canApproveFinance : perms.canApprove)
+    : ar === "ADMIN" ||
+      (needsFinance ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
   if (!mayApprove)
     throw new Error(
       needsFinance

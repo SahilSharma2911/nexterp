@@ -30,7 +30,8 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { ApprovalNotice } from "@/components/approval-notice";
 import { OrderStatusBadge } from "@/components/order-status-badge";
-import { useCanWrite, useSession } from "@/components/session-context";
+import { useCanWrite, useCanApprove } from "@/components/session-context";
+import { useApproverLabel } from "@/features/approvals/queries";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import {
@@ -62,7 +63,12 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 export function SalesOrderDetail({ orderId }: { orderId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("selling");
-  const { role } = useSession();
+  // Approve rights from the matrix (Selling; a credit/discount exception needs
+  // Finance/Accounts) — not a hardcoded role.
+  const canApproveSelling = useCanApprove("selling");
+  const canApproveFinance = useCanApprove("accounts");
+  const sellingApprovers = useApproverLabel("selling");
+  const financeApprovers = useApproverLabel("accounts");
   const { data: so, isLoading } = useSalesOrder(orderId);
   const submit = useSubmitSalesOrder();
   const approve = useApproveSalesOrder();
@@ -90,9 +96,8 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
   // Maker-checker: Director approves; a credit-over-limit or >10% discount
   // exception needs Finance (Accounts). Admin can always approve.
   const isException = so.creditExceeded || (so.discountPct ?? 0) > 10;
-  const canApproveThis =
-    role === "ADMIN" ||
-    (isException ? role === "ACCOUNTS" : role === "DIRECTOR" || role === "ACCOUNTS");
+  const canApproveThis = isException ? canApproveFinance : canApproveSelling;
+  const reviewerLabel = isException ? financeApprovers : sellingApprovers;
   const isOpen = so.status === "TO_FULFILL";
 
   return (
@@ -168,7 +173,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
                   </Button>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    Awaiting {isException ? "Finance" : "Director"} approval
+                    Awaiting {reviewerLabel} approval
                   </span>
                 )}
               </>
@@ -193,7 +198,7 @@ export function SalesOrderDetail({ orderId }: { orderId: string }) {
 
       <ApprovalNotice
         status={ap}
-        reviewer={isException ? "Finance" : "Director"}
+        reviewer={reviewerLabel}
         approvedBy={so.approvedBy}
         approvedAt={so.approvedAt}
         rejectedReason={so.rejectedReason}
