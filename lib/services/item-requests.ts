@@ -8,6 +8,9 @@ import {
 import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { notify } from "@/lib/services/notifications";
+import type { SessionUser } from "@/lib/session";
+import { sessionCanApprove, sessionCanWrite } from "@/lib/permissions";
+import { visibleStoreIds } from "@/lib/services/production-stores";
 import {
   createDeliveryNote,
   submitDeliveryNote,
@@ -185,12 +188,15 @@ export async function getItemRequest(id: string): Promise<ItemRequest | null> {
   return r ? toRequest(r) : null;
 }
 
-export async function listItemRequests(filter: {
-  status?: string;
-  channel?: string;
-  dealerId?: string;
-  q?: string;
-}): Promise<ItemRequestListItem[]> {
+export async function listItemRequests(
+  filter: {
+    status?: string;
+    channel?: string;
+    dealerId?: string;
+    q?: string;
+  },
+  session: SessionUser | null = null,
+): Promise<ItemRequestListItem[]> {
   const where: Prisma.ItemRequestWhereInput = {};
   if (filter.status === "OPEN") where.status = { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED"] };
   else if (filter.status) where.status = filter.status as ItemRequest["status"];
@@ -203,6 +209,26 @@ export async function listItemRequests(filter: {
       { dealer: { name: { contains: filter.q, mode: "insensitive" } } },
       { customer: { customerName: { contains: filter.q, mode: "insensitive" } } },
     ];
+  // Visibility: whoever approves or fulfils requests (Admin / an approver / a
+  // Stock writer) sees the whole inbox. Everyone else — e.g. a production team —
+  // sees only requests into their own store(s), or ones they raised themselves.
+  if (session) {
+    const seesAll =
+      session.role === "ADMIN" ||
+      sessionCanApprove(session, "stock") ||
+      sessionCanWrite(session, "stock");
+    if (!seesAll) {
+      const storeIds = await visibleStoreIds(session);
+      const mine: Prisma.ItemRequestWhereInput[] = [];
+      if (storeIds && storeIds.length)
+        mine.push({ targetWarehouseId: { in: storeIds } });
+      if (session.name) mine.push({ requestedBy: session.name });
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+        { OR: mine.length ? mine : [{ id: "00000000-0000-0000-0000-000000000000" }] },
+      ];
+    }
+  }
   const rows = await prisma.itemRequest.findMany({ where, include, take: 500 });
   // Priority queue: urgent first, then earliest required-by, then oldest.
   rows.sort((a, b) => {

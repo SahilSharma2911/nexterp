@@ -8,12 +8,16 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
+  const session = await getSession();
   return NextResponse.json(
-    await listItemRequests({
-      status: sp.get("status") || undefined,
-      channel: sp.get("channel") || undefined,
-      q: sp.get("q") || undefined,
-    }),
+    await listItemRequests(
+      {
+        status: sp.get("status") || undefined,
+        channel: sp.get("channel") || undefined,
+        q: sp.get("q") || undefined,
+      },
+      session,
+    ),
   );
 }
 
