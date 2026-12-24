@@ -362,7 +362,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                   <FormControl>
                     <Input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       value={field.value}
                       onChange={(e) =>
@@ -498,7 +498,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                               <FormControl>
                                 <Input
                                   type="number"
-                                  step="0.001"
+                                  step="any"
                                   min="0"
                                   value={field.value}
                                   onChange={(e) =>
@@ -524,7 +524,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                               <FormControl>
                                 <Input
                                   type="number"
-                                  step="0.01"
+                                  step="any"
                                   min="0"
                                   value={field.value}
                                   onChange={(e) =>

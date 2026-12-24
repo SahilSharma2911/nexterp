@@ -138,7 +138,7 @@ export function ProductComponentsPanel({ itemId }: { itemId: string }) {
                 </div>
                 <Input
                   type="number"
-                  step="0.001"
+                  step="any"
                   min="0"
                   className="w-28"
                   value={row.qty}

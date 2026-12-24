@@ -235,7 +235,7 @@ export function PaymentEntryForm({
                   <FormControl>
                     <Input
                       type="number"
-                      step="0.01"
+                      step="any"
                       min="0"
                       value={field.value}
                       onChange={(e) =>

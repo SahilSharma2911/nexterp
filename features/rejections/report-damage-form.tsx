@@ -111,7 +111,7 @@ export function ReportDamageForm() {
           <Input
             type="number"
             min="0"
-            step="0.001"
+            step="any"
             className="mt-1"
             value={qty}
             onChange={(e) =>

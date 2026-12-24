@@ -667,7 +667,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     </div>
                     <Input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       max={unused}
                       className="w-28"
@@ -780,7 +780,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     </div>
                     <Input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       max={out}
                       className="w-28"
@@ -839,7 +839,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               <Input
                 id="receive-qty"
                 type="number"
-                step="0.001"
+                step="any"
                 min="0"
                 max={remaining}
                 value={receiveQty}
@@ -855,7 +855,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               <Input
                 id="reject-qty"
                 type="number"
-                step="0.001"
+                step="any"
                 min="0"
                 value={rejectQty}
                 onChange={(e) =>
@@ -926,7 +926,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <Input
                   id="finish-qty"
                   type="number"
-                  step="0.001"
+                  step="any"
                   min="0"
                   max={remaining}
                   value={finishQty}
@@ -988,7 +988,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 <Input
                   id="dmg-qty"
                   type="number"
-                  step="0.001"
+                  step="any"
                   min="0"
                   value={dmgQty}
                   onChange={(e) =>

@@ -589,7 +589,7 @@ export function ItemForm({
                                 <FormControl>
                                   <Input
                                     type="number"
-                                    step="0.000001"
+                                    step="any"
                                     min="0"
                                     value={field.value}
                                     onChange={(e) =>
@@ -1016,7 +1016,7 @@ export function ItemForm({
                 name="reorderLevel"
                 label="Reorder Level"
                 description="Flag for restock when stock falls below (0 = off)."
-                step="0.001"
+                step="any"
               />
             </div>
           </CardContent>

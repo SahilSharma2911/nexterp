@@ -352,7 +352,7 @@ export function ItemStock({ itemId }: { itemId: string }) {
               <Input
                 type="number"
                 min="0"
-                step="0.001"
+                step="any"
                 max={pickedHold?.available}
                 className="mt-1"
                 value={holdQty}

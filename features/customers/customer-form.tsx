@@ -409,7 +409,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                       type="number"
                       min="0"
                       max="100"
-                      step="0.01"
+                      step="any"
                       value={field.value ?? ""}
                       onChange={(e) => field.onChange(numOrNull(e.target.value))}
                     />
@@ -459,7 +459,7 @@ export function CustomerForm({ customerId }: { customerId?: string }) {
                     <Input
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="any"
                       value={field.value ?? ""}
                       onChange={(e) => field.onChange(numOrNull(e.target.value))}
                     />

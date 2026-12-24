@@ -318,7 +318,7 @@ export function PurchaseOrderForm({
                       type="number"
                       min="0"
                       max="100"
-                      step="0.01"
+                      step="any"
                       placeholder="0"
                       value={field.value ?? ""}
                       onChange={(e) =>
@@ -458,7 +458,7 @@ export function PurchaseOrderForm({
                                 <FormControl>
                                   <Input
                                     type="number"
-                                    step="0.001"
+                                    step="any"
                                     min="0"
                                     value={field.value}
                                     onChange={(e) =>
@@ -484,7 +484,7 @@ export function PurchaseOrderForm({
                                 <FormControl>
                                   <Input
                                     type="number"
-                                    step="0.01"
+                                    step="any"
                                     min="0"
                                     value={field.value}
                                     onChange={(e) =>
