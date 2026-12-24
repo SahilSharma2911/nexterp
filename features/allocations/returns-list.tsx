@@ -78,7 +78,14 @@ export function ReturnsList() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
-                  <td className="px-4 py-2.5 font-mono text-xs">{r.name}</td>
+                  <td className="px-4 py-2.5">
+                    <Link
+                      href={`/manufacturing/allocations/returns/${r.id}`}
+                      className="font-mono text-xs text-primary hover:underline"
+                    >
+                      {r.name}
+                    </Link>
+                  </td>
                   <td className="px-4 py-2.5 font-medium">{r.teamName ?? "—"}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5">

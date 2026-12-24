@@ -317,6 +317,90 @@ export async function listReturns(
   }));
 }
 
+export type ReturnDetail = {
+  id: string;
+  name: string;
+  postingAt: string;
+  teamName: string | null;
+  fromStore: string | null;
+  destination: string | null;
+  reason: string | null;
+  remarks: string | null;
+  createdBy: string | null;
+  units: number;
+  totalValue: number;
+  lines: {
+    itemId: string;
+    itemCode: string;
+    itemName: string;
+    uom: string;
+    qty: number;
+    valuationRate: number;
+    amount: number;
+  }[];
+};
+
+// One return in full. Null if it's not a return or the session can't see that
+// team's store.
+export async function getReturn(
+  s: SessionUser | null,
+  id: string,
+): Promise<ReturnDetail | null> {
+  const e = await prisma.stockEntry.findFirst({
+    where: { id, purpose: "MATERIAL_TRANSFER", referenceNo: RETURN_TAG },
+    select: {
+      id: true,
+      name: true,
+      postingAt: true,
+      remarks: true,
+      createdBy: true,
+      fromWarehouseId: true,
+      fromWarehouse: {
+        select: {
+          warehouseName: true,
+          departments: { select: { name: true }, take: 1 },
+        },
+      },
+      toWarehouse: { select: { warehouseName: true } },
+      items: {
+        select: {
+          qty: true,
+          valuationRate: true,
+          amount: true,
+          item: { select: { id: true, itemCode: true, itemName: true, stockUom: true } },
+        },
+      },
+    },
+  });
+  if (!e) return null;
+  const scope = await visibleStoreIds(s);
+  if (scope !== null && (!e.fromWarehouseId || !scope.includes(e.fromWarehouseId)))
+    return null;
+
+  return {
+    id: e.id,
+    name: e.name,
+    postingAt: e.postingAt.toISOString(),
+    teamName: e.fromWarehouse?.departments[0]?.name ?? null,
+    fromStore: e.fromWarehouse?.warehouseName ?? null,
+    destination: e.toWarehouse?.warehouseName ?? null,
+    reason: e.remarks?.match(/Return \(([^)]+)\)/)?.[1] ?? null,
+    remarks: e.remarks ?? null,
+    createdBy: e.createdBy ?? null,
+    units: e.items.reduce((s, i) => s + i.qty, 0),
+    totalValue: e.items.reduce((s, i) => s + Number(i.amount), 0),
+    lines: e.items.map((i) => ({
+      itemId: i.item.id,
+      itemCode: i.item.itemCode,
+      itemName: i.item.itemName,
+      uom: i.item.stockUom,
+      qty: i.qty,
+      valuationRate: Number(i.valuationRate),
+      amount: Number(i.amount),
+    })),
+  };
+}
+
 export type AllocationRow = {
   id: string;
   name: string;
