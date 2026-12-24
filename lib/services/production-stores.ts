@@ -291,11 +291,11 @@ function weekStart(d: Date) {
   return x;
 }
 
-type Ev = { at: Date; v: number };
+export type Ev = { at: Date; v: number };
 
 // Build the three pre-bucketed series (14 days, 8 weeks, 6 months) from dated
-// events, each bucket keyed and summed.
-function overTime(events: Ev[], now: Date): OverTime {
+// events, each bucket keyed and summed. Shared with other manufacturing cockpits.
+export function overTime(events: Ev[], now: Date): OverTime {
   const bucketize = (
     buckets: { name: string; start: number; end: number }[],
   ): SeriesPoint[] => {

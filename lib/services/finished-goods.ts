@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { overTime, type OverTime, type Ev } from "@/lib/services/production-stores";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -22,6 +23,9 @@ export type FinishedGoodsAnalytics = {
   lifecycle: { name: string; value: number }[];
   pipeline: number;
   delivered: number;
+  // Build rate over time (units produced) + who built them.
+  buildSeries: OverTime;
+  byDepartment: { name: string; value: number }[];
 };
 
 // Lifecycle order a unit travels: built → held → assigned → moving → at the
@@ -41,13 +45,15 @@ const VEHICLE_FLOW: { status: string; label: string }[] = [
 // unit sits on its journey from the factory floor to the customer.
 export async function finishedGoodsAnalytics(): Promise<FinishedGoodsAnalytics> {
   const fgIds = await finishedGoodIds();
+  const emptyOT: OverTime = { daily: [], weekly: [], monthly: [] };
   const empty: FinishedGoodsAnalytics = {
     total: 0, inStock: 0, outOfStock: 0, unitsOnHand: 0, stockValue: 0,
     topByStock: [], lifecycle: [], pipeline: 0, delivered: 0,
+    buildSeries: emptyOT, byDepartment: [],
   };
   if (fgIds.length === 0) return empty;
 
-  const [items, wos, vehicles] = await Promise.all([
+  const [items, wos, vehicles, buildEntries] = await Promise.all([
     prisma.item.findMany({
       where: { id: { in: fgIds }, disabled: false },
       select: { id: true, itemName: true, valuationRate: true },
@@ -56,11 +62,14 @@ export async function finishedGoodsAnalytics(): Promise<FinishedGoodsAnalytics> 
     // include seeded / transferred-in units).
     prisma.workOrder.findMany({
       where: { productionItemId: { in: fgIds } },
-      select: { productionItemId: true, producedQty: true },
+      select: { productionItemId: true, producedQty: true, sourceWarehouseId: true },
     }),
-    // Every finished unit is a Vehicle (VIN) — the whole fleet's lifecycle, so
-    // the stage breakdown reflects all produced units in the field.
     prisma.vehicle.groupBy({ by: ["status"], _count: true }),
+    // Dated production events — each MANUFACTURE entry's finished-good line.
+    prisma.stockEntry.findMany({
+      where: { purpose: "MANUFACTURE", workOrder: { productionItemId: { in: fgIds } } },
+      select: { postingAt: true, items: { where: { isFinishedItem: true }, select: { qty: true } } },
+    }),
   ]);
 
   const producedByItem = new Map<string, number>();
@@ -95,6 +104,26 @@ export async function finishedGoodsAnalytics(): Promise<FinishedGoodsAnalytics> 
   const delivered = countByStatus.get("DELIVERED") ?? 0;
   const pipeline = vehicles.reduce((s, v) => s + v._count, 0) - delivered;
 
+  // Units built per department (the team whose production store ran the WO).
+  const teamFor = await teamByWarehouse(
+    wos.map((w) => w.sourceWarehouseId).filter((x): x is string => !!x),
+  );
+  const deptAgg = new Map<string, number>();
+  for (const w of wos) {
+    if (w.producedQty <= 0) continue;
+    const team = teamFor(w.sourceWarehouseId);
+    deptAgg.set(team, (deptAgg.get(team) ?? 0) + w.producedQty);
+  }
+  const byDepartment = [...deptAgg.entries()]
+    .map(([name, value]) => ({ name, value: round2(value) }))
+    .sort((a, b) => b.value - a.value);
+
+  // Build rate over time — each MANUFACTURE entry's finished units, by date.
+  const buildEvents: Ev[] = buildEntries.map((e) => ({
+    at: e.postingAt,
+    v: e.items.reduce((a, i) => a + i.qty, 0),
+  }));
+
   return {
     total: items.length,
     inStock,
@@ -105,6 +134,8 @@ export async function finishedGoodsAnalytics(): Promise<FinishedGoodsAnalytics> 
     lifecycle,
     pipeline,
     delivered,
+    buildSeries: overTime(buildEvents, new Date()),
+    byDepartment,
   };
 }
 

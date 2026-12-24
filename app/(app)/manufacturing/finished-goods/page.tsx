@@ -1,24 +1,22 @@
 import Link from "next/link";
-import { Factory, Users, PackageCheck, Truck } from "lucide-react";
+import { Factory, PackageCheck, Truck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { getFinishedGoods, finishedGoodsAnalytics } from "@/lib/services/finished-goods";
-import { productionOutput } from "@/lib/services/production-stats";
 import { FinishedGoodsAnalytics } from "@/features/finished-goods/finished-goods-analytics";
 
 export const metadata = { title: "Finished Goods · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
-// Finished product navigation: manufactured products and where they are
-// available (per-warehouse free stock), the internal view of a showroom.
+// Finished product navigation: products built via work orders and which team
+// built them — the internal view of the showroom.
 export default async function FinishedGoodsPage() {
-  const [products, analytics, output] = await Promise.all([
+  const [products, analytics] = await Promise.all([
     getFinishedGoods(),
     finishedGoodsAnalytics(),
-    productionOutput("day"),
   ]);
 
   return (
@@ -28,7 +26,7 @@ export default async function FinishedGoodsPage() {
         subtitle="Products made from a BoM — quantity = units actually built via Work Orders, credited to the department that built them (seeded or transferred-in stock isn't counted)"
       />
 
-      <FinishedGoodsAnalytics data={analytics} producedRecent={output.totalUnits} />
+      <FinishedGoodsAnalytics data={analytics} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((p) => {
@@ -80,25 +78,31 @@ export default async function FinishedGoodsPage() {
                 </div>
 
                 {p.byDepartment.length > 0 ? (
-                  <ul className="space-y-1 border-t pt-2">
-                    <li className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      Built by
-                    </li>
-                    {p.byDepartment.slice(0, 3).map((d) => (
-                      <li key={d.name} className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1 text-muted-foreground">
-                          <Users className="size-3" />
+                  <div className="border-t pt-2">
+                    <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Built by department
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {p.byDepartment.slice(0, 3).map((d) => (
+                        <span
+                          key={d.name}
+                          className="inline-flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pl-1.5 pr-2 text-xs font-medium"
+                          title={`${d.name} built ${fmtQty(d.qty)}`}
+                        >
+                          <span className="flex size-4 items-center justify-center rounded-full bg-primary/10 text-primary">
+                            <Factory className="size-2.5" />
+                          </span>
                           {d.name}
+                          <span className="tabular-nums text-muted-foreground">· {fmtQty(d.qty)}</span>
                         </span>
-                        <span className="tabular-nums">{fmtQty(d.qty)}</span>
-                      </li>
-                    ))}
-                    {p.byDepartment.length > 3 && (
-                      <li className="text-[11px] text-muted-foreground">
-                        +{p.byDepartment.length - 3} more
-                      </li>
-                    )}
-                  </ul>
+                      ))}
+                      {p.byDepartment.length > 3 && (
+                        <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+                          +{p.byDepartment.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 ) : (
                   <p className="border-t pt-2 text-xs text-muted-foreground">
                     Not built yet — produce it with a Work Order.
