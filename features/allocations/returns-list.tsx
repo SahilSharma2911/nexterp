@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Undo2, Plus, ArrowRight, Check, X } from "lucide-react";
+import { Undo2, Plus, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { useCanWrite } from "@/components/session-context";
-import { useReturns, useAcceptReturn, useRejectReturn } from "./queries";
+import { useReturns } from "./queries";
 
 const STATUS_TONE: Record<string, string> = {
   Pending: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
@@ -19,9 +19,6 @@ const STATUS_TONE: Record<string, string> = {
 export function ReturnsList() {
   const { data: rows = [], isLoading } = useReturns();
   const canWrite = useCanWrite("manufacturing");
-  const canReview = useCanWrite("stock"); // Stock/Admin accept or reject
-  const accept = useAcceptReturn();
-  const reject = useRejectReturn();
 
   if (isLoading) {
     return (
@@ -73,13 +70,12 @@ export function ReturnsList() {
                 <th className="px-4 py-2.5 text-right font-medium">Units</th>
                 <th className="px-4 py-2.5 text-right font-medium">Value</th>
                 <th className="px-4 py-2.5 text-left font-medium">Status</th>
-                <th className="px-4 py-2.5 text-right font-medium">Action</th>
+                <th className="px-4 py-2.5 text-right font-medium"></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
                 const pending = r.status === "Pending";
-                const busy = accept.isPending || reject.isPending;
                 return (
                   <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="px-4 py-2.5">
@@ -114,28 +110,13 @@ export function ReturnsList() {
                       </Badge>
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      {pending && canReview ? (
-                        <div className="flex justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => accept.mutate({ id: r.id })}
-                          >
-                            <Check className="size-3.5" /> Accept
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-destructive"
-                            disabled={busy}
-                            onClick={() => reject.mutate({ id: r.id })}
-                          >
-                            <X className="size-3.5" />
-                          </Button>
-                        </div>
-                      ) : pending ? (
-                        <span className="text-xs text-muted-foreground">awaiting Stock</span>
+                      {pending ? (
+                        <Link
+                          href={`/manufacturing/allocations/returns/${r.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          Review <ArrowRight className="size-3.5" />
+                        </Link>
                       ) : (
                         <span className="text-xs text-muted-foreground">{fmtDateTime(r.postingAt)}</span>
                       )}
