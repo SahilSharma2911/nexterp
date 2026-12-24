@@ -73,8 +73,9 @@ export function RejectionsView() {
                   decision is made. First-timers miss this. */}
               <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs dark:border-amber-500/20 dark:bg-amber-500/5">
                 <p className="text-amber-900 dark:text-amber-200">
-                  Damaged stock is <b>still on hand</b> (it&apos;s counted in
-                  inventory) but <b>not sellable</b>. Pick an outcome for each line:
+                  <b>Store / Admin</b> decides each of these. Damaged stock is{" "}
+                  <b>still on hand</b> (it&apos;s counted in inventory) but{" "}
+                  <b>not sellable</b> — pick an outcome for each line:
                 </p>
                 <ul className="mt-2 space-y-1 text-muted-foreground">
                   <li className="flex items-start gap-2">
