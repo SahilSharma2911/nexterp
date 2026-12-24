@@ -235,16 +235,6 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
       shortItems.map(({ it, short }) => `${it.itemId}:${Math.ceil(short)}`).join(","),
     )}&ref=${encodeURIComponent(`Work Order ${w.name} (${w.bomName})`)}`;
 
-  // "Report damage" pre-fills the rejection form from this WO's context.
-  const reportDamageHref = (qty: number) =>
-    `/stock/rejections/new?` +
-    new URLSearchParams({
-      item: w.productionItemId,
-      wh: w.fgWarehouseId ?? "",
-      qty: String(qty || ""),
-      source: "PRODUCTION",
-      reason: `Damaged in production — ${w.name}`,
-    }).toString();
   // "Raise a return / replacement" carries the work-order context across.
   const returnHref = (qty: number) =>
     `/manufacturing/allocations/returns/new?ref=${encodeURIComponent(
@@ -312,11 +302,10 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               {fmtQty(w.rejectedQty)} {w.uom}
             </span>{" "}
             recorded as damaged in production — logged for the reject rate, not
-            stocked. If a physical part was damaged and must be written off,
-            report it in Rejections.
+            stocked. To send a damaged / replacement item back, raise a return.
           </span>
           <Button asChild size="sm" variant="outline">
-            <Link href={reportDamageHref(w.rejectedQty)}>Report damage →</Link>
+            <Link href={returnHref(w.rejectedQty)}>Return / replacement →</Link>
           </Button>
         </div>
       )}
@@ -997,23 +986,18 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 />
               </div>
 
-              {/* Option 1 — handle it in the damage / return flow, with a link
-                  back to this work order. Does NOT count against this WO. */}
+              {/* Option 1 — raise a return / replacement, with a link back to
+                  this work order. Does NOT count against this WO. */}
               <div className="rounded-lg border p-3">
-                <p className="text-sm font-medium">Report it (recommended)</p>
+                <p className="text-sm font-medium">Raise a return / replacement (recommended)</p>
                 <p className="mb-2 text-xs text-muted-foreground">
-                  Handle it in the damage register / returns — carries a reference
-                  back to this work order. Nothing is scrapped against the WO here.
+                  Handle it in the returns flow — carries a reference back to this
+                  work order. Nothing is scrapped against the WO here.
                 </p>
                 {dmgQty > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={reportDamageHref(dmgQty)}>Report damage →</Link>
-                    </Button>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={returnHref(dmgQty)}>Return / replacement →</Link>
-                    </Button>
-                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={returnHref(dmgQty)}>Return / replacement →</Link>
+                  </Button>
                 ) : (
                   <p className="text-xs text-muted-foreground">
                     Enter a damaged quantity above to continue.
