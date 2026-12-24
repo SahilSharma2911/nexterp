@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Factory, Boxes, PackagePlus, Wallet, Ban, Activity } from "lucide-react";
+import { Factory, Boxes, Wallet, Ban, Activity, CheckCircle2, Package, Layers, PackagePlus } from "lucide-react";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { TrendChart } from "@/components/analytics/trend-chart";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
@@ -22,7 +22,7 @@ export function ProductionStoreAnalytics({ data }: { data: Data }) {
   const [grain, setGrain] = useState<Granularity>("weekly");
   const k = data.kpis;
 
-  const stats: StatItem[] = [
+  const production: StatItem[] = [
     {
       label: "Units produced",
       value: fmtQty(k.producedUnits),
@@ -46,11 +46,42 @@ export function ProductionStoreAnalytics({ data }: { data: Data }) {
       sub: "not started or in progress",
     },
     {
-      label: "WIP value on hand",
+      label: "Completed",
+      value: k.completedWorkOrders,
+      icon: CheckCircle2,
+      color: "green",
+      sub: "work orders done here",
+    },
+  ];
+
+  const inventory: StatItem[] = [
+    {
+      label: "Items on hand",
+      value: k.itemsOnHand,
+      icon: Package,
+      color: "teal",
+      sub: "distinct materials in store",
+    },
+    {
+      label: "Units on hand",
+      value: fmtQty(k.unitsOnHand),
+      icon: Layers,
+      color: "blue",
+      sub: "total quantity held",
+    },
+    {
+      label: "On-hand value",
       value: fmtMoney(k.wipValue),
       icon: Wallet,
       color: "amber",
-      sub: `${fmtMoney(k.receivedValue)} received in`,
+      sub: "WIP value in this store",
+    },
+    {
+      label: "Materials received",
+      value: fmtMoney(k.receivedValue),
+      icon: PackagePlus,
+      color: "violet",
+      sub: "value transferred in",
     },
   ];
 
@@ -80,7 +111,14 @@ export function ProductionStoreAnalytics({ data }: { data: Data }) {
         </div>
       </div>
 
-      <StatCards items={stats} className="lg:grid-cols-4" />
+      <StatCards items={production} className="lg:grid-cols-4" />
+
+      <div>
+        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <Package className="size-3.5" /> Inventory in this store
+        </p>
+        <StatCards items={inventory} className="lg:grid-cols-4" />
+      </div>
 
       {/* Over-time trends — switch granularity with the toggle above. */}
       <div className="grid gap-4 lg:grid-cols-2">

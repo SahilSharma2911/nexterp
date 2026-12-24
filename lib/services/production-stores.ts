@@ -266,9 +266,13 @@ export type ProductionStoreAnalytics = {
     producedUnits: number;
     rejectRate: number | null; // % of (produced + rejected)
     activeWorkOrders: number;
+    completedWorkOrders: number;
     totalWorkOrders: number;
-    wipValue: number;
-    receivedValue: number;
+    // Inventory on hand in this store.
+    itemsOnHand: number; // distinct SKUs
+    unitsOnHand: number; // total units
+    wipValue: number; // on-hand value
+    receivedValue: number; // value transferred in
   };
   output: OverTime; // finished units produced
   received: OverTime; // value of materials transferred in
@@ -386,6 +390,7 @@ export async function productionStoreAnalytics(
   const activeWorkOrders = wos.filter(
     (w) => w.status === "IN_PROCESS" || w.status === "NOT_STARTED",
   ).length;
+  const completedWorkOrders = wos.filter((w) => w.status === "COMPLETED").length;
 
   const statusAgg = new Map<string, number>();
   for (const w of wos) statusAgg.set(w.status, (statusAgg.get(w.status) ?? 0) + 1);
@@ -395,7 +400,10 @@ export async function productionStoreAnalytics(
       producedUnits,
       rejectRate: denom > 0 ? Math.round((rejected / denom) * 1000) / 10 : null,
       activeWorkOrders,
+      completedWorkOrders,
       totalWorkOrders: wos.length,
+      itemsOnHand: rows.length,
+      unitsOnHand: rows.reduce((a, r) => a + r.onHand, 0),
       wipValue: rows.reduce((a, r) => a + r.stockValue, 0),
       receivedValue: receivedEvents.reduce((a, e) => a + e.v, 0),
     },
