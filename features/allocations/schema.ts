@@ -32,6 +32,39 @@ export type AllocationTarget = {
   warehouseName: string;
 };
 
+// A production team's procurement request → becomes a Purchase Requisition.
+export const materialRequestFormSchema = z.object({
+  departmentId: z.string().optional().nullable(),
+  requiredBy: z.string().optional().nullable(),
+  remarks: z.string().trim().optional().nullable(),
+  lines: z
+    .array(
+      z.object({
+        itemId: z.string().min(1, "Select an item"),
+        qty: z.number().positive("Qty must be > 0"),
+      }),
+    )
+    .min(1, "Add at least one item"),
+});
+export type MaterialRequestFormValues = z.infer<typeof materialRequestFormSchema>;
+export const emptyMaterialRequest: MaterialRequestFormValues = {
+  departmentId: "",
+  requiredBy: "",
+  remarks: "",
+  lines: [{ itemId: "", qty: 1 }],
+};
+
+export type ProcurementRequestRow = {
+  id: string;
+  name: string;
+  status: string;
+  teamName: string | null;
+  itemCount: number;
+  totalQty: number;
+  createdBy: string | null;
+  createdAt: string;
+};
+
 export type ManufacturingRequestRow = {
   id: string;
   name: string;

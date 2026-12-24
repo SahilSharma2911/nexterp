@@ -26,6 +26,28 @@ export function useManufacturingRequests() {
   });
 }
 
+export function useProcurementRequests() {
+  return useQuery({
+    queryKey: ["procurement-requests"] as const,
+    queryFn: allocationsApi.fetchProcurementRequests,
+  });
+}
+
+export function useCreateMaterialRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: allocationsApi.createMaterialRequest,
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["procurement-requests"] });
+      qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
+      toast.success(`Raised ${res.name} → Purchasing`, {
+        description: `${res.itemCount} item(s) to procure`,
+      });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export function useAllocationAnalytics() {
   return useQuery({
     queryKey: allocationKeys.analytics,

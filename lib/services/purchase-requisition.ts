@@ -58,6 +58,112 @@ export async function createRequisitionFromPlanRun(
   return { id: req.id, name: req.name, itemCount: shortLines.length };
 }
 
+// ---- raise directly from a production team (procurement request) ----
+
+// Tag that distinguishes a team-raised material request from the auto-generated
+// plan/work-order requisitions, so the Manufacturing tab can list just these.
+const MFG_REQUEST_TAG = "Production request";
+
+export type ManufacturingRequisitionInput = {
+  departmentId?: string | null;
+  requiredBy?: string | null;
+  remarks?: string | null;
+  lines: { itemId: string; qty: number }[];
+};
+
+// A production team asks to procure materials. Creates a Purchase Requisition
+// (status PENDING) that lands in Purchasing's inbox — the "buy it" path, as
+// opposed to the independent internal transfer request via Approvals.
+export async function createManufacturingRequisition(
+  input: ManufacturingRequisitionInput,
+  by?: string | null,
+): Promise<{ id: string; name: string; itemCount: number }> {
+  const lines = input.lines.filter((l) => l.itemId && Number(l.qty) > 0);
+  if (lines.length === 0) throw new Error("Add at least one item with a quantity");
+
+  let warehouseId: string | null = null;
+  let teamName: string | null = null;
+  if (input.departmentId) {
+    const dept = await prisma.department.findUnique({
+      where: { id: input.departmentId },
+      select: { name: true, warehouseId: true },
+    });
+    warehouseId = dept?.warehouseId ?? null;
+    teamName = dept?.name ?? null;
+  }
+
+  const note = input.remarks?.trim();
+  const remarks =
+    `${MFG_REQUEST_TAG}${teamName ? ` · ${teamName}` : ""}` +
+    (note ? ` — ${note}` : "");
+
+  const name = await nextReqName();
+  const req = await prisma.purchaseRequisition.create({
+    data: {
+      name,
+      status: "PENDING",
+      warehouseId,
+      requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
+      createdBy: by ?? null,
+      remarks,
+      items: {
+        create: lines.map((l) => ({
+          itemId: l.itemId,
+          qty: round6(Number(l.qty)),
+          uom: "Nos",
+          estRate: 0,
+        })),
+      },
+    },
+  });
+  return { id: req.id, name: req.name, itemCount: lines.length };
+}
+
+// Team-raised material requests (procurement), newest first.
+export async function listManufacturingRequisitions(
+  storeIds: string[] | null,
+): Promise<{
+  id: string;
+  name: string;
+  status: string;
+  teamName: string | null;
+  itemCount: number;
+  totalQty: number;
+  createdBy: string | null;
+  createdAt: string;
+}[]> {
+  if (storeIds !== null && storeIds.length === 0) return [];
+  const rows = await prisma.purchaseRequisition.findMany({
+    where: {
+      remarks: { startsWith: MFG_REQUEST_TAG },
+      ...(storeIds ? { warehouseId: { in: storeIds } } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      createdBy: true,
+      createdAt: true,
+      warehouse: {
+        select: { departments: { select: { name: true }, take: 1 } },
+      },
+      items: { select: { qty: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    status: r.status,
+    teamName: r.warehouse?.departments[0]?.name ?? null,
+    itemCount: r.items.length,
+    totalQty: r.items.reduce((s, i) => s + i.qty, 0),
+    createdBy: r.createdBy ?? null,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
 // ---- raise from a work order's live shortage ----
 
 // A work order can't build because a component is short → let the operator buy
