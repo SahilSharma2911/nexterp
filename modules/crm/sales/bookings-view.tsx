@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck } from "lucide-react";
+import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,7 @@ import { BOOKING_STATUSES, BK_STATUS_LABELS } from "./schema";
 import type { PipelineSummary } from "@/modules/crm/fulfilment/schema";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { VehicleThumb } from "@/components/vehicle-art";
-import { InitialsAvatar, StagePipeline } from "@/modules/crm/ui";
+import { InitialsAvatar, StagePipeline, RowActions } from "@/modules/crm/ui";
 
 const STAGE_TONE: Record<string, string> = {
   done: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -59,7 +59,7 @@ export function BookingsView() {
         <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} /></CardContent>
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle className="text-sm">EV subsidy / incentive</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
@@ -128,6 +128,7 @@ export function BookingsView() {
                   <th className="p-3 font-medium">Current stage</th>
                   <th className="p-3 font-medium">Expected delivery</th>
                   <th className="p-3 font-medium">Status</th>
+                  <th className="row-actions p-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -143,6 +144,13 @@ export function BookingsView() {
                     <td className="p-3"><Badge variant="outline" className={STAGE_TONE[b.stageState]}>{b.stage}</Badge></td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{b.expectedDeliveryAt ? fmtDateTime(b.expectedDeliveryAt) : "—"}</td>
                     <td className="p-3"><Badge variant="outline">{BK_STATUS_LABELS[b.status] ?? b.status}</Badge></td>
+                    <td className="row-actions p-2">
+                      <RowActions label={b.name} actions={[
+                        { label: "Open booking", icon: Eye, href: `/crm/bookings/${b.id}` },
+                        { label: "Customer 360", icon: UserRound, href: `/crm/customers/${b.customerId}` },
+                        { label: "Raise support ticket", icon: LifeBuoy, href: `/crm/complaints/new?customerId=${b.customerId}&bookingId=${b.id}`, separator: true },
+                      ]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -202,7 +202,7 @@ export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: s
     select: {
       ...pipelineSelect, id: true, name: true, model: true, variant: true, amount: true, expectedDeliveryAt: true,
       subsidyApplicable: true, subsidyStatus: true, subsidyAmount: true,
-      customer: { select: { name: true } }, dealer: { select: { name: true } },
+      customer: { select: { id: true, name: true } }, dealer: { select: { name: true } },
     },
   });
 
@@ -223,7 +223,7 @@ export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: s
     const cs = currentStage(stages);
     const atEnd = stages[7].state === "done";
     out.push({
-      id: r.id, name: r.name, customer: r.customer.name, model: r.model, variant: r.variant, dealer: r.dealer?.name ?? null,
+      id: r.id, name: r.name, customer: r.customer.name, customerId: r.customer.id, model: r.model, variant: r.variant, dealer: r.dealer?.name ?? null,
       amount: Number(r.amount), expectedDeliveryAt: r.expectedDeliveryAt?.toISOString() ?? null, status: r.status,
       stage: r.status === "CANCELLED" ? "Cancelled" : atEnd ? STAGE_LABELS.DELIVERED : cs.label,
       stageState: r.status === "CANCELLED" ? "na" : atEnd ? "done" : cs.state,

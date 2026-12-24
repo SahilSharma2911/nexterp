@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlarmClock, CheckCircle2, Clock, LifeBuoy, PauseCircle, Search, Star } from "lucide-react";
+import { AlarmClock, CheckCircle2, Clock, LifeBuoy, PauseCircle, Search, Star, Eye, UserRound, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { FilterChip, InitialsAvatar } from "@/modules/crm/ui";
+import { FilterChip, InitialsAvatar, RowActions } from "@/modules/crm/ui";
+import { toast } from "sonner";
+import { errMsg } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +48,11 @@ export function ComplaintsView() {
   const [overdue, setOverdue] = useState(sp.get("overdue") === "1");
   const [search, setSearch] = useState("");
   const [d, setD] = useState<ComplaintList | null>(null);
+  const [reload, setReload] = useState(0);
+  async function quick(id: string, body: Record<string, unknown>, ok: string) {
+    try { await api.patch(`/crm/complaints/${id}`, body); toast.success(ok); setReload((n) => n + 1); }
+    catch (e) { toast.error(errMsg(e)); }
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -53,7 +60,7 @@ export function ComplaintsView() {
       api.get<ComplaintList>(`/crm/complaints?${q}`).then(({ data }) => setD(data));
     }, 250);
     return () => clearTimeout(t);
-  }, [status, priority, stage, type, overdue, search]);
+  }, [status, priority, stage, type, overdue, search, reload]);
 
   if (!d) return <Skeleton className="h-96 w-full" />;
   const kpis: StatItem[] = [
@@ -133,6 +140,7 @@ export function ComplaintsView() {
                   <th className="p-3 font-medium">Priority</th>
                   <th className="p-3 font-medium">Due</th>
                   <th className="p-3 font-medium">Status</th>
+                  <th className="row-actions p-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -150,6 +158,14 @@ export function ComplaintsView() {
                       {c.dueAt ? fmtDateTime(c.dueAt) : "—"}{c.overdue && <span className="block text-xs">Past SLA</span>}{!c.overdue && c.firstResponseOverdue && <span className="block text-xs font-medium text-rose-600">No response yet</span>}
                     </td>
                     <td className="p-3"><Badge variant="outline" className={STATUS_TONE[c.status]}>{COMPLAINT_STATUS_LABELS[c.status]}</Badge></td>
+                    <td className="row-actions p-2" onClick={(e) => e.stopPropagation()}>
+                      <RowActions label={c.name} actions={[
+                        { label: "Open ticket", icon: Eye, href: `/crm/complaints/${c.id}` },
+                        { label: "Customer 360", icon: UserRound, href: `/crm/customers/${c.customerId}` },
+                        (c.status === "OPEN" || c.status === "REOPENED") && { label: "Start working", icon: Play, onSelect: () => quick(c.id, { status: "IN_PROGRESS" }, "Picked up") },
+                        { label: "Raise another for this customer", icon: LifeBuoy, href: `/crm/complaints/new?customerId=${c.customerId}`, separator: true },
+                      ]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

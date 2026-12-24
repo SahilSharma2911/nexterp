@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, Eye, LifeBuoy, Copy, Users } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { fmtDateTime } from "@/lib/format";
 import type { ListResponse } from "@/lib/api-list";
-import { InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
+import { InitialsAvatar, ListSkeleton, RowActions } from "@/modules/crm/ui";
 
 type Row = { id: string; code: string; name: string; mobile: string; city: string | null; source: string | null; leadCount: number; createdAt: string };
 
@@ -50,6 +50,7 @@ export function CustomersView() {
                   <th className="p-3 font-medium">Source</th>
                   <th className="p-3 text-right font-medium">Leads</th>
                   <th className="p-3 font-medium">Since</th>
+                  <th className="row-actions p-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -69,6 +70,14 @@ export function CustomersView() {
                     <td className="p-3 text-muted-foreground">{c.source ?? "—"}</td>
                     <td className="p-3 text-right tabular-nums">{c.leadCount}</td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(c.createdAt)}</td>
+                    <td className="row-actions p-2" onClick={(e) => e.stopPropagation()}>
+                      <RowActions label={c.name} actions={[
+                        { label: "Customer 360", icon: Eye, href: `/crm/customers/${c.id}` },
+                        { label: "Raise support ticket", icon: LifeBuoy, href: `/crm/complaints/new?customerId=${c.id}` },
+                        { label: "Copy mobile", icon: Copy, onSelect: () => navigator.clipboard?.writeText(c.mobile) },
+                        { label: "Review duplicates", icon: Users, href: "/crm/customers/duplicates", separator: true },
+                      ]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

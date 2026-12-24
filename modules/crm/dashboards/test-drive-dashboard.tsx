@@ -70,10 +70,10 @@ export function TestDriveDashboardView() {
       </div>
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Card>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="h-[26rem]">
           <CardHeader><CardTitle className="text-sm">Upcoming test drives</CardTitle></CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.upcoming.map((t) => (
                 <li key={t.id} className="flex items-center gap-3 px-4 py-2">
@@ -90,9 +90,9 @@ export function TestDriveDashboardView() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="h-[26rem]">
           <CardHeader><CardTitle className="text-sm">Follow-up reminders</CardTitle></CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.followUps.map((f) => (
                 <li key={f.id} className="flex items-center gap-3 px-4 py-2">
@@ -111,9 +111,9 @@ export function TestDriveDashboardView() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="h-[26rem]">
           <CardHeader><CardTitle className="text-sm">Conversion funnel</CardTitle></CardHeader>
-          <CardContent className="space-y-1.5">
+          <CardContent className="flex-1 space-y-1.5">
             {d.funnel.map((f, i) => (
               <div
                 key={f.label}

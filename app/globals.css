@@ -337,3 +337,38 @@ body {
 .crm-ui [data-slot="card"]:has(> [data-slot="card-content"].p-0:last-child) {
   padding-bottom: 0;
 }
+
+/* Thin, quiet scrollbar for lists that scroll inside a card. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+.scroll-thin::-webkit-scrollbar { width: 8px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-thin:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+}
+
+/* Row ⋯ menu column: sticks to the right edge while a wide table scrolls. */
+.crm-ui .row-actions {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  width: 3rem;
+  text-align: right;
+  background: var(--card);
+  box-shadow: inset 1px 0 0 var(--border);
+}
+.crm-ui thead .row-actions {
+  background: color-mix(in oklch, var(--muted) 80%, var(--card));
+}
+.crm-ui tbody tr:hover .row-actions {
+  background: color-mix(in oklch, var(--primary) 5%, var(--card));
+}

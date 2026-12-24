@@ -1,5 +1,7 @@
 "use client";
 
+import { Eye, CalendarDays } from "lucide-react";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { fmtDateTime } from "@/lib/format";
 import { TEST_DRIVE_STATUSES, TD_STATUS_LABELS, type TestDriveRow } from "./schema";
-import { ListSkeleton } from "@/modules/crm/ui";
+import { ListSkeleton, RowActions } from "@/modules/crm/ui";
 
 export function TestDrivesView() {
   const router = useRouter();
@@ -51,6 +53,7 @@ export function TestDrivesView() {
                   <th className="p-3 font-medium">Dealer</th>
                   <th className="p-3 font-medium">When</th>
                   <th className="p-3 font-medium">Status</th>
+                  <th className="row-actions p-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -70,6 +73,12 @@ export function TestDrivesView() {
                     <td className="p-3 text-muted-foreground">{t.dealer ?? "—"}</td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(t.scheduledAt)}</td>
                     <td className="p-3"><Badge variant="outline">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge></td>
+                    <td className="row-actions p-2" onClick={(e) => e.stopPropagation()}>
+                      <RowActions label={t.name} actions={[
+                        !!t.leadId && { label: "Open lead (complete / reschedule)", icon: Eye, href: `/crm/leads/${t.leadId}` },
+                        { label: "All test drives calendar", icon: CalendarDays, href: "/crm/follow-ups", separator: !!t.leadId },
+                      ]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

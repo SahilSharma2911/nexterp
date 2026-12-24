@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FilterChip, InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
+import { FilterChip, InitialsAvatar, ListSkeleton, RowActions } from "@/modules/crm/ui";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { toast } from "sonner";
 import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass } from "lucide-react";
+import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass, Eye, UserRound, LifeBuoy, Copy, Trash2 } from "lucide-react";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,6 +62,9 @@ export function LeadsView() {
   const [stats, setStats] = useState<LeadStats | null>(null);
   const [rows, setRows] = useState<LeadRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [del, setDel] = useState<{ id: string; name: string } | null>(null);
+  const [reload, setReload] = useState(0);
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast.success("Copied"), () => toast.error("Couldn't copy"));
   // Deep links from the overview / notifications land pre-filtered.
   const [status, setStatus] = useState(sp.get("status") ?? "all");
   const [unassigned, setUnassigned] = useState(sp.get("unassigned") === "1");
@@ -82,7 +87,7 @@ export function LeadsView() {
       api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([])).finally(() => setLoaded(true));
     }, 250);
     return () => clearTimeout(t);
-  }, [status, unassigned, pending, mine, q]);
+  }, [status, unassigned, pending, mine, q, reload]);
 
   const kpis: StatItem[] = stats
     ? [
@@ -139,6 +144,7 @@ export function LeadsView() {
                   <th className="p-3 font-medium">Status</th>
                   <th className="p-3 font-medium">Temp</th>
                   <th className="p-3 font-medium">Dealer · salesperson</th>
+                  <th className="row-actions p-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -158,6 +164,15 @@ export function LeadsView() {
                         {r.acceptanceStatus === "PENDING" ? ACCEPTANCE_LABELS.PENDING : r.salesperson ?? ""}
                       </span>
                     </td>
+                    <td className="row-actions p-2" onClick={(e) => e.stopPropagation()}>
+                      <RowActions label={r.name} actions={[
+                        { label: "Open lead", icon: Eye, href: `/crm/leads/${r.id}` },
+                        { label: "Customer 360", icon: UserRound, href: `/crm/customers/${r.customerId}` },
+                        { label: "Raise support ticket", icon: LifeBuoy, href: `/crm/complaints/new?customerId=${r.customerId}` },
+                        { label: "Copy mobile", icon: Copy, onSelect: () => copy(r.mobile) },
+                        { label: "Delete lead", icon: Trash2, destructive: true, separator: true, onSelect: () => setDel({ id: r.id, name: r.name }) },
+                      ]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -165,6 +180,19 @@ export function LeadsView() {
           )}
         </CardContent>
       </Card>
+      <ConfirmDialog
+        open={!!del}
+        onOpenChange={(o) => !o && setDel(null)}
+        title={`Delete ${del?.name ?? "lead"}?`}
+        description="Use this for spam or invalid enquiries. The lead and its follow-ups are removed; the customer record stays."
+        confirmLabel="Delete lead"
+        onConfirm={async () => {
+          await api.delete(`/crm/leads/${del!.id}`);
+          toast.success("Lead deleted");
+          setDel(null);
+          setReload((n) => n + 1);
+        }}
+      />
     </div>
   );
 }
