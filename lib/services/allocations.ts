@@ -3,6 +3,7 @@ import type { SessionUser } from "@/lib/session";
 import { isProductionStore } from "@/features/warehouses/schema";
 import { createStockEntry, submitStockEntry } from "./stock-entry";
 import { visibleStoreIds } from "./production-stores";
+import { MFG_REQUEST_TAG } from "./purchase-requisition";
 
 // A direct allocation is a Super-Admin pushing materials straight into a team's
 // production store, bypassing the request/approval flow a team would normally
@@ -713,6 +714,332 @@ export async function allocationAnalytics(
     topTeams,
     topItems,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Overview — one cockpit over all three Distribution flows (allocations out,
+// requests in, returns back). Consolidates the headline numbers, 6-month
+// trends, top teams / return reasons, a mixed recent-activity feed, and — for
+// an unscoped (Admin / Director) viewer — a department-by-department rollup.
+// ---------------------------------------------------------------------------
+
+export type OverviewRecent = {
+  kind: "allocation" | "request" | "return";
+  id: string;
+  name: string;
+  team: string | null;
+  when: string;
+  label: string;
+  href: string;
+  tone: "blue" | "amber" | "emerald" | "rose" | "slate";
+};
+
+export type DistributionOverview = {
+  isAdmin: boolean;
+  alloc: {
+    count: number;
+    units: number;
+    value: number;
+    thisMonthValue: number;
+    momDeltaPct: number | null;
+  };
+  req: {
+    total: number;
+    open: number;
+    done: number;
+    procurement: number;
+    internal: number;
+    fulfilmentRate: number | null;
+  };
+  ret: {
+    total: number;
+    pending: number;
+    accepted: number;
+    rejected: number;
+    units: number;
+    value: number;
+    writeOffValue: number;
+    restockValue: number;
+    acceptanceRate: number | null;
+  };
+  allocSeries: { name: string; value: number }[];
+  reqSeries: { name: string; value: number }[];
+  retSeries: { name: string; value: number }[];
+  topTeams: { name: string; value: number }[];
+  returnReasons: { name: string; value: number }[];
+  byDepartment: {
+    name: string;
+    allocValue: number;
+    reqOpen: number;
+    reqTotal: number;
+    retValue: number;
+    writeOffValue: number;
+  }[];
+  recent: OverviewRecent[];
+};
+
+const REQ_DONE = new Set(["FULFILLED", "ORDERED"]);
+const REQ_DEAD = new Set(["REJECTED", "CANCELLED"]);
+
+function sixMonthBuckets(now: Date) {
+  const b: { key: string; name: string; value: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    b.push({ key: monthKey(d), name: MONTHS[d.getMonth()], value: 0 });
+  }
+  return b;
+}
+const addToBucket = (
+  buckets: { key: string; value: number }[],
+  idx: Map<string, number>,
+  d: Date,
+  v: number,
+) => {
+  const k = monthKey(new Date(d.getFullYear(), d.getMonth(), 1));
+  const i = idx.get(k);
+  if (i != null) buckets[i].value += v;
+};
+
+type DeptAgg = {
+  allocValue: number;
+  reqOpen: number;
+  reqTotal: number;
+  retValue: number;
+  writeOffValue: number;
+};
+const emptyDept = (): DeptAgg => ({
+  allocValue: 0,
+  reqOpen: 0,
+  reqTotal: 0,
+  retValue: 0,
+  writeOffValue: 0,
+});
+
+export async function distributionOverview(
+  s: SessionUser | null = null,
+): Promise<DistributionOverview> {
+  const scope = await visibleStoreIds(s);
+  const isAdmin = scope === null;
+
+  const base: DistributionOverview = {
+    isAdmin,
+    alloc: { count: 0, units: 0, value: 0, thisMonthValue: 0, momDeltaPct: null },
+    req: { total: 0, open: 0, done: 0, procurement: 0, internal: 0, fulfilmentRate: null },
+    ret: {
+      total: 0, pending: 0, accepted: 0, rejected: 0, units: 0,
+      value: 0, writeOffValue: 0, restockValue: 0, acceptanceRate: null,
+    },
+    allocSeries: [], reqSeries: [], retSeries: [],
+    topTeams: [], returnReasons: [], byDepartment: [], recent: [],
+  };
+  if (scope !== null && scope.length === 0) return base;
+
+  const [allocEntries, retEntries, internalReqs, procReqs] = await Promise.all([
+    prisma.stockEntry.findMany({
+      where: {
+        purpose: "MATERIAL_TRANSFER",
+        referenceNo: ALLOCATION_TAG,
+        ...(scope ? { toWarehouseId: { in: scope } } : {}),
+      },
+      orderBy: { postingAt: "desc" },
+      take: 2000,
+      select: {
+        id: true, name: true, postingAt: true,
+        toWarehouse: { select: { departments: { select: { name: true }, take: 1 } } },
+        items: { select: { qty: true, amount: true } },
+      },
+    }),
+    prisma.stockEntry.findMany({
+      where: {
+        referenceNo: RETURN_TAG,
+        ...(scope ? { fromWarehouseId: { in: scope } } : {}),
+      },
+      orderBy: { postingAt: "desc" },
+      take: 2000,
+      select: {
+        id: true, name: true, status: true, postingAt: true, purpose: true, remarks: true,
+        fromWarehouse: { select: { departments: { select: { name: true }, take: 1 } } },
+        items: { select: { qty: true, amount: true } },
+      },
+    }),
+    prisma.itemRequest.findMany({
+      where: {
+        channel: "MANUFACTURING",
+        ...(scope ? { targetWarehouseId: { in: scope } } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+      select: {
+        id: true, name: true, status: true, createdAt: true,
+        targetWarehouse: { select: { departments: { select: { name: true }, take: 1 } } },
+      },
+    }),
+    prisma.purchaseRequisition.findMany({
+      where: {
+        remarks: { startsWith: MFG_REQUEST_TAG },
+        ...(scope ? { warehouseId: { in: scope } } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+      select: {
+        id: true, name: true, status: true, createdAt: true,
+        warehouse: { select: { departments: { select: { name: true }, take: 1 } } },
+      },
+    }),
+  ]);
+
+  const now = new Date();
+  const thisKey = monthKey(new Date(now.getFullYear(), now.getMonth(), 1));
+  const lastKey = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  const allocSeries = sixMonthBuckets(now);
+  const reqSeries = sixMonthBuckets(now);
+  const retSeries = sixMonthBuckets(now);
+  const idx = new Map(allocSeries.map((b, i) => [b.key, i]));
+
+  const depts = new Map<string, DeptAgg>();
+  const teamAgg = new Map<string, number>();
+  const reasonAgg = new Map<string, number>();
+  const recent: OverviewRecent[] = [];
+  const deptFor = (name: string) => {
+    const d = depts.get(name) ?? emptyDept();
+    depts.set(name, d);
+    return d;
+  };
+
+  // --- Allocations ---
+  let thisMonthValue = 0, lastMonthValue = 0;
+  for (const e of allocEntries) {
+    const val = e.items.reduce((s, i) => s + Number(i.amount), 0);
+    const qty = e.items.reduce((s, i) => s + i.qty, 0);
+    const team = e.toWarehouse?.departments[0]?.name ?? "—";
+    base.alloc.count += 1;
+    base.alloc.units += qty;
+    base.alloc.value += val;
+    addToBucket(allocSeries, idx, e.postingAt, val);
+    const k = monthKey(new Date(e.postingAt.getFullYear(), e.postingAt.getMonth(), 1));
+    if (k === thisKey) thisMonthValue += val;
+    if (k === lastKey) lastMonthValue += val;
+    teamAgg.set(team, (teamAgg.get(team) ?? 0) + val);
+    deptFor(team).allocValue += val;
+    if (recent.length < 400)
+      recent.push({
+        kind: "allocation", id: e.id, name: e.name, team,
+        when: e.postingAt.toISOString(),
+        label: `Allocated ${fmtShortMoney(val)} to ${team}`,
+        href: `/manufacturing/allocations/${e.id}`, tone: "blue",
+      });
+  }
+  base.alloc.thisMonthValue = thisMonthValue;
+  base.alloc.momDeltaPct =
+    lastMonthValue > 0
+      ? Math.round(((thisMonthValue - lastMonthValue) / lastMonthValue) * 100)
+      : null;
+
+  // --- Returns ---
+  for (const e of retEntries) {
+    const val = e.items.reduce((s, i) => s + Number(i.amount), 0);
+    const qty = e.items.reduce((s, i) => s + i.qty, 0);
+    const team = e.fromWarehouse?.departments[0]?.name ?? "—";
+    const writeOff = e.purpose === "MATERIAL_ISSUE";
+    const reason = e.remarks?.match(/Return \(([^)]+)\)/)?.[1] ?? "Other";
+    base.ret.total += 1;
+    base.ret.units += qty;
+    base.ret.value += val;
+    addToBucket(retSeries, idx, e.postingAt, val);
+    reasonAgg.set(reason, (reasonAgg.get(reason) ?? 0) + val);
+    const d = deptFor(team);
+    d.retValue += val;
+    if (e.status === "DRAFT") base.ret.pending += 1;
+    else if (e.status === "SUBMITTED") {
+      base.ret.accepted += 1;
+      if (writeOff) { base.ret.writeOffValue += val; d.writeOffValue += val; }
+      else base.ret.restockValue += val;
+    } else if (e.status === "CANCELLED") base.ret.rejected += 1;
+    if (recent.length < 400)
+      recent.push({
+        kind: "return", id: e.id, name: e.name, team,
+        when: e.postingAt.toISOString(),
+        label: `${team} returned ${fmtShortMoney(val)}${writeOff ? " (write-off)" : ""} — ${RETURN_STATUS[e.status] ?? e.status}`,
+        href: `/manufacturing/allocations/returns/${e.id}`,
+        tone: writeOff ? "rose" : e.status === "DRAFT" ? "amber" : "slate",
+      });
+  }
+  const decided = base.ret.accepted + base.ret.rejected;
+  base.ret.acceptanceRate = decided > 0 ? Math.round((base.ret.accepted / decided) * 100) : null;
+
+  // --- Requests (procurement + internal) ---
+  const countReq = (
+    rows: { id: string; name: string; status: string; createdAt: Date; team: string | null }[],
+    kind: "procurement" | "internal",
+  ) => {
+    for (const r of rows) {
+      const team = r.team ?? "—";
+      base.req.total += 1;
+      if (kind === "procurement") base.req.procurement += 1;
+      else base.req.internal += 1;
+      const open = !REQ_DONE.has(r.status) && !REQ_DEAD.has(r.status);
+      if (REQ_DONE.has(r.status)) base.req.done += 1;
+      if (open) base.req.open += 1;
+      addToBucket(reqSeries, idx, r.createdAt, 1);
+      const d = deptFor(team);
+      d.reqTotal += 1;
+      if (open) d.reqOpen += 1;
+      if (recent.length < 400)
+        recent.push({
+          kind: "request", id: r.id, name: r.name, team,
+          when: r.createdAt.toISOString(),
+          label: `${team} requested materials (${kind === "procurement" ? "procurement" : "internal"}) — ${r.status.replace(/_/g, " ").toLowerCase()}`,
+          href:
+            kind === "procurement"
+              ? `/manufacturing/allocations/requisitions/${r.id}`
+              : `/manufacturing/allocations/requests/${r.id}`,
+          tone: open ? "amber" : REQ_DONE.has(r.status) ? "emerald" : "slate",
+        });
+    }
+  };
+  countReq(
+    procReqs.map((r) => ({
+      id: r.id, name: r.name, status: r.status, createdAt: r.createdAt,
+      team: r.warehouse?.departments[0]?.name ?? null,
+    })),
+    "procurement",
+  );
+  countReq(
+    internalReqs.map((r) => ({
+      id: r.id, name: r.name, status: r.status, createdAt: r.createdAt,
+      team: r.targetWarehouse?.departments[0]?.name ?? null,
+    })),
+    "internal",
+  );
+  base.req.fulfilmentRate =
+    base.req.total > 0 ? Math.round((base.req.done / base.req.total) * 100) : null;
+
+  base.allocSeries = allocSeries.map((b) => ({ name: b.name, value: b.value }));
+  base.reqSeries = reqSeries.map((b) => ({ name: b.name, value: b.value }));
+  base.retSeries = retSeries.map((b) => ({ name: b.name, value: b.value }));
+  base.topTeams = [...teamAgg.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6);
+  base.returnReasons = [...reasonAgg.entries()]
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+  base.byDepartment = [...depts.entries()]
+    .map(([name, v]) => ({ name, ...v }))
+    .sort((a, b) => b.allocValue - a.allocValue);
+  base.recent = recent
+    .sort((a, b) => b.when.localeCompare(a.when))
+    .slice(0, 10);
+  return base;
+}
+
+// Compact money for feed/label text (₹1.2L etc.) — kept server-side to avoid a
+// client format dependency in the service.
+function fmtShortMoney(n: number): string {
+  if (n >= 1e7) return `₹${(n / 1e7).toFixed(1)}Cr`;
+  if (n >= 1e5) return `₹${(n / 1e5).toFixed(1)}L`;
+  if (n >= 1e3) return `₹${(n / 1e3).toFixed(0)}k`;
+  return `₹${Math.round(n)}`;
 }
 
 export type AllocationLine = {

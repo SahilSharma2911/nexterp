@@ -7,13 +7,14 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCanWrite } from "@/components/session-context";
-import { AllocationsAnalytics } from "@/features/allocations/allocations-analytics";
+import { DistributionOverview } from "@/features/allocations/distribution-overview";
 import { AllocationsList } from "@/features/allocations/allocations-list";
 import { ManufacturingRequests } from "@/features/allocations/manufacturing-requests";
 import { ReturnsList } from "@/features/allocations/returns-list";
 
-// New-button href + label per tab.
+// New-button href + label per tab (Overview has none — it's read-only).
 const NEW: Record<string, { href: string; label: string } | null> = {
+  overview: null,
   allocations: { href: "/manufacturing/allocations/new", label: "New allocation" },
   requests: { href: "/manufacturing/allocations/requests/new", label: "New request" },
   returns: { href: "/manufacturing/allocations/returns/new", label: "New return" },
@@ -24,8 +25,8 @@ export default function AllocationsPage() {
   // returning = what a production team does. Different permissions.
   const canAllocate = useCanWrite("stock");
   const canRequest = useCanWrite("manufacturing");
-  // A team that can't allocate lands on its own Requests tab.
-  const [tab, setTab] = useState(canAllocate ? "allocations" : "requests");
+  // Everyone lands on the Overview cockpit first.
+  const [tab, setTab] = useState("overview");
 
   const canForTab = tab === "allocations" ? canAllocate : canRequest;
   const n = NEW[tab];
@@ -48,12 +49,15 @@ export default function AllocationsPage() {
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="allocations">Allocations</TabsTrigger>
           <TabsTrigger value="requests">Material requests</TabsTrigger>
           <TabsTrigger value="returns">Returns</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview" className="mt-4">
+          <DistributionOverview />
+        </TabsContent>
         <TabsContent value="allocations" className="mt-4">
-          <AllocationsAnalytics />
           <AllocationsList />
         </TabsContent>
         <TabsContent value="requests" className="mt-4">

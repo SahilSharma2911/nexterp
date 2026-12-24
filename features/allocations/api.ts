@@ -5,12 +5,18 @@ import type {
   AllocationFormValues,
   AllocationRow,
   AllocationTarget,
+  DistributionOverview,
   ManufacturingRequestRow,
   MaterialRequestFormValues,
   ProcurementRequestRow,
   ReturnFormValues,
   ReturnRow,
 } from "./schema";
+
+export async function fetchDistributionOverview(): Promise<DistributionOverview> {
+  const { data } = await api.get<DistributionOverview>("/allocations/overview");
+  return data;
+}
 
 export async function fetchReturns(): Promise<ReturnRow[]> {
   const { data } = await api.get<ReturnRow[]>("/allocations/returns");

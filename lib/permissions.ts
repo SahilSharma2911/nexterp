@@ -260,6 +260,7 @@ export function areaForPath(path: string): Area | null {
     ["/api/allocations/requisitions", "manufacturing"],
     ["/api/allocations/requests", "manufacturing"],
     ["/api/allocations/returns", "manufacturing"],
+    ["/api/allocations/overview", "manufacturing"],
     ["/api/allocations", "stock"],
     ["/api/vehicles", "dms"],
     ["/api/dealers", "dms"],

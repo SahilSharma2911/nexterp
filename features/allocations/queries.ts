@@ -19,6 +19,13 @@ export function useAllocations() {
   });
 }
 
+export function useDistributionOverview() {
+  return useQuery({
+    queryKey: ["distribution-overview"] as const,
+    queryFn: allocationsApi.fetchDistributionOverview,
+  });
+}
+
 export function useManufacturingRequests() {
   return useQuery({
     queryKey: ["manufacturing-requests"] as const,

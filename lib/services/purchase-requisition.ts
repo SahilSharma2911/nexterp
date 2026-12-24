@@ -64,7 +64,7 @@ export async function createRequisitionFromPlanRun(
 
 // Tag that distinguishes a team-raised material request from the auto-generated
 // plan/work-order requisitions, so the Manufacturing tab can list just these.
-const MFG_REQUEST_TAG = "Production request";
+export const MFG_REQUEST_TAG = "Production request";
 
 export type ManufacturingRequisitionInput = {
   departmentId?: string | null;

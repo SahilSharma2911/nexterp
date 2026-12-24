@@ -158,6 +158,61 @@ export type AllocationAnalytics = {
   topItems: { name: string; qty: number; value: number }[];
 };
 
+export type OverviewRecent = {
+  kind: "allocation" | "request" | "return";
+  id: string;
+  name: string;
+  team: string | null;
+  when: string;
+  label: string;
+  href: string;
+  tone: "blue" | "amber" | "emerald" | "rose" | "slate";
+};
+
+export type DistributionOverview = {
+  isAdmin: boolean;
+  alloc: {
+    count: number;
+    units: number;
+    value: number;
+    thisMonthValue: number;
+    momDeltaPct: number | null;
+  };
+  req: {
+    total: number;
+    open: number;
+    done: number;
+    procurement: number;
+    internal: number;
+    fulfilmentRate: number | null;
+  };
+  ret: {
+    total: number;
+    pending: number;
+    accepted: number;
+    rejected: number;
+    units: number;
+    value: number;
+    writeOffValue: number;
+    restockValue: number;
+    acceptanceRate: number | null;
+  };
+  allocSeries: { name: string; value: number }[];
+  reqSeries: { name: string; value: number }[];
+  retSeries: { name: string; value: number }[];
+  topTeams: { name: string; value: number }[];
+  returnReasons: { name: string; value: number }[];
+  byDepartment: {
+    name: string;
+    allocValue: number;
+    reqOpen: number;
+    reqTotal: number;
+    retValue: number;
+    writeOffValue: number;
+  }[];
+  recent: OverviewRecent[];
+};
+
 export type AllocationLine = {
   itemId: string;
   itemCode: string;
