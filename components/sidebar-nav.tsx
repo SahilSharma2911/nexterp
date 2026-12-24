@@ -257,34 +257,34 @@ const NAV: NavGroup[] = [
   {
     heading: "Dealership",
     items: [
-      { href: "/dms/vehicles", label: "Vehicles", icon: Car },
-      { href: "/dms/dealers", label: "Dealers", icon: Building2 },
-      { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle },
-      { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes },
+      { href: "/dms/vehicles", label: "Vehicles", icon: Car, feature: "dms:catalog" },
+      { href: "/dms/dealers", label: "Dealers", icon: Building2, feature: "dms:catalog" },
+      { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle, feature: "dms:catalog" },
+      { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes, feature: "dms:stock" },
     ],
   },
   {
     heading: "Service & Workshop",
     items: [
-      { href: "/dms/service-appointments", label: "Appointments", icon: CalendarClock },
-      { href: "/dms/job-cards", label: "Job Cards", icon: Wrench },
-      { href: "/dms/technicians", label: "Technicians", icon: HardHat },
-      { href: "/dms/service-bays", label: "Service Bays", icon: LayoutGrid },
+      { href: "/dms/service-appointments", label: "Appointments", icon: CalendarClock, feature: "dms:service" },
+      { href: "/dms/job-cards", label: "Job Cards", icon: Wrench, feature: "dms:service" },
+      { href: "/dms/technicians", label: "Technicians", icon: HardHat, feature: "dms:service" },
+      { href: "/dms/service-bays", label: "Service Bays", icon: LayoutGrid, feature: "dms:service" },
     ],
   },
   {
     heading: "Aftersales",
     items: [
-      { href: "/dms/warranties", label: "Warranties", icon: ShieldCheck },
-      { href: "/dms/warranty-claims", label: "Claims", icon: FileWarning },
-      { href: "/dms/recalls", label: "Recalls", icon: Megaphone },
+      { href: "/dms/warranties", label: "Warranties", icon: ShieldCheck, feature: "dms:aftersales" },
+      { href: "/dms/warranty-claims", label: "Claims", icon: FileWarning, feature: "dms:aftersales" },
+      { href: "/dms/recalls", label: "Recalls", icon: Megaphone, feature: "dms:aftersales" },
     ],
   },
   {
     heading: "Subsidies",
     items: [
-      { href: "/dms/subsidy-schemes", label: "Subsidy Schemes", icon: BadgePercent },
-      { href: "/dms/subsidy-claims", label: "Subsidy Claims", icon: BadgeIndianRupee },
+      { href: "/dms/subsidy-schemes", label: "Subsidy Schemes", icon: BadgePercent, feature: "dms:aftersales" },
+      { href: "/dms/subsidy-claims", label: "Subsidy Claims", icon: BadgeIndianRupee, feature: "dms:aftersales" },
     ],
   },
   {

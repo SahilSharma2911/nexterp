@@ -118,13 +118,21 @@ export type Feature =
   | "stock:masters"
   | "stock:distribution"
   | "stock:operations"
-  | "stock:control";
+  | "stock:control"
+  | "dms:catalog"
+  | "dms:stock"
+  | "dms:service"
+  | "dms:aftersales";
 
 export const FEATURES: { key: Feature; area: Area; label: string; hint: string }[] = [
   { key: "stock:masters", area: "stock", label: "Items & Warehouses", hint: "Central items, products, warehouses, batches & serials" },
   { key: "stock:distribution", area: "stock", label: "Distribution", hint: "Material requests, allocations & returns" },
   { key: "stock:operations", area: "stock", label: "Stock Operations", hint: "Stock entry & reconciliation — adjusts balances" },
   { key: "stock:control", area: "stock", label: "Control & Reports", hint: "Ledger, balance, ageing, low-stock, rejections" },
+  { key: "dms:catalog", area: "dms", label: "Vehicles & Dealers", hint: "Vehicles, dealers & parts catalog" },
+  { key: "dms:stock", area: "dms", label: "Dealer Stock", hint: "Stock allocated out to dealers" },
+  { key: "dms:service", area: "dms", label: "Service & Workshop", hint: "Appointments, job cards, technicians, bays" },
+  { key: "dms:aftersales", area: "dms", label: "Aftersales", hint: "Warranties, claims, recalls & subsidies" },
 ];
 
 export const FEATURE_VALUES = FEATURES.map((f) => f.key) as Feature[];
@@ -149,16 +157,22 @@ const NAV_FEATURES: Record<Role, Feature[] | "all"> = {
   ADMIN: "all",
   DIRECTOR: "all", // oversight sees everything
   VIEWER: "all",
-  STORE: "all", // owns Stock end-to-end
   STOCK: "all", // legacy stock role
   ACCOUNTS: "all",
-  CRM: "all",
   DEALER: "all",
+  // An explicit list restricts ONLY the areas it names; a role's other
+  // feature-areas (e.g. Store's home Stock module) stay fully granted.
   // Secondary Stock access — curated to what each role actually needs:
   PRODUCTION: ["stock:masters", "stock:distribution"], // reference items + request/return
   RND: ["stock:masters", "stock:distribution", "stock:control"], // design + availability
   BUYING: ["stock:masters", "stock:control"], // what to buy + stock levels
   SELLING: ["stock:masters", "stock:control"], // what's on hand to sell
+  // Store owns Stock (all its features, unnamed) but only touches the dealer
+  // catalog + dealer-stock in DMS — not service/aftersales.
+  STORE: ["dms:catalog", "dms:stock"],
+  // CRM works against the vehicle/dealer catalog only — not dealer stock,
+  // the workshop, or aftersales/warranty.
+  CRM: ["dms:catalog"],
 };
 
 export function defaultNavFeatures(role: Role): Feature[] {
@@ -416,5 +430,29 @@ export function featureForPath(path: string): Feature | null {
     path.startsWith("/stock/racks")
   )
     return "stock:masters";
+
+  // --- Dealership (DMS) module pages ---
+  if (path.startsWith("/dms/dealer-stock")) return "dms:stock";
+  if (
+    path.startsWith("/dms/vehicles") ||
+    path.startsWith("/dms/dealers") ||
+    path.startsWith("/dms/parts")
+  )
+    return "dms:catalog";
+  if (
+    path.startsWith("/dms/service-appointments") ||
+    path.startsWith("/dms/job-cards") ||
+    path.startsWith("/dms/technicians") ||
+    path.startsWith("/dms/service-bays")
+  )
+    return "dms:service";
+  if (
+    path.startsWith("/dms/warranties") ||
+    path.startsWith("/dms/warranty-claims") ||
+    path.startsWith("/dms/recalls") ||
+    path.startsWith("/dms/subsidy-schemes") ||
+    path.startsWith("/dms/subsidy-claims")
+  )
+    return "dms:aftersales";
   return null;
 }
