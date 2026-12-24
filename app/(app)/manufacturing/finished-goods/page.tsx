@@ -25,7 +25,7 @@ export default async function FinishedGoodsPage() {
     <>
       <PageHeader
         title="Finished Goods"
-        subtitle="Manufactured products and where they are available for sale"
+        subtitle="Products made from a BoM — 'in stock' = produced units on hand now (built by Work Orders, less what's sold or allocated)"
       />
 
       <FinishedGoodsAnalytics
@@ -36,95 +36,102 @@ export default async function FinishedGoodsPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((p) => (
-          <Card key={p.itemId} className="overflow-hidden">
-            <CardContent className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <Link
-                    href={`/stock/items/${p.itemId}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {p.itemName}
-                  </Link>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {p.itemCode}
-                    {p.variantOf && (
-                      <span className="ml-1 text-muted-foreground">· {p.variantOf}</span>
+        {products.map((p) => {
+          const inStock = p.totalAvailable > 0;
+          return (
+            <Card key={p.itemId} className="overflow-hidden pt-0 transition-shadow hover:shadow-md">
+              <Link href={`/manufacturing/finished-goods/${p.itemId}`}>
+                {/* Product image or a tinted fallback. */}
+                <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900">
+                  {p.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.imageUrl} alt="" className="size-full object-cover" />
+                  ) : (
+                    <Factory className="size-10 text-foreground/25" />
+                  )}
+                  <span
+                    className={cn(
+                      "absolute right-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+                      inStock
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                        : "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
                     )}
-                  </p>
-                </div>
-                {p.salesRate > 0 && (
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">
-                    {fmtMoney(p.salesRate)}
+                  >
+                    <PackageCheck className="size-3" />
+                    {inStock ? `${fmtQty(p.totalAvailable)} in stock` : "Build to order"}
                   </span>
-                )}
-              </div>
+                </div>
+              </Link>
 
-              <div className="mt-3 flex items-baseline gap-1.5">
-                <PackageCheck
-                  className={cn(
-                    "size-4",
-                    p.totalAvailable > 0 ? "text-emerald-600" : "text-muted-foreground",
-                  )}
-                />
-                <span
-                  className={cn(
-                    "text-2xl font-semibold tabular-nums",
-                    p.totalAvailable > 0 ? "text-emerald-600" : "text-muted-foreground",
-                  )}
-                >
-                  {fmtQty(p.totalAvailable)}
-                </span>
-                <span className="text-xs text-muted-foreground">available</span>
-              </div>
-
-              {p.warehouses.length > 0 ? (
-                <ul className="mt-2 space-y-1">
-                  {p.warehouses.map((w) => (
-                    <li
-                      key={w.warehouseId}
-                      className="flex items-center justify-between text-xs"
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/manufacturing/finished-goods/${p.itemId}`}
+                      className="font-semibold hover:text-primary hover:underline"
                     >
-                      <Link
-                        href={`/stock/warehouses/${w.warehouseId}`}
-                        className="flex items-center gap-1 text-muted-foreground hover:text-primary hover:underline"
-                      >
-                        <MapPin className="size-3" />
-                        {w.name}
-                      </Link>
-                      <span className="tabular-nums">{fmtQty(w.available)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs text-amber-600">
-                  Out of stock — build to order
-                </p>
-              )}
+                      {p.itemName}
+                    </Link>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {p.itemCode}
+                      {p.variantOf && <span className="ml-1">· {p.variantOf}</span>}
+                    </p>
+                  </div>
+                  {p.salesRate > 0 && (
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {fmtMoney(p.salesRate)}
+                    </span>
+                  )}
+                </div>
 
-              <div className="mt-3 flex gap-2">
-                <Button asChild size="sm" variant="outline" className="flex-1">
-                  <Link href="/manufacturing/work-order/new">
-                    <Factory className="size-4" />
-                    Build
-                  </Link>
-                </Button>
-                <Button asChild size="sm" variant="outline" className="flex-1">
-                  <Link href={`/dms/vehicles/new?itemId=${p.itemId}`}>
-                    <Truck className="size-4" />
-                    Allocate
-                  </Link>
-                </Button>
-              </div>
+                {p.warehouses.length > 0 ? (
+                  <ul className="space-y-1 border-t pt-2">
+                    {p.warehouses.slice(0, 3).map((w) => (
+                      <li key={w.warehouseId} className="flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-1 text-muted-foreground">
+                          <MapPin className="size-3" />
+                          {w.name}
+                        </span>
+                        <span className="tabular-nums">{fmtQty(w.available)}</span>
+                      </li>
+                    ))}
+                    {p.warehouses.length > 3 && (
+                      <li className="text-[11px] text-muted-foreground">
+                        +{p.warehouses.length - 3} more
+                      </li>
+                    )}
+                  </ul>
+                ) : (
+                  <p className="border-t pt-2 text-xs text-muted-foreground">
+                    None in stock — produce it with a Work Order.
+                  </p>
+                )}
+
+                <div className="flex gap-2">
+                  <Button asChild size="sm" variant="outline" className="flex-1">
+                    <Link href="/manufacturing/work-order/new">
+                      <Factory className="size-4" />
+                      Build
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="flex-1">
+                    <Link href={`/dms/vehicles/new?itemId=${p.itemId}`}>
+                      <Truck className="size-4" />
+                      Allocate
+                    </Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+        {products.length === 0 && (
+          <Card className="sm:col-span-2 lg:col-span-3">
+            <CardContent className="p-6 text-sm text-muted-foreground">
+              No finished goods yet. An item appears here once it has a BoM —
+              define one in Manufacturing › BOM.
             </CardContent>
           </Card>
-        ))}
-        {products.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No finished goods yet. Items produced by a BOM (or flagged Finished
-            Good) appear here.
-          </p>
         )}
       </div>
     </>
