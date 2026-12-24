@@ -61,8 +61,9 @@ export async function getBomDashboard(): Promise<BomDashboard> {
     (b) => b.approvalStatus === "DRAFT" || b.approvalStatus === "PENDING",
   ).length;
 
+  // totalCost is the per-unit material cost (components are per finished unit).
   const perUnit = (b: { totalCost: Prisma.Decimal; quantity: number }) =>
-    b.quantity > 0 ? Number(b.totalCost) / b.quantity : Number(b.totalCost);
+    Number(b.totalCost);
 
   // average material cost per product (approved recipes; fall back to all live)
   const costBase = approved.length ? approved : boms;
@@ -266,7 +267,9 @@ async function explode(
       }));
     if (childBom && !visited.has(childBom.id)) {
       const childItems = await tx.bomItem.findMany({ where: { bomId: childBom.id } });
-      const factor = need / (childBom.quantity || 1);
+      // Child components are per unit of the child's output, so making `need`
+      // units of it needs child.qty × need (childBom.quantity is a display scale).
+      const factor = need;
       await explode(
         tx,
         childItems.map((c) => ({ itemId: c.itemId, qty: c.qty, rate: Number(c.rate) })),

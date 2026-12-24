@@ -67,9 +67,18 @@ export const columns: ColumnDef<BomListItem>[] = [
   },
   {
     accessorKey: "totalCost",
-    header: sortableHeader<BomListItem>("totalCost", "Total Cost"),
+    header: sortableHeader<BomListItem>("totalCost", "Cost / unit"),
     cell: ({ row }) => (
       <span className="tabular-nums">{fmtMoney(row.original.totalCost)}</span>
+    ),
+  },
+  {
+    id: "batchCost",
+    header: "Total cost",
+    cell: ({ row }) => (
+      <span className="tabular-nums" title={`for ${row.original.quantity}`}>
+        {fmtMoney(row.original.totalCost * row.original.quantity)}
+      </span>
     ),
   },
   {

@@ -115,6 +115,10 @@ export function BomDetail({ bomId }: { bomId: string }) {
   const isPending = ap === "PENDING";
   const isApproved = ap === "APPROVED";
   const isCancelled = b.status === "CANCELLED";
+  // Components are stored PER UNIT; the bill below is scaled to the BoM quantity.
+  const q = b.quantity || 1;
+  const perUnitCost = b.totalCost; // sum of per-unit component amounts
+  const batchCost = perUnitCost * q;
 
   return (
     <div className="space-y-6">
@@ -257,9 +261,13 @@ export function BomDetail({ bomId }: { bomId: string }) {
               </Link>
             }
           />
-          <Meta label="Quantity" value={`${fmtQty(b.quantity)} ${b.uom}`} />
+          <Meta label="Produces" value={`${fmtQty(b.quantity)} ${b.uom}`} />
           <Meta label="Version" value={`v${b.version}`} />
-          <Meta label="Total Cost" value={fmtMoney(b.totalCost)} />
+          <Meta label="Cost / unit" value={fmtMoney(perUnitCost)} />
+          <Meta
+            label={`Total cost (${fmtQty(q)} ${b.uom})`}
+            value={fmtMoney(batchCost)}
+          />
           <Meta
             label="Active"
             value={
@@ -318,7 +326,8 @@ export function BomDetail({ bomId }: { bomId: string }) {
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 font-medium">Category</th>
-                <th className="p-3 text-right font-medium">Qty</th>
+                <th className="p-3 text-right font-medium">Qty / unit</th>
+                <th className="p-3 text-right font-medium">Qty for {fmtQty(q)}</th>
                 <th className="p-3 text-right font-medium">Rate</th>
                 <th className="p-3 font-medium">Issue from</th>
                 <th className="p-3 text-right font-medium">Amount</th>
@@ -358,8 +367,11 @@ export function BomDetail({ bomId }: { bomId: string }) {
                     )}
                   </td>
                   <td className="p-3 text-muted-foreground">{it.category ?? "—"}</td>
-                  <td className="p-3 text-right tabular-nums">
+                  <td className="p-3 text-right tabular-nums text-muted-foreground">
                     {fmtQty(it.qty)} {it.uom}
+                  </td>
+                  <td className="p-3 text-right font-medium tabular-nums">
+                    {fmtQty(it.qty * q)} {it.uom}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtRate(it.rate)}
@@ -368,7 +380,7 @@ export function BomDetail({ bomId }: { bomId: string }) {
                     {it.warehouseName ?? "Default"}
                   </td>
                   <td className="p-3 text-right tabular-nums">
-                    {fmtMoney(it.amount)}
+                    {fmtMoney(it.amount * q)}
                   </td>
                 </tr>
               ))}
@@ -382,6 +394,9 @@ export function BomDetail({ bomId }: { bomId: string }) {
           <CardHeader>
             <CardTitle className="text-sm">
               Exploded Raw Materials
+              <span className="ml-1 font-normal text-muted-foreground">
+                · for {fmtQty(q)} {b.uom}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
@@ -406,13 +421,13 @@ export function BomDetail({ bomId }: { bomId: string }) {
                       </span>
                     </td>
                     <td className="p-3 text-right tabular-nums">
-                      {fmtQty(it.qty)}
+                      {fmtQty(it.qty * q)}
                     </td>
                     <td className="p-3 text-right tabular-nums">
                       {fmtRate(it.rate)}
                     </td>
                     <td className="p-3 text-right tabular-nums">
-                      {fmtMoney(it.amount)}
+                      {fmtMoney(it.amount * q)}
                     </td>
                   </tr>
                 ))}

@@ -207,7 +207,10 @@ export async function createWorkOrder(input: WorkOrderFormValues) {
   const multiLevel = input.useMultiLevelBom ?? true;
   const source =
     multiLevel && bom.explosionItems.length ? bom.explosionItems : bom.items;
-  const factor = qty / (bom.quantity || 1);
+  // BoM component quantities are PER FINISHED UNIT, so producing `qty` units
+  // needs component.qty × qty (the BoM's own `quantity` is just a display scale,
+  // not the recipe base).
+  const factor = qty;
 
   // A Work Order builds ONLY from its Production store (a WIP warehouse): every
   // component is consumed from there. Materials must first be granted to that

@@ -19,6 +19,7 @@ import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -357,7 +358,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
               name="quantity"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Quantity</FormLabel>
+                  <FormLabel>Produces (units)</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
@@ -371,6 +372,11 @@ export function BomForm({ bomId }: { bomId?: string }) {
                       }
                     />
                   </FormControl>
+                  <FormDescription>
+                    How many finished units this BoM is for. Enter component
+                    quantities below <strong>per unit</strong> — the bill and cost
+                    scale by this number.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -443,7 +449,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="p-3 font-medium">Item</th>
-                    <th className="w-28 p-3 font-medium">Qty</th>
+                    <th className="w-28 p-3 font-medium">Qty / unit</th>
                     <th className="w-32 p-3 font-medium">Rate</th>
                     <th className="w-10 p-3" />
                   </tr>

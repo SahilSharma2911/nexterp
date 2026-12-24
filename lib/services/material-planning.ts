@@ -77,7 +77,9 @@ export async function bomRequirement(
   });
   if (!bom) throw new Error("BOM not found");
 
-  const base = bom.quantity || 1;
+  // Component/explosion quantities are per finished unit, so the per-unit need
+  // is the stored qty itself (bom.quantity is just a display scale).
+  const base = 1;
   // Prefer the fully-exploded raw materials; fall back to direct components for
   // BOMs that haven't been approved/exploded yet.
   const source = bom.explosionItems.length ? bom.explosionItems : bom.items;
