@@ -25,19 +25,10 @@ export function ReturnsList() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Materials a team sent back from its store — excess, damaged, wrong, or
-          for replacement.
-        </p>
-        {canWrite && (
-          <Button asChild size="sm">
-            <Link href="/manufacturing/allocations/returns/new">
-              <Plus className="size-4" /> New return
-            </Link>
-          </Button>
-        )}
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Materials a team sent back from its store — excess, damaged, wrong, or
+        for replacement.
+      </p>
 
       {rows.length === 0 ? (
         <Card>

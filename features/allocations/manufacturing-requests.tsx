@@ -91,19 +91,10 @@ export function ManufacturingRequests() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Material requests your teams raise — procurement goes to Purchasing to
-          buy.
-        </p>
-        {canWrite && (
-          <Button asChild size="sm">
-            <Link href="/manufacturing/allocations/requests/new">
-              <Plus className="size-4" /> New request
-            </Link>
-          </Button>
-        )}
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Material requests your teams raise — procurement goes to Purchasing to
+        buy.
+      </p>
 
       {isLoading ? (
         <div className="space-y-2">
