@@ -696,9 +696,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                       </Link>
                     </span>
                   </div>
-                  {se.lines.length > 0 && (
+                  {(se.lines?.length ?? 0) > 0 && (
                     <ul className="mt-1.5 space-y-0.5">
-                      {se.lines.map((l, i) => (
+                      {(se.lines ?? []).map((l, i) => (
                         <li key={i} className="flex items-center gap-2 text-xs">
                           <span className="font-mono text-muted-foreground">{l.itemCode}</span>
                           <span className="truncate">{l.itemName}</span>
