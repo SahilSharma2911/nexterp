@@ -29,7 +29,6 @@ import { PageHeader } from "@/components/page-header";
 import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
 import { WorkOrderGenealogyPanel } from "@/features/genealogy/wo-genealogy-panel";
 import { WorkOrderStatusBadge } from "./status-badge";
-import { RaiseWorkOrderRequisitionButton } from "./raise-wo-requisition-button";
 import {
   useCancelWorkOrder,
   useFinishWorkOrder,
@@ -190,8 +189,12 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const hasShortage =
     canProduce && remaining > 1e-6 && maxBuildable < remaining - 1e-6;
   const cantBuildAny = canProduce && remaining > 1e-6 && maxBuildable <= 1e-6;
-  // "Request material" → the manufacturing material request form (procurement).
-  const requestStockHref = `/manufacturing/allocations/requests/new`;
+  // "Request materials" → the material request form, prefilled with the short
+  // components and a reference back to this work order (and its BoM).
+  const requestStockHref =
+    `/manufacturing/allocations/requests/new?items=${encodeURIComponent(
+      shortItems.map(({ it, short }) => `${it.itemId}:${Math.ceil(short)}`).join(","),
+    )}&ref=${encodeURIComponent(`Work Order ${w.name} (${w.bomName})`)}`;
 
   // "Report damage" pre-fills the rejection form from this WO's context.
   const reportDamageHref =
@@ -310,16 +313,15 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             ))}
           </ul>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {canWrite && <RaiseWorkOrderRequisitionButton workOrderId={w.id} />}
-            <Button asChild size="sm" variant="outline">
-              <Link href={requestStockHref}>Request materials →</Link>
-            </Button>
+            {canWrite && (
+              <Button asChild size="sm">
+                <Link href={requestStockHref}>Request materials →</Link>
+              </Button>
+            )}
           </div>
           <p className="mt-1.5 text-xs text-rose-700/80 dark:text-rose-300/70">
-            <span className="font-medium">Raise purchase request</span> sends a
-            requisition to Purchasing to buy the shortfall — with this work
-            order&apos;s details attached. Or raise one yourself in{" "}
-            <span className="font-medium">Manufacturing › Allocations &amp; Requests</span>.
+            Opens a material request prefilled with the shortfall and a reference
+            to this work order — review it, then it goes to Purchasing to buy.
           </p>
         </div>
       )}

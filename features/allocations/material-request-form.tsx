@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2, Info } from "lucide-react";
@@ -35,9 +35,30 @@ export function MaterialRequestForm() {
   const { data: items = [] } = useItemOptions();
   const create = useCreateMaterialRequest();
 
+  // Deep-link prefill: ?items=<itemId>:<qty>,… seeds the lines; ?ref=<text>
+  // notes where it came from (a Work Order / material plan shortage).
+  const sp = useSearchParams();
+  const refText = sp.get("ref") ?? "";
+  const prefill = useMemo(() => {
+    const raw = sp.get("items") ?? "";
+    const lines = raw
+      .split(",")
+      .map((s) => {
+        const [itemId, q] = s.split(":");
+        return { itemId: itemId?.trim() ?? "", qty: Math.max(1, Math.ceil(Number(q) || 1)) };
+      })
+      .filter((l) => l.itemId);
+    return lines.length ? lines : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const form = useForm<MaterialRequestFormValues>({
     resolver: zodResolver(materialRequestFormSchema),
-    defaultValues: emptyMaterialRequest,
+    defaultValues: {
+      ...emptyMaterialRequest,
+      remarks: refText ? `For ${refText}` : "",
+      lines: prefill ?? emptyMaterialRequest.lines,
+    },
   });
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const itemOptions = items.map((i) => ({
@@ -73,6 +94,17 @@ export function MaterialRequestForm() {
             another team already holds? Ask an admin to allocate it to you.
           </p>
         </div>
+
+        {refText && (
+          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Raising for</span>{" "}
+            <span className="font-medium">{refText}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              — materials prefilled below; adjust if needed.
+            </span>
+          </p>
+        )}
 
         <Card>
           <CardHeader>
