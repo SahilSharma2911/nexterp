@@ -12,7 +12,7 @@ import type {
 
 const WITH_DEALER = {
   dealer: { select: { name: true } },
-  department: { select: { id: true, name: true, managerId: true } },
+  department: { select: { id: true, name: true, managerId: true, coordinatorId: true } },
 } as const;
 type Row = Prisma.UserGetPayload<{ include: typeof WITH_DEALER }>;
 
@@ -28,6 +28,7 @@ function toRow(r: Row): UserRow {
     departmentId: r.departmentId ?? null,
     departmentName: r.department?.name ?? null,
     isDepartmentManager: !!r.department && r.department.managerId === r.id,
+    isDepartmentCoordinator: !!r.department && r.department.coordinatorId === r.id,
     crmRole: r.crmRole ?? null,
     regionId: r.regionId ?? null,
     avatarUrl: r.avatarUrl ?? null,
@@ -168,27 +169,33 @@ async function effectiveRole(v: { role: Role; departmentId?: string | null }): P
 
 // Reflect the "Manager" position onto the department: make this user its
 // manager, or step them down if they were manager and are no longer.
-async function syncDepartmentManager(
+async function syncDepartmentRole(
   userId: string,
   departmentId: string | null,
-  isManager: boolean | undefined,
+  position: "member" | "manager" | "coordinator" | undefined,
 ) {
-  // Step down from every department this user manages but shouldn't — all of
-  // them when they're not a manager, or all but the target when they are.
+  const pos = position ?? "member";
+  // Step down from any department this user leads but shouldn't — every one
+  // (when not holding that post), or all but the target (when they do).
   await prisma.department.updateMany({
     where: {
       managerId: userId,
-      ...(isManager && departmentId ? { id: { not: departmentId } } : {}),
+      ...(pos === "manager" && departmentId ? { id: { not: departmentId } } : {}),
     },
     data: { managerId: null },
   });
-  // Promote them in the target department.
-  if (departmentId && isManager) {
-    await prisma.department.update({
-      where: { id: departmentId },
-      data: { managerId: userId },
-    });
-  }
+  await prisma.department.updateMany({
+    where: {
+      coordinatorId: userId,
+      ...(pos === "coordinator" && departmentId ? { id: { not: departmentId } } : {}),
+    },
+    data: { coordinatorId: null },
+  });
+  // Promote them to the chosen post in the target department.
+  if (departmentId && pos === "manager")
+    await prisma.department.update({ where: { id: departmentId }, data: { managerId: userId } });
+  if (departmentId && pos === "coordinator")
+    await prisma.department.update({ where: { id: departmentId }, data: { coordinatorId: userId } });
 }
 
 export async function createUser(v: UserCreateValues): Promise<UserCreated> {
@@ -213,7 +220,7 @@ export async function createUser(v: UserCreateValues): Promise<UserCreated> {
     },
     include: WITH_DEALER,
   });
-  await syncDepartmentManager(r.id, departmentId, v.isManager);
+  await syncDepartmentRole(r.id, departmentId, v.position);
   return { ...toRow(await prisma.user.findUniqueOrThrow({ where: { id: r.id }, include: WITH_DEALER })), tempPassword: generated ?? undefined };
 }
 
@@ -252,7 +259,7 @@ export async function updateUser(
   if (v.password) data.passwordHash = await hashPassword(v.password);
 
   await prisma.user.update({ where: { id }, data });
-  await syncDepartmentManager(id, departmentId, v.isManager);
+  await syncDepartmentRole(id, departmentId, v.position);
   const r = await prisma.user.findUniqueOrThrow({ where: { id }, include: WITH_DEALER });
   const newDealer = role === "DEALER" ? (v.dealerId || null) : null;
   if (v.disabled || newDealer !== existing.dealerId) await releaseLeadsOf(id);

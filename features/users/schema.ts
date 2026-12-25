@@ -28,8 +28,9 @@ const base = {
   parentDistributorId: z.string().uuid().optional().nullable().or(z.literal("")),
   // Internal staff belong to a department, which decides their access (role).
   departmentId: z.string().uuid().optional().nullable().or(z.literal("")),
-  // Position within the department — true makes this person its manager.
-  isManager: z.boolean().optional(),
+  // Position within the department: a plain member, its manager, or its
+  // coordinator (second-in-charge who runs the team's store/resources).
+  position: z.enum(["member", "manager", "coordinator"]).optional(),
   // CRM hierarchy role + region (PRD §3). Omitted = keep what's stored.
   crmRole: z.enum(CRM_ROLES).optional().nullable().or(z.literal("")),
   regionId: z.string().uuid().optional().nullable().or(z.literal("")),
@@ -72,7 +73,7 @@ export const emptyUser: UserFormValues = {
   dealerCode: "",
   parentDistributorId: "",
   departmentId: "",
-  isManager: false,
+  position: "member",
   crmRole: "",
   regionId: "",
 };
@@ -88,6 +89,7 @@ export type UserRow = {
   departmentId?: string | null;
   departmentName?: string | null;
   isDepartmentManager?: boolean;
+  isDepartmentCoordinator?: boolean;
   crmRole?: string | null;
   regionId?: string | null;
   avatarUrl: string | null;

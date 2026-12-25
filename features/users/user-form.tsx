@@ -71,7 +71,11 @@ export function UserForm({ userId }: { userId?: string }) {
         disabled: existing.disabled,
         dealerId: existing.dealerId ?? "",
         departmentId: existing.departmentId ?? "",
-        isManager: existing.isDepartmentManager ?? false,
+        position: existing.isDepartmentManager
+          ? "manager"
+          : existing.isDepartmentCoordinator
+            ? "coordinator"
+            : "member",
         crmRole: (existing.crmRole as UserFormValues["crmRole"]) ?? "",
         regionId: existing.regionId ?? "",
       });
@@ -329,7 +333,7 @@ export function UserForm({ userId }: { userId?: string }) {
                   // Clear the other branch's fields so stale values don't linger.
                   if (v === "dealer") {
                     form.setValue("departmentId", "", { shouldDirty: true });
-                    form.setValue("isManager", false, { shouldDirty: true });
+                    form.setValue("position", "member", { shouldDirty: true });
                   } else {
                     form.setValue("dealerId", "", { shouldDirty: true });
                     form.setValue("crmRole", "", { shouldDirty: true });
@@ -376,13 +380,13 @@ export function UserForm({ userId }: { userId?: string }) {
                 />
                 <FormField
                   control={form.control}
-                  name="isManager"
+                  name="position"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Position</FormLabel>
                       <Select
-                        value={field.value ? "manager" : "member"}
-                        onValueChange={(v) => field.onChange(v === "manager")}
+                        value={field.value || "member"}
+                        onValueChange={field.onChange}
                       >
                         <FormControl>
                           <SelectTrigger className="w-full">
@@ -392,10 +396,14 @@ export function UserForm({ userId }: { userId?: string }) {
                         <SelectContent>
                           <SelectItem value="member">Member</SelectItem>
                           <SelectItem value="manager">Manager</SelectItem>
+                          <SelectItem value="coordinator">Coordinator</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        A manager sees and manages their whole team.
+                        A <span className="font-medium">manager</span> leads the whole
+                        team; a <span className="font-medium">coordinator</span> is the
+                        second-in-charge who runs its store / resources. One of each per
+                        team.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
