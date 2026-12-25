@@ -185,14 +185,22 @@ export function ReturnForm() {
                 </FormItem>
               )}
             />
-            {/* Disposition — where it goes, derived (not picked). */}
+            {/* Disposition — where it goes, derived from the reason (not picked). */}
             {team &&
               (writeOff ? (
-                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  <span className="font-medium">Written off</span> — removed from
-                  inventory permanently (like scrap). It isn&apos;t returned to a
-                  warehouse.
-                </p>
+                form.watch("reason") === "Replacement needed" ? (
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                    <span className="font-medium">Scrap &amp; replace</span> — the
+                    faulty one is written off and, on acceptance, Store / Admin can
+                    send a fresh replacement so your team keeps the same quantity.
+                  </p>
+                ) : (
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                    <span className="font-medium">Written off</span> — removed from
+                    inventory (scrapped). Store / Admin can still choose to send a
+                    replacement when they accept it.
+                  </p>
+                )
               ) : (
                 <p className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground sm:col-span-2">
                   <span className="font-medium text-foreground">{team.warehouseName}</span>
