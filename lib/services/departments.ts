@@ -110,36 +110,15 @@ export async function getMyDepartment(
 // Reassign exactly `memberIds` to this department: add the new ones, drop anyone
 // previously here who isn't listed. Runs in one transaction so membership never
 // half-updates. The manager is implicitly a member too.
-async function syncMembers(
-  deptId: string,
-  memberIds: string[],
-  managerId?: string | null,
-  coordinatorId?: string | null,
-) {
-  const want = new Set(memberIds);
-  if (managerId) want.add(managerId);
-  if (coordinatorId) want.add(coordinatorId);
-  const ids = [...want];
-  await prisma.$transaction([
-    // Drop anyone currently in this dept who shouldn't be.
-    prisma.user.updateMany({
-      where: { departmentId: deptId, id: { notIn: ids.length ? ids : ["00000000-0000-0000-0000-000000000000"] } },
-      data: { departmentId: null },
-    }),
-    // Attach the wanted set.
-    ...(ids.length
-      ? [prisma.user.updateMany({ where: { id: { in: ids } }, data: { departmentId: deptId } })]
-      : []),
-  ]);
-}
-
+// The department form sets only the team itself — name, access level, photo,
+// store, disabled. Its people (manager / coordinator / members) are owned by
+// the Users screen (each person picks their team + post), so we never write
+// managerId / coordinatorId / membership from here.
 function toData(v: DepartmentFormValues) {
   return {
     name: v.name.trim(),
     accessRole: v.accessRole as Prisma.DepartmentCreateInput["accessRole"],
     imageUrl: v.imageUrl?.trim() || null,
-    managerId: v.managerId || null,
-    coordinatorId: v.coordinatorId || null,
     warehouseId: v.accessRole === "PRODUCTION" ? v.warehouseId || null : null,
     disabled: v.disabled,
   };
@@ -180,7 +159,6 @@ export async function createDepartment(v: DepartmentFormValues): Promise<Departm
   const data = toData(v);
   data.warehouseId = await ensureProductionStore(v.accessRole, name, data.warehouseId);
   const r = await prisma.department.create({ data, include });
-  await syncMembers(r.id, v.memberIds, v.managerId, v.coordinatorId);
   return toItem(await reload(r.id));
 }
 
@@ -198,7 +176,6 @@ export async function updateDepartment(
   const data = toData(v);
   data.warehouseId = await ensureProductionStore(v.accessRole, name, data.warehouseId);
   await prisma.department.update({ where: { id }, data });
-  await syncMembers(id, v.memberIds, v.managerId, v.coordinatorId);
   return toItem(await reload(id));
 }
 

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Users } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -16,7 +18,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Combobox } from "@/components/ui/combobox";
 import {
   Select,
   SelectContent,
@@ -27,7 +28,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
-import { useUserOptions } from "@/features/users/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { isProductionStore } from "@/features/warehouses/schema";
 import {
@@ -46,7 +46,6 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
   const router = useRouter();
   const isEdit = !!departmentId;
   const { data: existing, isLoading } = useDepartment(departmentId);
-  const { data: users = [] } = useUserOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   const productionStores = warehouses.filter((w) => isProductionStore(w.warehouseType));
   const create = useCreateDepartment();
@@ -74,17 +73,7 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
   }, [isEdit, existing]);
 
   const accessRole = form.watch("accessRole");
-  const managerId = form.watch("managerId");
-  const coordinatorId = form.watch("coordinatorId");
-  const memberIds = form.watch("memberIds");
   const pending = create.isPending || update.isPending;
-
-  function toggleMember(id: string, on: boolean) {
-    const set = new Set(memberIds);
-    if (on) set.add(id);
-    else set.delete(id);
-    form.setValue("memberIds", [...set], { shouldDirty: true });
-  }
 
   function onSubmit(values: DepartmentFormValues) {
     const done = () => router.push("/settings/departments");
@@ -161,53 +150,6 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="managerId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Manager</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={users.map((u) => ({ value: u.id, label: `${u.name} · ${u.email}` }))}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      placeholder="Pick a manager…"
-                      searchPlaceholder="Search people…"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Sees and manages this team. Added as a member automatically.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="coordinatorId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Coordinator</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={users
-                        .filter((u) => u.id !== managerId)
-                        .map((u) => ({ value: u.id, label: `${u.name} · ${u.email}` }))}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      placeholder="Pick a coordinator…"
-                      searchPlaceholder="Search people…"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Second-in-charge who runs the team&apos;s store/resources (e.g.
-                    the production store keeper). Added as a member automatically.
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             {accessRole === "PRODUCTION" && (
               <FormField
                 control={form.control}
@@ -254,49 +196,19 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">
-              Members ({memberIds.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {users.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No staff users yet.</p>
-            ) : (
-              <div className="grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2">
-                {users.map((u) => {
-                  const isManager = managerId === u.id;
-                  const isCoordinator = coordinatorId === u.id;
-                  const locked = isManager || isCoordinator;
-                  const checked = memberIds.includes(u.id) || locked;
-                  return (
-                    <label
-                      key={u.id}
-                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50"
-                    >
-                      <Checkbox
-                        checked={checked}
-                        disabled={locked}
-                        onCheckedChange={(v) => toggleMember(u.id, !!v)}
-                      />
-                      <span className="min-w-0 flex-1 truncate">
-                        {u.name}
-                        <span className="text-muted-foreground"> · {u.email}</span>
-                      </span>
-                      {isManager && (
-                        <span className="text-xs text-primary">manager</span>
-                      )}
-                      {isCoordinator && (
-                        <span className="text-xs text-primary">coordinator</span>
-                      )}
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* People aren't assigned here — they're added from Users, where each
+            person picks this team and whether they're its manager / coordinator. */}
+        <div className="flex items-start gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          <Users className="mt-0.5 size-4 shrink-0" />
+          <p>
+            Just set up the team here. Add people to it from{" "}
+            <Link href="/settings/users/new" className="font-medium text-primary hover:underline">
+              Settings › Users
+            </Link>{" "}
+            — each person picks their department there, and whether they&apos;re
+            its manager or coordinator.
+          </p>
+        </div>
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => router.push("/settings/departments")}>

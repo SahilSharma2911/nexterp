@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -391,10 +392,18 @@ export function UserForm({ userId }: { userId?: string }) {
                       </Select>
                       <FormDescription>
                         {departments.length === 0
-                          ? "No departments yet — create one in Settings › Departments."
+                          ? "No departments yet — create one first."
                           : selectedDept
                             ? `Grouped by access level. This team gives ${ACCESS_ROLE_LABELS[selectedDept.accessRole] ?? selectedDept.accessRole} access.`
-                            : "Grouped by access level — the team you pick sets this user's access."}
+                            : "Required — grouped by access level; the team you pick sets this user's access."}{" "}
+                        Don&apos;t know their team?{" "}
+                        <Link
+                          href="/settings/departments/new"
+                          className="font-medium text-primary hover:underline"
+                        >
+                          Create a department
+                        </Link>
+                        .
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
