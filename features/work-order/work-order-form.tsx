@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useBomOptions } from "@/features/bom/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { isProductionStore } from "@/features/warehouses/schema";
+import { useAllocationTargets } from "@/features/allocations/queries";
 import {
   emptyWorkOrder,
   workOrderFormSchema,
@@ -38,6 +38,10 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
   const router = useRouter();
   const { data: bomOptions = [] } = useBomOptions();
   const { data: warehouseOptions = [] } = useWarehouseOptions();
+  // A Work Order builds ONLY from a Production store (a WIP warehouse). Scope the
+  // picker to the user's OWN team(s): a production user sees just their store,
+  // Admin/Director see all — so a team can't build from another team's store.
+  const { data: myTeams = [] } = useAllocationTargets(true);
   const create = useCreateWorkOrder();
 
   const form = useForm<WorkOrderFormValues>({
@@ -48,9 +52,11 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
   // Components are issued from, and finished goods received into, factory/company
   // stores — never a dealer's shop — so keep dealer warehouses out of both pickers.
   const storeOptions = warehouseOptions.filter((w) => w.warehouseKind !== "Dealer");
-  // A Work Order builds ONLY from a Production store (a WIP warehouse) — materials
-  // must first be issued/granted to production; it never pulls from main inventory.
-  const productionOptions = warehouseOptions.filter((w) => isProductionStore(w.warehouseType));
+  const productionOptions = myTeams.map((t) => ({
+    id: t.warehouseId,
+    name: t.departmentName ?? t.warehouseName,
+  }));
+  const soleStore = productionOptions.length === 1 ? productionOptions[0] : null;
 
   // Components already know their own warehouse (BOM "Issue from", else the item's
   // Default Warehouse), so the Work Order only needs a destination. Pre-fill it to
@@ -66,6 +72,13 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeOptions.length]);
+
+  // One team → lock the production store to it (nothing to choose).
+  useEffect(() => {
+    if (soleStore && !form.getValues("sourceWarehouseId"))
+      form.setValue("sourceWarehouseId", soleStore.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soleStore?.id]);
 
   function onSubmit(values: WorkOrderFormValues) {
     create.mutate(values, {
@@ -160,6 +173,7 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
                   <Select
                     value={field.value ?? undefined}
                     onValueChange={field.onChange}
+                    disabled={!!soleStore}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -169,15 +183,17 @@ export function WorkOrderForm({ defaultBomId }: { defaultBomId?: string }) {
                     <SelectContent>
                       {productionOptions.map((w) => (
                         <SelectItem key={w.id} value={w.id}>
-                          {w.warehouseName}
+                          {w.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FormDescription>
                     {productionOptions.length === 0
-                      ? "No production store yet — create a warehouse with type 'WIP' first. Materials must be issued to it before building."
-                      : "Components are consumed from this store — materials must be granted to production first (not from main inventory)."}
+                      ? "You're not on a production team with a store — ask an admin to add you to one."
+                      : soleStore
+                        ? `Your team's store — the Work Order builds from ${soleStore.name}. Materials are consumed from here (grant them to production first).`
+                        : "Components are consumed from this store — materials must be granted to production first (not from main inventory)."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
