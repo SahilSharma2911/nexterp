@@ -15,8 +15,8 @@ export default function NewReturnPage() {
         <ArrowLeft className="size-4" /> Distribution
       </Link>
       <PageHeader
-        title="Return materials"
-        subtitle="Send materials back out of a team's store — excess, damaged, wrong item, or for replacement"
+        title="Return / replacement"
+        subtitle="Send materials back out of a team's store — excess, damaged, wrong item, or for replacement. Stock / Admin then scraps or replaces each."
       />
       <ReturnForm />
     </>

@@ -32,9 +32,10 @@ export function ReturnsList() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Materials a team sends back from its store — Stock / Admin reviews and
-        accepts each (stock moves only on acceptance; damaged returns are
-        scrapped).
+        Materials a team sends back from its store — Stock / Admin reviews each
+        and either <span className="font-medium text-foreground">scraps</span> it
+        (gone from inventory) or <span className="font-medium text-foreground">replaces</span>{" "}
+        it (scrap + a fresh one allocated in). Stock moves only on acceptance.
       </p>
 
       {rows.length === 0 ? (
@@ -44,15 +45,16 @@ export function ReturnsList() {
               <Undo2 className="size-6 text-muted-foreground" />
             </span>
             <div>
-              <p className="font-medium">No returns yet</p>
+              <p className="font-medium">No returns or replacements yet</p>
               <p className="text-sm text-muted-foreground">
-                Send excess or damaged materials back out of a team&apos;s store.
+                Send excess or damaged materials back out of a team&apos;s store
+                — Stock / Admin then scraps or replaces them.
               </p>
             </div>
             {canWrite && (
               <Button asChild>
                 <Link href="/manufacturing/allocations/returns/new">
-                  <Plus className="size-4" /> New return
+                  <Plus className="size-4" /> New return / replacement
                 </Link>
               </Button>
             )}

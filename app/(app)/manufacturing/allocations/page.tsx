@@ -17,7 +17,7 @@ const NEW: Record<string, { href: string; label: string } | null> = {
   overview: null,
   allocations: { href: "/manufacturing/allocations/new", label: "New allocation" },
   requests: { href: "/manufacturing/allocations/requests/new", label: "New request" },
-  returns: { href: "/manufacturing/allocations/returns/new", label: "New return" },
+  returns: { href: "/manufacturing/allocations/returns/new", label: "New return / replacement" },
 };
 
 export default function AllocationsPage() {
@@ -35,7 +35,7 @@ export default function AllocationsPage() {
     <>
       <PageHeader
         title="Distribution"
-        subtitle="Materials flowing to and from production teams — allocate, request, and return — all in one place"
+        subtitle="Materials flowing to and from production teams — allocate, request, return & replace — all in one place"
         actions={
           canForTab &&
           n && (
@@ -52,7 +52,7 @@ export default function AllocationsPage() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="allocations">Allocations</TabsTrigger>
           <TabsTrigger value="requests">Material requests</TabsTrigger>
-          <TabsTrigger value="returns">Returns</TabsTrigger>
+          <TabsTrigger value="returns">Returns &amp; replacements</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="mt-4">
           <DistributionOverview />
