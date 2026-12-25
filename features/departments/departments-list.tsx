@@ -6,7 +6,7 @@ import { Users, Warehouse, UserCog, Building2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ACCESS_ROLE_LABELS } from "./schema";
+import { ACCESS_ROLE_LABELS, type DepartmentListItem } from "./schema";
 import { useDepartments } from "./queries";
 
 function initials(name: string) {
@@ -42,11 +42,42 @@ export function DepartmentsList() {
     );
   }
 
+  // Group by access level — leadership first (Management, Oversight), then the
+  // operational teams. Each level is its own titled section.
+  const ORDER = ["ADMIN", "DIRECTOR", "PRODUCTION", "STORE", "RND", "SELLING", "ACCOUNTS", "CRM"];
+  const known = new Set(ORDER);
+  const groups = ORDER.map((lvl) => ({
+    label: ACCESS_ROLE_LABELS[lvl] ?? lvl,
+    depts: rows.filter((d) => d.accessRole === lvl),
+  })).filter((g) => g.depts.length > 0);
+  const others = rows.filter((d) => !known.has(d.accessRole));
+  if (others.length) groups.push({ label: "Other", depts: others });
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map((d) => (
-        <Link key={d.id} href={`/settings/departments/${d.id}`} className="group">
-          <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
+    <div className="space-y-7">
+      {groups.map((g) => (
+        <section key={g.label}>
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <span className="text-primary">{g.label}</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              · {g.depts.length} team{g.depts.length === 1 ? "" : "s"}
+            </span>
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {g.depts.map((d) => (
+              <DeptCard key={d.id} d={d} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function DeptCard({ d }: { d: DepartmentListItem }) {
+  return (
+    <Link href={`/settings/departments/${d.id}`} className="group">
+      <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md">
             {/* Banner — team photo or a tinted fallback with initials. The card's
                 default top padding is removed (pt-0) so the banner reaches the
                 top edge. */}
@@ -110,7 +141,5 @@ export function DepartmentsList() {
             </CardContent>
           </Card>
         </Link>
-      ))}
-    </div>
   );
 }
