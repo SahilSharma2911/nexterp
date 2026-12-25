@@ -35,6 +35,9 @@ export function ReturnReviewActions({
   const accept = useAcceptReturn();
   const reject = useRejectReturn();
   const [mode, setMode] = useState<"accept" | "reject" | null>(null);
+  // For a write-off (damaged / replacement) return, the reviewer picks whether
+  // to just scrap it, or scrap it AND send the team a fresh replacement.
+  const [disposition, setDisposition] = useState<"scrap" | "replace">("scrap");
   const [note, setNote] = useState("");
 
   // Only a pending return can be acted on, and only by Stock / Admin.
@@ -43,22 +46,26 @@ export function ReturnReviewActions({
   const busy = accept.isPending || reject.isPending;
   const close = () => {
     setMode(null);
+    setDisposition("scrap");
     setNote("");
   };
 
   function confirm() {
-    const payload = { id, note: note.trim() || undefined };
     const opts = {
       onSuccess: () => {
         close();
         router.refresh();
       },
     };
-    if (mode === "accept") accept.mutate(payload, opts);
-    else reject.mutate(payload, opts);
+    if (mode === "accept")
+      accept.mutate(
+        { id, mode: writeOff ? disposition : "scrap", note: note.trim() || undefined },
+        opts,
+      );
+    else reject.mutate({ id, note: note.trim() || undefined }, opts);
   }
 
-  const acceptVerb = writeOff ? "scrap it from the store" : "return it to stock";
+  const acceptVerb = writeOff ? "scrap or replace it" : "return it to stock";
 
   return (
     <>
@@ -91,11 +98,45 @@ export function ReturnReviewActions({
             <AlertDialogDescription>
               {mode === "accept"
                 ? writeOff
-                  ? "This writes the items off — they leave inventory for good (scrapped from the store). This can't be undone."
+                  ? "Pick what happens to the damaged item."
                   : "This posts the return — the items move back to their home warehouse as usable stock."
                 : "Nothing moves — the materials stay in the team's store. The team can raise the return again if needed."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {/* Write-off returns: scrap only, or scrap + send a replacement. */}
+          {mode === "accept" && writeOff && (
+            <div className="space-y-2">
+              {([
+                {
+                  key: "scrap" as const,
+                  title: "Scrap it",
+                  body: "The item leaves inventory for good — the team's holding drops by this quantity. Can't be undone.",
+                },
+                {
+                  key: "replace" as const,
+                  title: "Replace it",
+                  body: "Scrap the damaged one AND allocate a fresh one from its home warehouse — the team keeps the same quantity, main inventory drops by one.",
+                },
+              ]).map((o) => (
+                <button
+                  key={o.key}
+                  type="button"
+                  onClick={() => setDisposition(o.key)}
+                  className={
+                    "w-full rounded-lg border p-3 text-left transition-colors " +
+                    (disposition === o.key
+                      ? "border-primary bg-primary/5 ring-1 ring-primary"
+                      : "hover:bg-muted/40")
+                  }
+                >
+                  <p className="text-sm font-medium">{o.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{o.body}</p>
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="review-note">Note {mode === "reject" ? "" : "(optional)"}</Label>
             <Textarea
@@ -121,7 +162,9 @@ export function ReturnReviewActions({
                 ? "Working…"
                 : mode === "accept"
                   ? writeOff
-                    ? "Confirm & scrap"
+                    ? disposition === "replace"
+                      ? "Confirm — scrap & replace"
+                      : "Confirm & scrap"
                     : "Confirm & restock"
                   : "Confirm reject"}
             </Button>

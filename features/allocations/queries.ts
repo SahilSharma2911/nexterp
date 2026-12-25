@@ -50,14 +50,25 @@ export function useReturns() {
 export function useAcceptReturn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, note }: { id: string; note?: string }) =>
-      allocationsApi.acceptReturn(id, note),
-    onSuccess: () => {
+    mutationFn: ({
+      id,
+      mode,
+      note,
+    }: {
+      id: string;
+      mode?: "scrap" | "replace";
+      note?: string;
+    }) => allocationsApi.acceptReturn(id, mode ?? "scrap", note),
+    onSuccess: (_d, { mode }) => {
       qc.invalidateQueries({ queryKey: ["allocation-returns"] });
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["warehouses"] });
       qc.invalidateQueries({ queryKey: ["production-stores"] });
-      toast.success("Return accepted — stock updated");
+      toast.success(
+        mode === "replace"
+          ? "Return accepted — damaged scrapped, replacement allocated"
+          : "Return accepted — stock updated",
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });

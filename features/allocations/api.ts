@@ -33,8 +33,12 @@ export async function createReturn(
   return data;
 }
 
-export async function acceptReturn(id: string, note?: string) {
-  await api.post(`/allocations/returns/${id}/accept`, { note });
+export async function acceptReturn(
+  id: string,
+  mode: "scrap" | "replace" = "scrap",
+  note?: string,
+) {
+  await api.post(`/allocations/returns/${id}/accept`, { mode, note });
 }
 
 export async function rejectReturn(id: string, note?: string) {

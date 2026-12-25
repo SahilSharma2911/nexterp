@@ -330,23 +330,78 @@ export async function returnFromDepartment(
 // back to its home warehouse, or a write-off for damaged / replacement).
 export async function acceptReturn(
   id: string,
-  note?: string,
-): Promise<{ id: string; name: string }> {
+  opts?: { mode?: "scrap" | "replace"; note?: string },
+  by?: string | null,
+): Promise<{ id: string; name: string; replacement: { id: string; name: string }[] }> {
+  const mode = opts?.mode ?? "scrap";
   const e = await prisma.stockEntry.findFirst({
     where: { id, referenceNo: RETURN_TAG },
-    select: { id: true, name: true, status: true, remarks: true },
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      remarks: true,
+      purpose: true,
+      fromWarehouseId: true,
+      items: { select: { itemId: true, qty: true } },
+    },
   });
   if (!e) throw new Error("Return not found");
   if (e.status !== "DRAFT")
     throw new Error("This return has already been accepted or rejected");
-  const reviewNote = note?.trim();
+
+  const writeOff = e.purpose === "MATERIAL_ISSUE";
+  if (mode === "replace" && !writeOff)
+    throw new Error(
+      "Replacement only applies to a scrapped (damaged / replacement) return",
+    );
+
+  const reviewNote = opts?.note?.trim();
+  const tag = mode === "replace" ? "Replaced" : "Accepted";
   if (reviewNote)
     await prisma.stockEntry.update({
       where: { id },
-      data: { remarks: appendReviewNote(e.remarks, `Accepted: ${reviewNote}`) },
+      data: { remarks: appendReviewNote(e.remarks, `${tag}: ${reviewNote}`) },
     });
+
+  // Post the return itself — write-off (scrap) or restock to home.
   await submitStockEntry(id);
-  return { id: e.id, name: e.name };
+
+  // Replacement: send a fresh one of each item from its home (default) warehouse
+  // into the team's store — so the team's holding stays the same while the
+  // damaged unit leaves and main inventory drops by the replacement qty.
+  let replacement: { id: string; name: string }[] = [];
+  if (mode === "replace") {
+    const dept = e.fromWarehouseId
+      ? await prisma.department.findFirst({
+          where: { warehouseId: e.fromWarehouseId },
+          select: { id: true },
+        })
+      : null;
+    if (!dept) throw new Error("Can't find the team to re-allocate the replacement to");
+    const items = await prisma.item.findMany({
+      where: { id: { in: e.items.map((i) => i.itemId) } },
+      select: { id: true, itemCode: true, defaultWarehouseId: true },
+    });
+    const homeById = new Map(items.map((i) => [i.id, i.defaultWarehouseId]));
+    const missing = items.filter((i) => !i.defaultWarehouseId);
+    if (missing.length)
+      throw new Error(
+        `No home warehouse set to pull a replacement from: ${missing.map((m) => m.itemCode).join(", ")}`,
+      );
+    const lines = e.items.map((i) => ({
+      itemId: i.itemId,
+      qty: i.qty,
+      sourceWarehouseId: homeById.get(i.itemId)!,
+    }));
+    const res = await allocateToDepartment(
+      { departmentId: dept.id, remarks: `Replacement for return ${e.name}`, lines },
+      by,
+    );
+    replacement = res.entries;
+  }
+
+  return { id: e.id, name: e.name, replacement };
 }
 
 // Stock / Admin rejects a pending return — nothing moves; the material stays in

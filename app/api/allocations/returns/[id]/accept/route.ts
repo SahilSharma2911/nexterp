@@ -19,8 +19,11 @@ export async function POST(
         { error: "Only Store / Admin can accept a return" },
         { status: 403 },
       );
-    const { note } = await req.json().catch(() => ({ note: undefined }));
-    return NextResponse.json(await acceptReturn(id, note));
+    const body = await req.json().catch(() => ({}));
+    const mode = body?.mode === "replace" ? "replace" : "scrap";
+    return NextResponse.json(
+      await acceptReturn(id, { mode, note: body?.note }, session.email),
+    );
   } catch (e) {
     return errorResponse(e);
   }
