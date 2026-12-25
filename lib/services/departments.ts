@@ -185,5 +185,26 @@ async function reload(id: string): Promise<Row> {
 
 export async function deleteDepartment(id: string): Promise<void> {
   // Members simply lose the link (onDelete: SetNull), so this is always safe.
+  const dept = await prisma.department.findUnique({
+    where: { id },
+    select: { warehouseId: true },
+  });
   await prisma.department.delete({ where: { id } });
+  // Tidy up the team's auto-created production store so it doesn't linger as an
+  // orphan — only if it's a WIP store with no stock history.
+  if (dept?.warehouseId) {
+    const wh = await prisma.warehouse.findUnique({
+      where: { id: dept.warehouseId },
+      select: { warehouseType: true },
+    });
+    const isWip = wh?.warehouseType === "Work In Progress" || wh?.warehouseType === "WIP";
+    if (isWip) {
+      const [bins, sle] = await Promise.all([
+        prisma.bin.count({ where: { warehouseId: dept.warehouseId } }),
+        prisma.stockLedgerEntry.count({ where: { warehouseId: dept.warehouseId } }),
+      ]);
+      if (bins === 0 && sle === 0)
+        await prisma.warehouse.delete({ where: { id: dept.warehouseId } });
+    }
+  }
 }

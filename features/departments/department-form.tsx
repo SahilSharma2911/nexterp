@@ -28,8 +28,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImageUpload } from "@/components/image-upload";
-import { useWarehouseOptions } from "@/features/warehouses/queries";
-import { isProductionStore } from "@/features/warehouses/schema";
 import {
   ACCESS_LEVELS,
   departmentFormSchema,
@@ -46,8 +44,6 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
   const router = useRouter();
   const isEdit = !!departmentId;
   const { data: existing, isLoading } = useDepartment(departmentId);
-  const { data: warehouses = [] } = useWarehouseOptions();
-  const productionStores = warehouses.filter((w) => isProductionStore(w.warehouseType));
   const create = useCreateDepartment();
   const update = useUpdateDepartment();
 
@@ -151,35 +147,10 @@ export function DepartmentForm({ departmentId }: { departmentId?: string }) {
               )}
             />
             {accessRole === "PRODUCTION" && (
-              <FormField
-                control={form.control}
-                name="warehouseId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Production store</FormLabel>
-                    <Select value={field.value || ""} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="No store linked" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {productionStores.map((w) => (
-                          <SelectItem key={w.id} value={w.id}>
-                            {w.warehouseName}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      {productionStores.length === 0
-                        ? "No production store yet — create a warehouse with type 'Work In Progress' first."
-                        : "The team builds from, and its members see, this WIP store."}
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="flex items-center rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground sm:self-end">
+                A production team <span className="mx-1 font-medium text-foreground">gets its own store</span>{" "}
+                automatically — it builds from, and its members see, that store.
+              </div>
             )}
             <FormField
               control={form.control}

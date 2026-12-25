@@ -115,7 +115,9 @@ export async function listProductionStores(
 
   const summaries = await Promise.all(
     stores
-      .filter((w) => isProductionStore(w.warehouseType))
+      // Only stores a production department actually owns — a WIP warehouse with
+      // no department is an orphan and isn't a "team", so it's excluded here.
+      .filter((w) => isProductionStore(w.warehouseType) && w.departments.length > 0)
       .map(async (w) => {
         const rows = await warehouseStock(w.id);
         const dept = w.departments[0] ?? null;
