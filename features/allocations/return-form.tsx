@@ -44,6 +44,8 @@ export function ReturnForm() {
   // Optional context carried in from elsewhere (e.g. a Work Order's damaged
   // output) — shown as a banner and seeded into the note.
   const ref = searchParams.get("ref") ?? "";
+  // A caller can pre-select the reason (e.g. the WO "damaged" link → Damaged).
+  const presetReason = searchParams.get("reason") ?? "";
   const { data: targets = [] } = useAllocationTargets(true);
   const { data: warehouses = [] } = useWarehouseOptions();
   const { data: allItems = [] } = useItemOptions();
@@ -67,6 +69,14 @@ export function ReturnForm() {
     if (ref) form.setValue("remarks", `For ${ref}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref]);
+
+  // Pre-select the reason if a valid one was passed in (e.g. from a WO's
+  // damaged link, so it defaults to Damaged / defective, not Excess).
+  useEffect(() => {
+    if (presetReason && (RETURN_REASONS as readonly string[]).includes(presetReason))
+      form.setValue("reason", presetReason);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetReason]);
 
   const departmentId = form.watch("departmentId");
   const team = targets.find((t) => t.departmentId === departmentId);

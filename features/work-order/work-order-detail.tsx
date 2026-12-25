@@ -239,7 +239,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
   // "Raise a return / replacement" carries the work-order context across.
   const returnHref = (qty: number) =>
-    `/manufacturing/allocations/returns/new?ref=${encodeURIComponent(
+    `/manufacturing/allocations/returns/new?reason=${encodeURIComponent(
+      "Damaged / defective",
+    )}&ref=${encodeURIComponent(
       `Work Order ${w.name} (${w.bomName})${qty ? ` — ${fmtQty(qty)} damaged` : ""}`,
     )}`;
   const outstandingToIssue = w.items.some(
