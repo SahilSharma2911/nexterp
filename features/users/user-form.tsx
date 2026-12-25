@@ -34,6 +34,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -97,10 +98,11 @@ export function UserForm({ userId }: { userId?: string }) {
   const dealers = useDealerOptions();
   const { data: distributors = [] } = useDistributorOptions();
   const { data: departments = [] } = useDepartmentOptions();
-  // Group the department picker by access level (Production first) so it's clear
-  // the department is what sets a user's access.
+  // Group the department picker by access level so it's clear the department is
+  // what sets a user's access. Leadership (Management, Oversight) at the top,
+  // then the operational teams.
   const deptsByLevel = [
-    "PRODUCTION", "STORE", "RND", "SELLING", "ACCOUNTS", "CRM", "DIRECTOR", "ADMIN",
+    "ADMIN", "DIRECTOR", "PRODUCTION", "STORE", "RND", "SELLING", "ACCOUNTS", "CRM",
   ]
     .map((lvl) => ({
       label: ACCESS_ROLE_LABELS[lvl] ?? lvl,
@@ -374,9 +376,10 @@ export function UserForm({ userId }: { userId?: string }) {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {deptsByLevel.map((g) => (
+                          {deptsByLevel.map((g, i) => (
                             <SelectGroup key={g.label}>
-                              <SelectLabel>{g.label}</SelectLabel>
+                              {i > 0 && <SelectSeparator />}
+                              <SelectLabel className="text-primary">{g.label}</SelectLabel>
                               {g.depts.map((d) => (
                                 <SelectItem key={d.id} value={d.id}>
                                   {d.name}
