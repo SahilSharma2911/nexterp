@@ -31,7 +31,9 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -95,6 +97,16 @@ export function UserForm({ userId }: { userId?: string }) {
   const dealers = useDealerOptions();
   const { data: distributors = [] } = useDistributorOptions();
   const { data: departments = [] } = useDepartmentOptions();
+  // Group the department picker by access level (Production first) so it's clear
+  // the department is what sets a user's access.
+  const deptsByLevel = [
+    "PRODUCTION", "STORE", "RND", "SELLING", "ACCOUNTS", "CRM", "DIRECTOR", "ADMIN",
+  ]
+    .map((lvl) => ({
+      label: ACCESS_ROLE_LABELS[lvl] ?? lvl,
+      depts: departments.filter((d) => d.accessRole === lvl),
+    }))
+    .filter((g) => g.depts.length > 0);
   const selectedDept = departments.find((d) => d.id === departmentId);
   const deptIsCrm = selectedDept?.accessRole === "CRM";
   const [regions, setRegions] = useState<{ id: string; name: string }[]>([]);
@@ -362,17 +374,24 @@ export function UserForm({ userId }: { userId?: string }) {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {departments.map((d) => (
-                            <SelectItem key={d.id} value={d.id}>
-                              {d.name} — {ACCESS_ROLE_LABELS[d.accessRole] ?? d.accessRole}
-                            </SelectItem>
+                          {deptsByLevel.map((g) => (
+                            <SelectGroup key={g.label}>
+                              <SelectLabel>{g.label}</SelectLabel>
+                              {g.depts.map((d) => (
+                                <SelectItem key={d.id} value={d.id}>
+                                  {d.name}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
                           ))}
                         </SelectContent>
                       </Select>
                       <FormDescription>
                         {departments.length === 0
                           ? "No departments yet — create one in Settings › Departments."
-                          : "Their access is set by this department's access level."}
+                          : selectedDept
+                            ? `Grouped by access level. This team gives ${ACCESS_ROLE_LABELS[selectedDept.accessRole] ?? selectedDept.accessRole} access.`
+                            : "Grouped by access level — the team you pick sets this user's access."}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
