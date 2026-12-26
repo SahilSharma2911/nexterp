@@ -167,8 +167,13 @@ model Item {
   serialPrefix       String? // serial-tracked: prefix for auto-generated serials
   // Default/standard valuation (cost) rate used when no prior stock exists.
   valuationRate      Decimal @default(0) @db.Decimal(18, 6)
-  // Standard selling price.
+  // Selling prices. dealerPrice is used when selling to a dealer / distributor;
+  // customerPrice when selling to an end customer (see pickItemPrice()). salesRate
+  // is a legacy base price, kept only as a fallback for items priced before the
+  // dealer/customer split — it's no longer edited in the item form.
   salesRate          Decimal @default(0) @db.Decimal(18, 6)
+  dealerPrice        Decimal @default(0) @db.Decimal(18, 6)
+  customerPrice      Decimal @default(0) @db.Decimal(18, 6)
   // Reorder when projected stock falls below this (0 = no reorder).
   reorderLevel       Float   @default(0)
   imageUrl           String? // product image
@@ -180,6 +185,11 @@ model Item {
   operationalType   ItemOperationalType?
   manufacturer      String?
   modelNo           String? // manufacturer model number (e.g. HM-1200)
+  // Whether a built unit of this model legally needs RTO registration (number
+  // plate + road tax). Low-speed EVs (≤25 km/h) are non-RTO. Drives the sale /
+  // delivery flow — non-RTO vehicles skip the registration step. Only meaningful
+  // for finished-good (vehicle) items.
+  rtoRequired       Boolean              @default(true)
   lifecycleStatus   ItemLifecycle        @default(ACTIVE)
   canPurchase       Boolean              @default(true)
   canManufacture    Boolean              @default(true)
@@ -1623,6 +1633,16 @@ model Vehicle {
   customerId       String?       @db.Uuid // core Customer (loose ref), set at delivery
   customerName     String? // buyer name captured at delivery
   deliveredAt      DateTime?
+  // RTO registration (captured at the vehicle level so a dealer-side sale, with
+  // no CRM Booking, still records it). For non-RTO models this stays NOT_STARTED.
+  registrationNo     String? // RTO number plate, e.g. GJ01EV1234
+  registrationStatus BookingRegistrationStatus @default(NOT_STARTED)
+  rtoOffice          String? // RTO office / registering authority
+  registeredAt       DateTime?
+  // Insurance (also captured at the vehicle level for dealer-side sales).
+  insurer            String?
+  insurancePolicyNo  String?
+  insuranceValidTill DateTime?
   remarks          String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -3061,6 +3081,14 @@ model WarrantyClaim {
   documents           String[]      @default([]) // documents submitted to the OEM
   status              ClaimStatus   @default(DRAFT)
   claimType           String? // Warranty / Extended / Goodwill / Component Replacement
+  claimCategory       String? // Component Failure / Wear & Tear / Software / etc.
+  primaryCoverage     String? // the coverage the claim is made under (component label)
+  correction          String? // the corrective action taken (e.g. Replace HV Battery Module)
+  technicianName      String? // technician who diagnosed
+  failureDate         DateTime? // when the fault occurred
+  failureOdometer     Int? // odometer at failure
+  failureLocation     String? // Road / Workshop / Home …
+  incidentDate        DateTime? // date the incident was reported
   rootCause           String? // configurable root-cause category
   borneBy             ClaimBorneBy? // who absorbs the unrecovered cost
   additionalCharges   Decimal       @default(0) @db.Decimal(18, 2)
