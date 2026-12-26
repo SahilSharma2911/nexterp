@@ -105,7 +105,7 @@ export function useRequestStockEntryApproval() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: stockEntryKeys.all });
       qc.invalidateQueries({ queryKey: stockEntryKeys.detail(id) });
-      toast.success("Sent for approval");
+      toast.success(`Sent for approval`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

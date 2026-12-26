@@ -37,7 +37,10 @@ export function BomPrintSheet({ bomId }: { bomId: string }) {
     month: "short",
     day: "numeric",
   });
-  const componentsTotal = b.items.reduce((s, i) => s + i.amount, 0);
+  // Components are stored per finished unit — scale the printed bill to the
+  // BoM quantity so the sheet is the material list to produce that quantity.
+  const q = b.quantity || 1;
+  const componentsTotal = b.items.reduce((s, i) => s + i.amount * q, 0);
 
   return (
     <div className="space-y-4">
@@ -76,7 +79,8 @@ export function BomPrintSheet({ bomId }: { bomId: string }) {
             className="col-span-2"
           />
           <Field label="Produces" value={`${fmtQty(b.quantity)} ${b.uom}`} />
-          <Field label="Total Cost" value={fmtMoney(b.totalCost)} />
+          <Field label="Cost / unit" value={fmtMoney(b.totalCost)} />
+          <Field label="Total Cost" value={fmtMoney(b.totalCost * q)} />
         </div>
 
         {/* Components */}
@@ -101,11 +105,11 @@ export function BomPrintSheet({ bomId }: { bomId: string }) {
                 <td className="p-2 text-gray-500">{i + 1}</td>
                 <td className="p-2 font-mono text-xs">{it.itemCode}</td>
                 <td className="p-2">{it.itemName}</td>
-                <td className="p-2 text-right tabular-nums">{fmtQty(it.qty)}</td>
+                <td className="p-2 text-right tabular-nums">{fmtQty(it.qty * q)}</td>
                 <td className="p-2">{it.uom}</td>
                 <td className="p-2 text-right tabular-nums">{fmtRate(it.rate)}</td>
                 <td className="p-2 text-right tabular-nums">
-                  {fmtMoney(it.amount)}
+                  {fmtMoney(it.amount * q)}
                 </td>
               </tr>
             ))}
@@ -144,13 +148,13 @@ export function BomPrintSheet({ bomId }: { bomId: string }) {
                     <td className="p-2 font-mono text-xs">{it.itemCode}</td>
                     <td className="p-2">{it.itemName}</td>
                     <td className="p-2 text-right tabular-nums">
-                      {fmtQty(it.qty)}
+                      {fmtQty(it.qty * q)}
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {fmtRate(it.rate)}
                     </td>
                     <td className="p-2 text-right tabular-nums">
-                      {fmtMoney(it.amount)}
+                      {fmtMoney(it.amount * q)}
                     </td>
                   </tr>
                 ))}

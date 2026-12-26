@@ -27,19 +27,19 @@ describe("editable role matrix (RBAC)", () => {
 
   it("honours a stored override", async () => {
     await saveRoleMatrix([
-      { role: "BUYING", area: "selling", canNav: true, canWrite: true },
+      { role: "BUYING", area: "selling", canNav: true, canWrite: true, canApprove: false },
     ]);
     const p = await effectivePerms("BUYING");
     expect(p.w).toContain("selling");
     expect(p.n).toContain("selling");
 
     const m = await getRoleMatrix(true);
-    expect(m.BUYING.selling).toEqual({ canNav: true, canWrite: true });
+    expect(m.BUYING.selling).toEqual({ canNav: true, canWrite: true, canApprove: false });
   });
 
   it("never stores ADMIN rows (always computed full)", async () => {
     await saveRoleMatrix([
-      { role: "ADMIN", area: "stock", canNav: false, canWrite: false },
+      { role: "ADMIN", area: "stock", canNav: false, canWrite: false, canApprove: false },
     ]);
     const p = await effectivePerms("ADMIN");
     expect(p.w).toContain("stock"); // ignored — admin stays full

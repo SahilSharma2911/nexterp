@@ -32,7 +32,7 @@ const SPLIT_PARTS: {
 ];
 
 function StockCell({ item }: { item: ItemListItem }) {
-  const { isStockItem, onHand, stockUom, stock, id } = item;
+  const { isStockItem, onHand, stockUom, stock, location, producedQty, id } = item;
   if (!isStockItem)
     return (
       <span className="block text-right text-xs text-muted-foreground">
@@ -40,6 +40,9 @@ function StockCell({ item }: { item: ItemListItem }) {
       </span>
     );
   const parts = SPLIT_PARTS.filter((p) => stock[p.key] > 0);
+  // Where the on-hand sits: manufacturing teams vs ordinary stock (dealer-held
+  // stock is already deducted from on-hand; shown separately for reference).
+  const loc = location ?? { manufacturing: 0, inStock: 0, atDealers: 0 };
   // When everything on hand is free, don't repeat it as a "free" chip.
   const allFree = onHand > 0 && stock.available === onHand;
   return (
@@ -70,6 +73,30 @@ function StockCell({ item }: { item: ItemListItem }) {
               </span>
             ))
           )}
+        </span>
+      )}
+      {(loc.manufacturing > 0 || loc.inStock > 0 || loc.atDealers > 0) && (
+        <span className="flex flex-wrap justify-end gap-x-1.5 text-[11px] leading-tight text-muted-foreground">
+          {loc.manufacturing > 0 && (
+            <span>
+              <span className="font-medium text-foreground">{fmtQty(loc.manufacturing)}</span> mfg
+            </span>
+          )}
+          {loc.inStock > 0 && (
+            <span>
+              · <span className="font-medium text-foreground">{fmtQty(loc.inStock)}</span> stock
+            </span>
+          )}
+          {loc.atDealers > 0 && (
+            <span className="text-indigo-500 dark:text-indigo-400">
+              · {fmtQty(loc.atDealers)} at dealers
+            </span>
+          )}
+        </span>
+      )}
+      {producedQty > 0 && (
+        <span className="text-[11px] leading-tight text-blue-600 dark:text-blue-400">
+          {fmtQty(producedQty)} built via work orders
         </span>
       )}
     </div>
@@ -156,6 +183,26 @@ export const columns: ColumnDef<ItemListItem>[] = [
     cell: ({ row }) => (
       <span className="text-muted-foreground">{row.original.stockUom}</span>
     ),
+  },
+  {
+    id: "tracking",
+    header: "Tracking",
+    cell: ({ row }) => {
+      const it = row.original;
+      if (it.hasSerialNo)
+        return (
+          <Badge variant="outline" className="border-violet-500/30 bg-violet-500/10 text-[10px] text-violet-700 dark:text-violet-400">
+            Serial
+          </Badge>
+        );
+      if (it.hasBatchNo)
+        return (
+          <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400">
+            Batch
+          </Badge>
+        );
+      return <span className="text-xs text-muted-foreground">None</span>;
+    },
   },
   {
     accessorKey: "onHand",

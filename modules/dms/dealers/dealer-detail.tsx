@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   Car,
   ClipboardList,
   FileText,
@@ -34,11 +33,23 @@ import { ALLOCATION_STATUS_LABELS } from "@/modules/dms/allocation/schema";
 import type { DealerDemandRow, DealerVehicleRow } from "./schema";
 import { useDealerDetail, useDeleteDealer } from "./queries";
 import { DealerLifecycleCard } from "./dealer-lifecycle-card";
+import { DealerAllocations } from "./dealer-allocations";
 
 function compactMoney(v: number) {
   if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
   if (Math.abs(v) >= 1e5) return `₹${(v / 1e5).toFixed(1)}L`;
   return fmtMoney(v);
+}
+
+// Logo fallback — up to two initials from the dealer name.
+function dealerInitials(name: string | null) {
+  if (!name) return "—";
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
 }
 
 const PRIORITY_LABEL: Record<number, string> = {
@@ -116,17 +127,20 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
           )}
         </div>
         <div className="-mt-10 flex flex-col gap-3 px-6 pb-4 sm:flex-row sm:items-end">
-          <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-background text-primary ring-4 ring-background shadow-md">
+          <span className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-background text-2xl font-bold text-primary ring-4 ring-background shadow-md">
             {d.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={d.logoUrl} alt="" className="size-full object-cover" />
             ) : (
-              <Building2 className="size-9" />
+              dealerInitials(d.name)
             )}
           </span>
           <div className="flex-1 pb-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{d.name}</h1>
+              <Badge variant="outline">
+                {d.partyType === "DISTRIBUTOR" ? "Distributor" : "Dealer"}
+              </Badge>
               {d.disabled ? (
                 <Badge variant="secondary">Disabled</Badge>
               ) : (
@@ -138,6 +152,21 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
               <Link href={`/dms/vehicles?dealer=${d.id}`} className="text-primary hover:underline">
                 {d.assigned} vehicles
               </Link>
+              {d.partyType === "DEALER" && (
+                <>
+                  {" · "}
+                  {d.parentDistributorId ? (
+                    <Link
+                      href={`/dms/dealers/${d.parentDistributorId}`}
+                      className="text-primary hover:underline"
+                    >
+                      {d.parentDistributorName}
+                    </Link>
+                  ) : (
+                    <span>Independent</span>
+                  )}
+                </>
+              )}
             </p>
           </div>
           {canWrite && (
@@ -165,6 +194,42 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
       <DealerLifecycleCard dealerId={dealerId} />
 
       <StatCards items={stats} />
+
+      {d.partyType === "DISTRIBUTOR" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Truck className="size-4 text-muted-foreground" />
+              Dealer network ({d.childDealers.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {d.childDealers.length === 0 ? (
+              <p className="p-4 text-sm text-muted-foreground">
+                No dealers under this distributor yet. Add a dealer and set its
+                Distributor to this one.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {d.childDealers.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
+                    <Link
+                      href={`/dms/dealers/${c.id}`}
+                      className="text-sm text-primary hover:underline"
+                    >
+                      {c.name}
+                    </Link>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{c.code}</span>
+                      {c.disabled && <Badge variant="secondary">Disabled</Badge>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -243,6 +308,8 @@ export function DealerDetail({ dealerId }: { dealerId: string }) {
       <OpenDemand rows={d.demand} />
 
       <RecentVehicles dealerId={d.id} rows={d.recentVehicles} />
+
+      <DealerAllocations dealerId={d.id} />
 
       <ConfirmDialog
         open={confirmOpen}

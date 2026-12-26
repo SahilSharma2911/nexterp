@@ -125,6 +125,8 @@ export type BomDetail = {
   itemCode: string;
   itemName: string;
   quantity: number;
+  // Who may approve this BoM, in access-level words (dynamic, from the matrix).
+  approverLabel: string;
   uom: string;
   version: number;
   status: string;
@@ -140,6 +142,33 @@ export type BomDetail = {
   remarks: string | null;
   items: BomComponent[];
   explosionItems: BomExplosion[];
+  // Production history — work orders built from this BOM.
+  workOrders: {
+    id: string;
+    name: string;
+    qty: number;
+    producedQty: number;
+    rejectedQty: number;
+    status: string;
+    createdAt: string;
+  }[];
+  // Production plans that scheduled this BOM.
+  productionPlans: {
+    id: string;
+    name: string;
+    status: string;
+    qty: number;
+    createdAt: string;
+  }[];
+  // Material-planning runs for this BOM.
+  materialPlanRuns: {
+    id: string;
+    targetQty: number;
+    buildable: number;
+    shortage: boolean;
+    runBy: string | null;
+    createdAt: string;
+  }[];
 };
 
 export type BomOption = {

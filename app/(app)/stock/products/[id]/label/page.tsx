@@ -16,7 +16,7 @@ export default async function ProductLabelPage({
       <div className="no-print">
         <PageHeader title="Print Product Labels" subtitle="Barcode labels" />
       </div>
-      <ItemLabel itemId={id} />
+      <ItemLabel itemId={id} basePath="/stock/products" />
     </>
   );
 }

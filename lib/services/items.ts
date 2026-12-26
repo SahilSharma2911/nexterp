@@ -8,8 +8,10 @@ import type {
   ItemGroupStats,
   ItemListItem,
   StockSplit,
+  StockLocation,
 } from "@/features/items/schema";
-import { emptyStockSplit } from "@/features/items/schema";
+import { emptyStockSplit, emptyStockLocation } from "@/features/items/schema";
+import { classifyWarehouse } from "@/features/warehouses/schema";
 import type {
   ItemImportRow,
   ItemImportResult,
@@ -30,7 +32,8 @@ export async function itemGroupStats(group: string): Promise<ItemGroupStats> {
   const bins = ids.length
     ? await prisma.bin.groupBy({
         by: ["itemId"],
-        where: { itemId: { in: ids } },
+        // Company stock only — dealer-held stock is out of the company figures.
+        where: { itemId: { in: ids }, warehouse: { dealerId: null } },
         _sum: { actualQty: true, stockValue: true },
       })
     : [];
@@ -49,9 +52,24 @@ export async function itemGroupStats(group: string): Promise<ItemGroupStats> {
   };
 }
 
-export async function itemAnalytics(): Promise<ItemAnalytics> {
+export async function itemAnalytics(
+  opts?: { operationalType?: string },
+): Promise<ItemAnalytics> {
+  // Same analytics, optionally scoped to one lens (e.g. FINISHED_GOOD for the
+  // Products page) so the cards/chart count only those items + their stock.
+  const itemWhere = opts?.operationalType
+    ? { operationalType: opts.operationalType as never }
+    : {};
+  // Company stock only — exclude dealer-held stock from the headline counts.
+  const binWhere: Prisma.BinWhereInput = {
+    warehouse: { dealerId: null },
+    ...(opts?.operationalType
+      ? { item: { operationalType: opts.operationalType as never } }
+      : {}),
+  };
   const [allItems, stockVal, binSums] = await Promise.all([
     prisma.item.findMany({
+      where: itemWhere,
       select: {
         id: true,
         itemGroup: true,
@@ -61,8 +79,12 @@ export async function itemAnalytics(): Promise<ItemAnalytics> {
       },
     }),
     // Valuation of what is physically on hand across every warehouse.
-    prisma.bin.aggregate({ _sum: { stockValue: true } }),
-    prisma.bin.groupBy({ by: ["itemId"], _sum: { actualQty: true } }),
+    prisma.bin.aggregate({ _sum: { stockValue: true }, where: binWhere }),
+    prisma.bin.groupBy({
+      by: ["itemId"],
+      _sum: { actualQty: true },
+      where: binWhere,
+    }),
   ]);
 
   const onHand = new Map(
@@ -123,6 +145,18 @@ const itemInclude = {
     orderBy: { itemCode: "asc" },
     select: { id: true, itemCode: true, itemName: true },
   },
+  // The central master a product-level item derives from.
+  centralItem: { select: { id: true, itemCode: true, itemName: true } },
+  // Finished Products a product-level item is associated with (m2m).
+  associatedProducts: {
+    orderBy: { itemCode: "asc" },
+    select: { id: true, itemCode: true, itemName: true },
+  },
+  // The reverse side — a Product's associated items (product-level or central).
+  productLevelItems: {
+    orderBy: { itemCode: "asc" },
+    select: { id: true, itemCode: true, itemName: true, itemLevel: true },
+  },
   storageBin: {
     select: {
       id: true,
@@ -140,6 +174,8 @@ function toListItem(
   r: Prisma.ItemGetPayload<object>,
   onHand = 0,
   stock: StockSplit = emptyStockSplit,
+  location: StockLocation = emptyStockLocation,
+  producedQty = 0,
 ): ItemListItem {
   return {
     id: r.id,
@@ -152,9 +188,13 @@ function toListItem(
     valuationRate: Number(r.valuationRate),
     onHand,
     stock,
+    location,
+    producedQty,
     disabled: r.disabled,
     hasVariants: r.hasVariants,
     isVariant: r.variantOfId != null,
+    hasSerialNo: r.hasSerialNo,
+    hasBatchNo: r.hasBatchNo,
     imageUrl: r.imageUrl,
   };
 }
@@ -169,6 +209,7 @@ function toItem(r: ItemRow): Item {
     operationalType: r.operationalType,
     manufacturer: r.manufacturer,
     modelNo: r.modelNo,
+    rtoRequired: r.rtoRequired,
     lifecycleStatus: r.lifecycleStatus,
     canPurchase: r.canPurchase,
     canManufacture: r.canManufacture,
@@ -202,6 +243,8 @@ function toItem(r: ItemRow): Item {
     serialPrefix: r.serialPrefix,
     valuationRate: Number(r.valuationRate),
     salesRate: Number(r.salesRate),
+    dealerPrice: Number(r.dealerPrice),
+    customerPrice: Number(r.customerPrice),
     reorderLevel: r.reorderLevel,
     imageUrl: r.imageUrl,
     disabled: r.disabled,
@@ -211,6 +254,23 @@ function toItem(r: ItemRow): Item {
     variantOfId: r.variantOfId,
     variantOfCode: r.variantOf?.itemCode ?? null,
     variantOfName: r.variantOf?.itemName ?? null,
+    itemLevel: r.itemLevel,
+    centralItemId: r.centralItemId,
+    centralItemCode: r.centralItem?.itemCode ?? null,
+    centralItemName: r.centralItem?.itemName ?? null,
+    productIds: (r.associatedProducts ?? []).map((p) => p.id),
+    associatedProducts: (r.associatedProducts ?? []).map((p) => ({
+      id: p.id,
+      itemCode: p.itemCode,
+      itemName: p.itemName,
+    })),
+    associatedItemIds: (r.productLevelItems ?? []).map((p) => p.id),
+    associatedItems: (r.productLevelItems ?? []).map((p) => ({
+      id: p.id,
+      itemCode: p.itemCode,
+      itemName: p.itemName,
+      itemLevel: p.itemLevel,
+    })),
     specifications: r.specifications.map((s) => ({
       label: s.label,
       value: s.value,
@@ -243,6 +303,7 @@ function toScalarData(v: ItemFormValues) {
     operationalType: v.operationalType ?? null,
     manufacturer: v.manufacturer?.trim() || null,
     modelNo: v.modelNo?.trim() || null,
+    rtoRequired: v.rtoRequired,
     lifecycleStatus: v.lifecycleStatus,
     canPurchase: v.canPurchase,
     canManufacture: v.canManufacture,
@@ -266,10 +327,16 @@ function toScalarData(v: ItemFormValues) {
     serialPrefix: v.hasSerialNo ? (v.serialPrefix?.trim() || null) : null,
     valuationRate: v.valuationRate ?? 0,
     salesRate: v.salesRate ?? 0,
+    dealerPrice: v.dealerPrice ?? 0,
+    customerPrice: v.customerPrice ?? 0,
     reorderLevel: v.reorderLevel ?? 0,
     imageUrl: v.imageUrl?.trim() || null,
     disabled: v.disabled,
     hasVariants: v.hasVariants,
+    // Catalogue tier + central link. The many-to-many product association is
+    // applied separately (connect/set). A central item clears the central link.
+    itemLevel: v.itemLevel ?? "CENTRAL",
+    centralItemId: v.itemLevel === "PRODUCT" ? (v.centralItemId?.trim() || null) : null,
   };
 }
 
@@ -307,9 +374,17 @@ function uomCreate(v: ItemFormValues) {
 
 export async function listItems(
   p: ListParams,
-  filters: { group?: string; operationalType?: string; excludeType?: string } = {},
+  filters: {
+    group?: string;
+    operationalType?: string;
+    excludeType?: string;
+    itemLevel?: string;
+  } = {},
 ): Promise<ListResponse<ItemListItem>> {
   const and: Prisma.ItemWhereInput[] = [];
+  // Catalogue tier: Central Items vs Product-level Items.
+  if (filters.itemLevel)
+    and.push({ itemLevel: filters.itemLevel as never });
   if (p.search)
     and.push({
       OR: [
@@ -353,12 +428,19 @@ export async function listItems(
   // across all bins/warehouses. available = on-hand − reserved − held; the
   // reserved/held totals are then split by purpose / status.
   const ids = rows.map((r) => r.id);
-  const [bins, reservations, holds] = ids.length
+  const [binRows, reservations, holds] = ids.length
     ? await Promise.all([
-        prisma.bin.groupBy({
-          by: ["itemId"],
+        // Bins with their warehouse class so we can split company on-hand into
+        // manufacturing vs stock and keep dealer-held stock out of the total.
+        prisma.bin.findMany({
           where: { itemId: { in: ids } },
-          _sum: { actualQty: true, reservedQty: true, heldQty: true },
+          select: {
+            itemId: true,
+            actualQty: true,
+            reservedQty: true,
+            heldQty: true,
+            warehouse: { select: { warehouseType: true, dealerId: true } },
+          },
         }),
         prisma.stockReservation.groupBy({
           by: ["itemId", "referenceType"],
@@ -373,7 +455,50 @@ export async function listItems(
       ])
     : [[], [], []];
 
-  const binBy = new Map(bins.map((b) => [b.itemId, b._sum]));
+  // Cumulative work-order output per item (products built from a BoM). Only
+  // production items have rows here, so non-products naturally come out 0.
+  const producedRows = ids.length
+    ? await prisma.workOrder.groupBy({
+        by: ["productionItemId"],
+        where: { productionItemId: { in: ids } },
+        _sum: { producedQty: true },
+      })
+    : [];
+  const producedBy = new Map(
+    producedRows.map((w) => [w.productionItemId, w._sum.producedQty ?? 0]),
+  );
+
+  // Roll bins up per item. Company on-hand (actualQty / reserved / held) counts
+  // only non-dealer bins; dealer bins go to atDealers (out of the company total).
+  type BinAgg = {
+    actualQty: number;
+    reservedQty: number;
+    heldQty: number;
+    manufacturing: number;
+    inStock: number;
+    atDealers: number;
+  };
+  const binBy = new Map<string, BinAgg>();
+  for (const b of binRows) {
+    const e =
+      binBy.get(b.itemId) ??
+      { actualQty: 0, reservedQty: 0, heldQty: 0, manufacturing: 0, inStock: 0, atDealers: 0 };
+    const cls = classifyWarehouse(b.warehouse.warehouseType, b.warehouse.dealerId);
+    if (cls === "dealer") {
+      e.atDealers += b.actualQty;
+    } else if (cls === "manufacturing") {
+      // In a production team's store — on-hand, but not sellable by the stock
+      // team (no reserved/held counted toward "available").
+      e.actualQty += b.actualQty;
+      e.manufacturing += b.actualQty;
+    } else {
+      e.actualQty += b.actualQty;
+      e.inStock += b.actualQty;
+      e.reservedQty += b.reservedQty;
+      e.heldQty += b.heldQty;
+    }
+    binBy.set(b.itemId, e);
+  }
   // Reserved qty per item, split into production (work orders) and sale.
   const SALE_REFS = new Set(["Dealer Request", "Sales Order", "Independent Customer"]);
   const resBy = new Map<string, { production: number; sale: number }>();
@@ -391,9 +516,12 @@ export async function listItems(
       damagedBy.set(h.itemId, (damagedBy.get(h.itemId) ?? 0) + (h._sum.qty ?? 0));
 
   const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
-  const splitOf = (id: string): { onHand: number; stock: StockSplit } => {
+  const splitOf = (
+    id: string,
+  ): { onHand: number; stock: StockSplit; location: StockLocation } => {
     const b = binBy.get(id);
-    const onHand = b?.actualQty ?? 0;
+    const onHand = b?.actualQty ?? 0; // total company on-hand (mfg + stock)
+    const inStock = b?.inStock ?? 0; // only the stock team's sellable pool
     const reserved = b?.reservedQty ?? 0;
     const held = b?.heldQty ?? 0;
     const production = resBy.get(id)?.production ?? 0;
@@ -402,12 +530,19 @@ export async function listItems(
     return {
       onHand,
       stock: {
-        available: Math.max(0, r6(onHand - reserved - held)),
+        // Free to sell / allocate = sellable stock minus reserved / held there.
+        // Manufacturing-held stock is excluded (it's the production team's).
+        available: Math.max(0, r6(inStock - reserved - held)),
         production,
         sale,
         otherReserved: Math.max(0, r6(reserved - production - sale)),
         onHold: Math.max(0, r6(held - damaged)),
         damaged,
+      },
+      location: {
+        manufacturing: r6(b?.manufacturing ?? 0),
+        inStock: r6(b?.inStock ?? 0),
+        atDealers: r6(b?.atDealers ?? 0),
       },
     };
   };
@@ -415,7 +550,7 @@ export async function listItems(
   return {
     rows: rows.map((r) => {
       const s = splitOf(r.id);
-      return toListItem(r, s.onHand, s.stock);
+      return toListItem(r, s.onHand, s.stock, s.location, producedBy.get(r.id) ?? 0);
     }),
     total,
     page: p.page,
@@ -430,10 +565,13 @@ export async function listItems(
 // UI never offers a choice the backend would reject.
 export type ItemOptionRole =
   | "product"
+  | "finishedGood"
   | "bomComponent"
   | "sell"
   | "purchase"
-  | "accessory";
+  | "accessory"
+  | "central"
+  | "productLevel";
 
 export async function itemOptions(role?: ItemOptionRole) {
   const where: Prisma.ItemWhereInput = {
@@ -445,10 +583,18 @@ export async function itemOptions(role?: ItemOptionRole) {
   // unit). It's the same marker the Products page and item form use, so every
   // product-scoped picker stays in sync with /stock/products.
   if (role === "product") where.operationalType = "FINISHED_GOOD";
+  // "finishedGood" = an item actually produced by manufacturing — i.e. it has a
+  // (non-cancelled) BoM. This is what a vehicle unit is allocated from.
+  else if (role === "finishedGood")
+    where.boms = { some: { status: { not: "CANCELLED" } } };
   else if (role === "bomComponent") where.canBeBomComponent = true;
   else if (role === "sell") where.canSell = true;
   else if (role === "purchase") where.canPurchase = true;
   else if (role === "accessory") where.canBeAccessory = true;
+  // "central" = a master/central-tier item, to attach a product-level item to.
+  else if (role === "central") where.itemLevel = "CENTRAL";
+  // "productLevel" = a product-tier item, to attach to a finished Product.
+  else if (role === "productLevel") where.itemLevel = "PRODUCT";
 
   const rows = await prisma.item.findMany({
     where,
@@ -460,11 +606,14 @@ export async function itemOptions(role?: ItemOptionRole) {
       stockUom: true,
       valuationRate: true,
       salesRate: true,
+      dealerPrice: true,
+      customerPrice: true,
       imageUrl: true,
       defaultWarehouseId: true,
       barcode: true,
       hasBatchNo: true,
       hasSerialNo: true,
+      itemLevel: true,
     },
   });
   // On-hand per item so the Stock Entry form can tell whether the tracking mode
@@ -482,12 +631,33 @@ export async function itemOptions(role?: ItemOptionRole) {
     stockUom: r.stockUom,
     valuationRate: Number(r.valuationRate),
     salesRate: Number(r.salesRate),
+    dealerPrice: Number(r.dealerPrice),
+    customerPrice: Number(r.customerPrice),
     imageUrl: r.imageUrl,
     defaultWarehouseId: r.defaultWarehouseId,
     barcode: r.barcode,
     hasBatchNo: r.hasBatchNo,
     hasSerialNo: r.hasSerialNo,
+    itemLevel: r.itemLevel,
     hasStock: (onHand.get(r.id) ?? 0) > 1e-9,
+  }));
+}
+
+// Finished Products that use a given item in their associated-components list —
+// the reverse of getProductComponents, for a product-level item's detail page.
+export async function getProductsUsingItem(
+  itemId: string,
+): Promise<{ id: string; itemCode: string; itemName: string; qty: number }[]> {
+  const rows = await prisma.productComponent.findMany({
+    where: { itemId },
+    include: { product: { select: { id: true, itemCode: true, itemName: true } } },
+    orderBy: { product: { itemCode: "asc" } },
+  });
+  return rows.map((r) => ({
+    id: r.product.id,
+    itemCode: r.product.itemCode,
+    itemName: r.product.itemName,
+    qty: r.qty,
   }));
 }
 
@@ -822,6 +992,8 @@ export async function generateVariants(
         hasBatchNo: template.hasBatchNo,
         valuationRate: template.valuationRate,
         salesRate: template.salesRate,
+        dealerPrice: template.dealerPrice,
+        customerPrice: template.customerPrice,
         reorderLevel: template.reorderLevel,
         hasVariants: false,
         variantOfId: template.id,
@@ -837,6 +1009,8 @@ export async function generateVariants(
 export type ItemStockRow = {
   warehouseId: string;
   warehouse: string;
+  warehouseClass: "dealer" | "manufacturing" | "stock";
+  departmentName: string | null; // the owning production team, for manufacturing stores
   onHand: number;
   reserved: number;
   held: number;
@@ -847,11 +1021,63 @@ export type ItemStockRow = {
   stockValue: number;
 };
 
+export type ItemProductionTeamRow = {
+  teamId: string | null;
+  teamName: string;
+  storeId: string;
+  storeName: string;
+  onHand: number;
+  value: number;
+};
+
+// Which production teams currently hold this item — i.e. how much of it has been
+// allocated to production. One row per production store (a WIP warehouse) that
+// has it, labelled with the owning team (department).
+export async function itemProductionTeams(
+  itemId: string,
+): Promise<ItemProductionTeamRow[]> {
+  const bins = await prisma.bin.findMany({
+    where: {
+      itemId,
+      warehouse: { warehouseType: { in: ["Work In Progress", "WIP"] } },
+    },
+    include: {
+      warehouse: {
+        select: {
+          id: true,
+          warehouseName: true,
+          departments: { select: { id: true, name: true }, take: 1 },
+        },
+      },
+    },
+    orderBy: { warehouse: { warehouseName: "asc" } },
+  });
+  return bins
+    .filter((b) => b.actualQty !== 0)
+    .map((b) => ({
+      teamId: b.warehouse.departments[0]?.id ?? null,
+      teamName: b.warehouse.departments[0]?.name ?? b.warehouse.warehouseName,
+      storeId: b.warehouse.id,
+      storeName: b.warehouse.warehouseName,
+      onHand: b.actualQty,
+      value: Number(b.stockValue),
+    }));
+}
+
 // Per-warehouse stock positions for one item (for the Item detail page).
 export async function getItemStock(itemId: string): Promise<ItemStockRow[]> {
   const bins = await prisma.bin.findMany({
     where: { itemId },
-    include: { warehouse: { select: { warehouseName: true } } },
+    include: {
+      warehouse: {
+        select: {
+          warehouseName: true,
+          warehouseType: true,
+          dealerId: true,
+          departments: { select: { name: true }, take: 1 },
+        },
+      },
+    },
     orderBy: { warehouse: { warehouseName: "asc" } },
   });
   return bins
@@ -865,6 +1091,8 @@ export async function getItemStock(itemId: string): Promise<ItemStockRow[]> {
     .map((b) => ({
       warehouseId: b.warehouseId,
       warehouse: b.warehouse.warehouseName,
+      warehouseClass: classifyWarehouse(b.warehouse.warehouseType, b.warehouse.dealerId),
+      departmentName: b.warehouse.departments[0]?.name ?? null,
       onHand: b.actualQty,
       reserved: b.reservedQty,
       held: b.heldQty,
@@ -905,4 +1133,56 @@ export async function getItemReservations(
     referenceNo: r.referenceNo,
     createdAt: r.createdAt.toISOString(),
   }));
+}
+
+// ---- Product associated components (ProductComponent) --------------------
+// A product's default parts list, defined on the product (separate from any
+// BoM). Shown on the product page and used to pre-fill a new BoM.
+export type ProductComponentRow = {
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  uom: string;
+  qty: number;
+  rate: number;
+};
+
+export async function getProductComponents(
+  productId: string,
+): Promise<ProductComponentRow[]> {
+  const rows = await prisma.productComponent.findMany({
+    where: { productId },
+    include: { item: { select: { itemCode: true, itemName: true, stockUom: true, valuationRate: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  return rows.map((r) => ({
+    itemId: r.itemId,
+    itemCode: r.item.itemCode,
+    itemName: r.item.itemName,
+    uom: r.item.stockUom,
+    qty: r.qty,
+    rate: Number(r.item.valuationRate),
+  }));
+}
+
+export async function saveProductComponents(
+  productId: string,
+  lines: { itemId: string; qty: number }[],
+): Promise<void> {
+  // Dedupe by item (last wins) and drop blanks/self-references.
+  const byItem = new Map<string, number>();
+  for (const l of lines) {
+    if (!l.itemId || l.itemId === productId) continue;
+    byItem.set(l.itemId, l.qty > 0 ? l.qty : 1);
+  }
+  await prisma.$transaction([
+    prisma.productComponent.deleteMany({ where: { productId } }),
+    ...(byItem.size
+      ? [
+          prisma.productComponent.createMany({
+            data: Array.from(byItem, ([itemId, qty]) => ({ productId, itemId, qty })),
+          }),
+        ]
+      : []),
+  ]);
 }

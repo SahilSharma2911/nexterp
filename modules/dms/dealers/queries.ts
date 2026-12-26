@@ -34,6 +34,22 @@ export function useDealerOptions() {
   });
 }
 
+export function useDealerNetwork() {
+  return useQuery({
+    queryKey: [...dealerKeys.all, "network"] as const,
+    queryFn: () => dealersApi.fetchDealerNetwork(),
+    staleTime: 30_000,
+  });
+}
+
+export function useDistributorOptions() {
+  return useQuery({
+    queryKey: [...dealerKeys.all, "distributors"] as const,
+    queryFn: () => dealersApi.fetchDistributorOptions(),
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useDealer(id?: string) {
   return useQuery({
     queryKey: dealerKeys.detail(id ?? ""),

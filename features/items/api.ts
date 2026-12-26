@@ -29,6 +29,7 @@ export type ItemsQuery = {
   group?: string;
   operationalType?: string;
   excludeType?: string;
+  itemLevel?: string;
 };
 
 export async function fetchItems(params: ItemsQuery) {
@@ -67,6 +68,22 @@ export async function fetchItemLabels(ids: string[]) {
 
 export async function fetchItemStock(id: string) {
   const { data } = await api.get<ItemStockRow[]>(`/items/${id}/stock`);
+  return data;
+}
+
+export type ItemProductionTeamRow = {
+  teamId: string | null;
+  teamName: string;
+  storeId: string;
+  storeName: string;
+  onHand: number;
+  value: number;
+};
+
+export async function fetchItemProductionTeams(id: string) {
+  const { data } = await api.get<ItemProductionTeamRow[]>(
+    `/items/${id}/production-teams`,
+  );
   return data;
 }
 
@@ -124,8 +141,10 @@ export async function fetchItemGroupStats(group: string) {
   return data;
 }
 
-export async function fetchItemAnalytics() {
-  const { data } = await api.get<ItemAnalytics>("/items/analytics");
+export async function fetchItemAnalytics(operationalType?: string) {
+  const { data } = await api.get<ItemAnalytics>("/items/analytics", {
+    params: operationalType ? { type: operationalType } : undefined,
+  });
   return data;
 }
 

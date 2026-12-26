@@ -31,11 +31,14 @@ const dash = <span className="text-muted-foreground">—</span>;
 export function BatchDetail({
   batchId,
   backToItemId,
+  basePath = "/stock/items",
 }: {
   batchId: string;
   // When opened under an item (/stock/items/[id]/batches/[batchId]) deletes
   // return to the item; otherwise to the standalone batches list.
   backToItemId?: string;
+  // Section the parent item lives under ("/stock/items" or "/stock/products").
+  basePath?: string;
 }) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
@@ -75,7 +78,7 @@ export function BatchDetail({
                 <Link
                   href={
                     backToItemId
-                      ? `/stock/items/${backToItemId}/batches/${b.id}/edit`
+                      ? `${basePath}/${backToItemId}/batches/${b.id}/edit`
                       : `/stock/batches/${b.id}/edit`
                   }
                 >
@@ -111,7 +114,7 @@ export function BatchDetail({
               label="Item"
               value={
                 <Link
-                  href={`/stock/items/${b.itemId}`}
+                  href={`${basePath}/${b.itemId}`}
                   className="text-primary hover:underline"
                 >
                   {b.itemCode} · {b.itemName}
@@ -171,7 +174,7 @@ export function BatchDetail({
           </CardTitle>
           {b.onHand > 0 && (
             <Button asChild variant="outline" size="sm">
-              <Link href={`/stock/items/${b.itemId}/batches/${b.id}/labels`}>
+              <Link href={`${basePath}/${b.itemId}/batches/${b.id}/labels`}>
                 <Printer className="size-4" />
                 Print labels
               </Link>
@@ -208,7 +211,7 @@ export function BatchDetail({
           await del.mutateAsync(b.id);
           router.push(
             backToItemId
-              ? `/stock/items/${backToItemId}?tab=batches`
+              ? `${basePath}/${backToItemId}?tab=batches`
               : "/stock/batches",
           );
         }}

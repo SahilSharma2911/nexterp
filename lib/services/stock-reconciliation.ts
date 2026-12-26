@@ -29,6 +29,7 @@ function itemsCreate(input: ReconciliationFormValues) {
     warehouseId: it.warehouseId,
     qty: Number(it.qty),
     valuationRate: it.valuationRate == null ? 0 : Number(it.valuationRate),
+    reason: it.reason?.trim() || null,
   }));
 }
 
@@ -103,6 +104,7 @@ export async function getStockReconciliation(
         r.status === "DRAFT"
           ? null
           : Math.round((it.qty - it.currentQty) * 1e6) / 1e6,
+      reason: it.reason,
     })),
   };
 }

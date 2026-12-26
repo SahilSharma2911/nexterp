@@ -396,7 +396,7 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                     <Input
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="any"
                       value={field.value ?? ""}
                       onChange={(e) => field.onChange(numOrNull(e.target.value))}
                     />
@@ -415,7 +415,7 @@ export function SupplierForm({ supplierId }: { supplierId?: string }) {
                     <Input
                       type="number"
                       min="0"
-                      step="0.001"
+                      step="any"
                       value={field.value ?? ""}
                       onChange={(e) => field.onChange(numOrNull(e.target.value))}
                     />

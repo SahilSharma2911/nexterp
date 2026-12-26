@@ -50,6 +50,8 @@ export type RegCoverage = {
   expiryDate: string;
   extendedMonths: number;
   extendedKm: number;
+  transferable: boolean;
+  claimablePct: number;
 };
 
 export type WarrantyRegistrationDetail = {
@@ -61,15 +63,21 @@ export type WarrantyRegistrationDetail = {
   invoiceDate: string | null;
   customerName: string | null;
   dealer: string | null;
+  dealerCity: string | null;
   planName: string | null;
   planCode: string | null;
   notes: string | null;
+  createdAt: string;
   vehicle: {
     id: string;
     vin: string;
     model: string;
     variant: string | null;
     color: string | null;
+    status: string;
+    deliveredAt: string | null;
+    batterySoH: number | null;
+    customerName: string | null;
     motorSerial: string | null;
     batterySerial: string | null;
     controllerSerial: string | null;

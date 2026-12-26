@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Wrench } from "lucide-react";
+import { Wrench, Car, Package } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { listItems } from "@/lib/services/items";
 import { SPARE_PART_GROUP, ACCESSORY_GROUP } from "@/features/items/item-groups";
@@ -8,12 +9,12 @@ import { PageHeader } from "@/components/page-header";
 import { fmtMoney } from "@/lib/format";
 import type { ItemListItem } from "@/features/items/schema";
 
-export const metadata = { title: "Spare Parts · Seeka Motor" };
+export const metadata = { title: "Catalogue · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
 const LIST = { page: 1, limit: 500, search: "", sort: "" };
 
-function PartCard({ r }: { r: ItemListItem }) {
+function PartCard({ r, Icon }: { r: ItemListItem; Icon: LucideIcon }) {
   const inStock = r.onHand > 0;
   return (
     <Link
@@ -30,7 +31,7 @@ function PartCard({ r }: { r: ItemListItem }) {
             className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
-          <Wrench className="size-12 text-muted-foreground/30" />
+          <Icon className="size-12 text-muted-foreground/30" />
         )}
         <span
           className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium backdrop-blur ${
@@ -52,12 +53,26 @@ function PartCard({ r }: { r: ItemListItem }) {
   );
 }
 
-function Section({ title, rows }: { title: string; rows: ItemListItem[] }) {
+function Section({
+  title,
+  subtitle,
+  rows,
+  Icon,
+}: {
+  title: string;
+  subtitle: string;
+  rows: ItemListItem[];
+  Icon: LucideIcon;
+}) {
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-semibold">
-        {title} <span className="font-normal text-muted-foreground">· {rows.length}</span>
-      </h2>
+      <div className="flex items-baseline gap-2">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+          <Icon className="size-4 text-muted-foreground" /> {title}
+          <span className="font-normal text-muted-foreground">· {rows.length}</span>
+        </h2>
+        <span className="text-xs text-muted-foreground">{subtitle}</span>
+      </div>
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
           Nothing in this catalogue yet.
@@ -65,7 +80,7 @@ function Section({ title, rows }: { title: string; rows: ItemListItem[] }) {
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {rows.map((r) => (
-            <PartCard key={r.id} r={r} />
+            <PartCard key={r.id} r={r} Icon={Icon} />
           ))}
         </div>
       )}
@@ -77,7 +92,8 @@ export default async function PortalPartsPage() {
   const session = await getSession();
   if (!session?.dealerId) redirect("/portal");
 
-  const [parts, accessories] = await Promise.all([
+  const [products, parts, accessories] = await Promise.all([
+    listItems(LIST, { operationalType: "FINISHED_GOOD" }),
     listItems(LIST, { group: SPARE_PART_GROUP }),
     listItems(LIST, { group: ACCESSORY_GROUP }),
   ]);
@@ -85,12 +101,28 @@ export default async function PortalPartsPage() {
   return (
     <>
       <PageHeader
-        title="Spare Parts & Accessories"
-        subtitle="Browse the catalogue — tap any part for details and to request it"
+        title="Catalogue"
+        subtitle="Browse finished vehicles, spare parts and accessories — tap any item for details and to request it"
       />
       <div className="space-y-6">
-        <Section title="Spare Parts" rows={parts.rows} />
-        <Section title="Accessories" rows={accessories.rows} />
+        <Section
+          title="Finished Products"
+          subtitle="Complete, ready-to-sell EVs"
+          rows={products.rows}
+          Icon={Car}
+        />
+        <Section
+          title="Spare Parts"
+          subtitle="Replaceable parts for service"
+          rows={parts.rows}
+          Icon={Wrench}
+        />
+        <Section
+          title="Accessories"
+          subtitle="Add-ons and extras"
+          rows={accessories.rows}
+          Icon={Package}
+        />
       </div>
     </>
   );

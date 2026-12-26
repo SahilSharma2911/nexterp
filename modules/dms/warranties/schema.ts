@@ -128,13 +128,18 @@ export type WarrantiesTableMeta = {
 
 export type WarrantyInsights = {
   totalClaims: number;
+  totalCost: number; // total claimed value across all claims
+  openClaims: number; // DRAFT + SUBMITTED
   rejectionRate: number; // %
   approvalRate: number; // %
   avgClaimValue: number;
+  claimCountMonthly: { name: string; value: number }[]; // claim COUNT per month (6mo)
+  claimStatus: { name: string; value: number }[]; // Approved / Rejected / Pending / Under Review
   claimsByModel: { name: string; value: number }[];
   claimsByComponent: { name: string; value: number }[];
   claimsByDealer: { name: string; value: number }[];
-  topFaultCodes: { name: string; value: number }[];
+  topFaultCodes: { code: string; description: string; value: number; pct: number }[];
+  rejectionReasons: { name: string; value: number }[];
   oemPerformance: {
     name: string;
     claims: number;
@@ -146,9 +151,16 @@ export type WarrantyInsights = {
   }[];
   costMonthly: { name: string; value: number }[];
   costForecast: number;
+  forecast: {
+    projected12m: number; // projected warranty cost, next 12 months
+    confidence: number; // %
+    series: { name: string; actual: number | null; forecast: number | null }[];
+  };
   battery: {
     buckets: { name: string; value: number }[];
-    atRisk: number;
+    totalVehicles: number;
+    atRisk: number; // active battery warranties under SoH threshold
+    below80: number; // fleet vehicles with SoH < 80%
     avgSoH: number;
     estimatedLiability: number;
   };

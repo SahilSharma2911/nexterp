@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
+import { Building2, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { CellAction } from "./cell-action";
@@ -31,6 +32,31 @@ export const columns: ColumnDef<Dealer>[] = [
         {row.original.name}
       </Link>
     ),
+  },
+  {
+    id: "relationship",
+    header: "Type / Distributor",
+    cell: ({ row }) => {
+      const d = row.original;
+      if (d.partyType === "DISTRIBUTOR")
+        return (
+          <Badge className="gap-1 bg-primary/10 text-primary hover:bg-primary/10">
+            <Building2 className="size-3" /> Distributor
+          </Badge>
+        );
+      // A dealer: either under a distributor, or independent.
+      return d.parentDistributorName ? (
+        <span className="inline-flex items-center gap-1.5 text-sm">
+          <Building2 className="size-3.5 text-muted-foreground" />
+          <span className="text-muted-foreground">under</span>
+          <span className="font-medium">{d.parentDistributorName}</span>
+        </span>
+      ) : (
+        <Badge variant="outline" className="gap-1 text-muted-foreground">
+          <Store className="size-3" /> Independent
+        </Badge>
+      );
+    },
   },
   {
     id: "location",

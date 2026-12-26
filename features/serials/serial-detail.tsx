@@ -31,11 +31,14 @@ const dash = <span className="text-muted-foreground">—</span>;
 export function SerialDetail({
   serialId,
   backToItemId,
+  basePath = "/stock/items",
 }: {
   serialId: string;
   // When opened under an item (/stock/items/[id]/units/[serialId]) edit/delete
   // stay under the item; otherwise they use the standalone serials route.
   backToItemId?: string;
+  // Section the parent item lives under ("/stock/items" or "/stock/products").
+  basePath?: string;
 }) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
@@ -69,7 +72,7 @@ export function SerialDetail({
                 <Link
                   href={
                     backToItemId
-                      ? `/stock/items/${backToItemId}/units/${s.id}/edit`
+                      ? `${basePath}/${backToItemId}/units/${s.id}/edit`
                       : `/stock/serials/${s.id}/edit`
                   }
                 >
@@ -105,7 +108,7 @@ export function SerialDetail({
               label="Item"
               value={
                 <Link
-                  href={`/stock/items/${s.itemId}`}
+                  href={`${basePath}/${s.itemId}`}
                   className="text-primary hover:underline"
                 >
                   {s.itemCode} · {s.itemName}
@@ -166,7 +169,7 @@ export function SerialDetail({
           await del.mutateAsync(s.id);
           router.push(
             backToItemId
-              ? `/stock/items/${backToItemId}?tab=serials`
+              ? `${basePath}/${backToItemId}?tab=serials`
               : "/stock/serials",
           );
         }}

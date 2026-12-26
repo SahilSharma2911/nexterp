@@ -29,10 +29,27 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useCanWrite, useIsAdmin } from "@/components/session-context";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useCanWrite, useCanApprove } from "@/components/session-context";
+import { useApproverUsers } from "@/features/approvals/queries";
 import { PageHeader } from "@/components/page-header";
+import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
-import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
+import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import {
   useBom,
   useCancelBom,
@@ -62,9 +79,9 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function BomDetail({ bomId }: { bomId: string }) {
   const canWrite = useCanWrite("manufacturing");
-  // Approval is super-admin-only (MoM #5): Production/R&D draft + submit,
-  // only the admin approves & releases.
-  const isAdmin = useIsAdmin();
+  // Who may approve & release a BoM is driven by the Role Access matrix
+  // (Approve rights for Manufacturing) — not a hardcoded role.
+  const canApproveBom = useCanApprove("manufacturing");
   const router = useRouter();
   const { data: b, isLoading } = useBom(bomId);
   const submit = useSubmitBom();
@@ -77,6 +94,9 @@ export function BomDetail({ bomId }: { bomId: string }) {
     null,
   );
   const [reason, setReason] = useState("");
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [assignee, setAssignee] = useState("");
+  const approvers = useApproverUsers("Bom");
 
   if (isLoading || !b) {
     return (
@@ -93,6 +113,10 @@ export function BomDetail({ bomId }: { bomId: string }) {
   const isPending = ap === "PENDING";
   const isApproved = ap === "APPROVED";
   const isCancelled = b.status === "CANCELLED";
+  // Components are stored PER UNIT; the bill below is scaled to the BoM quantity.
+  const q = b.quantity || 1;
+  const perUnitCost = b.totalCost; // sum of per-unit component amounts
+  const batchCost = perUnitCost * q;
 
   return (
     <div className="space-y-6">
@@ -134,7 +158,13 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <Trash2 className="size-4" />
                   Delete
                 </Button>
-                <Button disabled={submit.isPending} onClick={() => submit.mutate(b.id)}>
+                <Button
+                  disabled={submit.isPending}
+                  onClick={() => {
+                    setAssignee("");
+                    setSubmitOpen(true);
+                  }}
+                >
                   <Send className="size-4" />
                   {submit.isPending ? "Submitting…" : "Submit for approval"}
                 </Button>
@@ -154,14 +184,14 @@ export function BomDetail({ bomId }: { bomId: string }) {
                   <XCircle className="size-4" />
                   Reject
                 </Button>
-                {isAdmin ? (
+                {canApproveBom ? (
                   <Button disabled={approve.isPending} onClick={() => approve.mutate(b.id)}>
                     <CheckCircle2 className="size-4" />
                     {approve.isPending ? "Approving…" : "Approve & release"}
                   </Button>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    Awaiting super-admin approval
+                    Awaiting {b.approverLabel} approval
                   </span>
                 )}
               </>
@@ -209,10 +239,14 @@ export function BomDetail({ bomId }: { bomId: string }) {
         }
       />
 
-      {ap === "REJECTED" && b.rejectedReason && (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
-          <span className="font-medium">Rejected:</span> {b.rejectedReason}
-        </div>
+      {!isCancelled && (
+        <ApprovalNotice
+          status={ap}
+          reviewer={b.approverLabel}
+          approvedBy={b.approvedBy}
+          approvedAt={b.approvedAt}
+          rejectedReason={b.rejectedReason}
+        />
       )}
 
       <Card>
@@ -225,9 +259,13 @@ export function BomDetail({ bomId }: { bomId: string }) {
               </Link>
             }
           />
-          <Meta label="Quantity" value={`${fmtQty(b.quantity)} ${b.uom}`} />
+          <Meta label="Produces" value={`${fmtQty(b.quantity)} ${b.uom}`} />
           <Meta label="Version" value={`v${b.version}`} />
-          <Meta label="Total Cost" value={fmtMoney(b.totalCost)} />
+          <Meta label="Cost / unit" value={fmtMoney(perUnitCost)} />
+          <Meta
+            label={`Total cost (${fmtQty(q)} ${b.uom})`}
+            value={fmtMoney(batchCost)}
+          />
           <Meta
             label="Active"
             value={
@@ -286,7 +324,8 @@ export function BomDetail({ bomId }: { bomId: string }) {
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
                 <th className="p-3 font-medium">Category</th>
-                <th className="p-3 text-right font-medium">Qty</th>
+                <th className="p-3 text-right font-medium">Qty / unit</th>
+                <th className="p-3 text-right font-medium">Qty for {fmtQty(q)}</th>
                 <th className="p-3 text-right font-medium">Rate</th>
                 <th className="p-3 font-medium">Issue from</th>
                 <th className="p-3 text-right font-medium">Amount</th>
@@ -326,8 +365,11 @@ export function BomDetail({ bomId }: { bomId: string }) {
                     )}
                   </td>
                   <td className="p-3 text-muted-foreground">{it.category ?? "—"}</td>
-                  <td className="p-3 text-right tabular-nums">
+                  <td className="p-3 text-right tabular-nums text-muted-foreground">
                     {fmtQty(it.qty)} {it.uom}
+                  </td>
+                  <td className="p-3 text-right font-medium tabular-nums">
+                    {fmtQty(it.qty * q)} {it.uom}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtRate(it.rate)}
@@ -336,7 +378,7 @@ export function BomDetail({ bomId }: { bomId: string }) {
                     {it.warehouseName ?? "Default"}
                   </td>
                   <td className="p-3 text-right tabular-nums">
-                    {fmtMoney(it.amount)}
+                    {fmtMoney(it.amount * q)}
                   </td>
                 </tr>
               ))}
@@ -350,6 +392,9 @@ export function BomDetail({ bomId }: { bomId: string }) {
           <CardHeader>
             <CardTitle className="text-sm">
               Exploded Raw Materials
+              <span className="ml-1 font-normal text-muted-foreground">
+                · for {fmtQty(q)} {b.uom}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
@@ -374,13 +419,177 @@ export function BomDetail({ bomId }: { bomId: string }) {
                       </span>
                     </td>
                     <td className="p-3 text-right tabular-nums">
-                      {fmtQty(it.qty)}
+                      {fmtQty(it.qty * q)}
                     </td>
                     <td className="p-3 text-right tabular-nums">
                       {fmtRate(it.rate)}
                     </td>
                     <td className="p-3 text-right tabular-nums">
-                      {fmtMoney(it.amount)}
+                      {fmtMoney(it.amount * q)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Production history — work orders built from this BOM. */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">
+            Production history
+            <span className="ml-2 font-normal text-muted-foreground">
+              · {b.workOrders.length} work order{b.workOrders.length === 1 ? "" : "s"}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          {b.workOrders.length === 0 ? (
+            <p className="px-6 py-6 text-center text-sm text-muted-foreground">
+              No work orders built from this BOM yet.
+            </p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Work Order</th>
+                  <th className="p-3 font-medium">Raised</th>
+                  <th className="p-3 text-right font-medium">Qty</th>
+                  <th className="p-3 text-right font-medium">Produced</th>
+                  <th className="p-3 text-right font-medium">Rejected</th>
+                  <th className="p-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.workOrders.map((w) => (
+                  <tr key={w.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/manufacturing/work-order/${w.id}`}
+                        className="font-mono text-xs text-primary hover:underline"
+                      >
+                        {w.name}
+                      </Link>
+                    </td>
+                    <td className="p-3 text-muted-foreground">{fmtDateTime(w.createdAt)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(w.qty)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(w.producedQty)}</td>
+                    <td className="p-3 text-right tabular-nums">
+                      {w.rejectedQty > 0 ? (
+                        <span className="text-rose-600">{fmtQty(w.rejectedQty)}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="secondary">
+                        {w.status.replace(/_/g, " ").toLowerCase()}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Production plans that scheduled this BOM. */}
+      {b.productionPlans.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              Production plans
+              <span className="ml-2 font-normal text-muted-foreground">
+                · {b.productionPlans.length}
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Plan</th>
+                  <th className="p-3 font-medium">Created</th>
+                  <th className="p-3 text-right font-medium">Planned qty</th>
+                  <th className="p-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.productionPlans.map((p) => (
+                  <tr key={p.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/manufacturing/production-plans/${p.id}`}
+                        className="font-mono text-xs text-primary hover:underline"
+                      >
+                        {p.name}
+                      </Link>
+                    </td>
+                    <td className="p-3 text-muted-foreground">{fmtDateTime(p.createdAt)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(p.qty)}</td>
+                    <td className="p-3">
+                      <Badge variant="secondary">
+                        {p.status.replace(/_/g, " ").toLowerCase()}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Material-planning runs for this BOM. */}
+      {b.materialPlanRuns.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              Material planning runs
+              <span className="ml-2 font-normal text-muted-foreground">
+                · {b.materialPlanRuns.length}
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-y text-left text-xs text-muted-foreground">
+                  <th className="p-3 font-medium">Run</th>
+                  <th className="p-3 text-right font-medium">Target</th>
+                  <th className="p-3 text-right font-medium">Buildable</th>
+                  <th className="p-3 font-medium">Shortage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.materialPlanRuns.map((r) => (
+                  <tr key={r.id} className="border-b last:border-0">
+                    <td className="p-3">
+                      <Link
+                        href={`/manufacturing/material-planning/runs/${r.id}`}
+                        className="text-primary hover:underline"
+                      >
+                        {fmtDateTime(r.createdAt)}
+                      </Link>
+                      {r.runBy && (
+                        <span className="ml-2 text-xs text-muted-foreground">by {r.runBy}</span>
+                      )}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(r.targetQty)}</td>
+                    <td className="p-3 text-right tabular-nums">{fmtQty(r.buildable)}</td>
+                    <td className="p-3">
+                      {r.shortage ? (
+                        <Badge variant="secondary" className="bg-rose-500/15 text-rose-600">
+                          short
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-600">
+                          ok
+                        </Badge>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -451,6 +660,57 @@ export function BomDetail({ bomId }: { bomId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Submit for approval — optionally direct it to a specific approver */}
+      <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit {b.name} for approval</DialogTitle>
+            <DialogDescription>
+              Send to a specific approver, or leave it open for any{" "}
+              {b.approverLabel} to pick up.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Send to</label>
+            <Select value={assignee} onValueChange={setAssignee}>
+              <SelectTrigger>
+                <SelectValue placeholder={`Any ${b.approverLabel} (shared queue)`} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__any__">
+                  Any {b.approverLabel} (shared queue)
+                </SelectItem>
+                {(approvers.data ?? []).map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name} · {u.role}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSubmitOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={submit.isPending}
+              onClick={() =>
+                submit.mutate(
+                  {
+                    id: b.id,
+                    assigneeUserId:
+                      assignee && assignee !== "__any__" ? assignee : null,
+                  },
+                  { onSuccess: () => setSubmitOpen(false) },
+                )
+              }
+            >
+              {submit.isPending ? "Submitting…" : "Submit"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

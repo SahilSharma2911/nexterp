@@ -38,7 +38,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useCanWrite, useSession } from "@/components/session-context";
+import { useCanWrite, useCanApprove, useSession } from "@/components/session-context";
+import { useApproverLabel } from "@/features/approvals/queries";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
@@ -371,7 +372,11 @@ function PaymentHistoryCard({ supplierId }: { supplierId: string }) {
 
 export function SupplierDetail({ supplierId }: { supplierId: string }) {
   const canWrite = useCanWrite("buying");
-  const { role } = useSession();
+  // Approve rights from the matrix (Buying; bank details also need Finance).
+  const canApproveBuying = useCanApprove("buying");
+  const canApproveFinance = useCanApprove("accounts");
+  const buyingApprovers = useApproverLabel("buying");
+  const financeApprovers = useApproverLabel("accounts");
   const router = useRouter();
   const { data: s, isLoading } = useSupplier(supplierId);
   const approve = useApproveSupplier();
@@ -400,9 +405,8 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
   // Maker-checker: Procurement creates, Director approves; a supplier with bank
   // details needs Finance (Accounts) to verify. Admin always can.
   const needsFinance = !!(s.bankAccountNo || s.ifsc);
-  const canApproveThis =
-    role === "ADMIN" ||
-    (needsFinance ? role === "ACCOUNTS" : role === "DIRECTOR" || role === "ACCOUNTS");
+  const canApproveThis = needsFinance ? canApproveFinance : canApproveBuying;
+  const reviewerLabel = needsFinance ? financeApprovers : buyingApprovers;
   const addr = [
     s.addressLine1,
     s.addressLine2,
@@ -451,7 +455,7 @@ export function SupplierDetail({ supplierId }: { supplierId: string }) {
                     </Button>
                   ) : (
                     <span className="text-xs text-muted-foreground">
-                      Awaiting {needsFinance ? "Finance" : "Director"} approval
+                      Awaiting {reviewerLabel} approval
                     </span>
                   )}
                 </>

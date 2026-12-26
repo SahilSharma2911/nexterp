@@ -42,8 +42,8 @@ export async function deleteBom(id: string) {
   await api.delete(`/boms/${id}`);
 }
 
-export async function submitBom(id: string) {
-  await api.post(`/boms/${id}/submit`);
+export async function submitBom(id: string, assigneeUserId?: string | null) {
+  await api.post(`/boms/${id}/submit`, { assigneeUserId: assigneeUserId ?? null });
 }
 
 export async function approveBom(id: string) {

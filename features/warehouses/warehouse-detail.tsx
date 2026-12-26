@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
 import { WarehouseRacks } from "@/features/locations/warehouse-racks";
 import { WarehouseHolds } from "@/features/locations/warehouse-holds";
+import { WarehouseStock } from "./warehouse-stock";
 import { useDeleteWarehouse, useWarehouse } from "./queries";
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
@@ -87,6 +88,9 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
               <Meta label="Location Type" value={w.warehouseType ?? "—"} />
               <Meta label="Kind" value={w.warehouseKind ?? "—"} />
               <Meta label="Dealer" value={w.dealerName ?? "—"} />
+              {w.departmentName && (
+                <Meta label="Owned by team" value={w.departmentName} />
+              )}
             </div>
           </div>
 
@@ -144,6 +148,8 @@ export function WarehouseDetail({ warehouseId }: { warehouseId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <WarehouseStock warehouseId={w.id} />
 
       <WarehouseRacks warehouseId={w.id} />
 

@@ -32,7 +32,7 @@ async function main() {
   line("\n── Manufacturing › Finished Goods ─────────────");
   const fg = await getFinishedGoods();
   for (const p of fg)
-    line(`  ${p.itemCode} ${p.itemName}  ₹${p.salesRate}  available=${p.totalAvailable}  [${p.warehouses.map((w) => `${w.name}:${w.available}`).join(", ")}]`);
+    line(`  ${p.itemCode} ${p.itemName}  ₹${p.salesRate}  built=${p.totalProduced}  [${p.byDepartment.map((d) => `${d.name}:${d.qty}`).join(", ")}]`);
 
   line("\n── Manufacturing › Work Order (QC) ────────────");
   const scooter = await prisma.item.findUnique({ where: { itemCode: "DEMO-SCOOTER" } });

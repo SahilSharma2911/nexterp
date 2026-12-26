@@ -1,14 +1,25 @@
 "use client";
 
-import { Fragment, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
+import { api } from "@/lib/axios";
+
+type DefaultBomComponent = {
+  itemId: string;
+  qty: number;
+  rate: number;
+  warehouseId: string;
+  remarks: string;
+  alternativeItemIds: string[];
+};
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2, X } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -65,7 +76,7 @@ function AltRow({
               <Combobox
                 className="h-7 w-52"
                 options={[
-                  { value: "", label: "Default warehouse" },
+                  { value: "", label: "Use Work Order source" },
                   ...warehouseOptions.map((w) => ({
                     value: w.id,
                     label: w.warehouseName,
@@ -148,10 +159,120 @@ export function BomForm({ bomId }: { bomId?: string }) {
     resolver: zodResolver(bomFormSchema),
     defaultValues: emptyBom,
   });
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "items",
   });
+  const [prefilled, setPrefilled] = useState(false);
+  const selectedItemId = form.watch("itemId");
+  // "Create BoM" from a product pre-selects it (which triggers the auto-fill).
+  const sp = useSearchParams();
+  const presetItemId = sp.get("itemId");
+  // When opened to fulfil an action request, link back + mark it fulfilled.
+  const fulfilRequestId = sp.get("requestId");
+  useEffect(() => {
+    if (!isEdit && presetItemId && !form.getValues("itemId"))
+      form.setValue("itemId", presetItemId, { shouldDirty: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetItemId, isEdit]);
+
+  // New BoM: when a product is picked and no components are entered yet,
+  // pre-fill from that product's current default BoM (editable). Won't clobber
+  // rows the user already started.
+  useEffect(() => {
+    // When fulfilling a request, the request effect below owns the pre-fill.
+    if (isEdit || !selectedItemId || fulfilRequestId) return;
+    const cur = form.getValues("items");
+    const empty = cur.length <= 1 && !cur[0]?.itemId;
+    if (!empty) return;
+    let cancelled = false;
+    api
+      .get<DefaultBomComponent[]>(`/boms/default-components?itemId=${selectedItemId}`)
+      .then(({ data }) => {
+        if (cancelled || !data.length) return;
+        replace(
+          data.map((c) => ({
+            itemId: c.itemId,
+            qty: c.qty,
+            rate: c.rate,
+            warehouseId: c.warehouseId,
+            remarks: c.remarks,
+            alternativeItemIds: c.alternativeItemIds,
+          })),
+        );
+        setPrefilled(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedItemId, isEdit]);
+
+  // Fulfilling a request: pre-fill from the requester's optional BoM draft
+  // (quantity / remarks / components). If they left the draft blank, fall back
+  // to the product's default BoM. Everything stays editable.
+  const reqDraftApplied = useRef(false);
+  useEffect(() => {
+    if (isEdit || !fulfilRequestId || reqDraftApplied.current) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await api.get<{
+          draft?: {
+            quantity?: number;
+            remarks?: string;
+            components?: { itemId: string; qty: number }[];
+          } | null;
+        }>(`/approvals/${fulfilRequestId}`);
+        if (cancelled) return;
+        reqDraftApplied.current = true;
+        const draft = data?.draft ?? null;
+        if (draft?.quantity && draft.quantity > 0)
+          form.setValue("quantity", draft.quantity, { shouldDirty: true });
+        if (draft?.remarks)
+          form.setValue("remarks", draft.remarks, { shouldDirty: true });
+        const dc = draft?.components ?? [];
+        if (dc.length) {
+          replace(
+            dc.map((c) => ({
+              itemId: c.itemId,
+              qty: c.qty > 0 ? c.qty : 1,
+              // Rate from the item's valuation (server also backfills on save).
+              rate: itemOptions.find((o) => o.id === c.itemId)?.valuationRate ?? 0,
+              warehouseId: "",
+              remarks: "",
+              alternativeItemIds: [],
+            })),
+          );
+          setPrefilled(true);
+        } else if (selectedItemId) {
+          // No draft components → use the product's default BoM.
+          const res = await api.get<DefaultBomComponent[]>(
+            `/boms/default-components?itemId=${selectedItemId}`,
+          );
+          if (cancelled || !res.data.length) return;
+          replace(
+            res.data.map((c) => ({
+              itemId: c.itemId,
+              qty: c.qty,
+              rate: c.rate,
+              warehouseId: c.warehouseId,
+              remarks: c.remarks,
+              alternativeItemIds: c.alternativeItemIds,
+            })),
+          );
+          setPrefilled(true);
+        }
+      } catch {
+        // ignore — the form still works empty
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fulfilRequestId, selectedItemId, isEdit]);
 
   useEffect(() => {
     if (isEdit && existing) {
@@ -184,7 +305,19 @@ export function BomForm({ bomId }: { bomId?: string }) {
       );
     } else {
       create.mutate(values, {
-        onSuccess: (r) => router.push(`/manufacturing/bom/${r.id}`),
+        onSuccess: async (r) => {
+          // Creating the BoM fulfils the request that asked for it.
+          if (fulfilRequestId) {
+            await api
+              .post(`/approvals/${fulfilRequestId}/act`, {
+                action: "fulfil",
+                resultDocType: "Bom",
+                resultDocId: r.id,
+              })
+              .catch(() => {});
+          }
+          router.push(`/manufacturing/bom/${r.id}`);
+        },
       });
     }
   }
@@ -192,6 +325,12 @@ export function BomForm({ bomId }: { bomId?: string }) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {fulfilRequestId && !isEdit && (
+          <div className="rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200">
+            Fulfilling a request — creating this BoM marks the request as done and
+            links it back automatically.
+          </div>
+        )}
         <Card>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FormField
@@ -219,11 +358,11 @@ export function BomForm({ bomId }: { bomId?: string }) {
               name="quantity"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Quantity</FormLabel>
+                  <FormLabel>Produces (units)</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       value={field.value}
                       onChange={(e) =>
@@ -233,6 +372,11 @@ export function BomForm({ bomId }: { bomId?: string }) {
                       }
                     />
                   </FormControl>
+                  <FormDescription>
+                    How many finished units this BoM is for. Enter component
+                    quantities below <strong>per unit</strong> — the bill and cost
+                    scale by this number.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -292,6 +436,12 @@ export function BomForm({ bomId }: { bomId?: string }) {
               Add component
             </Button>
           </div>
+          {prefilled && (
+            <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+              Pre-filled from this product&apos;s current BoM — edit, add or
+              remove components as needed.
+            </p>
+          )}
 
           <Card>
             <CardContent className="overflow-x-auto p-0">
@@ -299,7 +449,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="p-3 font-medium">Item</th>
-                    <th className="w-28 p-3 font-medium">Qty</th>
+                    <th className="w-28 p-3 font-medium">Qty / unit</th>
                     <th className="w-32 p-3 font-medium">Rate</th>
                     <th className="w-10 p-3" />
                   </tr>
@@ -348,7 +498,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                               <FormControl>
                                 <Input
                                   type="number"
-                                  step="0.001"
+                                  step="any"
                                   min="0"
                                   value={field.value}
                                   onChange={(e) =>
@@ -374,7 +524,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
                               <FormControl>
                                 <Input
                                   type="number"
-                                  step="0.01"
+                                  step="any"
                                   min="0"
                                   value={field.value}
                                   onChange={(e) =>

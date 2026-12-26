@@ -67,11 +67,11 @@ function StatBody({ item, index }: { item: StatItem; index: number }) {
       {Icon && (
         <span
           className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-full ring-4",
+            "flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset",
             CHIP[chipColor(item, index)],
           )}
         >
-          <Icon className="size-5" />
+          <Icon className="size-[18px]" />
         </span>
       )}
       <div className="min-w-0 space-y-0.5">

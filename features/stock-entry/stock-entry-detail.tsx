@@ -19,8 +19,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/page-header";
+import { ApprovalNotice } from "@/components/approval-notice";
 import { DocStatusBadge } from "@/components/doc-status-badge";
 import { useCanWrite } from "@/components/session-context";
+import { useApproverLabel } from "@/features/approvals/queries";
 import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,6 +48,7 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
 export function StockEntryDetail({ entryId }: { entryId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("stock");
+  const stockApprovers = useApproverLabel("stock");
   const { data: e, isLoading } = useStockEntry(entryId);
   const submit = useSubmitStockEntry();
   const cancel = useCancelStockEntry();
@@ -133,13 +136,18 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
                   Delete
                 </Button>
                 {isDraft && !e.approvalStatus && (
-                  <Button
-                    variant="outline"
-                    disabled={requestApproval.isPending}
-                    onClick={() => requestApproval.mutate(e.id)}
-                  >
-                    Send for approval
-                  </Button>
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={requestApproval.isPending}
+                      onClick={() => requestApproval.mutate(e.id)}
+                    >
+                      Send for approval
+                    </Button>
+                    <span className="self-center text-xs text-muted-foreground">
+                      Review by {stockApprovers}
+                    </span>
+                  </>
                 )}
                 {awaiting && (
                   <>
@@ -176,6 +184,16 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
         }
       />
 
+      {e.approvalStatus && (
+        <ApprovalNotice
+          status={e.approvalStatus}
+          reviewer={stockApprovers}
+          approvedBy={e.approvedBy}
+          approvedAt={e.approvedAt}
+          rejectedReason={e.rejectionReason}
+        />
+      )}
+
       {rejecting && awaiting && (
         <Card>
           <CardContent className="space-y-2">
@@ -200,13 +218,6 @@ export function StockEntryDetail({ entryId }: { entryId: string }) {
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {rejected && (
-        <p className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:bg-rose-500/10 dark:text-rose-300">
-          This entry was rejected. Edit it to fix and it goes back for approval,
-          or delete it.
-        </p>
       )}
 
       <Card>

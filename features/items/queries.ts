@@ -36,10 +36,10 @@ export function useItemOptions(role?: string) {
   });
 }
 
-export function useItemAnalytics() {
+export function useItemAnalytics(operationalType?: string) {
   return useQuery({
-    queryKey: [...itemKeys.all, "analytics"] as const,
-    queryFn: () => itemsApi.fetchItemAnalytics(),
+    queryKey: [...itemKeys.all, "analytics", operationalType ?? "all"] as const,
+    queryFn: () => itemsApi.fetchItemAnalytics(operationalType),
     staleTime: 60_000,
   });
 }
@@ -88,6 +88,14 @@ export function useItemStock(id?: string) {
   return useQuery({
     queryKey: [...itemKeys.detail(id ?? ""), "stock"] as const,
     queryFn: () => itemsApi.fetchItemStock(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useItemProductionTeams(id?: string) {
+  return useQuery({
+    queryKey: [...itemKeys.detail(id ?? ""), "production-teams"] as const,
+    queryFn: () => itemsApi.fetchItemProductionTeams(id as string),
     enabled: !!id,
   });
 }

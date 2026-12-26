@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
 import type { ListQuery, ListResponse } from "@/lib/api-list";
+import type { ProductionOutput } from "@/lib/services/production-stats";
 import type {
   WorkOrderDetail,
   WorkOrderFormValues,
@@ -7,6 +8,13 @@ import type {
 } from "./schema";
 
 export type WorkOrdersQuery = ListQuery & { status: string };
+
+export async function fetchProductionOutput(granularity: "day" | "week") {
+  const { data } = await api.get<ProductionOutput>("/production/output", {
+    params: { granularity },
+  });
+  return data;
+}
 
 export async function fetchWorkOrders(params: WorkOrdersQuery) {
   const { data } = await api.get<ListResponse<WorkOrderListItem>>(

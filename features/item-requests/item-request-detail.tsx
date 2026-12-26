@@ -23,6 +23,7 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/page-header";
 import { useCanWrite } from "@/components/session-context";
+import { useApproverLabel } from "@/features/approvals/queries";
 import { fmtDateTime } from "@/lib/format";
 import {
   useApproveItemRequest,
@@ -46,8 +47,89 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+const NOTE_TONE = {
+  amber:
+    "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300",
+  emerald:
+    "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
+  rose: "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300",
+  slate:
+    "border-border bg-muted/40 text-muted-foreground",
+} as const;
+
+// A consistent top banner that spells out who's responsible for reviewing this
+// request and where it currently stands — the reviewer comes from the approval
+// matrix (dynamic), falling back to whoever actually decided it.
+function ReviewerNote({
+  status,
+  approver,
+  decidedBy,
+}: {
+  status: string;
+  approver: string;
+  decidedBy?: string | null;
+}) {
+  const by = decidedBy || approver;
+  let tone: keyof typeof NOTE_TONE = "slate";
+  let body: React.ReactNode = null;
+
+  if (status === "PENDING") {
+    tone = "amber";
+    body = (
+      <>
+        <span className="font-medium">Awaiting review</span> —{" "}
+        <span className="font-medium">{approver}</span> will approve or reject
+        this request. Nothing is reserved until then.
+      </>
+    );
+  } else if (status === "APPROVED" || status === "PARTIALLY_APPROVED") {
+    tone = "emerald";
+    body = (
+      <>
+        <span className="font-medium">Reviewed by {by}</span> —{" "}
+        {status === "PARTIALLY_APPROVED" ? "partly approved" : "approved"} and
+        the approved quantity is reserved, ready to fulfil.
+      </>
+    );
+  } else if (status === "REJECTED") {
+    tone = "rose";
+    body = (
+      <>
+        <span className="font-medium">Reviewed by {by}</span> — rejected. Nothing
+        moved.
+      </>
+    );
+  } else if (status === "FULFILLED") {
+    tone = "emerald";
+    body = (
+      <>
+        <span className="font-medium">Reviewed by {by}</span> — fulfilled and
+        stock has moved.
+      </>
+    );
+  } else if (status === "CANCELLED") {
+    tone = "slate";
+    body = (
+      <>
+        <span className="font-medium">Cancelled</span> — any reserved stock was
+        released.
+      </>
+    );
+  } else {
+    return null;
+  }
+
+  return (
+    <div className={`rounded-lg border px-4 py-2.5 text-sm ${NOTE_TONE[tone]}`}>
+      {body}
+    </div>
+  );
+}
+
 export function ItemRequestDetail({ id }: { id: string }) {
   const canWrite = useCanWrite("stock");
+  // Who's responsible for reviewing this request (dynamic, from the matrix).
+  const approver = useApproverLabel("stock");
   const { data: r, isLoading } = useItemRequest(id);
   const approve = useApproveItemRequest(id);
   const reject = useRejectItemRequest(id);
@@ -98,6 +180,13 @@ export function ItemRequestDetail({ id }: { id: string }) {
             )}
           </div>
         }
+      />
+
+      {/* Who reviews this — dynamic reviewer / decided-by, shown up top. */}
+      <ReviewerNote
+        status={r.status}
+        approver={approver}
+        decidedBy={r.decidedBy}
       />
 
       <Card>

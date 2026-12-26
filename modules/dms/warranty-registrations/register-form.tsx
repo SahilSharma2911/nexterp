@@ -25,7 +25,9 @@ import { registerSchema, type RegisterValues } from "./schema";
 
 export function WarrantyRegisterForm() {
   const router = useRouter();
-  const { data: vehicles = [] } = useVehicleOptions();
+  // Only warranty-eligible vehicles — a warranty is for a sold finished vehicle
+  // (a VIN unit), never a stock item or spare part.
+  const { data: vehicles = [] } = useVehicleOptions("warranty");
   const { data: plans = [] } = useWarrantyPlanOptions();
   const [pending, setPending] = useState(false);
 
@@ -77,7 +79,10 @@ export function WarrantyRegisterForm() {
                     <Combobox
                       options={vehicles.map((v) => ({
                         value: v.id,
-                        label: `${v.vin} · ${v.model}`,
+                        label:
+                          `${v.vin} · ${v.model}` +
+                          (v.customerName ? ` · ${v.customerName}` : "") +
+                          (v.status ? ` · ${v.status.replace(/_/g, " ").toLowerCase()}` : ""),
                       }))}
                       value={field.value}
                       onChange={field.onChange}
@@ -85,6 +90,11 @@ export function WarrantyRegisterForm() {
                       searchPlaceholder="Search VIN / model…"
                     />
                   </FormControl>
+                  <FormDescription>
+                    {vehicles.length === 0
+                      ? "No eligible vehicles — a warranty is only for a delivered/at-dealer vehicle that isn't already registered."
+                      : "Sold finished vehicles only (a VIN unit) — not stock items or spare parts."}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

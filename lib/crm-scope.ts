@@ -28,14 +28,27 @@ export async function getCrmScope(): Promise<CrmScope> {
       crmRole: true,
       dealerId: true,
       regionId: true,
-      dealer: { select: { disabled: true } },
+      dealer: { select: { disabled: true, partyType: true } },
     },
   });
   // Checked live, so disabling a user / dealer takes effect immediately.
   if (!user || user.disabled) throw new HttpError(403, "Your account is disabled.");
   if (user.dealer?.disabled) throw new HttpError(403, "This dealership is inactive.");
 
-  return buildScope(user, await managedDealerIds(user));
+  // Region / sales-manager scoped dealers (a regional manager also owns the
+  // dealers they're set as sales manager for — see managedDealerIds).
+  const regionDealerIds = await managedDealerIds(user);
+
+  // A distributor login sees its own dealership plus all the dealers it owns.
+  let childDealerIds: string[] = [];
+  if (user.dealer?.partyType === "DISTRIBUTOR" && user.dealerId) {
+    const kids = await prisma.dealer.findMany({
+      where: { parentDistributorId: user.dealerId },
+      select: { id: true },
+    });
+    childDealerIds = kids.map((d) => d.id);
+  }
+  return buildScope(user, regionDealerIds, childDealerIds);
 }
 
 export function requireCentral(s: CrmScope) {

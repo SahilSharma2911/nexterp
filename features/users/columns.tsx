@@ -68,6 +68,11 @@ export const columns: ColumnDef<UserRow>[] = [
             <span className="text-xs text-muted-foreground">{row.original.dealerName}</span>
           )
         )}
+        {row.original.role !== "DEALER" && row.original.departmentName && (
+          <span className="text-xs text-muted-foreground">
+            {row.original.departmentName}
+          </span>
+        )}
       </div>
     ),
   },

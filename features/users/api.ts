@@ -7,8 +7,15 @@ import type {
   UserUpdateValues,
 } from "./schema";
 
+export type UserOption = { id: string; name: string; email: string; role: string };
+
 export async function fetchUsers(params: ListQuery) {
   const { data } = await api.get<ListResponse<UserRow>>("/users", { params });
+  return data;
+}
+
+export async function fetchUserOptions() {
+  const { data } = await api.get<UserOption[]>("/users/options");
   return data;
 }
 

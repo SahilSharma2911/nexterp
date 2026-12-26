@@ -14,7 +14,16 @@ import {
 
 // The VIN units of a model item — a serial-style register, with a shortcut to
 // add another unit pre-linked to this model.
-export function ItemVehicleUnits({ itemId }: { itemId: string }) {
+export function ItemVehicleUnits({
+  itemId,
+  // Accepted for parity with the other item sub-panels; this panel only links
+  // into /dms/vehicles, so there are no item-scoped sub-routes to re-base.
+  basePath: _basePath = "/stock/items",
+}: {
+  itemId: string;
+  basePath?: string;
+}) {
+  void _basePath;
   const { data, isLoading } = useVehicles({
     itemId,
     status: "all",

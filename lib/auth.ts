@@ -5,7 +5,12 @@ import {
   verifySession,
   type SessionUser,
 } from "@/lib/session";
-import { sessionCanWrite, sessionCanNav, type Area } from "@/lib/permissions";
+import {
+  sessionCanWrite,
+  sessionCanNav,
+  sessionCanApprove,
+  type Area,
+} from "@/lib/permissions";
 import { generatePassword } from "@/lib/password";
 
 // Server-only auth helpers (bcrypt + reading the session cookie).
@@ -30,6 +35,13 @@ export async function getSession(): Promise<SessionUser | null> {
 export async function canWriteServer(area: Area): Promise<boolean> {
   const s = await getSession();
   return s ? sessionCanWrite(s, area) : false;
+}
+
+// Server-side approve check (maker-checker). Reads the session's approvable
+// areas, which are baked at login from the Role Access matrix.
+export async function canApproveServer(area: Area): Promise<boolean> {
+  const s = await getSession();
+  return s ? sessionCanApprove(s, area) : false;
 }
 
 // Reusable nav-permission guard for server components. Reads the session once

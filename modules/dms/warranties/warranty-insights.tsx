@@ -1,23 +1,44 @@
 "use client";
 
 import {
-  AlertTriangle,
+  FileText,
+  IndianRupee,
+  CircleCheck,
+  CircleX,
+  Calculator,
+  FolderOpen,
   BatteryCharging,
-  FileWarning,
-  Percent,
   TrendingUp,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+  type LucideIcon,
 } from "lucide-react";
-import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fmtMoney } from "@/lib/format";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { TrendChart } from "@/components/analytics/trend-chart";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { HBarChart } from "@/components/analytics/h-bar-chart";
+import { fmtMoney, fmtMoneyShort } from "@/lib/format";
+import type { WarrantyInsights as Insights } from "./schema";
 import { useWarrantyInsights } from "./queries";
 
-function compactMoney(v: number) {
-  if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(2)}Cr`;
-  if (Math.abs(v) >= 1e5) return `₹${(v / 1e5).toFixed(1)}L`;
-  return fmtMoney(v);
+const STATUS_COLORS = ["#10b981", "#ef4444", "#f59e0b", "#94a3b8"]; // approved/rejected/pending/review
+const SOH_COLORS = ["#10b981", "#84cc16", "#f59e0b", "#ef4444"]; // ≥90 / 80-89 / 70-79 / <70
+
+function pctDelta(series: { value: number }[]): number | null {
+  const last = series.at(-1)?.value ?? 0;
+  const prev = series.at(-2)?.value ?? 0;
+  if (!prev) return null;
+  return Math.round(((last - prev) / prev) * 1000) / 10;
 }
 
 export function WarrantyInsights() {
@@ -26,172 +47,287 @@ export function WarrantyInsights() {
   if (isLoading || !data) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-[92px] w-full" />
+          ))}
+        </div>
+        <Skeleton className="h-9 w-full max-w-2xl" />
+        <div className="grid gap-4 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[280px] w-full" />
+          ))}
+        </div>
       </div>
     );
   }
 
-  const stats: StatItem[] = [
-    { label: "Total claims", value: data.totalClaims, icon: FileWarning, href: "/dms/warranty-claims" },
-    {
-      label: "Rejection rate",
-      value: `${data.rejectionRate}%`,
-      icon: Percent,
-      tone: data.rejectionRate > 20 ? "warning" : undefined,
-      sub: `${data.approvalRate}% approved`,
-      href: "/dms/warranty-claims?status=REJECTED",
-    },
-    { label: "Avg claim value", value: compactMoney(data.avgClaimValue), icon: TrendingUp },
-    {
-      label: "Forecast / month",
-      value: compactMoney(data.costForecast),
-      icon: TrendingUp,
-      sub: "warranty cost",
-    },
-  ];
+  const claimsDelta = pctDelta(data.claimCountMonthly);
+  const costDelta = pctDelta(data.costMonthly);
 
   return (
-    <div className="space-y-4">
-      <StatCards items={stats} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CategoryBarChart
-          title="Claim frequency by model"
-          data={data.claimsByModel}
-          emptyMessage="No claims yet."
-        />
-        <CategoryBarChart
-          title="Claim frequency by dealer"
-          data={data.claimsByDealer}
-          emptyMessage="No claims yet."
-        />
-        <CategoryBarChart
-          title="Top fault codes"
-          data={data.topFaultCodes}
-          emptyMessage="No fault codes recorded."
-        />
-        <CategoryBarChart
-          title="Claims by component"
-          data={data.claimsByComponent}
-          emptyMessage="No claims yet."
-        />
-        <CategoryBarChart
-          title="Warranty cost by month (claimed)"
-          data={data.costMonthly}
-          emptyMessage="No claims yet."
-        />
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <Kpi icon={FileText} tone="text-blue-600 bg-blue-50 dark:bg-blue-500/10" label="Total Claims" value={data.totalClaims.toLocaleString("en-IN")} delta={claimsDelta} />
+        <Kpi icon={IndianRupee} tone="text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10" label="Total Warranty Cost" value={fmtMoney(data.totalCost)} delta={costDelta} />
+        <Kpi icon={CircleCheck} tone="text-violet-600 bg-violet-50 dark:bg-violet-500/10" label="Claim Approval Rate" value={`${data.approvalRate}%`} sub="of decided claims" />
+        <Kpi icon={CircleX} tone="text-rose-600 bg-rose-50 dark:bg-rose-500/10" label="Rejection Rate" value={`${data.rejectionRate}%`} sub="of decided claims" />
+        <Kpi icon={Calculator} tone="text-amber-600 bg-amber-50 dark:bg-amber-500/10" label="Avg. Claim Amount" value={fmtMoney(data.avgClaimValue)} sub="per claim" />
+        <Kpi icon={FolderOpen} tone="text-blue-600 bg-blue-50 dark:bg-blue-500/10" label="Open Claims" value={data.openClaims.toLocaleString("en-IN")} sub="awaiting decision" />
       </div>
 
-      {/* OEM performance */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">OEM performance</CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto p-0">
-          {data.oemPerformance.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">
-              No OEM claims submitted yet.
-            </p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-y text-left text-xs text-muted-foreground">
-                  <th className="p-3 font-medium">OEM / supplier</th>
-                  <th className="p-3 text-right font-medium">Claims</th>
-                  <th className="p-3 text-right font-medium">Submitted</th>
-                  <th className="p-3 text-right font-medium">Approved</th>
-                  <th className="p-3 text-right font-medium">Reimbursed</th>
-                  <th className="p-3 text-right font-medium">Outstanding</th>
-                  <th className="p-3 text-right font-medium">Reject %</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.oemPerformance.map((o) => (
-                  <tr key={o.name} className="border-b last:border-0">
-                    <td className="p-3 font-medium">{o.name}</td>
-                    <td className="p-3 text-right tabular-nums">{o.claims}</td>
-                    <td className="p-3 text-right tabular-nums">{compactMoney(o.submitted)}</td>
-                    <td className="p-3 text-right tabular-nums">{compactMoney(o.approved)}</td>
-                    <td className="p-3 text-right tabular-nums text-emerald-600">{compactMoney(o.reimbursed)}</td>
-                    <td className="p-3 text-right tabular-nums text-amber-600">{compactMoney(o.outstanding)}</td>
-                    <td className="p-3 text-right tabular-nums">{o.rejectionRate}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="overview">
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="claims">Claims Analysis</TabsTrigger>
+          <TabsTrigger value="faults">Fault Code Analysis</TabsTrigger>
+          <TabsTrigger value="dealer">Dealer &amp; Model Performance</TabsTrigger>
+          <TabsTrigger value="battery">Battery Health &amp; Fleet</TabsTrigger>
+          <TabsTrigger value="forecast">Cost Forecasting</TabsTrigger>
+        </TabsList>
 
-      {/* Battery health fleet report */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <BatteryCharging className="size-4 text-muted-foreground" />
-            Battery health fleet report
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <CategoryBarChart
-              title="Fleet SoH distribution"
-              data={data.battery.buckets}
-              emptyMessage="No battery SoH readings."
-            />
+        {/* ---- Overview ---- */}
+        <TabsContent value="overview" className="mt-4 space-y-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <TrendChart title="Claim Frequency Over Time" data={data.claimCountMonthly} />
+            <CategoryBarChart title="Claims by Status" data={data.claimStatus} colors={STATUS_COLORS} valueFormatter={(v) => v.toLocaleString("en-IN")} />
+            <HBarChart title="Claim Frequency by Model" data={data.claimsByModel} />
           </div>
-          <div className="space-y-3">
-            <Metric label="Average fleet SoH" value={`${data.battery.avgSoH}%`} />
-            <Metric
-              label="Batteries at risk"
-              value={String(data.battery.atRisk)}
-              hint="under warranty · SoH below threshold"
-              tone={data.battery.atRisk > 0 ? "warning" : undefined}
-            />
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
-              <p className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-amber-700 uppercase dark:text-amber-400">
-                <AlertTriangle className="size-3.5" />
-                Predicted warranty liability
-              </p>
-              <p className="mt-1 text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                {compactMoney(data.battery.estimatedLiability)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                at-risk batteries × avg battery claim
-              </p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <FaultTable rows={data.topFaultCodes} />
+            <CategoryBarChart title="Rejection Rate by Reason" data={data.rejectionReasons} emptyMessage="No rejections recorded." />
+            <HBarChart title="Claim Frequency by Dealer" data={data.claimsByDealer} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <BatteryReport b={data.battery} />
+            <CostForecast f={data.forecast} />
+          </div>
+        </TabsContent>
+
+        {/* ---- Claims Analysis ---- */}
+        <TabsContent value="claims" className="mt-4 space-y-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <CategoryBarChart title="Claims by Status" data={data.claimStatus} colors={STATUS_COLORS} valueFormatter={(v) => v.toLocaleString("en-IN")} />
+            <CategoryBarChart title="Rejection Rate by Reason" data={data.rejectionReasons} emptyMessage="No rejections recorded." />
+            <CategoryBarChart title="Claims by Component" data={data.claimsByComponent} />
+          </div>
+          <TrendChart title="Claim Frequency Over Time" data={data.claimCountMonthly} height={240} />
+        </TabsContent>
+
+        {/* ---- Fault Code Analysis ---- */}
+        <TabsContent value="faults" className="mt-4 space-y-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="lg:col-span-2">
+              <FaultTable rows={data.topFaultCodes} full />
             </div>
+            <CategoryBarChart title="Claims by Component" data={data.claimsByComponent} />
           </div>
-        </CardContent>
-      </Card>
+        </TabsContent>
+
+        {/* ---- Dealer & Model Performance ---- */}
+        <TabsContent value="dealer" className="mt-4 space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <HBarChart title="Claim Frequency by Model" data={data.claimsByModel} height={300} />
+            <HBarChart title="Claim Frequency by Dealer" data={data.claimsByDealer} height={300} />
+          </div>
+          <CategoryBarChart title="Claims by Component" data={data.claimsByComponent} />
+        </TabsContent>
+
+        {/* ---- Battery Health & Fleet ---- */}
+        <TabsContent value="battery" className="mt-4 space-y-4">
+          <BatteryReport b={data.battery} full />
+        </TabsContent>
+
+        {/* ---- Cost Forecasting ---- */}
+        <TabsContent value="forecast" className="mt-4 space-y-4">
+          <CostForecast f={data.forecast} full />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
 
-function Metric({
+function Kpi({
+  icon: Icon,
+  tone,
   label,
   value,
-  hint,
-  tone,
+  sub,
+  delta,
 }: {
+  icon: LucideIcon;
+  tone: string;
   label: string;
   value: string;
-  hint?: string;
-  tone?: "warning";
+  sub?: string;
+  delta?: number | null;
 }) {
+  const D = delta == null ? Minus : delta > 0 ? ArrowUpRight : delta < 0 ? ArrowDownRight : Minus;
   return (
-    <div className="rounded-lg border p-3">
-      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        {label}
-      </p>
-      <p
-        className={
-          "mt-0.5 text-lg font-semibold tabular-nums" +
-          (tone === "warning" ? " text-amber-600 dark:text-amber-400" : "")
-        }
-      >
-        {value}
-      </p>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    <Card>
+      <CardContent className="flex items-center gap-3 p-4">
+        <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+          <Icon className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-xs text-muted-foreground">{label}</p>
+          <p className="truncate text-xl font-bold tabular-nums">{value}</p>
+          {delta != null ? (
+            <p
+              className={
+                "flex items-center gap-0.5 text-[11px] font-medium tabular-nums " +
+                (delta > 0 ? "text-emerald-600" : delta < 0 ? "text-rose-600" : "text-muted-foreground")
+              }
+            >
+              <D className="size-3" />
+              {delta > 0 ? "+" : ""}
+              {delta}% vs prev. period
+            </p>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">{sub}</p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function FaultTable({ rows, full }: { rows: Insights["topFaultCodes"]; full?: boolean }) {
+  return (
+    <Card className="h-full gap-3">
+      <CardHeader>
+        <CardTitle className="text-sm font-bold">Top Fault Codes by Claim Count</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        {rows.length === 0 ? (
+          <p className="px-4 pb-4 text-sm text-muted-foreground">No fault-coded claims yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-y bg-muted/30 text-left text-xs text-muted-foreground">
+                <th className="px-4 py-2 font-medium">Fault Code</th>
+                <th className="px-3 py-2 font-medium">Description</th>
+                <th className="px-3 py-2 text-right font-medium">Claims</th>
+                <th className="px-4 py-2 text-right font-medium">% of Claims</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(full ? rows : rows.slice(0, 5)).map((f) => (
+                <tr key={f.code} className="border-b last:border-0">
+                  <td className="px-4 py-2 font-mono text-xs font-medium text-primary">{f.code}</td>
+                  <td className="px-3 py-2">{f.description}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{f.value}</td>
+                  <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{f.pct}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function BatteryReport({ b, full }: { b: Insights["battery"]; full?: boolean }) {
+  const pct = (n: number) => (b.totalVehicles ? `${Math.round((n / b.totalVehicles) * 1000) / 10}%` : "—");
+  return (
+    <Card className="gap-3">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm font-bold">
+          <BatteryCharging className="size-4 text-emerald-600" />
+          Battery Health &amp; Fleet Report (SoH)
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Tile label="Total Vehicles" value={b.totalVehicles.toLocaleString("en-IN")} />
+          <Tile label="Avg. SoH" value={`${b.avgSoH}%`} tone="text-emerald-600" />
+          <Tile label="Below 80% SoH" value={`${b.below80} (${pct(b.below80)})`} tone="text-amber-600" />
+          <Tile label="At Risk (<70%)" value={`${b.atRisk} (${pct(b.atRisk)})`} tone="text-rose-600" />
+        </div>
+        <CategoryBarChart
+          title="SoH Distribution"
+          data={b.buckets}
+          colors={SOH_COLORS}
+          valueFormatter={(v) => v.toLocaleString("en-IN")}
+        />
+        {full && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">
+            <p className="font-medium text-amber-800 dark:text-amber-300">
+              Estimated warranty liability (at-risk batteries)
+            </p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-amber-900 dark:text-amber-200">
+              {fmtMoney(b.estimatedLiability)}
+            </p>
+            <p className="text-xs text-amber-700 dark:text-amber-300/80">
+              {b.atRisk} batteries under their SoH threshold × avg. battery claim.
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+const FORECAST_CONFIG = {
+  actual: { label: "Actual Cost", color: "#2563eb" },
+  forecast: { label: "Forecasted Cost", color: "#10b981" },
+} satisfies ChartConfig;
+
+function CostForecast({ f, full }: { f: Insights["forecast"]; full?: boolean }) {
+  return (
+    <Card className="gap-3">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm font-bold">
+          <TrendingUp className="size-4 text-primary" />
+          Warranty Cost Forecasting
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border bg-muted/30 p-3">
+            <p className="text-xs text-muted-foreground">Projected cost (next 12 months)</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums">{fmtMoney(f.projected12m)}</p>
+          </div>
+          <div className="rounded-lg border bg-muted/30 p-3">
+            <p className="text-xs text-muted-foreground">Confidence level</p>
+            <p className="mt-0.5 text-xl font-bold tabular-nums text-emerald-600">{f.confidence}%</p>
+          </div>
+        </div>
+        <ChartContainer config={FORECAST_CONFIG} style={{ minHeight: 220 }} className="aspect-auto w-full">
+          <LineChart data={f.series} margin={{ left: -4, right: 8, top: 8, bottom: 0 }}>
+            <CartesianGrid vertical={false} strokeDasharray="4 4" strokeOpacity={0.6} />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} tickMargin={8} />
+            <YAxis tickLine={false} axisLine={false} width={44} fontSize={11} tickFormatter={(v) => fmtMoneyShort(v)} />
+            <ChartTooltip content={<ChartTooltipContent formatter={(v) => <span className="font-bold tabular-nums">{fmtMoney(Number(v))}</span>} />} />
+            <Line dataKey="actual" type="monotone" stroke="var(--color-actual)" strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
+            <Line dataKey="forecast" type="monotone" stroke="var(--color-forecast)" strokeWidth={2.5} strokeDasharray="5 5" dot={{ r: 2.5 }} connectNulls />
+          </LineChart>
+        </ChartContainer>
+        <div className="flex gap-4 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-[#2563eb]" /> Actual</span>
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 border-b-2 border-dashed border-[#10b981]" /> Forecast</span>
+        </div>
+        {full && (
+          <div>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">Key drivers</p>
+            <ul className="list-inside list-disc text-sm text-muted-foreground">
+              <li>Growing EV fleet population under warranty</li>
+              <li>Battery degradation approaching SoH thresholds</li>
+              <li>High-voltage component failure trend</li>
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-lg border bg-muted/30 p-2.5 text-center">
+      <p className={`text-lg font-bold tabular-nums ${tone ?? ""}`}>{value}</p>
+      <p className="mt-0.5 text-[11px] text-muted-foreground">{label}</p>
     </div>
   );
 }

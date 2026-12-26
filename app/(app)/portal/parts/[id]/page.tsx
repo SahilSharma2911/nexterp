@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Package, Plus, Wrench } from "lucide-react";
+import { ArrowLeft, Package, Plus, Wrench, Car } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getItemById, getItemStock } from "@/lib/services/items";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ export default async function PortalPartDetailPage({
   const onHand = stock.reduce((s, r) => s + r.onHand, 0);
   const available = stock.reduce((s, r) => s + r.available, 0);
   const inStock = available > 0;
+  const isProduct = item.operationalType === "FINISHED_GOOD";
+  const noun = isProduct ? "vehicle" : "part";
 
   return (
     <div className="space-y-4">
@@ -42,6 +44,8 @@ export default async function PortalPartDetailPage({
           {item.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.imageUrl} alt={item.itemName} className="size-full object-cover" />
+          ) : isProduct ? (
+            <Car className="size-20 text-muted-foreground/25" />
           ) : (
             <Wrench className="size-20 text-muted-foreground/25" />
           )}
@@ -79,7 +83,7 @@ export default async function PortalPartDetailPage({
             </div>
             <Button asChild className="ml-auto">
               <Link href={`/portal/requests/new?item=${item.id}`}>
-                <Plus className="size-4" /> Request this part
+                <Plus className="size-4" /> Request this {noun}
               </Link>
             </Button>
           </div>

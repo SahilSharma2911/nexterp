@@ -2,8 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import {
   areaForPath,
+  featureForPath,
   sessionCanWrite,
   sessionCanNav,
+  sessionCanNavFeature,
   isAdminOnlyPath,
   isApprovalPath,
   isReceiptPath,
@@ -162,12 +164,22 @@ export async function proxy(req: NextRequest) {
     const receiptAllowed =
       isReceiptPath(pathname) && sessionCanWrite(session, "stock");
 
+    // Raising a material request is a shop-floor action: a Manufacturing writer
+    // (a production team) may CREATE an item request even though the request
+    // module lives under "stock". Only the create (POST /api/item-requests) —
+    // approving/fulfilling stays with Stock/approvers.
+    const raiseRequestAllowed =
+      pathname === "/api/item-requests" &&
+      req.method === "POST" &&
+      sessionCanWrite(session, "manufacturing");
+
     // Write-gate: block mutations the role isn't allowed to make (API + pages).
     if (
       area &&
       MUTATING.has(req.method) &&
       !sessionCanWrite(session, area) &&
-      !receiptAllowed
+      !receiptAllowed &&
+      !raiseRequestAllowed
     ) {
       if (isApi) {
         return NextResponse.json(
@@ -197,6 +209,20 @@ export async function proxy(req: NextRequest) {
       url.pathname = "/";
       url.search = "";
       return NextResponse.redirect(url);
+    }
+
+    // Finer page read-gate: within a module the role CAN view, hide the specific
+    // feature-screens it isn't granted (e.g. Production sees Stock but not the
+    // ledger / reconciliation). Pages only — API reference GETs stay open, and
+    // API writes are already covered by the area write-gate above.
+    if (!isApi && !MUTATING.has(req.method)) {
+      const feature = featureForPath(pathname);
+      if (feature && !sessionCanNavFeature(session, feature)) {
+        const url = req.nextUrl.clone();
+        url.pathname = "/";
+        url.search = "";
+        return NextResponse.redirect(url);
+      }
     }
   }
 

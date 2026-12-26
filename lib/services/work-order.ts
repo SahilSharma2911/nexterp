@@ -97,11 +97,65 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
       bom: { select: { name: true } },
       sourceWarehouse: { select: { warehouseName: true } },
       fgWarehouse: { select: { warehouseName: true } },
-      items: { include: { item: { select: { itemCode: true, itemName: true } } } },
-      stockEntries: { select: { id: true, name: true, status: true } },
+      items: {
+        include: {
+          item: { select: { itemCode: true, itemName: true } },
+          warehouse: { select: { warehouseName: true } },
+        },
+      },
+      stockEntries: {
+        orderBy: { postingAt: "desc" },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          purpose: true,
+          postingAt: true,
+          items: {
+            select: {
+              qty: true,
+              isFinishedItem: true,
+              item: { select: { itemCode: true, itemName: true } },
+            },
+          },
+        },
+      },
     },
   });
   if (!w) return null;
+
+  // Current free stock of each component at its source warehouse, for the
+  // shortage warning. available = on-hand − reserved − held.
+  const binKeys = w.items
+    .map((i) => ({
+      itemId: i.itemId,
+      warehouseId: i.warehouseId ?? w.sourceWarehouseId,
+    }))
+    .filter((k): k is { itemId: string; warehouseId: string } => !!k.warehouseId);
+  const bins = binKeys.length
+    ? await prisma.bin.findMany({
+        where: {
+          OR: binKeys.map((k) => ({
+            itemId: k.itemId,
+            warehouseId: k.warehouseId,
+          })),
+        },
+        select: {
+          itemId: true,
+          warehouseId: true,
+          actualQty: true,
+          reservedQty: true,
+          heldQty: true,
+        },
+      })
+    : [];
+  const availByKey = new Map(
+    bins.map((b) => [
+      `${b.itemId}:${b.warehouseId}`,
+      Math.max(0, round6(b.actualQty - b.reservedQty - b.heldQty)),
+    ]),
+  );
+
   return {
     id: w.id,
     name: w.name,
@@ -138,8 +192,30 @@ export async function getWorkOrder(id: string): Promise<WorkOrderDetail | null> 
       variance: round6(i.consumedQty - i.requiredQty),
       reservedQty: i.reservedQty,
       rate: Number(i.rate),
+      // Where this component is drawn from: its own BOM-line warehouse, else the
+      // WO's fallback Source Warehouse.
+      warehouseId: i.warehouseId ?? w.sourceWarehouseId,
+      warehouse:
+        i.warehouse?.warehouseName ?? w.sourceWarehouse?.warehouseName ?? null,
+      // Free stock at its source warehouse (0 if the warehouse is unset).
+      available:
+        availByKey.get(
+          `${i.itemId}:${i.warehouseId ?? w.sourceWarehouseId}`,
+        ) ?? 0,
     })),
-    stockEntries: w.stockEntries,
+    stockEntries: w.stockEntries.map((se) => ({
+      id: se.id,
+      name: se.name,
+      status: se.status,
+      purpose: se.purpose as string,
+      postingAt: se.postingAt.toISOString(),
+      lines: se.items.map((it) => ({
+        itemCode: it.item.itemCode,
+        itemName: it.item.itemName,
+        qty: it.qty,
+        isFinished: it.isFinishedItem,
+      })),
+    })),
   };
 }
 
@@ -159,11 +235,23 @@ export async function createWorkOrder(input: WorkOrderFormValues) {
   const multiLevel = input.useMultiLevelBom ?? true;
   const source =
     multiLevel && bom.explosionItems.length ? bom.explosionItems : bom.items;
-  const factor = qty / (bom.quantity || 1);
+  // BoM component quantities are PER FINISHED UNIT, so producing `qty` units
+  // needs component.qty × qty (the BoM's own `quantity` is just a display scale,
+  // not the recipe base).
+  const factor = qty;
+
+  // A Work Order builds ONLY from its Production store (a WIP warehouse): every
+  // component is consumed from there. Materials must first be granted to that
+  // store (via an approved "For production" request) — the WO never pulls from
+  // main inventory or the parts' own home warehouses.
+  const productionStore = input.sourceWarehouseId || null;
+  if (!productionStore)
+    throw new Error("Select the production store this Work Order builds from");
   const required = source.map((i) => ({
     itemId: i.itemId,
     requiredQty: round6(i.qty * factor),
     rate: Number(i.rate),
+    warehouseId: productionStore,
   }));
 
   const year = new Date().getFullYear();
@@ -271,16 +359,17 @@ export async function releaseWorkOrder(
   if (!wo) throw new Error("Work Order not found");
   if (wo.status === "COMPLETED") throw new Error("Work Order is already completed");
   if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
-  if (!wo.sourceWarehouseId)
-    throw new Error("Set the source warehouse on the Work Order first");
-
-  const source = wo.sourceWarehouseId;
   let reservedCount = 0;
   const shortages: { itemCode: string; needed: number; reserved: number }[] = [];
 
   for (const it of wo.items) {
     const outstanding = round6(it.requiredQty - it.issuedQty - it.reservedQty);
     if (outstanding <= EPS) continue;
+    const source = it.warehouseId ?? wo.sourceWarehouseId;
+    if (!source)
+      throw new Error(
+        `No source warehouse for ${it.item.itemCode}. Set 'Issue from' on the BOM line, or a Default Warehouse on the item.`,
+      );
     const { available } = await availableQty(it.itemId, source);
     const toReserve = round6(Math.min(outstanding, Math.max(0, available)));
     if (toReserve > EPS) {
@@ -332,9 +421,6 @@ export async function issueWorkOrderMaterials(
   if (!wo) throw new Error("Work Order not found");
   if (wo.status === "COMPLETED") throw new Error("Work Order is already completed");
   if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
-  if (!wo.sourceWarehouseId)
-    throw new Error("Set the source warehouse on the Work Order first");
-
   const byItem = new Map(wo.items.map((i) => [i.itemId, i]));
   const plan: { woItem: (typeof wo.items)[number]; qty: number }[] = [];
   if (lines && lines.length) {
@@ -359,7 +445,6 @@ export async function issueWorkOrderMaterials(
   if (!plan.length) throw new Error("Nothing left to issue");
 
   const postingAt = new Date();
-  const source = wo.sourceWarehouseId;
 
   await prisma.$transaction(async (tx) => {
     const seName = await nextStockEntryName(tx, postingAt);
@@ -370,12 +455,17 @@ export async function issueWorkOrderMaterials(
         status: "SUBMITTED",
         submittedAt: postingAt,
         workOrderId: wo.id,
-        fromWarehouseId: source,
+        fromWarehouseId: wo.sourceWarehouseId, // header default; lines carry the real source
       },
     });
 
     let issuedValue = 0;
     for (const { woItem, qty } of plan) {
+      const source = woItem.warehouseId ?? wo.sourceWarehouseId;
+      if (!source)
+        throw new Error(
+          `No source warehouse for this component. Set 'Issue from' on the BOM line, or a Default Warehouse on the item.`,
+        );
       // Free our own hold first so the stock is available to issue.
       await releaseWoReservation(tx, wo.name, woItem.id, woItem.itemId, source, qty);
       await assertAvailable(tx, woItem.itemId, source, qty, "issue");
@@ -557,13 +647,14 @@ export async function receiveWorkOrderFG(
       }
       // On completion, drop leftover component holds. Any still-unused material
       // is the user's to return/scrap — we no longer auto-consume it.
-      if (isFinal && it.reservedQty > EPS && wo.sourceWarehouseId) {
+      const relWh = it.warehouseId ?? wo.sourceWarehouseId;
+      if (isFinal && it.reservedQty > EPS && relWh) {
         await releaseWoReservation(
           tx,
           wo.name,
           it.id,
           it.itemId,
-          wo.sourceWarehouseId,
+          relWh,
           it.reservedQty,
         );
       }
@@ -601,14 +692,53 @@ export async function finishWorkOrder(
   if (!wo) throw new Error("Work Order not found");
   if (wo.status === "COMPLETED") throw new Error("Work Order is already completed");
   if (wo.status === "CANCELLED") throw new Error("Work Order is cancelled");
-  if (!wo.sourceWarehouseId || !wo.fgWarehouseId)
-    throw new Error("Set source and finished-goods warehouses on the Work Order first");
+  if (!wo.fgWarehouseId)
+    throw new Error("Set the finished-goods warehouse on the Work Order first");
+  // Every component must resolve a source: its own BOM-line warehouse, else the
+  // WO's fallback Source Warehouse.
+  for (const it of wo.items) {
+    if (!(it.warehouseId ?? wo.sourceWarehouseId))
+      throw new Error(
+        "A component has no source warehouse. Set 'Issue from' on the BOM line, or a Default Warehouse on the item.",
+      );
+  }
 
-  const remaining = round6(wo.qty - wo.producedQty);
+  // A unit is "attempted" whether it comes out good or scrapped, so both count
+  // toward the order's completion — scrap the last unit and the WO is done.
+  const remaining = round6(wo.qty - wo.producedQty - wo.rejectedQty);
   const produceQty = finishQty != null ? Number(finishQty) : remaining;
   // Damaged units made in this batch — recorded for the reject rate, not stocked.
   const rejected = rejectedQty != null ? round6(Math.max(0, Number(rejectedQty))) : 0;
-  if (!(produceQty > 0)) throw new Error("Nothing left to produce");
+
+  // Scrap-only: no good units, just log the damaged count. No materials are
+  // consumed and nothing is stocked — it only moves the reject rate and counts
+  // toward completion (so scrapping the final unit completes the work order).
+  if (produceQty <= 1e-6) {
+    if (rejected <= 1e-6) throw new Error("Enter how many were made or damaged");
+    if (rejected > remaining + 1e-6)
+      throw new Error(`Only ${remaining} left on this work order`);
+    const isFinal = round6(wo.producedQty + wo.rejectedQty + rejected) >= wo.qty - 1e-6;
+    await prisma.$transaction(async (tx) => {
+      await tx.workOrder.update({
+        where: { id: wo.id },
+        data: {
+          rejectedQty: { increment: rejected },
+          status: isFinal ? "COMPLETED" : "IN_PROCESS",
+          ...(isFinal ? { materialsReserved: false } : {}),
+        },
+      });
+      // On completion, free any components still reserved for the un-made units.
+      if (isFinal) {
+        for (const it of wo.items) {
+          const relWh = it.warehouseId ?? wo.sourceWarehouseId;
+          if (it.reservedQty > 1e-6 && relWh)
+            await releaseWoReservation(tx, wo.name, it.id, it.itemId, relWh, it.reservedQty);
+        }
+      }
+    });
+    return;
+  }
+
   if (produceQty > remaining + 1e-6)
     throw new Error(`Only ${remaining} left to produce`);
 
@@ -624,7 +754,7 @@ export async function finishWorkOrder(
         status: "SUBMITTED",
         submittedAt: postingAt,
         workOrderId: wo.id,
-        fromWarehouseId: wo.sourceWarehouseId,
+        fromWarehouseId: wo.sourceWarehouseId, // header default; lines carry the real source
         toWarehouseId: wo.fgWarehouseId,
       },
     });
@@ -637,18 +767,19 @@ export async function finishWorkOrder(
         Math.min(it.requiredQty * ratio, it.requiredQty - it.issuedQty),
       );
       if (consume <= 0) continue;
+      const source = it.warehouseId ?? wo.sourceWarehouseId!;
       // Free our own hold first so the stock is available to consume.
       await releaseWoReservation(
         tx,
         wo.name,
         it.id,
         it.itemId,
-        wo.sourceWarehouseId!,
+        source,
         consume,
       );
       const res = await postStockLedger(tx, {
         itemId: it.itemId,
-        warehouseId: wo.sourceWarehouseId!,
+        warehouseId: source,
         actualQty: -consume,
         voucherType: "Stock Entry",
         voucherNo: seName,
@@ -659,7 +790,7 @@ export async function finishWorkOrder(
         data: {
           stockEntryId: se.id,
           itemId: it.itemId,
-          sWarehouseId: wo.sourceWarehouseId,
+          sWarehouseId: source,
           qty: consume,
           valuationRate: res.valuationRate,
           amount: round2(Math.abs(res.stockValueDifference)),
@@ -676,7 +807,9 @@ export async function finishWorkOrder(
     }
 
     const newProduced = round6(wo.producedQty + produceQty);
-    const isFinal = newProduced >= wo.qty - 1e-6;
+    // Good + rejected both count toward the order qty.
+    const isFinal =
+      round6(newProduced + wo.rejectedQty + rejected) >= wo.qty - 1e-6;
     // FG absorbs the WIP available (this batch + any previously-issued, unabsorbed
     // value). Pure backflush → wipAvail == consumedValue (unchanged behaviour).
     const wipAvail = round2(
@@ -733,13 +866,14 @@ export async function finishWorkOrder(
 
     if (isFinal) {
       for (const it of wo.items) {
-        if (it.reservedQty > EPS) {
+        const relWh = it.warehouseId ?? wo.sourceWarehouseId;
+        if (it.reservedQty > EPS && relWh) {
           await releaseWoReservation(
             tx,
             wo.name,
             it.id,
             it.itemId,
-            wo.sourceWarehouseId!,
+            relWh,
             it.reservedQty,
           );
         }
@@ -760,19 +894,18 @@ export async function cancelWorkOrder(id: string) {
     );
   if (wo.status === "CANCELLED") throw new Error("Already cancelled");
   await prisma.$transaction(async (tx) => {
-    // Free any component holds before cancelling.
-    if (wo.sourceWarehouseId) {
-      for (const it of wo.items) {
-        if (it.reservedQty > EPS) {
-          await releaseWoReservation(
-            tx,
-            wo.name,
-            it.id,
-            it.itemId,
-            wo.sourceWarehouseId,
-            it.reservedQty,
-          );
-        }
+    // Free any component holds before cancelling (at each line's own warehouse).
+    for (const it of wo.items) {
+      const relWh = it.warehouseId ?? wo.sourceWarehouseId;
+      if (it.reservedQty > EPS && relWh) {
+        await releaseWoReservation(
+          tx,
+          wo.name,
+          it.id,
+          it.itemId,
+          relWh,
+          it.reservedQty,
+        );
       }
     }
     await tx.workOrder.update({
@@ -829,9 +962,6 @@ export async function consumeWorkOrderMaterials(id: string, lines: MatLine[]) {
 // stores and takes its value out of WIP).
 export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
   const wo = await loadActiveWo(id);
-  if (!wo.sourceWarehouseId)
-    throw new Error("No source warehouse on this Work Order");
-  const source = wo.sourceWarehouseId;
   const byItem = new Map(wo.items.map((i) => [i.itemId, i]));
   const plan: { it: (typeof wo.items)[number]; qty: number }[] = [];
   for (const l of lines) {
@@ -839,6 +969,8 @@ export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
     if (!it) throw new Error("Item is not a component of this Work Order");
     const qty = round6(Number(l.qty));
     if (qty <= 0) continue;
+    if (!(it.warehouseId ?? wo.sourceWarehouseId))
+      throw new Error("No source warehouse for this component to return to");
     const returnable = round6(
       it.issuedQty - it.consumedQty - it.returnedQty - it.scrapQty,
     );
@@ -871,11 +1003,12 @@ export async function returnWorkOrderMaterials(id: string, lines: MatLine[]) {
         status: "SUBMITTED",
         submittedAt: postingAt,
         workOrderId: wo.id,
-        toWarehouseId: source,
+        toWarehouseId: wo.sourceWarehouseId, // header default; lines carry the real destination
       },
     });
     let returnedValue = 0;
     for (const { it, qty } of plan) {
+      const source = it.warehouseId ?? wo.sourceWarehouseId!;
       const rate = Number(it.rate) || valById.get(it.itemId) || 0;
       const res = await postStockLedger(tx, {
         itemId: it.itemId,

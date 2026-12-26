@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import type { SessionUser } from "@/lib/session";
 import { createPurchaseOrder } from "@/lib/services/purchase-order";
+import { getWorkOrder } from "@/lib/services/work-order";
+import { visibleStoreIds } from "@/lib/services/production-stores";
 
 // Material Purchase Request flow (manager feedback M-5/M-6). Material Planning
 // raises a requisition from a plan's net shortages — it does NOT create POs.
@@ -55,6 +58,164 @@ export async function createRequisitionFromPlanRun(
     },
   });
   return { id: req.id, name: req.name, itemCount: shortLines.length };
+}
+
+// ---- raise directly from a production team (procurement request) ----
+
+// Tag that distinguishes a team-raised material request from the auto-generated
+// plan/work-order requisitions, so the Manufacturing tab can list just these.
+export const MFG_REQUEST_TAG = "Production request";
+
+export type ManufacturingRequisitionInput = {
+  departmentId?: string | null;
+  requiredBy?: string | null;
+  remarks?: string | null;
+  lines: { itemId: string; qty: number }[];
+};
+
+// A production team asks to procure materials. Creates a Purchase Requisition
+// (status PENDING) that lands in Purchasing's inbox — the "buy it" path, as
+// opposed to the independent internal transfer request via Approvals.
+export async function createManufacturingRequisition(
+  input: ManufacturingRequisitionInput,
+  by?: string | null,
+): Promise<{ id: string; name: string; itemCount: number }> {
+  const lines = input.lines.filter((l) => l.itemId && Number(l.qty) > 0);
+  if (lines.length === 0) throw new Error("Add at least one item with a quantity");
+
+  let warehouseId: string | null = null;
+  let teamName: string | null = null;
+  if (input.departmentId) {
+    const dept = await prisma.department.findUnique({
+      where: { id: input.departmentId },
+      select: { name: true, warehouseId: true },
+    });
+    warehouseId = dept?.warehouseId ?? null;
+    teamName = dept?.name ?? null;
+  }
+
+  const note = input.remarks?.trim();
+  const remarks =
+    `${MFG_REQUEST_TAG}${teamName ? ` · ${teamName}` : ""}` +
+    (note ? ` — ${note}` : "");
+
+  const name = await nextReqName();
+  const req = await prisma.purchaseRequisition.create({
+    data: {
+      name,
+      status: "PENDING",
+      warehouseId,
+      requiredBy: input.requiredBy ? new Date(input.requiredBy) : null,
+      createdBy: by ?? null,
+      remarks,
+      items: {
+        create: lines.map((l) => ({
+          itemId: l.itemId,
+          qty: round6(Number(l.qty)),
+          uom: "Nos",
+          estRate: 0,
+        })),
+      },
+    },
+  });
+  return { id: req.id, name: req.name, itemCount: lines.length };
+}
+
+// Team-raised material requests (procurement), newest first.
+export async function listManufacturingRequisitions(
+  storeIds: string[] | null,
+): Promise<{
+  id: string;
+  name: string;
+  status: string;
+  teamName: string | null;
+  itemCount: number;
+  totalQty: number;
+  createdBy: string | null;
+  createdAt: string;
+}[]> {
+  if (storeIds !== null && storeIds.length === 0) return [];
+  const rows = await prisma.purchaseRequisition.findMany({
+    where: {
+      remarks: { startsWith: MFG_REQUEST_TAG },
+      ...(storeIds ? { warehouseId: { in: storeIds } } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      name: true,
+      status: true,
+      createdBy: true,
+      createdAt: true,
+      warehouse: {
+        select: { departments: { select: { name: true }, take: 1 } },
+      },
+      items: { select: { qty: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    status: r.status,
+    teamName: r.warehouse?.departments[0]?.name ?? null,
+    itemCount: r.items.length,
+    totalQty: r.items.reduce((s, i) => s + i.qty, 0),
+    createdBy: r.createdBy ?? null,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+// ---- raise from a work order's live shortage ----
+
+// A work order can't build because a component is short → let the operator buy
+// the missing quantities. Computes each component's shortfall the same way the
+// WO screen does, and hands Purchasing a requisition that carries the full
+// context (which work order, BoM, finished item and target qty).
+export async function createRequisitionFromWorkOrder(
+  workOrderId: string,
+  by?: string | null,
+): Promise<{ id: string; name: string; itemCount: number }> {
+  const w = await getWorkOrder(workOrderId);
+  if (!w) throw new Error("Work order not found");
+  const remaining = Math.max(0, round6(w.qty - w.producedQty));
+  if (remaining <= 0) throw new Error("This work order has nothing left to build");
+
+  const shorts = w.items
+    .map((it) => {
+      const perUnit = w.qty > 0 ? it.requiredQty / w.qty : 0;
+      const outstanding = Math.max(0, round6(it.requiredQty - it.issuedQty));
+      const effAvail = it.available + it.reservedQty;
+      const needed = Math.min(perUnit * remaining, outstanding);
+      return { it, short: Math.max(0, round6(needed - effAvail)) };
+    })
+    .filter((x) => x.short > 1e-6);
+
+  if (shorts.length === 0)
+    throw new Error("No shortage to procure — stock covers this work order");
+
+  const name = await nextReqName();
+  const req = await prisma.purchaseRequisition.create({
+    data: {
+      name,
+      status: "PENDING",
+      warehouseId: w.sourceWarehouseId ?? null,
+      bomName: w.bomName,
+      finishedItemCode: w.itemCode,
+      targetQty: remaining,
+      createdBy: by ?? null,
+      remarks: `Raised from Work Order ${w.name} — building ${remaining} × ${w.itemName} (BoM ${w.bomName})`,
+      items: {
+        create: shorts.map(({ it, short }) => ({
+          itemId: it.itemId,
+          qty: round6(short),
+          uom: "Nos",
+          estRate: round6(it.rate),
+        })),
+      },
+    },
+  });
+  return { id: req.id, name: req.name, itemCount: shorts.length };
 }
 
 // ---- list (Purchasing inbox) ----
@@ -138,6 +299,26 @@ export type RequisitionDetail = {
     createdAt: string;
   }[];
 };
+
+// Manufacturing-side read of a team's procurement request — same detail, but
+// scoped (a production user only sees requisitions into their own store) and
+// reachable without Buying access, so a team can track where it is in
+// procurement without opening Stock Trade.
+export async function getManufacturingRequisition(
+  session: SessionUser | null,
+  id: string,
+): Promise<RequisitionDetail | null> {
+  const scope = await visibleStoreIds(session);
+  if (scope !== null) {
+    if (scope.length === 0) return null;
+    const r = await prisma.purchaseRequisition.findUnique({
+      where: { id },
+      select: { warehouseId: true },
+    });
+    if (!r?.warehouseId || !scope.includes(r.warehouseId)) return null;
+  }
+  return getRequisition(id);
+}
 
 export async function getRequisition(id: string): Promise<RequisitionDetail | null> {
   const r = await prisma.purchaseRequisition.findUnique({

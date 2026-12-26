@@ -258,17 +258,20 @@ export async function approveSupplier(
   id: string,
   approver?: string,
   approverRole?: string,
+  // Dynamic approve rights from the Role Access matrix (computed at the route).
+  perms?: { canApprove: boolean; canApproveFinance: boolean },
 ) {
   const s = await prisma.supplier.findUnique({ where: { id } });
   if (!s) throw new Error("Supplier not found");
-  // Maker-checker (Stock-Trade PRD): Procurement creates, the Procurement
-  // Manager (Director) approves; a supplier with bank details needs Finance
-  // (Accounts) to verify them. Admin can always approve.
+  // Maker-checker: Buying approves; a supplier with bank details additionally
+  // needs Finance (Accounts) to verify them. Dynamic via the matrix; falls back
+  // to the legacy role gate when perms aren't supplied (seeds/scripts).
   const needsFinance = !!(s.bankAccountNo || s.ifsc);
   const ar = approverRole ?? "";
-  const mayApprove =
-    ar === "ADMIN" ||
-    (needsFinance ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
+  const mayApprove = perms
+    ? (needsFinance ? perms.canApproveFinance : perms.canApprove)
+    : ar === "ADMIN" ||
+      (needsFinance ? ar === "ACCOUNTS" : ar === "DIRECTOR" || ar === "ACCOUNTS");
   if (!mayApprove)
     throw new Error(
       needsFinance

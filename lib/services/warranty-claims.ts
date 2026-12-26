@@ -136,6 +136,16 @@ export async function getClaim(id: string): Promise<ClaimDetail | null> {
     jobCardId: r.jobCardId,
     jobCard: await jobCardName(r.jobCardId),
     claimDate: r.claimDate.toISOString(),
+    claimType: r.claimType,
+    claimCategory: r.claimCategory,
+    primaryCoverage: r.primaryCoverage,
+    rootCause: r.rootCause,
+    correction: r.correction,
+    technicianName: r.technicianName,
+    failureDate: r.failureDate ? r.failureDate.toISOString() : null,
+    failureOdometer: r.failureOdometer,
+    failureLocation: r.failureLocation,
+    incidentDate: r.incidentDate ? r.incidentDate.toISOString() : null,
     faultCode: r.faultCode,
     laborCode: r.laborCode,
     diagnosis: r.diagnosis,
@@ -181,6 +191,16 @@ function toClaimData(v: ClaimFormValues) {
   return {
     warrantyId: v.warrantyId,
     jobCardId: v.jobCardId || null,
+    claimType: v.claimType?.trim() || null,
+    claimCategory: v.claimCategory?.trim() || null,
+    primaryCoverage: v.primaryCoverage?.trim() || null,
+    rootCause: v.rootCause?.trim() || null,
+    correction: v.correction?.trim() || null,
+    technicianName: v.technicianName?.trim() || null,
+    failureDate: v.failureDate ? new Date(v.failureDate) : null,
+    failureOdometer: v.failureOdometer ?? null,
+    failureLocation: v.failureLocation?.trim() || null,
+    incidentDate: v.incidentDate ? new Date(v.incidentDate) : null,
     faultCode: v.faultCode?.trim() || null,
     laborCode: v.laborCode?.trim() || null,
     diagnosis: v.diagnosis?.trim() || null,
@@ -630,4 +650,19 @@ export async function cancelClaim(id: string): Promise<void> {
     where: { id },
     data: { status: "CANCELLED" },
   });
+}
+
+// Open claims for the warranty-issue picker (Distribution · Allocate & Sell). A
+// closed/rejected claim can't receive new parts, so only live ones are offered.
+export async function warrantyClaimOptions() {
+  const rows = await prisma.warrantyClaim.findMany({
+    where: { status: { in: ["DRAFT", "SUBMITTED", "APPROVED"] } },
+    orderBy: { claimDate: "desc" },
+    include: { warranty: { include: { vehicle: { select: { vin: true, model: true } } } } },
+    take: 200,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    label: `${r.name} · ${r.warranty.vehicle.vin}${r.warranty.vehicle.model ? ` (${r.warranty.vehicle.model})` : ""}`,
+  }));
 }

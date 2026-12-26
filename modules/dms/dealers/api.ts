@@ -18,6 +18,24 @@ export async function fetchDealerOptions() {
   return data;
 }
 
+export type DistributorOption = { id: string; code: string; name: string };
+
+export async function fetchDistributorOptions() {
+  const { data } = await api.get<DistributorOption[]>("/dealers/distributors");
+  return data;
+}
+
+export type DealerNetwork = {
+  distributors: { distributor: Dealer; dealers: Dealer[] }[];
+  independents: Dealer[];
+  totals: { distributors: number; dealers: number; independents: number };
+};
+
+export async function fetchDealerNetwork() {
+  const { data } = await api.get<DealerNetwork>("/dealers/network");
+  return data;
+}
+
 export async function fetchDealerAnalytics() {
   const { data } = await api.get<DealerAnalytics>("/dealers/analytics");
   return data;

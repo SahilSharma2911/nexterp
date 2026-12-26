@@ -17,6 +17,8 @@ export type StockBalanceRow = {
   uom: string;
   warehouseId: string;
   warehouse: string;
+  warehouseClass: "dealer" | "manufacturing" | "stock";
+  departmentName: string | null;
   actualQty: number;
   reservedQty: number;
   heldQty: number;
@@ -58,14 +60,35 @@ export const columns: ColumnDef<StockBalanceRow>[] = [
   {
     accessorKey: "warehouse",
     header: ({ column }) => <SortHeader column={column} label="Warehouse" />,
-    cell: ({ row }) => (
-      <Link
-        href={`/stock/warehouses/${row.original.warehouseId}`}
-        className="text-primary hover:underline"
-      >
-        {row.original.warehouse}
-      </Link>
-    ),
+    cell: ({ row }) => {
+      const c = row.original.warehouseClass;
+      return (
+        <span>
+          <Link
+            href={`/stock/warehouses/${row.original.warehouseId}`}
+            className="text-primary hover:underline"
+          >
+            {row.original.warehouse}
+          </Link>
+          <span
+            className={
+              "mt-0.5 block text-[11px] " +
+              (c === "manufacturing"
+                ? "text-blue-600 dark:text-blue-400"
+                : c === "dealer"
+                  ? "text-indigo-500 dark:text-indigo-400"
+                  : "text-muted-foreground")
+            }
+          >
+            {c === "manufacturing"
+              ? `Manufacturing${row.original.departmentName ? ` · ${row.original.departmentName}` : ""}`
+              : c === "dealer"
+                ? "Dealer"
+                : "Stock"}
+          </span>
+        </span>
+      );
+    },
   },
   {
     accessorKey: "actualQty",

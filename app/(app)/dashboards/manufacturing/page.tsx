@@ -54,12 +54,12 @@ export default async function ManufacturingDashboardPage() {
           },
           finishedGoods: {
             total: fg.length,
-            inStock: fg.filter((p) => p.totalAvailable > 0).length,
+            inStock: fg.filter((p) => p.totalProduced > 0).length,
             top: fg
-              .filter((p) => p.totalAvailable > 0)
-              .sort((a, b) => b.totalAvailable - a.totalAvailable)
+              .filter((p) => p.totalProduced > 0)
+              .sort((a, b) => b.totalProduced - a.totalProduced)
               .slice(0, 5)
-              .map((p) => ({ itemId: p.itemId, name: p.itemName, available: p.totalAvailable })),
+              .map((p) => ({ itemId: p.itemId, name: p.itemName, available: p.totalProduced })),
           },
         }}
       />

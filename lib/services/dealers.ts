@@ -41,13 +41,20 @@ function deliveriesByMonth(
 
 const SORTABLE = ["code", "name", "city", "createdAt"] as const;
 
-type Row = Prisma.DealerGetPayload<{ include: { _count: { select: { vehicles: true } } } }>;
+const dealerBaseInclude = {
+  _count: { select: { vehicles: true } },
+  parentDistributor: { select: { name: true } },
+} satisfies Prisma.DealerInclude;
+
+type Row = Prisma.DealerGetPayload<{ include: typeof dealerBaseInclude }>;
 
 function toItem(r: Row): Dealer {
   return {
     id: r.id,
     code: r.code,
     partyType: r.partyType,
+    parentDistributorId: r.parentDistributorId,
+    parentDistributorName: r.parentDistributor?.name ?? null,
     name: r.name,
     logoUrl: r.logoUrl,
     bannerUrl: r.bannerUrl,
@@ -75,6 +82,8 @@ function toData(v: DealerFormValues) {
   return {
     code: v.code.trim(),
     partyType: v.partyType,
+    // A distributor never has a parent; a dealer may belong to one.
+    parentDistributorId: v.partyType === "DEALER" ? v.parentDistributorId || null : null,
     name: v.name.trim(),
     logoUrl: v.logoUrl?.trim() || null,
     bannerUrl: v.bannerUrl?.trim() || null,
@@ -118,7 +127,7 @@ export async function listDealers(
       skip: (p.page - 1) * p.limit,
       take: p.limit,
       include: {
-        _count: { select: { vehicles: true } },
+        ...dealerBaseInclude,
         users: { select: { id: true, email: true }, take: 1, orderBy: { createdAt: "asc" } },
       },
     }),
@@ -134,6 +143,52 @@ export async function listDealers(
     total,
     page: p.page,
     limit: p.limit,
+  };
+}
+
+// The dealership network grouped as a hierarchy: each distributor with the
+// dealers under it, plus independent dealers (no distributor) on their own.
+export type DealerNetwork = {
+  distributors: { distributor: Dealer; dealers: Dealer[] }[];
+  independents: Dealer[];
+  totals: { distributors: number; dealers: number; independents: number };
+};
+
+export async function dealerNetwork(): Promise<DealerNetwork> {
+  const rows = await prisma.dealer.findMany({
+    orderBy: { name: "asc" },
+    include: dealerBaseInclude,
+  });
+  const all = rows.map(toItem);
+  const distributors = all.filter((d) => d.partyType === "DISTRIBUTOR");
+  const distributorIds = new Set(distributors.map((d) => d.id));
+  const dealers = all.filter((d) => d.partyType === "DEALER");
+
+  const byParent = new Map<string, Dealer[]>();
+  const independents: Dealer[] = [];
+  for (const d of dealers) {
+    // A dealer belongs to a distributor only if that parent really is one;
+    // otherwise (or with no parent) it's independent.
+    if (d.parentDistributorId && distributorIds.has(d.parentDistributorId)) {
+      const g = byParent.get(d.parentDistributorId) ?? [];
+      g.push(d);
+      byParent.set(d.parentDistributorId, g);
+    } else {
+      independents.push(d);
+    }
+  }
+
+  return {
+    distributors: distributors.map((distributor) => ({
+      distributor,
+      dealers: byParent.get(distributor.id) ?? [],
+    })),
+    independents,
+    totals: {
+      distributors: distributors.length,
+      dealers: dealers.length,
+      independents: independents.length,
+    },
   };
 }
 
@@ -266,6 +321,11 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
   const d = await prisma.dealer.findUnique({
     where: { id },
     include: {
+      parentDistributor: { select: { name: true } },
+      childDealers: {
+        orderBy: { name: "asc" },
+        select: { id: true, code: true, name: true, disabled: true },
+      },
       vehicles: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -344,6 +404,8 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     id: d.id,
     code: d.code,
     partyType: d.partyType,
+    parentDistributorId: d.parentDistributorId,
+    parentDistributorName: d.parentDistributor?.name ?? null,
     name: d.name,
     logoUrl: d.logoUrl,
     bannerUrl: d.bannerUrl,
@@ -365,6 +427,12 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     routingPriority: d.routingPriority,
     vehicleCount: d.vehicles.length,
     createdAt: d.createdAt.toISOString(),
+    childDealers: d.childDealers.map((c) => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      disabled: c.disabled,
+    })),
     assigned: d.vehicles.length,
     pipeline,
     delivered,
@@ -407,11 +475,21 @@ export async function dealerOptions() {
   }));
 }
 
+// Distributors only — for the "belongs to distributor" picker on a dealer.
+export async function distributorOptions() {
+  const rows = await prisma.dealer.findMany({
+    where: { partyType: "DISTRIBUTOR" },
+    orderBy: { name: "asc" },
+    select: { id: true, code: true, name: true },
+  });
+  return rows.map((r) => ({ id: r.id, code: r.code, name: r.name }));
+}
+
 export async function getDealerById(id: string): Promise<Dealer | null> {
   const r = await prisma.dealer.findUnique({
     where: { id },
     include: {
-      _count: { select: { vehicles: true } },
+      ...dealerBaseInclude,
       users: { select: { id: true, email: true }, take: 1, orderBy: { createdAt: "asc" } },
     },
   });
@@ -427,7 +505,7 @@ export async function createDealer(values: DealerFormValues): Promise<Dealer> {
     // PRD §4.2: a new dealer is submitted for approval and stays inactive
     // (no leads, no portal login) until it is approved and activated.
     data: { ...toData(values), lifecycleStatus: "SUBMITTED", disabled: true },
-    include: { _count: { select: { vehicles: true } } },
+    include: dealerBaseInclude,
   });
   // Every dealer gets its own warehouse so stock can be allocated to it.
   await ensureDealerWarehouse(r.id, r.name, r.code);
@@ -476,7 +554,7 @@ export async function updateDealer(
   const r = await prisma.dealer.update({
     where: { id },
     data,
-    include: { _count: { select: { vehicles: true } } },
+    include: dealerBaseInclude,
   });
   return toItem(r);
 }

@@ -3,7 +3,8 @@ import { z } from "zod";
 export const workOrderFormSchema = z.object({
   bomId: z.string().min(1, "Select a BOM"),
   qty: z.number().positive("Quantity must be > 0"),
-  sourceWarehouseId: z.string().optional().nullable(),
+  // A Work Order builds only from a Production store (WIP warehouse).
+  sourceWarehouseId: z.string().min(1, "Select the production store to build from"),
   fgWarehouseId: z.string().optional().nullable(),
   useMultiLevelBom: z.boolean(),
   remarks: z.string().trim().optional(),
@@ -14,14 +15,16 @@ export type WorkOrderFormValues = z.infer<typeof workOrderFormSchema>;
 export const emptyWorkOrder: WorkOrderFormValues = {
   bomId: "",
   qty: 1,
-  sourceWarehouseId: null,
+  sourceWarehouseId: "",
   fgWarehouseId: null,
   useMultiLevelBom: true,
   remarks: "",
 };
 
 export const finishWorkOrderSchema = z.object({
-  qty: z.number().positive().optional(),
+  // 0 is valid for a scrap-only record (rejected > 0, nothing good). The
+  // service rejects the all-zero case.
+  qty: z.number().min(0).optional(),
   rejectedQty: z.number().min(0).optional(),
 });
 
@@ -92,6 +95,9 @@ export type WorkOrderItemRow = {
   variance: number;
   reservedQty: number;
   rate: number;
+  warehouseId: string | null;
+  warehouse: string | null;
+  available: number;
 };
 
 export type WorkOrderDetail = {
@@ -117,7 +123,14 @@ export type WorkOrderDetail = {
   fgWarehouse: string | null;
   remarks: string | null;
   items: WorkOrderItemRow[];
-  stockEntries: { id: string; name: string; status: string }[];
+  stockEntries: {
+    id: string;
+    name: string;
+    status: string;
+    purpose: string;
+    postingAt: string;
+    lines: { itemCode: string; itemName: string; qty: number; isFinished: boolean }[];
+  }[];
 };
 
 export type WorkOrdersTableMeta = {

@@ -2,6 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { notify } from "@/lib/services/notifications";
+import {
+  createApprovalRequest,
+  resolveApprovalRequest,
+} from "@/lib/services/approvals";
 import { checkLowStock } from "@/lib/services/stock-notifications";
 import { allocateFefo, postIssueFefo, ensureBatch } from "@/lib/batch-stock";
 import { assertAvailable } from "@/lib/services/reservations";
@@ -605,7 +609,14 @@ export async function cancelStockEntry(id: string) {
 
 // ---- optional approval before posting ----
 
-export async function requestStockEntryApproval(id: string) {
+export async function requestStockEntryApproval(
+  id: string,
+  opts?: {
+    assigneeUserId?: string | null;
+    requestedById?: string | null;
+    requestedByName?: string | null;
+  },
+) {
   const entry = await prisma.stockEntry.findUnique({ where: { id } });
   if (!entry) throw new Error("Stock Entry not found");
   if (entry.status !== "DRAFT") throw new Error("Only drafts can be sent for approval");
@@ -624,12 +635,24 @@ export async function requestStockEntryApproval(id: string) {
     entityId: id,
     href: `/stock/stock-entry/${id}`,
   });
+  await createApprovalRequest({
+    docType: "StockEntry",
+    docId: id,
+    docLabel: entry.name,
+    title: entry.purpose.replace(/_/g, " ").toLowerCase(),
+    area: "stock",
+    href: `/stock/stock-entry/${id}`,
+    requestedById: opts?.requestedById ?? null,
+    requestedByName: opts?.requestedByName ?? null,
+    assigneeUserId: opts?.assigneeUserId ?? null,
+  });
 }
 
 export async function decideStockEntry(
   id: string,
   decision: { approve: boolean; reason?: string },
   by?: string | null,
+  actor?: { id?: string | null; name?: string | null },
 ) {
   const entry = await prisma.stockEntry.findUnique({ where: { id } });
   if (!entry) throw new Error("Stock Entry not found");
@@ -661,5 +684,13 @@ export async function decideStockEntry(
     entityType: "StockEntry",
     entityId: id,
     href: `/stock/stock-entry/${id}`,
+  });
+  await resolveApprovalRequest({
+    docType: "StockEntry",
+    docId: id,
+    status: decision.approve ? "APPROVED" : "REJECTED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? by ?? null,
+    note: decision.reason?.trim() || null,
   });
 }

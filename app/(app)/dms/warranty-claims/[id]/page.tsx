@@ -1,6 +1,5 @@
 import { ClaimDetail } from "@/modules/dms/warranty-claims/claim-detail";
 import { ClaimLineItems } from "@/modules/dms/warranty-claims/claim-line-items";
-import { ClaimOemPanel } from "@/modules/dms/oem-claims/claim-oem-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +13,6 @@ export default async function ClaimDetailPage({
     <div className="space-y-4">
       <ClaimDetail claimId={id} />
       <ClaimLineItems claimId={id} />
-      <ClaimOemPanel claimId={id} />
     </div>
   );
 }

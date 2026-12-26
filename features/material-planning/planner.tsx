@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, CheckCircle2, History, Save } from "lucide-react";
+import { AlertTriangle, CheckCircle2, History, Save, ClipboardList } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,11 +11,13 @@ import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
+import { useCanWrite } from "@/components/session-context";
 import { useBomOptions } from "@/features/bom/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useBomRequirement, useSaveMaterialPlanRun } from "./queries";
 
 export function MaterialPlanner() {
+  const canWrite = useCanWrite("manufacturing");
   const { data: boms = [] } = useBomOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
   // Prefill the BOM when arriving from a BOM's "Check stock" link (?bom=…).
@@ -30,6 +32,19 @@ export function MaterialPlanner() {
 
   const { data, isFetching } = useBomRequirement(bomId, qty, warehouseId);
   const save = useSaveMaterialPlanRun();
+
+  // Must-procure → open the material request form, prefilled with the net
+  // shortage and a reference to this plan (same form as everywhere else).
+  const procureHref = data
+    ? `/manufacturing/allocations/requests/new?items=${encodeURIComponent(
+        data.lines
+          .filter((l) => l.netShortage > 0)
+          .map((l) => `${l.itemId}:${Math.ceil(l.netShortage)}`)
+          .join(","),
+      )}&ref=${encodeURIComponent(
+        `Material plan: ${data.finishedItemCode} ×${qty} (${data.bomName})`,
+      )}`
+    : "#";
 
   const lines = data
     ? onlyShort
@@ -46,6 +61,7 @@ export function MaterialPlanner() {
           </Link>
         </Button>
         <Button
+          variant="outline"
           size="sm"
           disabled={!data || save.isPending}
           onClick={() =>
@@ -58,6 +74,13 @@ export function MaterialPlanner() {
         >
           <Save className="size-4" /> {save.isPending ? "Saving…" : "Save plan"}
         </Button>
+        {canWrite && data?.anyNetShortage && (
+          <Button size="sm" asChild>
+            <Link href={procureHref}>
+              <ClipboardList className="size-4" /> Raise purchase request
+            </Link>
+          </Button>
+        )}
       </div>
       <Card>
         <CardHeader>

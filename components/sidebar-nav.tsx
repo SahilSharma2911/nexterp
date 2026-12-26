@@ -15,6 +15,7 @@ import {
   History,
   ChevronDown,
   ClipboardList,
+  Inbox,
   TriangleAlert,
   ClipboardCheck,
   Factory,
@@ -24,12 +25,12 @@ import {
   Package,
   PackageCheck,
   PackagePlus,
-  PackageX,
   PanelLeft,
   PanelLeftClose,
   ReceiptText,
   Scale,
   ScrollText,
+  Share2,
   // Send, ShoppingBag — used only by the hidden Delivery Note / Sales Order nav
   ShoppingCart,
   Truck,
@@ -42,7 +43,6 @@ import {
   BadgePercent,
   Building2,
   CalendarClock,
-  CalendarRange,
   Car,
   HardHat,
   LayoutGrid,
@@ -60,7 +60,14 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
-import { sessionCanNav, isAdmin, type Area, type Role } from "@/lib/permissions";
+import {
+  sessionCanNav,
+  sessionCanNavFeature,
+  isAdmin,
+  type Area,
+  type Feature,
+  type Role,
+} from "@/lib/permissions";
 import { isModuleEnabled, type ModuleId } from "@/lib/modules";
 import {
   Tooltip,
@@ -71,6 +78,9 @@ import {
 const HEADING_AREA: Record<string, Area | null> = {
   // Group shows for everyone; the deep-dashboard items inside are gated per area.
   Dashboards: null,
+  Requests: null,
+  // Self-service "my team" view — staff only (admins manage teams in Settings).
+  "My Workspace": null,
   "My Dealership": "portal",
   "My CRM": "portal",
   Stock: "stock",
@@ -89,6 +99,8 @@ const HEADING_AREA: Record<string, Area | null> = {
 // Which vertical module each nav group belongs to (null = always-on core).
 const HEADING_MODULE: Record<string, ModuleId | null> = {
   Dashboards: null,
+  Requests: null,
+  "My Workspace": null,
   "My Dealership": null,
   "My CRM": "dms",
   Stock: "erp",
@@ -109,6 +121,12 @@ export type NavItem = {
   icon: React.ElementType;
   // Optional per-item permission gate (for groups that span areas, e.g. Trade).
   area?: Area;
+  // Optional finer gate: a feature within the group's area. Hidden unless the
+  // role is granted this feature (e.g. Production sees Stock but not the ledger).
+  feature?: Feature;
+  // Extra path prefixes that also mark this item active (e.g. a module whose
+  // tabs live under different routes).
+  altHrefs?: string[];
 };
 type NavGroup = { heading: string; items: NavItem[] };
 
@@ -153,22 +171,44 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    // Requests & approvals inbox — ask a team to do something, approve what's
+    // waiting on you, track what you raised. Open to everyone.
+    heading: "Requests",
+    items: [{ href: "/approvals", label: "My Inbox", icon: Inbox }],
+  },
+  {
+    // Self-service — a staff member's own team info (members, leads, store).
+    heading: "My Workspace",
+    items: [
+      { href: "/account/department", label: "My Department", icon: Building2 },
+    ],
+  },
+  {
     // One Stock section, ordered along the manager's flow: masters →
     // traceability → locations → operations → control.
     heading: "Stock",
     items: [
-      { href: "/stock/items", label: "Items", icon: Package },
-      { href: "/stock/products", label: "Products", icon: PackageCheck },
+      { href: "/stock/items", label: "Central Items", icon: Package, feature: "stock:masters" },
+      // Product-level Items — hidden for now (client: manage at Central level
+      // only). Routes still exist under /stock/product-items; re-enable here when
+      // the product tier is wanted back.
+      // { href: "/stock/product-items", label: "Product-level Items", icon: PackagePlus },
+      { href: "/stock/products", label: "Products", icon: PackageCheck, feature: "stock:masters" },
       // Batches & Serial Numbers are managed through Stock Entry (per unit on
       // receipt), not as standalone masters — their pages still exist by URL.
-      { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse },
-      { href: "/stock/item-requests", label: "Item Requests", icon: ClipboardList },
-      { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight },
-      { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck },
-      { href: "/stock/rejections", label: "Rejections / Damage", icon: PackageX },
-      { href: "/stock/ledger", label: "Stock Ledger", icon: ScrollText },
-      { href: "/stock/balance", label: "Stock Balance", icon: Scale },
-      { href: "/stock/low-stock", label: "Low Stock Alerts", icon: TriangleAlert },
+      { href: "/stock/warehouses", label: "Warehouses", icon: Warehouse, feature: "stock:masters" },
+      {
+        href: "/stock/item-requests",
+        label: "Distribution",
+        icon: Share2,
+        altHrefs: ["/stock/allocation"],
+        feature: "stock:distribution",
+      },
+      { href: "/stock/stock-entry", label: "Stock Entry", icon: ArrowLeftRight, feature: "stock:operations" },
+      { href: "/stock/reconciliation", label: "Reconciliation", icon: ClipboardCheck, feature: "stock:operations" },
+      { href: "/stock/ledger", label: "Stock Ledger", icon: ScrollText, feature: "stock:control" },
+      { href: "/stock/balance", label: "Stock Balance", icon: Scale, feature: "stock:control" },
+      { href: "/stock/low-stock", label: "Low Stock Alerts", icon: TriangleAlert, feature: "stock:control" },
     ],
   },
   {
@@ -176,10 +216,11 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/manufacturing/bom", label: "BOM", icon: Layers },
       { href: "/manufacturing/material-planning", label: "Material Planning", icon: ClipboardList },
-      { href: "/manufacturing/production-plans", label: "Production Plans", icon: CalendarRange },
+      { href: "/manufacturing/production-stores", label: "Production Teams", icon: Users },
+      { href: "/manufacturing/allocations", label: "Distribution", icon: Share2 },
       { href: "/manufacturing/work-order", label: "Work Order", icon: Factory },
-      { href: "/manufacturing/build-requests", label: "Build Requests", icon: PackagePlus },
       { href: "/manufacturing/finished-goods", label: "Finished Goods", icon: PackageCheck },
+      { href: "/manufacturing/build-requests", label: "Build Requests", icon: PackagePlus },
     ],
   },
   {
@@ -229,46 +270,46 @@ const NAV: NavGroup[] = [
   {
     heading: "Dealership",
     items: [
-      { href: "/dms/vehicles", label: "Vehicles", icon: Car },
-      { href: "/dms/dealers", label: "Dealers", icon: Building2 },
-      { href: "/dms/allocation", label: "Allocation", icon: Workflow },
-      {
-        href: "/stock/item-requests?channel=DEALER",
-        label: "Dealer Requests",
-        icon: ClipboardList,
-      },
-      { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle },
-      { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes },
+      { href: "/dms/vehicles", label: "Vehicles", icon: Car, feature: "dms:catalog" },
+      { href: "/dms/dealers", label: "Dealers & distributors", icon: Building2, feature: "dms:catalog" },
+      { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle, feature: "dms:catalog" },
+      { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes, feature: "dms:stock" },
     ],
   },
   {
     heading: "Service & Workshop",
     items: [
-      { href: "/dms/service-appointments", label: "Appointments", icon: CalendarClock },
-      { href: "/dms/job-cards", label: "Job Cards", icon: Wrench },
-      { href: "/dms/technicians", label: "Technicians", icon: HardHat },
-      { href: "/dms/service-bays", label: "Service Bays", icon: LayoutGrid },
+      { href: "/dms/service-appointments", label: "Appointments", icon: CalendarClock, feature: "dms:service" },
+      { href: "/dms/job-cards", label: "Job Cards", icon: Wrench, feature: "dms:service" },
+      { href: "/dms/technicians", label: "Technicians", icon: HardHat, feature: "dms:service" },
+      { href: "/dms/service-bays", label: "Service Bays", icon: LayoutGrid, feature: "dms:service" },
     ],
   },
   {
-    heading: "Aftersales",
+    heading: "Warranty Management",
     items: [
-      { href: "/dms/warranties", label: "Warranties", icon: ShieldCheck },
-      { href: "/dms/warranty-claims", label: "Claims", icon: FileWarning },
-      { href: "/dms/recalls", label: "Recalls", icon: Megaphone },
+      { href: "/dms/warranties/analytics", label: "Reports", icon: BarChart3, feature: "dms:aftersales" },
+      { href: "/dms/warranties/registrations", label: "Registration at Sale", icon: ScrollText, feature: "dms:aftersales" },
+      { href: "/dms/warranties", label: "Active Warranties", icon: ShieldCheck, feature: "dms:aftersales" },
+      { href: "/dms/warranties/plans", label: "Warranty Plans", icon: Layers, feature: "dms:aftersales" },
+      { href: "/dms/warranty-claims", label: "Warranty Claims", icon: FileWarning, feature: "dms:aftersales" },
     ],
   },
-  {
-    heading: "Subsidies",
-    items: [
-      { href: "/dms/subsidy-schemes", label: "Subsidy Schemes", icon: BadgePercent },
-      { href: "/dms/subsidy-claims", label: "Subsidy Claims", icon: BadgeIndianRupee },
-    ],
-  },
+  // Out of scope for the current phase — hidden for now, to be brought back in a
+  // later phase. Recalls + the whole Subsidy area (schemes + claims).
+  // {
+  //   heading: "Aftersales",
+  //   items: [
+  //     { href: "/dms/recalls", label: "Recalls", icon: Megaphone, feature: "dms:aftersales" },
+  //     { href: "/dms/subsidy-schemes", label: "Subsidy Schemes", icon: BadgePercent, feature: "dms:aftersales" },
+  //     { href: "/dms/subsidy-claims", label: "Subsidy Claims", icon: BadgeIndianRupee, feature: "dms:aftersales" },
+  //   ],
+  // },
   {
     heading: "Settings",
     items: [
       { href: "/settings/users", label: "Users", icon: UserCog },
+      { href: "/settings/departments", label: "Departments", icon: Users },
       { href: "/settings/roles", label: "Role Access", icon: ShieldCheck },
     ],
   },
@@ -286,7 +327,7 @@ const HIDDEN_HEADINGS = new Set<string>([
   "Subsidies",
 ]);
 
-function isActive(pathname: string, href: string) {
+function matchesHref(pathname: string, href: string) {
   // Section-root links that are a prefix of their own siblings (the top-level
   // Overview and the Stock overview) only light up on an exact match, so they
   // don't stay highlighted across every child page.
@@ -294,11 +335,33 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
 }
 
+// Every nav href, used to resolve the single best (most-specific) match so a
+// section root (e.g. "/dms/warranties" Active Warranties) never stays lit while
+// a child item ("/dms/warranties/plans") is the real page.
+const ALL_HREFS = NAV.flatMap((g) => g.items.map((i) => i.href));
+
+function isActive(pathname: string, item: NavItem) {
+  const self =
+    matchesHref(pathname, item.href) ||
+    (item.altHrefs ?? []).some((h) => matchesHref(pathname, h));
+  if (!self) return false;
+  // Suppress this item if a more specific sibling (a longer child href) also
+  // matches the current path — the deepest match wins.
+  const childWins = ALL_HREFS.some(
+    (h) => h.startsWith(item.href + "/") && matchesHref(pathname, h),
+  );
+  return !childWins;
+}
+
 // Nav groups this role is allowed to see (also feeds the header quick search).
 // `nav` is the user's effective navigable areas from the editable role matrix;
 // omit it to fall back to role defaults.
-export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
-  const s = { role, n: nav };
+export function visibleNavGroups(
+  role: Role,
+  nav?: Area[],
+  features?: Feature[],
+): NavGroup[] {
+  const s = { role, n: nav, f: features };
   // Dealer-portal logins only ever see their own portal section.
   if (role === "DEALER") {
     return NAV.filter((g) => {
@@ -312,6 +375,8 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
     const mod = HEADING_MODULE[g.heading];
     if (mod && !isModuleEnabled(mod)) return false;
     if (g.heading === "Settings") return isAdmin(role);
+    // Self-service team view — staff only; admins manage teams in Settings.
+    if (g.heading === "My Workspace") return !isAdmin(role);
     const area = HEADING_AREA[g.heading];
     // The dealer portal is DEALER-only — never show it to internal roles, even
     // ADMIN/VIEWER who otherwise see every area. (DEALER returned above.)
@@ -322,7 +387,16 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
     // then drop any group left with nothing visible.
     .map((g) => ({
       ...g,
-      items: g.items.filter((it) => !it.area || sessionCanNav(s, it.area)),
+      items: g.items
+        .filter((it) => !it.area || sessionCanNav(s, it.area))
+        // Finer gate: hide feature-screens the role isn't granted within the area.
+        .filter((it) => !it.feature || sessionCanNavFeature(s, it.feature))
+        // A production login only ever sees its own team — call it "My Production".
+        .map((it) =>
+          it.href === "/manufacturing/production-stores" && role === "PRODUCTION"
+            ? { ...it, label: "My Production" }
+            : it,
+        ),
     }))
     .filter((g) => g.items.length > 0);
 }
@@ -330,12 +404,14 @@ export function visibleNavGroups(role: Role, nav?: Area[]): NavGroup[] {
 export function SidebarNav({
   role,
   nav,
+  features,
   collapsed = false,
   onToggleCollapse,
   onNavigate,
 }: {
   role: Role;
   nav?: Area[];
+  features?: Feature[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
@@ -343,7 +419,7 @@ export function SidebarNav({
   const pathname = usePathname();
   // Dealer staff below owner / manager have nothing to manage in Settings.
   const { data: crmMe } = useCrmMe(role === "DEALER");
-  const groups = visibleNavGroups(role, nav).map((g) =>
+  const groups = visibleNavGroups(role, nav, features).map((g) =>
     role === "DEALER" && crmMe && !crmMe.canApproveDiscount
       ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings") }
       : g,
@@ -354,7 +430,7 @@ export function SidebarNav({
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
   function NavLink({ item }: { item: NavItem }) {
-    const active = isActive(pathname, item.href);
+    const active = isActive(pathname, item);
     const Icon = item.icon;
     return (
       <Link
@@ -427,7 +503,7 @@ export function SidebarNav({
                 )}
                 <div className="space-y-0.5">
                   {group.items.map((item) => {
-                    const active = isActive(pathname, item.href);
+                    const active = isActive(pathname, item);
                     const Icon = item.icon;
                     return (
                       <Tooltip key={item.href}>
@@ -458,7 +534,7 @@ export function SidebarNav({
           : // Expanded mode — every section is a collapsible dropdown.
             groups.map((group) => {
               const containsActive = group.items.some((i) =>
-                isActive(pathname, i.href),
+                isActive(pathname, i),
               );
               const isOpen = open[group.heading] ?? containsActive;
               return (

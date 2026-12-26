@@ -87,7 +87,7 @@ export function useSubmitSalesOrder() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: salesOrderKeys.all });
       qc.invalidateQueries({ queryKey: salesOrderKeys.detail(id) });
-      toast.success("Sent for approval");
+      toast.success(`Sent for approval`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

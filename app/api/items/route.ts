@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
     group: sp.get("group") ?? undefined,
     operationalType: sp.get("operationalType") ?? undefined,
     excludeType: sp.get("excludeType") ?? undefined,
+    itemLevel: sp.get("itemLevel") ?? undefined,
   });
   return NextResponse.json(data);
 }

@@ -70,6 +70,9 @@ export async function getWarehouseLocations(
 
 export async function getLocationTree(): Promise<LocationWarehouse[]> {
   const rows = await prisma.warehouse.findMany({
+    // Only independent company warehouses. Dealer stores and department-owned
+    // production (WIP) stores are managed from Dealers / Production Stores.
+    where: { dealerId: null, departments: { none: {} } },
     orderBy: { warehouseName: "asc" },
     select: {
       id: true,

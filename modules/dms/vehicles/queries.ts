@@ -26,10 +26,10 @@ export function useVehicles(params: vehiclesApi.VehiclesQuery) {
   });
 }
 
-export function useVehicleOptions() {
+export function useVehicleOptions(scope?: "warranty") {
   return useQuery({
-    queryKey: [...vehicleKeys.all, "options"] as const,
-    queryFn: () => vehiclesApi.fetchVehicleOptions(),
+    queryKey: [...vehicleKeys.all, "options", scope ?? "all"] as const,
+    queryFn: () => vehiclesApi.fetchVehicleOptions(scope),
     staleTime: 5 * 60_000,
   });
 }

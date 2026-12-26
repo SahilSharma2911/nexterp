@@ -4,55 +4,36 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-// Shared sub-navigation across the whole Warranty area so every tool is one
-// click away and consistently placed (rendered by the warranties &
-// warranty-claims layouts).
+// Warranty setup / configuration sub-nav. The day-to-day pages (Registration
+// at Sale, Active Warranties, Plans, Claims, Reports) now live in the sidebar
+// "Warranty Management" group; this strip keeps the setup & reference tools
+// (eligibility rules, fault codes, OEM mapping, claim reconciliation) one click
+// away without cluttering the sidebar.
 const ITEMS: { href: string; label: string; match: (p: string) => boolean }[] = [
   { href: "/dms/warranties", label: "Overview", match: (p) => p === "/dms/warranties" },
-  {
-    href: "/dms/warranties/registrations",
-    label: "Registrations",
-    match: (p) => p.startsWith("/dms/warranties/registrations") || p.startsWith("/dms/warranties/register"),
-  },
-  {
-    href: "/dms/warranty-claims",
-    label: "Claims",
-    match: (p) => p === "/dms/warranty-claims" || (p.startsWith("/dms/warranty-claims/") && !p.includes("reconciliation")),
-  },
   {
     href: "/dms/warranties/eligibility",
     label: "Eligibility",
     match: (p) => p.startsWith("/dms/warranties/eligibility"),
   },
   {
-    href: "/dms/warranty-claims/reconciliation",
-    label: "Reconciliation",
-    match: (p) => p.includes("/reconciliation"),
-  },
-  {
-    href: "/dms/warranties/plans",
-    label: "Plans",
-    match: (p) => p.startsWith("/dms/warranties/plans"),
-  },
-  {
     href: "/dms/warranties/fault-codes",
     label: "Fault Codes",
     match: (p) => p.startsWith("/dms/warranties/fault-codes"),
   },
-  {
-    href: "/dms/warranties/oem-mapping",
-    label: "OEM Mapping",
-    match: (p) => p.startsWith("/dms/warranties/oem-mapping"),
-  },
-  {
-    href: "/dms/warranties/analytics",
-    label: "Analytics",
-    match: (p) => p.startsWith("/dms/warranties/analytics"),
-  },
+];
+
+// Only the setup / reference pages carry this strip — the main pages
+// (Registration at Sale, Active Warranties, Plans, Claims, Reports) are reached
+// from the sidebar, so showing the same tabs on top of every page is redundant.
+const SETUP_PREFIXES = [
+  "/dms/warranties/eligibility",
+  "/dms/warranties/fault-codes",
 ];
 
 export function WarrantyNav() {
   const pathname = usePathname();
+  if (!SETUP_PREFIXES.some((p) => pathname.startsWith(p))) return null;
   return (
     <nav className="mb-4 flex flex-wrap gap-1.5 border-b pb-3">
       {ITEMS.map((it) => {

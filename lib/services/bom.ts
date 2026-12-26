@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/notifications";
+import { approverLabelForArea } from "@/lib/services/rbac";
+import {
+  createApprovalRequest,
+  resolveApprovalRequest,
+} from "@/lib/services/approvals";
 import type {
   BomDetail,
   BomFormValues,
@@ -57,8 +62,9 @@ export async function getBomDashboard(): Promise<BomDashboard> {
     (b) => b.approvalStatus === "DRAFT" || b.approvalStatus === "PENDING",
   ).length;
 
+  // totalCost is the per-unit material cost (components are per finished unit).
   const perUnit = (b: { totalCost: Prisma.Decimal; quantity: number }) =>
-    b.quantity > 0 ? Number(b.totalCost) / b.quantity : Number(b.totalCost);
+    Number(b.totalCost);
 
   // average material cost per product (approved recipes; fall back to all live)
   const costBase = approved.length ? approved : boms;
@@ -262,7 +268,9 @@ async function explode(
       }));
     if (childBom && !visited.has(childBom.id)) {
       const childItems = await tx.bomItem.findMany({ where: { bomId: childBom.id } });
-      const factor = need / (childBom.quantity || 1);
+      // Child components are per unit of the child's output, so making `need`
+      // units of it needs child.qty × need (childBom.quantity is a display scale).
+      const factor = need;
       await explode(
         tx,
         childItems.map((c) => ({ itemId: c.itemId, qty: c.qty, rate: Number(c.rate) })),
@@ -335,6 +343,38 @@ export async function listBoms(
   };
 }
 
+// The components of a product's current (default/active) BoM — used to pre-fill
+// a NEW BoM when that product is picked, so the "recipe" carries over and is
+// then editable. Returns [] if the product has no active BoM yet.
+export type DefaultBomComponent = {
+  itemId: string;
+  qty: number;
+  rate: number;
+  warehouseId: string;
+  remarks: string;
+  alternativeItemIds: string[];
+};
+
+export async function getDefaultBomComponents(
+  itemId: string,
+): Promise<DefaultBomComponent[]> {
+  // Source = the product's associated items (ProductComponent), defined on the
+  // product itself — not an existing BoM. Rate defaults to each item's cost.
+  const comps = await prisma.productComponent.findMany({
+    where: { productId: itemId },
+    include: { item: { select: { valuationRate: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  return comps.map((c) => ({
+    itemId: c.itemId,
+    qty: c.qty,
+    rate: Number(c.item.valuationRate),
+    warehouseId: "",
+    remarks: "",
+    alternativeItemIds: [],
+  }));
+}
+
 export async function getBom(id: string): Promise<BomDetail | null> {
   const b = await prisma.bom.findUnique({
     where: { id },
@@ -352,9 +392,36 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       explosionItems: {
         include: { item: { select: { itemCode: true, itemName: true } } },
       },
+      // Production history — every work order built from this BOM.
+      workOrders: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true, name: true, qty: true, producedQty: true,
+          rejectedQty: true, status: true, createdAt: true,
+        },
+      },
+      // Production plans that scheduled this BOM.
+      planItems: {
+        orderBy: { plan: { createdAt: "desc" } },
+        select: {
+          qty: true,
+          plan: { select: { id: true, name: true, status: true, createdAt: true } },
+        },
+      },
     },
   });
   if (!b) return null;
+
+  // Material planning runs for this BOM (loose ref — no back-relation on Bom).
+  const materialRuns = await prisma.materialPlanRun.findMany({
+    where: { bomId: id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true, targetQty: true, buildable: true, anyShortage: true,
+      anyNetShortage: true, runBy: true, createdAt: true,
+    },
+  });
 
   // Which component items are themselves manufactured (have an approved BOM)?
   const compIds = b.items.map((i) => i.itemId);
@@ -371,6 +438,10 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     : [];
   const subBomOf = new Map(subBoms.map((s) => [s.itemId, s.id]));
 
+  // Who may approve a BoM — derived live from the Role Access matrix (the
+  // Approve rights for Manufacturing), in access-level words.
+  const approverLabel = await approverLabelForArea("manufacturing");
+
   return {
     id: b.id,
     name: b.name,
@@ -378,6 +449,7 @@ export async function getBom(id: string): Promise<BomDetail | null> {
     itemCode: b.item.itemCode,
     itemName: b.item.itemName,
     quantity: b.quantity,
+    approverLabel,
     uom: b.uom,
     version: b.version,
     status: b.status,
@@ -419,6 +491,30 @@ export async function getBom(id: string): Promise<BomDetail | null> {
       qty: i.qty,
       rate: Number(i.rate),
       amount: Number(i.amount),
+    })),
+    workOrders: b.workOrders.map((w) => ({
+      id: w.id,
+      name: w.name,
+      qty: w.qty,
+      producedQty: w.producedQty,
+      rejectedQty: w.rejectedQty,
+      status: w.status,
+      createdAt: w.createdAt.toISOString(),
+    })),
+    productionPlans: b.planItems.map((p) => ({
+      id: p.plan.id,
+      name: p.plan.name,
+      status: p.plan.status,
+      qty: p.qty,
+      createdAt: p.plan.createdAt.toISOString(),
+    })),
+    materialPlanRuns: materialRuns.map((r) => ({
+      id: r.id,
+      targetQty: r.targetQty,
+      buildable: r.buildable,
+      shortage: r.anyShortage || r.anyNetShortage,
+      runBy: r.runBy,
+      createdAt: r.createdAt.toISOString(),
     })),
   };
 }
@@ -503,8 +599,18 @@ export async function deleteBom(id: string) {
 
 // Draft/Rejected → submit for review (Pending). Stays editable-as-draft until a
 // reviewer acts; a BOM Engineer does this.
-export async function submitBomForApproval(id: string) {
-  const bom = await prisma.bom.findUnique({ where: { id }, include: { items: true } });
+export async function submitBomForApproval(
+  id: string,
+  opts?: {
+    assigneeUserId?: string | null;
+    requestedById?: string | null;
+    requestedByName?: string | null;
+  },
+) {
+  const bom = await prisma.bom.findUnique({
+    where: { id },
+    include: { items: true, item: { select: { itemName: true } } },
+  });
   if (!bom) throw new Error("BOM not found");
   if (bom.approvalStatus === "PENDING")
     throw new Error("Already pending approval");
@@ -526,11 +632,26 @@ export async function submitBomForApproval(id: string) {
     entityId: id,
     href: `/manufacturing/bom/${id}`,
   });
+  await createApprovalRequest({
+    docType: "Bom",
+    docId: id,
+    docLabel: bom.name,
+    title: bom.item.itemName,
+    area: "manufacturing",
+    href: `/manufacturing/bom/${id}`,
+    requestedById: opts?.requestedById ?? null,
+    requestedByName: opts?.requestedByName ?? null,
+    assigneeUserId: opts?.assigneeUserId ?? null,
+  });
 }
 
 // Reviewer approves & releases: explode, cost, activate as the default version,
 // and supersede older active versions of the same finished item.
-export async function approveBom(id: string, approver?: string) {
+export async function approveBom(
+  id: string,
+  approver?: string,
+  actor?: { id?: string | null; name?: string | null },
+) {
   let bomName = "";
   await prisma.$transaction(async (tx) => {
     const bom = await tx.bom.findUnique({ where: { id }, include: { items: true } });
@@ -595,9 +716,21 @@ export async function approveBom(id: string, approver?: string) {
     entityId: id,
     href: `/manufacturing/bom/${id}`,
   });
+  await resolveApprovalRequest({
+    docType: "Bom",
+    docId: id,
+    status: "APPROVED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? approver ?? null,
+  });
 }
 
-export async function rejectBom(id: string, reason?: string, by?: string) {
+export async function rejectBom(
+  id: string,
+  reason?: string,
+  by?: string,
+  actor?: { id?: string | null; name?: string | null },
+) {
   const bom = await prisma.bom.findUnique({ where: { id } });
   if (!bom) throw new Error("BOM not found");
   if (bom.approvalStatus !== "PENDING")
@@ -619,6 +752,14 @@ export async function rejectBom(id: string, reason?: string, by?: string) {
       actor: by,
       reason,
     });
+  });
+  await resolveApprovalRequest({
+    docType: "Bom",
+    docId: id,
+    status: "REJECTED",
+    decidedById: actor?.id ?? null,
+    decidedByName: actor?.name ?? by ?? null,
+    note: reason?.trim() || null,
   });
 }
 

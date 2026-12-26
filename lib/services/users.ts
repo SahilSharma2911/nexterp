@@ -10,7 +10,10 @@ import type {
   UserUpdateValues,
 } from "@/features/users/schema";
 
-const WITH_DEALER = { dealer: { select: { name: true } } } as const;
+const WITH_DEALER = {
+  dealer: { select: { name: true } },
+  department: { select: { id: true, name: true, managerId: true, coordinatorId: true } },
+} as const;
 type Row = Prisma.UserGetPayload<{ include: typeof WITH_DEALER }>;
 
 function toRow(r: Row): UserRow {
@@ -22,6 +25,10 @@ function toRow(r: Row): UserRow {
     disabled: r.disabled,
     dealerId: r.dealerId ?? null,
     dealerName: r.dealer?.name ?? null,
+    departmentId: r.departmentId ?? null,
+    departmentName: r.department?.name ?? null,
+    isDepartmentManager: !!r.department && r.department.managerId === r.id,
+    isDepartmentCoordinator: !!r.department && r.department.coordinatorId === r.id,
     crmRole: r.crmRole ?? null,
     regionId: r.regionId ?? null,
     avatarUrl: r.avatarUrl ?? null,
@@ -86,6 +93,18 @@ async function releaseLeadsOf(userId: string) {
     });
 }
 
+export type UserOption = { id: string; name: string; email: string; role: string };
+
+// Internal staff logins (no dealer-portal accounts) for manager/member pickers.
+export async function userOptions(): Promise<UserOption[]> {
+  const rows = await prisma.user.findMany({
+    where: { disabled: false, role: { not: "DEALER" } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, email: true, role: true },
+  });
+  return rows;
+}
+
 export async function listUsers(
   p: ListParams,
 ): Promise<ListResponse<UserRow>> {
@@ -135,6 +154,50 @@ export async function getUserById(id: string): Promise<UserRow | null> {
   return r ? toRow(r) : null;
 }
 
+// Internal staff inherit their login role from the department they're on
+// (Management → ADMIN, Production → PRODUCTION, …). A dealer login keeps DEALER.
+// The chosen `v.role` is only trusted for a dealer; everyone else is derived.
+async function effectiveRole(v: { role: Role; departmentId?: string | null }): Promise<Role> {
+  if (v.role === "DEALER") return "DEALER";
+  if (!v.departmentId) return v.role;
+  const dept = await prisma.department.findUnique({
+    where: { id: v.departmentId },
+    select: { accessRole: true },
+  });
+  return (dept?.accessRole as Role) ?? v.role;
+}
+
+// Reflect the "Manager" position onto the department: make this user its
+// manager, or step them down if they were manager and are no longer.
+async function syncDepartmentRole(
+  userId: string,
+  departmentId: string | null,
+  position: "member" | "manager" | "coordinator" | undefined,
+) {
+  const pos = position ?? "member";
+  // Step down from any department this user leads but shouldn't — every one
+  // (when not holding that post), or all but the target (when they do).
+  await prisma.department.updateMany({
+    where: {
+      managerId: userId,
+      ...(pos === "manager" && departmentId ? { id: { not: departmentId } } : {}),
+    },
+    data: { managerId: null },
+  });
+  await prisma.department.updateMany({
+    where: {
+      coordinatorId: userId,
+      ...(pos === "coordinator" && departmentId ? { id: { not: departmentId } } : {}),
+    },
+    data: { coordinatorId: null },
+  });
+  // Promote them to the chosen post in the target department.
+  if (departmentId && pos === "manager")
+    await prisma.department.update({ where: { id: departmentId }, data: { managerId: userId } });
+  if (departmentId && pos === "coordinator")
+    await prisma.department.update({ where: { id: departmentId }, data: { coordinatorId: userId } });
+}
+
 export async function createUser(v: UserCreateValues): Promise<UserCreated> {
   const email = v.email.trim().toLowerCase();
   const dupe = await prisma.user.findUnique({ where: { email } });
@@ -142,19 +205,23 @@ export async function createUser(v: UserCreateValues): Promise<UserCreated> {
   // Blank password → generate a temporary one and hand it back once.
   const generated = v.password ? null : generateTempPassword();
   const password = v.password || generated!;
+  const role = await effectiveRole(v);
+  const departmentId = role === "DEALER" ? null : v.departmentId || null;
   const r = await prisma.user.create({
     data: {
       name: v.name.trim(),
       email,
-      role: v.role,
+      role,
       disabled: v.disabled,
-      dealerId: resolveDealerId(v.role, v.dealerId || undefined),
-      ...resolveCrm(v.role, v),
+      dealerId: resolveDealerId(role, v.dealerId || undefined),
+      departmentId,
+      ...resolveCrm(role, v),
       passwordHash: await hashPassword(password),
     },
     include: WITH_DEALER,
   });
-  return { ...toRow(r), tempPassword: generated ?? undefined };
+  await syncDepartmentRole(r.id, departmentId, v.position);
+  return { ...toRow(await prisma.user.findUniqueOrThrow({ where: { id: r.id }, include: WITH_DEALER })), tempPassword: generated ?? undefined };
 }
 
 export async function updateUser(
@@ -170,23 +237,31 @@ export async function updateUser(
     if (dupe) throw new Error(`A user with email ${email} already exists`);
   }
 
+  // Role is derived from the department for staff (DEALER keeps its own).
+  const role = await effectiveRole(v);
+  const departmentId = role === "DEALER" ? null : v.departmentId || null;
   const data: Prisma.UserUpdateInput = {
     name: v.name.trim(),
     email,
-    role: v.role,
+    role,
     disabled: v.disabled,
     dealer:
-      v.role === "DEALER"
-        ? { connect: { id: resolveDealerId(v.role, v.dealerId || undefined)! } }
+      role === "DEALER"
+        ? { connect: { id: resolveDealerId(role, v.dealerId || undefined)! } }
         : { disconnect: true },
+    department: departmentId
+      ? { connect: { id: departmentId } }
+      : { disconnect: true },
   };
-  const crm = resolveCrm(v.role, v, existing);
+  const crm = resolveCrm(role, v, existing);
   data.crmRole = crm.crmRole;
   data.region = crm.regionId ? { connect: { id: crm.regionId } } : { disconnect: true };
   if (v.password) data.passwordHash = await hashPassword(v.password);
 
-  const r = await prisma.user.update({ where: { id }, data, include: WITH_DEALER });
-  const newDealer = v.role === "DEALER" ? (v.dealerId || null) : null;
+  await prisma.user.update({ where: { id }, data });
+  await syncDepartmentRole(id, departmentId, v.position);
+  const r = await prisma.user.findUniqueOrThrow({ where: { id }, include: WITH_DEALER });
+  const newDealer = role === "DEALER" ? (v.dealerId || null) : null;
   if (v.disabled || newDealer !== existing.dealerId) await releaseLeadsOf(id);
   return toRow(r);
 }

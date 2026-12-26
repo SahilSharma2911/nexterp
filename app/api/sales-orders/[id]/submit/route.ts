@@ -1,16 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
+import { getSession } from "@/lib/auth";
 import { submitSalesOrder } from "@/lib/services/sales-order";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { id } = await params;
-    await submitSalesOrder(id);
+    const body = await req.json().catch(() => ({}));
+    const session = await getSession();
+    await submitSalesOrder(id, {
+      assigneeUserId:
+        typeof body?.assigneeUserId === "string" ? body.assigneeUserId : null,
+      requestedById: session?.id ?? null,
+      requestedByName: session?.name ?? null,
+    });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

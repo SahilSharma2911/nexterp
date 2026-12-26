@@ -206,7 +206,7 @@ export function PlanForm({ planId }: { planId?: string }) {
                               <FormControl>
                                 <Input
                                   type="number"
-                                  step="0.001"
+                                  step="any"
                                   min="0"
                                   value={field.value}
                                   onChange={(e) =>

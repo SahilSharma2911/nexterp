@@ -85,7 +85,7 @@ export function DispositionForm() {
           <Input
             type="number"
             min="0"
-            step="0.001"
+            step="any"
             max={row?.qty}
             className="mt-1"
             value={effQty}

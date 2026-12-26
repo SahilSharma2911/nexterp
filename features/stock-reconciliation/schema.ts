@@ -1,10 +1,22 @@
 import { z } from "zod";
 
+// Why a counted quantity differs from the system — so a reconciliation doubles
+// as the damage / return / expiry / loss register (no separate screen needed).
+export const RECON_REASONS = [
+  "Count correction",
+  "Damaged / defective",
+  "Expired",
+  "Return",
+  "Lost / theft",
+  "Found extra",
+] as const;
+
 export const reconItemSchema = z.object({
   itemId: z.string().min(1, "Select an item"),
   warehouseId: z.string().min(1, "Select a warehouse"),
   qty: z.number().min(0, "Qty can't be negative"),
   valuationRate: z.number().min(0, "Rate must be ≥ 0"),
+  reason: z.string().trim().optional(),
 });
 
 export const reconciliationFormSchema = z.object({
@@ -19,6 +31,7 @@ export const emptyReconItem = {
   warehouseId: "",
   qty: 0,
   valuationRate: 0,
+  reason: "",
 };
 
 export const emptyReconciliation: ReconciliationFormValues = {
@@ -46,6 +59,7 @@ export type ReconciliationItemRow = {
   valuationRate: number;
   currentQty: number;
   diff: number | null;
+  reason: string | null;
 };
 
 export type ReconciliationDetail = {

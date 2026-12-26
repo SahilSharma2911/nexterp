@@ -61,6 +61,7 @@ export type PurchaseOrderListItem = {
   approvalStatus: OrderApprovalStatus;
   receiptStatus: string;
   grandTotal: number;
+  requiresFinanceApproval: boolean;
   totalQty: number;
   totalAmount: number;
   itemCount: number;

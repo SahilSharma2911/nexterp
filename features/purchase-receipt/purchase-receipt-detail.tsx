@@ -266,7 +266,7 @@ export function PurchaseReceiptDetail({ receiptId }: { receiptId: string }) {
                     type="number"
                     min="0"
                     max={max}
-                    step="0.001"
+                    step="any"
                     className="w-28"
                     value={returnQtys[it.itemId] ?? 0}
                     onChange={(e) =>

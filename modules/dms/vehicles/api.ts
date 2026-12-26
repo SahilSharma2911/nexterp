@@ -19,8 +19,10 @@ export async function fetchVehicles(params: VehiclesQuery) {
   return data;
 }
 
-export async function fetchVehicleOptions() {
-  const { data } = await api.get<VehicleOption[]>("/vehicles/options");
+export async function fetchVehicleOptions(scope?: "warranty") {
+  const { data } = await api.get<VehicleOption[]>("/vehicles/options", {
+    params: scope ? { scope } : undefined,
+  });
   return data;
 }
 

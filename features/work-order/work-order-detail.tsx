@@ -23,11 +23,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { PageHeader } from "@/components/page-header";
-import { fmtMoney, fmtQty, fmtRate } from "@/lib/format";
-import { WorkOrderGenealogyPanel } from "@/features/genealogy/wo-genealogy-panel";
+import { fmtMoney, fmtQty, fmtRate, fmtDateTime } from "@/lib/format";
 import { WorkOrderStatusBadge } from "./status-badge";
 import {
   useCancelWorkOrder,
@@ -42,11 +42,48 @@ import {
 
 const round6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 
+// Friendly verb for each stock-entry purpose in the production history.
+const SE_PURPOSE: Record<string, string> = {
+  MANUFACTURE: "Produced",
+  MATERIAL_ISSUE: "Materials consumed",
+  MATERIAL_TRANSFER: "Materials transferred in",
+  MATERIAL_RECEIPT: "Materials received",
+  REPACK: "Repacked",
+};
+
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 text-sm font-medium">{value}</p>
+    </div>
+  );
+}
+
+// A compact figure tile for the work order's own real numbers.
+function Figure({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "danger";
+}) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
+      <p
+        className={
+          "mt-0.5 text-lg font-bold tabular-nums leading-tight" +
+          (tone === "danger" ? " text-red-600 dark:text-red-400" : "")
+        }
+      >
+        {value}
+      </p>
+      {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
     </div>
   );
 }
@@ -71,6 +108,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   const [rejectQty, setRejectQty] = useState(0);
   const [finishQty, setFinishQty] = useState(0);
   const [dmgQty, setDmgQty] = useState(0);
+  const [prodTab, setProdTab] = useState<"good" | "damaged">("good");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // null = closed; "return" | "scrap" = which material action modal is open
   const [matAction, setMatAction] = useState<null | "return" | "scrap">(null);
@@ -117,7 +155,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
     if (lines.length) returnMat.mutate({ id: w.id, lines });
   }
 
-  const remaining = w ? round6(w.qty - w.producedQty) : 0;
+  // Good + scrapped units both count toward the order — scrapping the last one
+  // completes the WO, so "remaining to make" nets out rejects too.
+  const remaining = w ? round6(w.qty - w.producedQty - w.rejectedQty) : 0;
 
   function openIssue() {
     if (!w) return;
@@ -139,6 +179,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   function openFinish() {
     setFinishQty(remaining);
     setDmgQty(0);
+    setProdTab("good");
     setFinishOpen(true);
   }
 
@@ -154,8 +195,55 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
 
   const canProduce = w.status !== "COMPLETED" && w.status !== "CANCELLED";
   const canCancel = w.producedQty === 0 && w.status !== "CANCELLED";
-  const hasSource = !!w.sourceWarehouseId;
+  // Each component is sourced from its own warehouse (BOM "Issue from", else the
+  // item's Default Warehouse). Production is blocked only if some line has none.
+  const hasSource = w.items.length > 0 && w.items.every((it) => !!it.warehouseId);
+  const missingSource = w.items.filter((it) => !it.warehouseId);
   const hasFg = !!w.fgWarehouseId;
+
+  // Stock shortage check: can current stock back-flush the remaining units?
+  // Per component: perUnit × remaining must be available (effective avail adds
+  // back this WO's own reservation, which is freed on consume). unitsSupported
+  // = how many of the remaining units each component's stock can cover.
+  const perUnit = (it: (typeof w.items)[number]) =>
+    w.qty > 0 ? it.requiredQty / w.qty : 0;
+  const effAvail = (it: (typeof w.items)[number]) => it.available + it.reservedQty;
+  const outstanding = (it: (typeof w.items)[number]) =>
+    Math.max(0, round6(it.requiredQty - it.issuedQty));
+  const unitsSupported = (it: (typeof w.items)[number]) => {
+    const pu = perUnit(it);
+    if (pu <= 0) return remaining;
+    if (effAvail(it) >= outstanding(it) - 1e-6) return remaining; // enough for all
+    return Math.floor(effAvail(it) / pu + 1e-6);
+  };
+  const maxBuildable =
+    w.items.length > 0
+      ? Math.min(remaining, ...w.items.map(unitsSupported))
+      : remaining;
+  const shortItems = w.items
+    .map((it) => {
+      const needed = Math.min(perUnit(it) * remaining, outstanding(it));
+      return { it, short: Math.max(0, round6(needed - effAvail(it))) };
+    })
+    .filter((x) => x.short > 1e-6);
+  const shortById = new Map(shortItems.map((x) => [x.it.id, x.short]));
+  const hasShortage =
+    canProduce && remaining > 1e-6 && maxBuildable < remaining - 1e-6;
+  const cantBuildAny = canProduce && remaining > 1e-6 && maxBuildable <= 1e-6;
+  // "Request materials" → the material request form, prefilled with the short
+  // components and a reference back to this work order (and its BoM).
+  const requestStockHref =
+    `/manufacturing/allocations/requests/new?items=${encodeURIComponent(
+      shortItems.map(({ it, short }) => `${it.itemId}:${Math.ceil(short)}`).join(","),
+    )}&ref=${encodeURIComponent(`Work Order ${w.name} (${w.bomName})`)}`;
+
+  // "Raise a return / replacement" carries the work-order context across.
+  const returnHref = (qty: number) =>
+    `/manufacturing/allocations/returns/new?reason=${encodeURIComponent(
+      "Damaged / defective",
+    )}&ref=${encodeURIComponent(
+      `Work Order ${w.name} (${w.bomName})${qty ? ` — ${fmtQty(qty)} damaged` : ""}`,
+    )}`;
   const outstandingToIssue = w.items.some(
     (it) => round6(it.requiredQty - it.issuedQty) > 1e-6,
   );
@@ -171,6 +259,10 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
   );
   const unusedIssued = unusedTotal > 1e-6;
   const pct = w.qty > 0 ? Math.min(100, (w.producedQty / w.qty) * 100) : 0;
+  // Rejected units also count toward the order — show them as a second segment
+  // so the bar reaches 100% when everything's been attempted (good + scrapped).
+  const pctRej = w.qty > 0 ? Math.min(100 - pct, (w.rejectedQty / w.qty) * 100) : 0;
+  const pctDone = Math.round(pct + pctRej);
   const wip = round6(w.consumedValue - w.receivedValue);
 
   return (
@@ -190,10 +282,17 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                 Materials are consumed from stock automatically; unmade units'
                 material simply stays in stock — no separate issue/return step. */}
             {canWrite && canProduce && hasSource && hasFg && remaining > 1e-6 && (
-              <Button onClick={openFinish}>
-                <Factory className="size-4" />
-                Record production
-              </Button>
+              cantBuildAny ? (
+                <Button disabled title="Not enough component stock">
+                  <Factory className="size-4" />
+                  Record production — low stock
+                </Button>
+              ) : (
+                <Button onClick={openFinish}>
+                  <Factory className="size-4" />
+                  Record production
+                </Button>
+              )
             )}
             {canWrite && canCancel && (
               <Button variant="destructive" onClick={() => setCancelOpen(true)}>
@@ -204,99 +303,145 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         }
       />
 
-      {!hasSource && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-          Set a <span className="font-medium">source warehouse</span> to reserve
-          and issue components.
+      {w.rejectedQty > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-300">
+          <span>
+            <span className="font-medium">
+              {fmtQty(w.rejectedQty)} {w.uom}
+            </span>{" "}
+            recorded as damaged in production — logged for the reject rate, not
+            stocked. To send a damaged / replacement item back, raise a return.
+          </span>
+          <Button asChild size="sm" variant="outline">
+            <Link href={returnHref(w.rejectedQty)}>Return / replacement →</Link>
+          </Button>
         </div>
       )}
 
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Meta
-              label="Production Item"
-              value={
-                <Link href={`/stock/items/${w.productionItemId}`} className="text-primary hover:underline">
-                  {w.itemCode} — {w.itemName}
-                </Link>
-              }
-            />
-            <Meta
-              label="BOM"
-              value={
-                <Link href={`/manufacturing/bom/${w.bomId}`} className="font-mono text-xs text-primary hover:underline">
+      {!hasSource && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+          {missingSource.length > 0 ? (
+            <>
+              No source warehouse for{" "}
+              <span className="font-medium">
+                {missingSource.map((it) => it.itemCode).join(", ")}
+              </span>
+              . Set an <span className="font-medium">Issue from</span> warehouse on
+              the BOM line, or a <span className="font-medium">Default Warehouse</span>{" "}
+              on the item.
+            </>
+          ) : (
+            "This Work Order has no components to produce."
+          )}
+        </div>
+      )}
+
+      {hasShortage && (
+        <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+          <p className="font-medium">
+            Not enough stock —{" "}
+            {maxBuildable > 0
+              ? `can build only ${fmtQty(maxBuildable)} of ${fmtQty(remaining)} ${w.uom}.`
+              : `can't build any of the ${fmtQty(remaining)} ${w.uom} remaining.`}
+          </p>
+          <ul className="mt-1 space-y-0.5 text-xs">
+            {shortItems.map(({ it, short }) => (
+              <li key={it.id}>
+                <span className="font-medium">{it.itemCode}</span> — short by{" "}
+                <b>{fmtQty(short)}</b> at {it.warehouse ?? "its warehouse"} (have{" "}
+                {fmtQty(it.available)})
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {canWrite && (
+              <Button asChild size="sm">
+                <Link href={requestStockHref}>Request materials →</Link>
+              </Button>
+            )}
+          </div>
+          <p className="mt-1.5 text-xs text-rose-700/80 dark:text-rose-300/70">
+            Opens a material request prefilled with the shortfall and a reference
+            to this work order — review it, then it goes to Purchasing to buy.
+          </p>
+        </div>
+      )}
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-5">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            {/* What's being built */}
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground">Producing</p>
+              <Link
+                href={`/stock/items/${w.productionItemId}`}
+                className="text-lg font-semibold tracking-tight hover:text-primary hover:underline"
+              >
+                {w.itemName}
+              </Link>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="font-mono">{w.itemCode}</span>
+                <span>·</span>
+                <Link href={`/manufacturing/bom/${w.bomId}`} className="font-mono text-primary hover:underline">
                   {w.bomName}
                 </Link>
-              }
-            />
-            <Meta
-              label="Produced"
-              value={`${fmtQty(w.producedQty)} / ${fmtQty(w.qty)} ${w.uom}`}
-            />
-            {w.rejectedQty > 0 && (
-              <Meta
-                label="Rejected (QC)"
-                value={
-                  <span className="text-red-600">
-                    {fmtQty(w.rejectedQty)} {w.uom}
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      (
-                      {Math.round(
-                        (w.rejectedQty / (w.producedQty + w.rejectedQty)) * 100,
-                      )}
-                      % reject rate)
+                {w.fgWarehouseId && (
+                  <>
+                    <span>·</span>
+                    <span>
+                      into{" "}
+                      <Link href={`/stock/warehouses/${w.fgWarehouseId}`} className="text-primary hover:underline">
+                        {w.fgWarehouse}
+                      </Link>
                     </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Produced progress */}
+            <div className="lg:w-72 lg:shrink-0">
+              <div className="flex items-baseline justify-between">
+                <span className="text-2xl font-bold tabular-nums">
+                  {fmtQty(w.producedQty)}
+                  <span className="ml-1 text-sm font-medium text-muted-foreground">
+                    / {fmtQty(w.qty)} {w.uom}
                   </span>
-                }
+                </span>
+                <span className="text-sm font-semibold tabular-nums text-primary">{pctDone}%</span>
+              </div>
+              <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                <div className="h-full bg-rose-500/70 transition-all" style={{ width: `${pctRej}%` }} />
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {fmtQty(w.producedQty)} good
+                {w.rejectedQty > 0 && <span className="text-rose-600 dark:text-rose-400"> · {fmtQty(w.rejectedQty)} scrapped</span>}
+                {remaining > 1e-6 ? ` · ${fmtQty(remaining)} to make` : " · complete"}
+              </p>
+            </div>
+          </div>
+
+          {/* Real figures for this run — its own numbers, not dashboard stats. */}
+          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-4">
+            {w.rejectedQty > 0 && (
+              <Figure
+                label="Rejected (QC)"
+                value={`${fmtQty(w.rejectedQty)} ${w.uom}`}
+                sub={`${Math.round((w.rejectedQty / (w.producedQty + w.rejectedQty)) * 100)}% of output`}
+                tone="danger"
               />
             )}
-            <Meta
-              label="WIP value"
-              value={
-                <span title="Material value issued but not yet absorbed by finished goods">
-                  {fmtMoney(wip)}
-                </span>
-              }
-            />
-            <Meta
-              label="Source"
-              value={
-                w.sourceWarehouseId ? (
-                  <Link href={`/stock/warehouses/${w.sourceWarehouseId}`} className="text-primary hover:underline">
-                    {w.sourceWarehouse}
-                  </Link>
-                ) : (
-                  "—"
-                )
-              }
-            />
-            <Meta
-              label="Finished Goods"
-              value={
-                w.fgWarehouseId ? (
-                  <Link href={`/stock/warehouses/${w.fgWarehouseId}`} className="text-primary hover:underline">
-                    {w.fgWarehouse}
-                  </Link>
-                ) : (
-                  "—"
-                )
-              }
-            />
-            <Meta label="Issued value" value={fmtMoney(w.consumedValue)} />
-            <Meta label="Received value" value={fmtMoney(w.receivedValue)} />
-            {w.remarks && (
-              <div className="sm:col-span-2 lg:col-span-4">
-                <Meta label="Remarks" value={w.remarks} />
-              </div>
-            )}
+            <Figure label="WIP value" value={fmtMoney(wip)} sub="issued − absorbed" />
+            <Figure label="Issued value" value={fmtMoney(w.consumedValue)} sub="materials to WIP" />
+            <Figure label="Received value" value={fmtMoney(w.receivedValue)} sub="absorbed by FG" />
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+
+          {w.remarks && (
+            <p className="mt-4 rounded-lg bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+              {w.remarks}
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -394,7 +539,9 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
             <thead>
               <tr className="border-y text-left text-xs text-muted-foreground">
                 <th className="p-3 font-medium">Item</th>
+                <th className="p-3 font-medium">Source</th>
                 <th className="p-3 text-right font-medium">Required</th>
+                <th className="p-3 text-right font-medium">Available</th>
                 <th className="p-3 text-right font-medium">Allocated</th>
                 <th className="p-3 text-right font-medium">Issued</th>
                 <th className="p-3 text-right font-medium">Consumed</th>
@@ -420,8 +567,30 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                         {it.itemName}
                       </span>
                     </td>
+                    <td className="p-3 text-xs text-muted-foreground">
+                      {it.warehouse ?? "—"}
+                    </td>
                     <td className="p-3 text-right tabular-nums">
                       {fmtQty(it.requiredQty)}
+                    </td>
+                    <td className="p-3 text-right tabular-nums">
+                      {(() => {
+                        const short = shortById.get(it.id) ?? 0;
+                        return short > 1e-6 ? (
+                          <>
+                            <div className="font-semibold text-rose-600 dark:text-rose-400">
+                              {fmtQty(it.available)}
+                            </div>
+                            <div className="text-[11px] font-normal text-rose-600 dark:text-rose-400">
+                              short by {fmtQty(short)}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {fmtQty(it.available)}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="p-3 text-right tabular-nums text-amber-600 dark:text-amber-400">
                       {it.reservedQty > 1e-6 ? fmtQty(it.reservedQty) : "—"}
@@ -500,7 +669,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     </div>
                     <Input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       max={unused}
                       className="w-28"
@@ -533,22 +702,50 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
       {w.stockEntries.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Manufacturing Entries</CardTitle>
+            <CardTitle className="text-sm">Production history</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Past stock movements this work order made — materials consumed and
+              finished goods produced.
+            </p>
           </CardHeader>
           <CardContent className="p-0">
             <ul className="divide-y">
               {w.stockEntries.map((se) => (
-                <li
-                  key={se.id}
-                  className="flex items-center justify-between px-4 py-2.5 text-sm"
-                >
-                  <Link
-                    href={`/stock/stock-entry/${se.id}`}
-                    className="font-mono text-xs text-primary hover:underline"
-                  >
-                    {se.name}
-                  </Link>
-                  <span className="text-muted-foreground">{se.status}</span>
+                <li key={se.id} className="px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <span className="font-medium">{SE_PURPOSE[se.purpose] ?? se.purpose}</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">{se.name}</span>
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        {se.status}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {fmtDateTime(se.postingAt)}
+                      <Link
+                        href={`/stock/stock-entry/${se.id}`}
+                        className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                      >
+                        See in Stock Trade →
+                      </Link>
+                    </span>
+                  </div>
+                  {(se.lines?.length ?? 0) > 0 && (
+                    <ul className="mt-1.5 space-y-0.5">
+                      {(se.lines ?? []).map((l, i) => (
+                        <li key={i} className="flex items-center gap-2 text-xs">
+                          <span className="font-mono text-muted-foreground">{l.itemCode}</span>
+                          <span className="truncate">{l.itemName}</span>
+                          {l.isFinished && (
+                            <span className="rounded bg-emerald-100 px-1 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              finished
+                            </span>
+                          )}
+                          <span className="ml-auto tabular-nums">{fmtQty(l.qty)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </li>
               ))}
             </ul>
@@ -556,23 +753,15 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
         </Card>
       )}
 
-      <WorkOrderGenealogyPanel
-        workOrderId={w.id}
-        components={w.items.map((it) => ({
-          id: it.itemId,
-          code: it.itemCode,
-          name: it.itemName,
-        }))}
-      />
-
       {/* Issue materials dialog */}
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Issue materials to production</DialogTitle>
             <DialogDescription>
-              Posts a Material Issue from {w.sourceWarehouse}. Edit quantities to
-              issue less than the full outstanding requirement.
+              Posts a Material Issue, drawing each component from its own
+              warehouse. Edit quantities to issue less than the full outstanding
+              requirement.
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">
@@ -593,7 +782,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
                     </div>
                     <Input
                       type="number"
-                      step="0.001"
+                      step="any"
                       min="0"
                       max={out}
                       className="w-28"
@@ -652,7 +841,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               <Input
                 id="receive-qty"
                 type="number"
-                step="0.001"
+                step="any"
                 min="0"
                 max={remaining}
                 value={receiveQty}
@@ -668,7 +857,7 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
               <Input
                 id="reject-qty"
                 type="number"
-                step="0.001"
+                step="any"
                 min="0"
                 value={rejectQty}
                 onChange={(e) =>
@@ -719,71 +908,151 @@ export function WorkOrderDetail({ workOrderId }: { workOrderId: string }) {
           <DialogHeader>
             <DialogTitle>Record production</DialogTitle>
             <DialogDescription>
-              How many did this run make? Materials are taken from{" "}
-              {w.sourceWarehouse} automatically and good units go to{" "}
-              {w.fgWarehouse}. {fmtQty(remaining)} {w.uom} still to make.
+              {fmtQty(remaining)} {w.uom} still to make. Pick what happened on
+              this run — good units, or units that came out damaged.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="finish-qty" className="text-emerald-700 dark:text-emerald-400">
-                Good units made
-              </Label>
-              <Input
-                id="finish-qty"
-                type="number"
-                step="0.001"
-                min="0"
-                max={remaining}
-                value={finishQty}
-                onChange={(e) =>
-                  setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="dmg-qty" className="text-red-700 dark:text-red-400">
-                Damaged (optional)
-              </Label>
-              <Input
-                id="dmg-qty"
-                type="number"
-                step="0.001"
-                min="0"
-                value={dmgQty}
-                onChange={(e) =>
-                  setDmgQty(e.target.value === "" ? 0 : Number(e.target.value))
-                }
-              />
-            </div>
-          </div>
-          {finishQty > 0 && finishQty < remaining - 1e-6 && (
-            <p className="text-xs text-muted-foreground">
-              Made fewer than planned? That&apos;s fine — the material for the{" "}
-              {fmtQty(round6(remaining - finishQty))} unmade {w.uom} just stays
-              in the store. Nothing to return.
-            </p>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setFinishOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                finish.isPending ||
-                !(finishQty > 0) ||
-                finishQty > remaining + 1e-6
-              }
-              onClick={() =>
-                finish.mutate(
-                  { id: w.id, qty: finishQty, rejectedQty: dmgQty || undefined },
-                  { onSuccess: () => setFinishOpen(false) },
-                )
-              }
-            >
-              {finish.isPending ? "Posting…" : "Record production"}
-            </Button>
-          </DialogFooter>
+
+          <Tabs value={prodTab} onValueChange={(v) => setProdTab(v as "good" | "damaged")}>
+            <TabsList className="w-full">
+              <TabsTrigger value="good" className="flex-1">Good units</TabsTrigger>
+              <TabsTrigger value="damaged" className="flex-1">Damaged</TabsTrigger>
+            </TabsList>
+
+            {/* ---- Good units: stock them to finished goods ---- */}
+            <TabsContent value="good" className="mt-4 space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="finish-qty" className="text-emerald-700 dark:text-emerald-400">
+                  Good units made
+                </Label>
+                <Input
+                  id="finish-qty"
+                  type="number"
+                  step="any"
+                  min="0"
+                  max={remaining}
+                  value={finishQty}
+                  onChange={(e) =>
+                    setFinishQty(e.target.value === "" ? 0 : Number(e.target.value))
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  Components are taken from their own warehouse automatically;
+                  good units go to <span className="font-medium">{w.fgWarehouse}</span>.
+                </p>
+              </div>
+              {finishQty > 0 && finishQty < remaining - 1e-6 && (
+                <p className="text-xs text-muted-foreground">
+                  Made fewer than planned? That&apos;s fine — the material for the{" "}
+                  {fmtQty(round6(remaining - finishQty))} unmade {w.uom} just stays
+                  in the store. Nothing to return.
+                </p>
+              )}
+              {finishQty > maxBuildable + 1e-6 && (
+                <p className="rounded-md border border-rose-300 bg-rose-50 px-2.5 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                  Not enough stock for {fmtQty(finishQty)} {w.uom} —{" "}
+                  {maxBuildable > 0
+                    ? `you can make at most ${fmtQty(maxBuildable)} right now.`
+                    : "no component stock available."}{" "}
+                  {shortItems.length > 0 &&
+                    `Short: ${shortItems.map((x) => `${x.it.itemCode} by ${fmtQty(x.short)}`).join(", ")}.`}
+                </p>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setFinishOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  disabled={
+                    finish.isPending ||
+                    !(finishQty > 0) ||
+                    finishQty > remaining + 1e-6 ||
+                    finishQty > maxBuildable + 1e-6
+                  }
+                  onClick={() =>
+                    finish.mutate(
+                      { id: w.id, qty: finishQty },
+                      { onSuccess: () => setFinishOpen(false) },
+                    )
+                  }
+                >
+                  {finish.isPending ? "Posting…" : "Record good units"}
+                </Button>
+              </DialogFooter>
+            </TabsContent>
+
+            {/* ---- Damaged: report elsewhere OR scrap on this WO ---- */}
+            <TabsContent value="damaged" className="mt-4 space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="dmg-qty" className="text-red-700 dark:text-red-400">
+                  How many came out damaged?
+                </Label>
+                <Input
+                  id="dmg-qty"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={dmgQty}
+                  onChange={(e) =>
+                    setDmgQty(e.target.value === "" ? 0 : Number(e.target.value))
+                  }
+                />
+              </div>
+
+              {/* Option 1 — raise a return / replacement, with a link back to
+                  this work order. Does NOT count against this WO. */}
+              <div className="rounded-lg border p-3">
+                <p className="text-sm font-medium">Raise a return / replacement (recommended)</p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Handle it in the returns flow — carries a reference back to this
+                  work order. Nothing is scrapped against the WO here.
+                </p>
+                {dmgQty > 0 ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={returnHref(dmgQty)}>Return / replacement →</Link>
+                  </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Enter a damaged quantity above to continue.
+                  </p>
+                )}
+              </div>
+
+              {/* Option 2 — scrap it right here (logged as rejected output). */}
+              <div className="rounded-lg border p-3">
+                <p className="text-sm font-medium">Scrap on this work order</p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Log {dmgQty > 0 ? fmtQty(dmgQty) : "the"} {w.uom} as rejected
+                  output — counts toward the order (completing it if these are the
+                  last units) and the reject rate; not stocked.
+                </p>
+                {dmgQty > remaining + 1e-6 && (
+                  <p className="mb-2 text-xs text-rose-600 dark:text-rose-400">
+                    Only {fmtQty(remaining)} {w.uom} left on this work order.
+                  </p>
+                )}
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={finish.isPending || !(dmgQty > 0) || dmgQty > remaining + 1e-6}
+                  onClick={() =>
+                    finish.mutate(
+                      { id: w.id, qty: 0, rejectedQty: dmgQty },
+                      { onSuccess: () => setFinishOpen(false) },
+                    )
+                  }
+                >
+                  {finish.isPending ? "Posting…" : `Scrap ${dmgQty > 0 ? fmtQty(dmgQty) : ""} ${w.uom}`}
+                </Button>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setFinishOpen(false)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 

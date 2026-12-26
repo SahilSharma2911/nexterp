@@ -108,7 +108,7 @@ function NumberField({
   step = "0.01",
 }: {
   form: ReturnType<typeof useForm<ItemFormValues>>;
-  name: "valuationRate" | "salesRate" | "reorderLevel";
+  name: "valuationRate" | "salesRate" | "dealerPrice" | "customerPrice" | "reorderLevel";
   label: string;
   description?: string;
   step?: string;
@@ -152,6 +152,13 @@ export function ItemForm({
 }) {
   const router = useRouter();
   const isEdit = !!itemId;
+  // Products live on their own route (/stock/products) but reuse this form. In
+  // product mode the type is locked to "Finished product" — no Part/Product
+  // toggle — and the labels read "Product" instead of "Item".
+  const productMode = basePath === "/stock/products";
+  // Product-level items live on /stock/product-items — a separate catalogue that
+  // attaches to a finished Product. The tier is locked to PRODUCT here.
+  const productItemMode = basePath === "/stock/product-items";
   const { data: existing, isLoading } = useItem(itemId);
   const { data: bins = [] } = useStorageBinOptions();
   const { data: warehouses = [] } = useWarehouseOptions();
@@ -172,10 +179,15 @@ export function ItemForm({
     // Spare Part ticked (a ?group= link, e.g. from Accessories, overrides it).
     defaultValues: {
       ...emptyItem,
-      itemGroup: defaultGroup ?? SPARE_PART_GROUP,
-      operationalType: presetType ?? emptyItem.operationalType,
-      // "New Product" link → start with consistent finished-good permissions.
-      ...(presetType === "FINISHED_GOOD"
+      // Catalogue tier is fixed by the route: product-items are PRODUCT-level.
+      itemLevel: productItemMode ? "PRODUCT" : "CENTRAL",
+      // A product carries no spare/accessory classification.
+      itemGroup: productMode ? "" : (defaultGroup ?? SPARE_PART_GROUP),
+      operationalType: productMode
+        ? "FINISHED_GOOD"
+        : (presetType ?? emptyItem.operationalType),
+      // Product route → start with consistent finished-good permissions.
+      ...(productMode || presetType === "FINISHED_GOOD"
         ? {
             canBeBomOutput: true,
             canBeBomComponent: false,
@@ -195,37 +207,6 @@ export function ItemForm({
   // sub-type. Used to hide the Classification tiles when Product is chosen.
   const isProduct = form.watch("operationalType") === "FINISHED_GOOD";
 
-  // Type drives the use-permission flags so they can never contradict: a
-  // finished product is a BoM OUTPUT that's sold/built — never a spare part,
-  // accessory or BoM component; a part is the reverse. Keeps the pickers honest.
-  function applyItemKind(kind: "PRODUCT" | "PART") {
-    const flags =
-      kind === "PRODUCT"
-        ? {
-            canBeBomOutput: true,
-            canBeBomComponent: false,
-            canBeSparePart: false,
-            canBeAccessory: false,
-            canManufacture: true,
-            canConsume: false,
-            canSell: true,
-          }
-        : {
-            canBeBomComponent: true,
-            canBeBomOutput: false,
-            canManufacture: false,
-            canConsume: true,
-            canPurchase: true,
-          };
-    form.setValue("operationalType", kind === "PRODUCT" ? "FINISHED_GOOD" : null, {
-      shouldDirty: true,
-    });
-    // A product carries no spare/accessory classification — clear any stale one.
-    if (kind === "PRODUCT") form.setValue("itemGroup", "", { shouldDirty: true });
-    for (const [k, v] of Object.entries(flags)) {
-      form.setValue(k as keyof ItemFormValues, v, { shouldDirty: true });
-    }
-  }
   const uoms = useFieldArray({ control: form.control, name: "itemUoms" });
   // Alternate units are rarely needed (most stock is counted in its base
   // unit), so keep the section tucked away unless the item actually uses one.
@@ -239,6 +220,14 @@ export function ItemForm({
   useEffect(() => {
     if (isEdit && existing) {
       form.reset({
+        // Start from the full default shape so NO schema-required field is ever
+        // undefined after reset (e.g. requireExpiry) — otherwise the form is
+        // silently invalid and Save does nothing.
+        ...emptyItem,
+        // Tracking fields the item actually carries.
+        shelfLifeDays: existing.shelfLifeDays ?? null,
+        requireExpiry: existing.requireExpiry,
+        serialPrefix: existing.serialPrefix ?? null,
         itemCode: existing.itemCode,
         itemName: existing.itemName,
         description: existing.description ?? "",
@@ -248,6 +237,7 @@ export function ItemForm({
           null,
         manufacturer: existing.manufacturer ?? "",
         modelNo: existing.modelNo ?? "",
+        rtoRequired: existing.rtoRequired,
         lifecycleStatus:
           existing.lifecycleStatus as ItemFormValues["lifecycleStatus"],
         canPurchase: existing.canPurchase,
@@ -269,10 +259,17 @@ export function ItemForm({
         hasBatchNo: existing.hasBatchNo,
         valuationRate: existing.valuationRate,
         salesRate: existing.salesRate,
+        dealerPrice: existing.dealerPrice,
+        customerPrice: existing.customerPrice,
         reorderLevel: existing.reorderLevel,
         imageUrl: existing.imageUrl ?? null,
         disabled: existing.disabled,
         hasVariants: existing.hasVariants,
+        itemLevel:
+          (existing.itemLevel as ItemFormValues["itemLevel"]) ?? "CENTRAL",
+        centralItemId: existing.centralItemId ?? null,
+        productIds: existing.productIds ?? [],
+        associatedItemIds: existing.associatedItemIds ?? [],
         specifications: existing.specifications,
         variantAttributes: existing.variantAttributes,
         itemUoms: existing.itemUoms,
@@ -458,7 +455,7 @@ export function ItemForm({
               name="itemCode"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Item Code (SKU)</FormLabel>
+                  <FormLabel>{isProduct ? "Product Code (SKU)" : "Item Code (SKU)"}</FormLabel>
                   <FormControl>
                     <Input
                       placeholder={
@@ -595,7 +592,7 @@ export function ItemForm({
                                 <FormControl>
                                   <Input
                                     type="number"
-                                    step="0.000001"
+                                    step="any"
                                     min="0"
                                     value={field.value}
                                     onChange={(e) =>
@@ -683,6 +680,27 @@ export function ItemForm({
                 </FormItem>
               )}
             />
+            {isProduct && (
+              <FormField
+                control={form.control}
+                name="rtoRequired"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start gap-2 space-y-0 rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                    <FormControl>
+                      <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <div className="space-y-0.5">
+                      <FormLabel className="font-normal">RTO registration required</FormLabel>
+                      <FormDescription>
+                        On for road-legal EVs that need a number plate + road tax.
+                        Turn off for low-speed / non-RTO models — their vehicles skip
+                        the registration step.
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="taxCode"
@@ -791,7 +809,9 @@ export function ItemForm({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Item type &amp; governance</CardTitle>
+            <CardTitle className="text-sm">
+              {isProduct ? "Product type & permissions" : "Item type & governance"}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* The only distinction most people need: is this a Product or a
@@ -805,31 +825,21 @@ export function ItemForm({
                 const isProduct = field.value === "FINISHED_GOOD";
                 return (
                   <FormItem>
-                    <FormLabel>What is this item?</FormLabel>
-                    <TileSelect
-                      value={isProduct ? "PRODUCT" : "PART"}
-                      onChange={(v) => applyItemKind(v as "PRODUCT" | "PART")}
-                      columns={2}
-                      options={[
-                        {
-                          value: "PART",
-                          label: "Part / material",
-                          description:
-                            "A component, spare or material you stock or use to build.",
-                        },
-                        {
-                          value: "PRODUCT",
-                          label: "Finished product",
-                          description:
-                            "A complete product you sell / build — appears under Products.",
-                        },
-                      ]}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {isProduct
-                        ? "Sold & built (BoM output). It won't show as a spare part, accessory, or a component of another BoM."
-                        : "Purchased, consumed & usable as a BoM component. It won't show as a finished product."}
-                    </p>
+                    <FormLabel>
+                      {isProduct ? "This is a finished product" : "This is a part / material"}
+                    </FormLabel>
+                    {/* Locked — Parts and Products are separate routes now, so the
+                        type is fixed by where you came from (no switching). */}
+                    <div className="rounded-lg border bg-muted/30 p-3">
+                      <p className="text-sm font-medium">
+                        {isProduct ? "Finished product" : "Part / material"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {isProduct
+                          ? "A complete product you sell / build — managed under Products. It won't show as a spare part, accessory, or a component of another BoM."
+                          : "A component, spare or material you stock or use to build. It won't show as a finished product — create those under Products."}
+                      </p>
+                    </div>
                     {!isProduct && (
                       <div className="pt-1">
                         <button
@@ -988,9 +998,15 @@ export function ItemForm({
             />
             <NumberField
               form={form}
-              name="salesRate"
-              label="Standard Selling Rate"
-              description="Default price on sales documents."
+              name="dealerPrice"
+              label="Dealer Price"
+              description="Price when selling to a dealer / distributor."
+            />
+            <NumberField
+              form={form}
+              name="customerPrice"
+              label="Customer Price"
+              description="Price when selling to an end customer."
             />
           </CardContent>
         </Card>
@@ -1030,7 +1046,7 @@ export function ItemForm({
                 name="reorderLevel"
                 label="Reorder Level"
                 description="Flag for restock when stock falls below (0 = off)."
-                step="0.001"
+                step="any"
               />
             </div>
           </CardContent>
@@ -1327,7 +1343,13 @@ export function ItemForm({
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : isEdit ? "Save changes" : "Create item"}
+            {pending
+              ? "Saving…"
+              : isEdit
+                ? "Save changes"
+                : isProduct
+                  ? "Create product"
+                  : "Create item"}
           </Button>
         </div>
       </form>

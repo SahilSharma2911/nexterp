@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,41 +37,44 @@ import {
   submitStockEntry,
 } from "@/features/stock-entry/api";
 
-const schema = z
-  .object({
-    direction: z.enum(["allocate", "return"]),
-    dealerWarehouseId: z.string().min(1, "Select a dealer"),
-    counterpartyWarehouseId: z
-      .string()
-      .min(1, "Select the source / destination warehouse"),
-    remarks: z.string().optional(),
-    items: z
-      .array(
-        z.object({
-          itemId: z.string().min(1, "Select an item"),
-          qty: z.number().positive("Qty must be > 0"),
-        }),
-      )
-      .min(1, "Add at least one item"),
-  })
-  .refine((v) => v.dealerWarehouseId !== v.counterpartyWarehouseId, {
-    message: "Pick two different warehouses",
-    path: ["counterpartyWarehouseId"],
-  });
+// The source/destination company warehouse is NOT asked for — each item is
+// allocated from (or returned to) its own home warehouse (Item.defaultWarehouse).
+const schema = z.object({
+  direction: z.enum(["allocate", "return"]),
+  dealerWarehouseId: z.string().min(1, "Select a dealer"),
+  remarks: z.string().optional(),
+  items: z
+    .array(
+      z.object({
+        itemId: z.string().min(1, "Select an item"),
+        qty: z.number().positive("Qty must be > 0"),
+      }),
+    )
+    .min(1, "Add at least one item"),
+});
 
 type Values = z.infer<typeof schema>;
 
-// Free stock of one item in the chosen source warehouse, shown under its line.
+// Where this item moves from, and its free stock there. The warehouse is the
+// item's own home (default) warehouse — not a picked source.
 function SourceAvailability({
   itemId,
   warehouseId,
+  whLabel,
 }: {
   itemId: string;
-  warehouseId: string;
+  warehouseId: string | null;
+  whLabel: string | null;
 }) {
   const { data: rows } = useItemStock(itemId || undefined);
-  if (!itemId || !warehouseId || !rows) return null;
-  const row = rows.find((r) => r.warehouseId === warehouseId);
+  if (!itemId) return null;
+  if (!warehouseId)
+    return (
+      <p className="mt-1 text-xs text-amber-600">
+        No home warehouse set — add a default warehouse on this item.
+      </p>
+    );
+  const row = rows?.find((r) => r.warehouseId === warehouseId);
   const available = row?.available ?? 0;
   return (
     <p
@@ -79,7 +82,7 @@ function SourceAvailability({
         "mt-1 text-xs " + (available > 0 ? "text-muted-foreground" : "text-rose-600")
       }
     >
-      Available here: {available.toLocaleString("en-IN")}
+      {whLabel ? `From ${whLabel} · ` : ""}available {available.toLocaleString("en-IN")}
       {row && row.reserved > 0 && ` (on hand ${row.onHand}, reserved ${row.reserved})`}
     </p>
   );
@@ -103,7 +106,6 @@ export function DealerAllocationForm({
     defaultValues: {
       direction: "allocate",
       dealerWarehouseId: "",
-      counterpartyWarehouseId: "",
       remarks: "",
       items: initialItemIds.length
         ? initialItemIds.map((itemId) => ({ itemId, qty: 1 }))
@@ -112,62 +114,66 @@ export function DealerAllocationForm({
   });
   const lines = useFieldArray({ control: form.control, name: "items" });
   const direction = form.watch("direction");
-  const sourceWarehouseId = form.watch(
-    direction === "allocate" ? "counterpartyWarehouseId" : "dealerWarehouseId",
-  );
+  const dealerWarehouseId = form.watch("dealerWarehouseId");
   const lineItems = form.watch("items");
+
+  // Each item's home (default) warehouse + a name lookup for display.
+  const homeWhById = new Map(items.map((it) => [it.id, it.defaultWarehouseId]));
+  const whName = new Map(warehouses.map((w) => [w.id, w.warehouseName]));
 
   // Dealers with a warehouse — picking one sets the dealer-warehouse directly.
   const dealerOpts = dealers
     .filter((d) => d.warehouseId)
     .map((d) => ({ value: d.warehouseId as string, label: `${d.name} · ${d.code}` }));
 
-  // The items already live somewhere — auto-suggest the source/destination
-  // warehouse from the first selected item's home warehouse (still editable).
-  useEffect(() => {
-    if (!items.length || form.getValues("counterpartyWarehouseId")) return;
-    const first = (form.getValues("items") ?? []).find((l) => l.itemId);
-    const wh = items.find((it) => it.id === first?.itemId)?.defaultWarehouseId;
-    if (wh) form.setValue("counterpartyWarehouseId", wh, { shouldDirty: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items]);
-
   const run = useMutation({
     mutationFn: async (v: Values) => {
-      // Allocate: source -> dealer. Return: dealer -> destination.
-      const from =
-        v.direction === "allocate"
-          ? v.counterpartyWarehouseId
-          : v.dealerWarehouseId;
-      const to =
-        v.direction === "allocate"
-          ? v.dealerWarehouseId
-          : v.counterpartyWarehouseId;
-      const entry = await createStockEntry({
-        purpose: "MATERIAL_TRANSFER",
-        fromWarehouseId: from,
-        toWarehouseId: to,
-        remarks:
-          v.remarks?.trim() ||
-          (v.direction === "allocate"
-            ? "Dealer allocation"
-            : "Dealer return"),
-        items: v.items.map((i) => ({
-          itemId: i.itemId,
-          qty: i.qty,
-          basicRate: 0,
-          isFinishedItem: false,
-          note: "",
-        })),
-      });
-      await submitStockEntry(entry.id);
-      return entry;
+      // Every item moves via its own home warehouse — no source picker. Items
+      // are grouped by home warehouse so each becomes one stock transfer:
+      //   allocate: home -> dealer · return: dealer -> home.
+      const missing = v.items.filter((i) => !homeWhById.get(i.itemId));
+      if (missing.length) {
+        const names = missing
+          .map((i) => items.find((it) => it.id === i.itemId)?.itemCode ?? "item")
+          .join(", ");
+        throw new Error(
+          `Set a default warehouse on ${names} first — that's where it's stored.`,
+        );
+      }
+      const groups = new Map<string, { itemId: string; qty: number }[]>();
+      for (const i of v.items) {
+        const home = homeWhById.get(i.itemId) as string;
+        (groups.get(home) ?? groups.set(home, []).get(home)!).push(i);
+      }
+      const names: string[] = [];
+      for (const [home, groupItems] of groups) {
+        const from = v.direction === "allocate" ? home : v.dealerWarehouseId;
+        const to = v.direction === "allocate" ? v.dealerWarehouseId : home;
+        const entry = await createStockEntry({
+          purpose: "MATERIAL_TRANSFER",
+          fromWarehouseId: from,
+          toWarehouseId: to,
+          remarks:
+            v.remarks?.trim() ||
+            (v.direction === "allocate" ? "Dealer allocation" : "Dealer return"),
+          items: groupItems.map((i) => ({
+            itemId: i.itemId,
+            qty: i.qty,
+            basicRate: 0,
+            isFinishedItem: false,
+            note: "",
+          })),
+        });
+        await submitStockEntry(entry.id);
+        names.push(entry.name);
+      }
+      return names;
     },
-    onSuccess: (entry) => {
+    onSuccess: (names) => {
       toast.success(
         direction === "allocate" ? "Allocated to dealer" : "Returned from dealer",
       );
-      setDone(entry.name);
+      setDone(names.join(", "));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -175,12 +181,6 @@ export function DealerAllocationForm({
   function onSubmit(v: Values) {
     run.mutate(v);
   }
-
-  // Source / destination is company stock — exclude dealer warehouses (those
-  // are chosen via the Dealer picker, not as a counterparty).
-  const companyWhOpts = warehouses
-    .filter((w) => !w.dealerId)
-    .map((w) => ({ value: w.id, label: w.warehouseName }));
 
   return (
     <Form {...form}>
@@ -207,27 +207,6 @@ export function DealerAllocationForm({
                       <SelectItem value="return">Return from dealer</SelectItem>
                     </SelectContent>
                   </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="counterpartyWarehouseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {direction === "allocate" ? "From (source)" : "To (destination)"}
-                  </FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={companyWhOpts}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Central / regional warehouse…"
-                      searchPlaceholder="Search warehouses…"
-                    />
-                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
@@ -292,10 +271,21 @@ export function DealerAllocationForm({
                           searchPlaceholder="Search items…"
                         />
                       </FormControl>
-                      <SourceAvailability
-                        itemId={lineItems?.[i]?.itemId ?? ""}
-                        warehouseId={sourceWarehouseId}
-                      />
+                      {(() => {
+                        const lid = lineItems?.[i]?.itemId ?? "";
+                        // allocate reads the item's home; return reads the dealer.
+                        const wh =
+                          direction === "allocate"
+                            ? (homeWhById.get(lid) ?? null)
+                            : (dealerWarehouseId || null);
+                        return (
+                          <SourceAvailability
+                            itemId={lid}
+                            warehouseId={wh}
+                            whLabel={wh ? (whName.get(wh) ?? null) : null}
+                          />
+                        );
+                      })()}
                       <FormMessage />
                     </FormItem>
                   )}

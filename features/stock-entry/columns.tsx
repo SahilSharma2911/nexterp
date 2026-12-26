@@ -76,6 +76,11 @@ export const columns: ColumnDef<StockEntryListItem>[] = [
             {APPROVAL_LABELS[row.original.approvalStatus]}
           </span>
         )}
+        {row.original.approvalStatus === "PENDING" && (
+          <span className="text-[11px] text-muted-foreground">
+            · Under review
+          </span>
+        )}
       </span>
     ),
   },

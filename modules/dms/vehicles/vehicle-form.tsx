@@ -21,10 +21,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useItemOptions } from "@/features/items/queries";
+import { pickItemPrice } from "@/features/items/schema";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import {
   emptyVehicle,
   vehicleFormSchema,
+  REGISTRATION_STATUSES,
+  REGISTRATION_STATUS_LABELS,
   type VehicleFormValues,
 } from "./schema";
 import { useCreateVehicle, useUpdateVehicle, useVehicle } from "./queries";
@@ -50,9 +53,10 @@ export function VehicleForm({
   const { data: existing, isLoading } = useVehicle(vehicleId);
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const { data: dealerOptions = [] } = useDealerOptions();
-  // A vehicle is a unit of a finished product — only offer products (finished
-  // goods), not spare parts / raw materials.
-  const { data: itemOptions = [] } = useItemOptions("product");
+  // A vehicle is a unit of a finished good — a product actually produced by
+  // manufacturing (has a BoM). Not spare parts, raw materials, or catalog-only
+  // products with no BoM.
+  const { data: itemOptions = [] } = useItemOptions("finishedGood");
   const create = useCreateVehicle();
   const update = useUpdateVehicle();
 
@@ -68,7 +72,9 @@ export function VehicleForm({
     if (!opt) return;
     form.setValue("model", opt.itemName);
     form.setValue("purchaseRate", opt.valuationRate);
-    form.setValue("sellingRate", opt.salesRate);
+    // A vehicle is sold to an end customer → default to the Customer Price
+    // (falling back to the dealer / legacy price, then cost, when unset).
+    form.setValue("sellingRate", pickItemPrice(opt, "customer"));
     if (opt.imageUrl) form.setValue("imageUrl", opt.imageUrl);
     if (opt.defaultWarehouseId)
       form.setValue("warehouseId", opt.defaultWarehouseId);
@@ -107,6 +113,13 @@ export function VehicleForm({
         warehouseId: existing.warehouseId ?? "",
         dealerId: existing.dealerId ?? "",
         imageUrl: existing.imageUrl ?? null,
+        registrationNo: existing.registrationNo ?? "",
+        registrationStatus: existing.registrationStatus,
+        rtoOffice: existing.rtoOffice ?? "",
+        registeredAt: existing.registeredAt ? existing.registeredAt.slice(0, 10) : "",
+        insurer: existing.insurer ?? "",
+        insurancePolicyNo: existing.insurancePolicyNo ?? "",
+        insuranceValidTill: existing.insuranceValidTill ? existing.insuranceValidTill.slice(0, 10) : "",
         remarks: existing.remarks ?? "",
         specifications: existing.specifications ?? [],
       });
@@ -159,7 +172,7 @@ export function VehicleForm({
               name="itemId"
               render={({ field }) => (
                 <FormItem className="sm:col-span-2">
-                  <FormLabel>Model (from catalog)</FormLabel>
+                  <FormLabel>Finished good (model)</FormLabel>
                   {lockedToItem ? (
                     <FormControl>
                       <Input
@@ -191,8 +204,8 @@ export function VehicleForm({
                   )}
                   <FormDescription>
                     {lockedToItem
-                      ? "Adding a unit of this catalog model."
-                      : "Pick the model this unit belongs to — its variant, colour, specs, image and price come from there."}
+                      ? "Adding a unit of this finished good."
+                      : "Pick the finished good (a product made from a BoM) this unit is. Its variant, colour, specs, image and price come from there."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -309,6 +322,114 @@ export function VehicleForm({
                       value={field.value ?? ""}
                       onChange={numChange(field.onChange, true)}
                     />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">RTO registration &amp; insurance</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <FormField
+              control={form.control}
+              name="registrationStatus"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Registration status</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={REGISTRATION_STATUSES.map((s) => ({
+                        value: s,
+                        label: REGISTRATION_STATUS_LABELS[s],
+                      }))}
+                      value={field.value}
+                      onChange={field.onChange}
+                      placeholder="Status"
+                    />
+                  </FormControl>
+                  <FormDescription>Non-RTO models stay &ldquo;Not registered&rdquo;.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="registrationNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Registration no.</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. GJ01EV1234" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="rtoOffice"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>RTO office</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Ahmedabad RTO" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="registeredAt"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Registered on</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="insurer"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Insurer</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. ICICI Lombard" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="insurancePolicyNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Policy no.</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Policy number" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="insuranceValidTill"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Insurance valid till</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} value={field.value ?? ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

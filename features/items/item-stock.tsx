@@ -154,6 +154,22 @@ export function ItemStock({ itemId }: { itemId: string }) {
                     >
                       {r.warehouse}
                     </Link>
+                    <span
+                      className={cn(
+                        "mt-0.5 block text-[11px]",
+                        r.warehouseClass === "manufacturing"
+                          ? "text-blue-600 dark:text-blue-400"
+                          : r.warehouseClass === "dealer"
+                            ? "text-indigo-500 dark:text-indigo-400"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      {r.warehouseClass === "manufacturing"
+                        ? `Manufacturing${r.departmentName ? ` · ${r.departmentName}` : ""}`
+                        : r.warehouseClass === "dealer"
+                          ? "Dealer"
+                          : "Stock"}
+                    </span>
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtQty(r.onHand)}
@@ -352,7 +368,7 @@ export function ItemStock({ itemId }: { itemId: string }) {
               <Input
                 type="number"
                 min="0"
-                step="0.001"
+                step="any"
                 max={pickedHold?.available}
                 className="mt-1"
                 value={holdQty}

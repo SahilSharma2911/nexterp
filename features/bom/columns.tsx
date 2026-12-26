@@ -66,9 +66,18 @@ export const columns: ColumnDef<BomListItem>[] = [
   },
   {
     accessorKey: "totalCost",
-    header: sortableHeader<BomListItem>("totalCost", "Total Cost"),
+    header: sortableHeader<BomListItem>("totalCost", "Cost / unit"),
     cell: ({ row }) => (
       <span className="tabular-nums">{fmtMoney(row.original.totalCost)}</span>
+    ),
+  },
+  {
+    id: "batchCost",
+    header: "Total cost",
+    cell: ({ row }) => (
+      <span className="tabular-nums" title={`for ${row.original.quantity}`}>
+        {fmtMoney(row.original.totalCost * row.original.quantity)}
+      </span>
     ),
   },
   {
@@ -86,14 +95,22 @@ export const columns: ColumnDef<BomListItem>[] = [
       row.original.status === "CANCELLED" ? (
         <DocStatusBadge status={row.original.status} />
       ) : (
-        <span
-          className={cn(
-            "inline-flex rounded px-2 py-0.5 text-xs font-medium",
-            APPROVAL_STYLE[row.original.approvalStatus],
+        <div className="flex flex-col gap-0.5">
+          <span
+            className={cn(
+              "inline-flex w-fit rounded px-2 py-0.5 text-xs font-medium",
+              APPROVAL_STYLE[row.original.approvalStatus],
+            )}
+          >
+            {BOM_APPROVAL_LABELS[row.original.approvalStatus]}
+          </span>
+          {(row.original.approvalStatus === "PENDING" ||
+            row.original.approvalStatus === "DRAFT") && (
+            <span className="text-[11px] text-muted-foreground">
+              Under review
+            </span>
           )}
-        >
-          {BOM_APPROVAL_LABELS[row.original.approvalStatus]}
-        </span>
+        </div>
       ),
   },
 ];

@@ -8,6 +8,9 @@ import {
 import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { notify } from "@/lib/services/notifications";
+import type { SessionUser } from "@/lib/session";
+import { sessionCanApprove, sessionCanWrite } from "@/lib/permissions";
+import { visibleStoreIds } from "@/lib/services/production-stores";
 import {
   createDeliveryNote,
   submitDeliveryNote,
@@ -24,6 +27,7 @@ import type {
   ItemRequestListItem,
   ItemRequestChannel,
 } from "@/features/item-requests/schema";
+import { pickItemPrice, audienceForChannel } from "@/features/items/schema";
 import {
   CHANNEL_RESERVATION_TYPE,
   PRIORITY_RANK,
@@ -75,6 +79,7 @@ async function toRequest(r: Row): Promise<ItemRequest> {
     party: partyOf(r),
     referenceNo: r.referenceNo,
     usage: (r.usage as ItemRequest["usage"]) ?? null,
+    warrantyClaimId: r.warrantyClaimId,
     purpose: r.purpose,
     remarks: r.remarks,
     requestedBy: r.requestedBy,
@@ -129,11 +134,15 @@ export async function createItemRequest(
       priority: v.priority,
       requiredBy: v.requiredBy ? new Date(v.requiredBy) : null,
       sourceWarehouseId: v.sourceWarehouseId,
-      targetWarehouseId: isDealer ? v.targetWarehouseId || null : null,
+      // A dealer transfer delivers into the dealer warehouse; a "For production"
+      // grant transfers into a production (WIP) store. Both carry a target.
+      targetWarehouseId:
+        isDealer || v.channel === "MANUFACTURING" ? v.targetWarehouseId || null : null,
       dealerId: isDealer ? v.dealerId || null : null,
       customerId: v.channel === "INDEPENDENT_CUSTOMER" ? v.customerId || null : null,
       referenceNo: v.referenceNo?.trim() || null,
       usage: v.usage || null,
+      warrantyClaimId: v.usage === "WARRANTY_SERVICE" ? v.warrantyClaimId || null : null,
       purpose: v.purpose?.trim() || null,
       remarks: v.remarks?.trim() || null,
       requestedBy: requestedBy ?? null,
@@ -180,12 +189,15 @@ export async function getItemRequest(id: string): Promise<ItemRequest | null> {
   return r ? toRequest(r) : null;
 }
 
-export async function listItemRequests(filter: {
-  status?: string;
-  channel?: string;
-  dealerId?: string;
-  q?: string;
-}): Promise<ItemRequestListItem[]> {
+export async function listItemRequests(
+  filter: {
+    status?: string;
+    channel?: string;
+    dealerId?: string;
+    q?: string;
+  },
+  session: SessionUser | null = null,
+): Promise<ItemRequestListItem[]> {
   const where: Prisma.ItemRequestWhereInput = {};
   if (filter.status === "OPEN") where.status = { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED"] };
   else if (filter.status) where.status = filter.status as ItemRequest["status"];
@@ -198,6 +210,26 @@ export async function listItemRequests(filter: {
       { dealer: { name: { contains: filter.q, mode: "insensitive" } } },
       { customer: { customerName: { contains: filter.q, mode: "insensitive" } } },
     ];
+  // Visibility: whoever approves or fulfils requests (Admin / an approver / a
+  // Stock writer) sees the whole inbox. Everyone else — e.g. a production team —
+  // sees only requests into their own store(s), or ones they raised themselves.
+  if (session) {
+    const seesAll =
+      session.role === "ADMIN" ||
+      sessionCanApprove(session, "stock") ||
+      sessionCanWrite(session, "stock");
+    if (!seesAll) {
+      const storeIds = await visibleStoreIds(session);
+      const mine: Prisma.ItemRequestWhereInput[] = [];
+      if (storeIds && storeIds.length)
+        mine.push({ targetWarehouseId: { in: storeIds } });
+      if (session.name) mine.push({ requestedBy: session.name });
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+        { OR: mine.length ? mine : [{ id: "00000000-0000-0000-0000-000000000000" }] },
+      ];
+    }
+  }
   const rows = await prisma.itemRequest.findMany({ where, include, take: 500 });
   // Priority queue: urgent first, then earliest required-by, then oldest.
   rows.sort((a, b) => {
@@ -385,21 +417,48 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
   // transfer to a dealer or book a sale.
   const isReject = r.usage === "REJECT";
   const isWarranty = r.usage === "WARRANTY_SERVICE";
-  const isTransfer = isDealer && !isWarranty && !isReject;
+  // A "For production" request GRANTS materials into a Production store (a WIP
+  // warehouse) rather than consuming them — the Work Order later builds from
+  // that store. So a MANUFACTURING request with a target store is a transfer,
+  // not an issue.
+  const isProductionGrant =
+    r.channel === "MANUFACTURING" && !!r.targetWarehouseId && !isWarranty && !isReject;
+  const isTransfer = (isDealer || isProductionGrant) && !isWarranty && !isReject;
   const bookAsSale = isSale && !isWarranty && !isReject;
   if (isTransfer && !r.targetWarehouseId)
-    throw new Error("Set the dealer warehouse to transfer into before fulfilling");
+    throw new Error("Set the warehouse to transfer into before fulfilling");
   if (bookAsSale && !r.customerId)
     throw new Error("Set the customer before fulfilling an independent-customer sale");
 
   // Selling price per item for the Delivery Note lines (commercial sale only).
+  // Picks the tier that matches the buyer — an independent-customer sale uses
+  // the Customer Price (falling back to Basic). See pickItemPrice().
   const rateByItem = new Map<string, number>();
   if (bookAsSale) {
+    const audience = audienceForChannel(r.channel);
     const priced = await prisma.item.findMany({
       where: { id: { in: lines.map((l) => l.itemId) } },
-      select: { id: true, salesRate: true },
+      select: {
+        id: true,
+        salesRate: true,
+        dealerPrice: true,
+        customerPrice: true,
+        valuationRate: true,
+      },
     });
-    for (const it of priced) rateByItem.set(it.id, Number(it.salesRate));
+    for (const it of priced)
+      rateByItem.set(
+        it.id,
+        pickItemPrice(
+          {
+            salesRate: Number(it.salesRate),
+            dealerPrice: Number(it.dealerPrice),
+            customerPrice: Number(it.customerPrice),
+            valuationRate: Number(it.valuationRate),
+          },
+          audience,
+        ),
+      );
   }
 
   // Claim it so a double click can't post the stock twice.
@@ -497,6 +556,24 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
       }
       await submitStockEntry(entry.id);
       entryName = entry.name;
+      // Warranty issue tied to a claim → record the parts on that claim so the
+      // warranty module tracks what was consumed under warranty.
+      if (isWarranty && r.warrantyClaimId) {
+        const named = await prisma.item.findMany({
+          where: { id: { in: lines.map((l) => l.itemId) } },
+          select: { id: true, itemCode: true, itemName: true },
+        });
+        const byId = new Map(named.map((i) => [i.id, i]));
+        await prisma.claimPart.createMany({
+          data: lines.map((l) => ({
+            claimId: r.warrantyClaimId!,
+            itemId: l.itemId,
+            partNumber: byId.get(l.itemId)?.itemCode ?? null,
+            partName: byId.get(l.itemId)?.itemName ?? "Part",
+            qty: l.approvedQty,
+          })),
+        });
+      }
     }
   } catch (e) {
     // Don't leave a stray draft behind.

@@ -540,7 +540,7 @@ export function PurchaseReceiptForm({
                                 <FormControl>
                                   <Input
                                     type="number"
-                                    step="0.001"
+                                    step="any"
                                     min="0"
                                     value={field.value}
                                     onChange={(e) =>
@@ -568,7 +568,7 @@ export function PurchaseReceiptForm({
                                     <FormControl>
                                       <Input
                                         type="number"
-                                        step="0.001"
+                                        step="any"
                                         min="0"
                                         placeholder="0"
                                         value={field.value ?? ""}
@@ -597,7 +597,7 @@ export function PurchaseReceiptForm({
                                 <FormControl>
                                   <Input
                                     type="number"
-                                    step="0.01"
+                                    step="any"
                                     min="0"
                                     value={field.value}
                                     onChange={(e) =>

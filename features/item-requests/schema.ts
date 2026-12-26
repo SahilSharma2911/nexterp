@@ -68,6 +68,7 @@ export const itemRequestFormSchema = z
     customerId: z.string().optional().nullable(),
     referenceNo: z.string().trim().optional(),
     usage: z.enum(USAGES).optional().nullable(),
+    warrantyClaimId: z.string().optional().nullable(),
     purpose: z.string().trim().optional(),
     remarks: z.string().trim().optional(),
     lines: z
@@ -108,6 +109,7 @@ export const emptyItemRequest: ItemRequestFormValues = {
   customerId: "",
   referenceNo: "",
   usage: null,
+  warrantyClaimId: null,
   purpose: "",
   remarks: "",
   lines: [{ itemId: "", qty: 1 }],
@@ -149,6 +151,7 @@ export type ItemRequest = {
   party: string | null;
   referenceNo: string | null;
   usage: ItemRequestUsage | null;
+  warrantyClaimId: string | null;
   purpose: string | null;
   remarks: string | null;
   requestedBy: string | null;
