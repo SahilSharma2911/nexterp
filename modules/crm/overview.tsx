@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowRight, BarChart3, Bell, Car, CalendarClock, CheckCircle2, ClipboardList, Contact, Flame,
-  MessageSquareWarning, Route, Settings, Truck, UserPlus, Users, Workflow,
+  AlertTriangle, ArrowRight, BarChart3, Bell, Car, CalendarClock, CheckCircle2, ClipboardList, Contact, Flame, MessageSquareWarning, Route, Settings, Truck, UserPlus, Users, Workflow, Inbox, Hourglass, PhoneCall, IdCard, Landmark, PackageCheck, AlarmClock,
 } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,10 +36,13 @@ const LINKS = [
   { href: "/crm/settings", label: "CRM Settings", icon: Settings, central: true },
 ];
 
-const ATTENTION_TONE = {
-  warning: "border-amber-200 bg-amber-50/60 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200",
-  negative: "border-rose-200 bg-rose-50/60 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200",
-  positive: "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200",
+const ATTENTION_STYLE = {
+  warning: { border: "border-amber-200 dark:border-amber-500/30", icon: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300", count: "text-amber-700 dark:text-amber-300" },
+  negative: { border: "border-rose-200 dark:border-rose-500/30", icon: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300", count: "text-rose-700 dark:text-rose-300" },
+  positive: { border: "border-emerald-200 dark:border-emerald-500/30", icon: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300", count: "text-emerald-700 dark:text-emerald-300" },
+};
+const ATTENTION_ICON: Record<string, React.ElementType> = {
+  unassigned: Inbox, awaiting: Hourglass, followups: PhoneCall, kyc: IdCard, loans: Landmark, handover: PackageCheck, complaints: AlarmClock,
 };
 const ACTIVITY_DOT = { lead: "bg-blue-500", booking: "bg-emerald-500", complaint: "bg-rose-500" };
 const ACTIVITY_LABEL = { lead: "Lead", booking: "Booking", complaint: "Ticket" };
@@ -90,39 +92,56 @@ export function CrmOverview() {
         </Select>
       </div>
 
-      {/* 1. What needs attention right now */}
-      <Card>
-        <CardHeader className="flex flex-row items-center gap-2 space-y-0">
-          <AlertTriangle className="size-4 text-amber-500" />
-          <CardTitle className="text-sm">Needs your attention</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {actionable.length === 0 && (
-            <p className="mb-3 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+      {/* 1. What needs attention right now — open items as cards, clear ones as quiet chips. */}
+      <Card className="gap-0 py-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <span className={cn("flex size-7 items-center justify-center rounded-lg", actionable.length ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700")}>
+              {actionable.length ? <AlertTriangle className="size-4" /> : <CheckCircle2 className="size-4" />}
+            </span>
+            Needs your attention
+          </h2>
+          <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", actionable.length ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700")}>
+            {actionable.length
+              ? `${actionable.reduce((t, a) => t + a.count, 0)} item${actionable.reduce((t, a) => t + a.count, 0) === 1 ? "" : "s"} across ${actionable.length} of ${d.attention.length} checks`
+              : `All ${d.attention.length} checks clear`}
+          </span>
+        </div>
+        <CardContent className="space-y-3 p-4">
+          {actionable.length === 0 ? (
+            <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               <CheckCircle2 className="size-4" /> All caught up — nothing is waiting on you.
             </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {actionable.map((a) => {
+                const Icon = ATTENTION_ICON[a.key] ?? AlertTriangle;
+                const t = ATTENTION_STYLE[a.tone];
+                return (
+                  <Link key={a.key} href={a.href} className={cn("group flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:bg-muted/40", t.border)}>
+                    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", t.icon)}><Icon className="size-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block text-2xl leading-none font-bold tabular-nums", t.count)}>{a.count}</span>
+                      <span className="mt-1 block text-sm leading-snug font-medium text-foreground/85">{a.label}</span>
+                    </span>
+                    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                      <ArrowRight className="size-3.5" />
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           )}
-          {/* Every check is shown — clear ones in green — so the row reads as a full checklist, not a lone box. */}
-          <div className="flex flex-wrap gap-2">
-            {d.attention.map((a) => (
-              <Link
-                key={a.key}
-                href={a.href}
-                className={cn(
-                  "group flex min-w-0 flex-1 basis-60 items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-colors hover:brightness-95",
-                  a.count > 0 ? ATTENTION_TONE[a.tone] : "border-border bg-muted/40 text-muted-foreground",
-                )}
-              >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  {a.count === 0 && <CheckCircle2 className="size-4 text-emerald-600" />}
-                  {a.label}
-                </span>
-                <span className="flex items-center gap-1 text-lg font-semibold tabular-nums">
-                  {a.count}<ArrowRight className="size-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
-                </span>
-              </Link>
-            ))}
-          </div>
+          {d.attention.some((a) => a.count === 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">All clear</span>
+              {d.attention.filter((a) => a.count === 0).map((a) => (
+                <Link key={a.key} href={a.href} className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  <CheckCircle2 className="size-3.5 text-emerald-600" />{a.label}
+                </Link>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
