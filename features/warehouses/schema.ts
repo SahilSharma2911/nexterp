@@ -23,6 +23,30 @@ export function isProductionStore(
   return t === "work in progress" || t === "wip";
 }
 
+// Every warehouse falls into exactly one bucket for stock classification:
+//  - "dealer"        → out with a dealer / distributor (dealerId set). This is
+//                      NOT company stock — it's deducted when allocated out.
+//  - "manufacturing" → a production department's own store (WIP). In the hands
+//                      of a manufacturing team.
+//  - "stock"         → ordinary company stock (main stores, raw material, etc.).
+// Company on-hand = manufacturing + stock; dealer stock is tracked separately.
+export type WarehouseClass = "dealer" | "manufacturing" | "stock";
+
+export function classifyWarehouse(
+  warehouseType: string | null | undefined,
+  dealerId: string | null | undefined,
+): WarehouseClass {
+  if (dealerId) return "dealer";
+  if (isProductionStore(warehouseType)) return "manufacturing";
+  return "stock";
+}
+
+export const WAREHOUSE_CLASS_LABELS: Record<WarehouseClass, string> = {
+  dealer: "Dealer",
+  manufacturing: "Manufacturing",
+  stock: "Stock",
+};
+
 // Physical kind in the network hierarchy.
 export const WAREHOUSE_KINDS = [
   "Factory",

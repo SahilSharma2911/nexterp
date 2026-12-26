@@ -27,6 +27,7 @@ import type {
   ItemRequestListItem,
   ItemRequestChannel,
 } from "@/features/item-requests/schema";
+import { pickItemPrice, audienceForChannel } from "@/features/items/schema";
 import {
   CHANNEL_RESERVATION_TYPE,
   PRIORITY_RANK,
@@ -430,13 +431,34 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
     throw new Error("Set the customer before fulfilling an independent-customer sale");
 
   // Selling price per item for the Delivery Note lines (commercial sale only).
+  // Picks the tier that matches the buyer — an independent-customer sale uses
+  // the Customer Price (falling back to Basic). See pickItemPrice().
   const rateByItem = new Map<string, number>();
   if (bookAsSale) {
+    const audience = audienceForChannel(r.channel);
     const priced = await prisma.item.findMany({
       where: { id: { in: lines.map((l) => l.itemId) } },
-      select: { id: true, salesRate: true },
+      select: {
+        id: true,
+        salesRate: true,
+        dealerPrice: true,
+        customerPrice: true,
+        valuationRate: true,
+      },
     });
-    for (const it of priced) rateByItem.set(it.id, Number(it.salesRate));
+    for (const it of priced)
+      rateByItem.set(
+        it.id,
+        pickItemPrice(
+          {
+            salesRate: Number(it.salesRate),
+            dealerPrice: Number(it.dealerPrice),
+            customerPrice: Number(it.customerPrice),
+            valuationRate: Number(it.valuationRate),
+          },
+          audience,
+        ),
+      );
   }
 
   // Claim it so a double click can't post the stock twice.

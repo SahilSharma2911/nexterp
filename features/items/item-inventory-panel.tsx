@@ -69,10 +69,13 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
 
   const cards: StatItem[] | undefined = s && [
     {
-      label: "Physical stock",
-      value: qty(s.physical),
+      label: "In stock",
+      value: qty(s.atCentral),
       icon: Boxes,
-      sub: `${uom} on hand · ${fmtMoney(s.stockValue)}`,
+      sub:
+        s.atDealers > 0
+          ? `${uom} in company stock · ${qty(s.atDealers)} out at dealers`
+          : `${uom} in company stock · ${fmtMoney(s.stockValue)}`,
       href: "/stock/balance",
     },
     {
@@ -80,14 +83,14 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
       value: qty(s.available),
       icon: CheckCircle2,
       tone: s.available > 0 ? "positive" : "negative",
-      sub: "physical − allocated − held",
+      sub: "free to sell / allocate",
       href: "/stock/balance",
     },
     {
       label: "Allocated",
       value: qty(s.reserved),
       icon: Lock,
-      sub: s.held ? `+ ${qty(s.held)} on hold` : "held for orders / production",
+      sub: s.held ? `+ ${qty(s.held)} on hold` : "committed to orders / production",
       href: "/stock/balance",
     },
     {
@@ -268,7 +271,7 @@ export function ItemInventoryPanel({ itemId, uom }: { itemId: string; uom: strin
           <CardContent className="grid gap-2">
             {s.reservedFor.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                Nothing reserved — all physical stock is free to allocate.
+                Nothing reserved — all stock is free to allocate.
               </p>
             ) : (
               s.reservedFor.map((r) => (

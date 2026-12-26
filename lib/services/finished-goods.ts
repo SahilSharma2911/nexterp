@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { overTime, type OverTime, type Ev } from "@/lib/services/production-stores";
+import { pickItemPrice } from "@/features/items/schema";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -204,6 +205,8 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         itemCode: true,
         itemName: true,
         salesRate: true,
+        dealerPrice: true,
+        customerPrice: true,
         valuationRate: true,
         imageUrl: true,
         variantOf: { select: { itemName: true } },
@@ -252,7 +255,16 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         itemCode: i.itemCode,
         itemName: i.itemName,
         variantOf: i.variantOf?.itemName ?? null,
-        salesRate: Number(i.salesRate),
+        // "Sells at" = the customer-facing price (falls back to dealer / legacy / cost).
+        salesRate: pickItemPrice(
+          {
+            dealerPrice: Number(i.dealerPrice),
+            customerPrice: Number(i.customerPrice),
+            salesRate: Number(i.salesRate),
+            valuationRate: Number(i.valuationRate),
+          },
+          "customer",
+        ),
         imageUrl: i.imageUrl ?? null,
         totalProduced,
         builtValue: round2(totalProduced * Number(i.valuationRate)),
@@ -313,6 +325,8 @@ export async function getFinishedGood(
       imageUrl: true,
       stockUom: true,
       salesRate: true,
+      dealerPrice: true,
+      customerPrice: true,
       valuationRate: true,
     },
   });
@@ -414,7 +428,15 @@ export async function getFinishedGood(
     itemName: item.itemName,
     imageUrl: item.imageUrl ?? null,
     uom: item.stockUom,
-    salesRate: Number(item.salesRate),
+    salesRate: pickItemPrice(
+      {
+        dealerPrice: Number(item.dealerPrice),
+        customerPrice: Number(item.customerPrice),
+        salesRate: Number(item.salesRate),
+        valuationRate: Number(item.valuationRate),
+      },
+      "customer",
+    ),
     valuationRate: Number(item.valuationRate),
     totalAvailable: round2(warehouses.reduce((s, w) => s + w.available, 0)),
     totalOnHand: round2(warehouses.reduce((s, w) => s + w.onHand, 0)),

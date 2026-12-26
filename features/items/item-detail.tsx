@@ -61,6 +61,28 @@ function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+function HeldStat({
+  label,
+  value,
+  uom,
+  tone,
+}: {
+  label: string;
+  value: number;
+  uom: string;
+  tone: string;
+}) {
+  return (
+    <div className="rounded-lg border bg-muted/30 p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`mt-0.5 text-xl font-bold tabular-nums ${tone}`}>
+        {fmtQty(value)}
+        <span className="ml-1 text-xs font-normal text-muted-foreground">{uom}</span>
+      </p>
+    </div>
+  );
+}
+
 export function ItemDetail({
   itemId,
   // Section this detail renders under — "/stock/items" or "/stock/products".
@@ -193,9 +215,19 @@ export function ItemDetail({
               <div className="text-right">
                 <p className="text-xs text-muted-foreground">In stock</p>
                 <p className="text-2xl font-semibold tabular-nums">
-                  {fmtQty(inv.physical)}
+                  {fmtQty(inv.atCentral)}
                 </p>
-                <p className="text-xs text-muted-foreground">{it.stockUom}</p>
+                <p className="text-xs text-muted-foreground">
+                  {fmtQty(inv.manufacturing)} mfg · {fmtQty(inv.inStock)} stock
+                  {inv.atDealers > 0 && (
+                    <>
+                      {" "}
+                      <span className="text-indigo-500 dark:text-indigo-400">
+                        · {fmtQty(inv.atDealers)} at dealers
+                      </span>
+                    </>
+                  )}
+                </p>
               </div>
               <div className="text-right">
                 <p className="text-xs text-muted-foreground">Available</p>
@@ -203,7 +235,7 @@ export function ItemDetail({
                   {fmtQty(inv.available)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  free to allocate
+                  free to sell / allocate
                 </p>
               </div>
             </div>
@@ -235,9 +267,9 @@ export function ItemDetail({
                 [
                   {
                     label: "In stock",
-                    value: fmtQty(inv.physical),
+                    value: fmtQty(inv.atCentral),
                     icon: Boxes,
-                    sub: `${it.stockUom} on hand`,
+                    sub: `${fmtQty(inv.manufacturing)} mfg · ${fmtQty(inv.inStock)} stock`,
                     href: `${basePath}/${it.id}?tab=inventory`,
                   },
                   {
@@ -245,7 +277,7 @@ export function ItemDetail({
                     value: fmtQty(inv.available),
                     icon: CheckCircle2,
                     tone: inv.available > 0 ? "positive" : "negative",
-                    sub: "free to allocate",
+                    sub: "free to sell / allocate",
                     href: `${basePath}/${it.id}?tab=inventory`,
                   },
                   {
@@ -255,7 +287,7 @@ export function ItemDetail({
                     sub:
                       inv.held > 0
                         ? `${fmtQty(inv.reserved)} reserved · ${fmtQty(inv.held)} held`
-                        : "for orders / production",
+                        : "committed to orders / production",
                     href: `${basePath}/${it.id}?tab=inventory`,
                   },
                   {
@@ -284,8 +316,9 @@ export function ItemDetail({
                   { name: "Available", value: inv.available },
                   { name: "Allocated", value: inv.reserved },
                   { name: "Held / damaged", value: inv.held },
+                  { name: "With manufacturing", value: inv.manufacturing },
                 ]}
-                colors={["#10b981", "#f59e0b", "#94a3b8"]}
+                colors={["#10b981", "#f59e0b", "#94a3b8", "#3b82f6"]}
                 valueFormatter={fmtQty}
                 emptyMessage="No stock on hand yet."
                 hrefFor={() => `${basePath}/${it.id}?tab=inventory`}
@@ -321,6 +354,44 @@ export function ItemDetail({
               />
             </div>
           )}
+
+          {/* Where the on-hand physically sits: manufacturing teams vs ordinary
+              stock. Dealer-held stock is listed apart — it left company stock
+              when it was allocated out. */}
+          {it.isStockItem && inv && inv.atCentral + inv.atDealers > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Where it's held</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <HeldStat label="Manufacturing" value={inv.manufacturing} uom={it.stockUom} tone="text-blue-600 dark:text-blue-400" />
+                  <HeldStat label="Stock" value={inv.inStock} uom={it.stockUom} tone="text-emerald-600 dark:text-emerald-400" />
+                  <HeldStat label="At dealers" value={inv.atDealers} uom={it.stockUom} tone="text-indigo-500 dark:text-indigo-400" />
+                </div>
+                {inv.byDepartment.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+                      In manufacturing teams&apos; hands
+                    </p>
+                    <div className="divide-y rounded-lg border">
+                      {inv.byDepartment.map((d) => (
+                        <div
+                          key={d.name}
+                          className="flex items-center justify-between px-3 py-1.5 text-sm"
+                        >
+                          <span>{d.name}</span>
+                          <span className="font-medium tabular-nums">
+                            {fmtQty(d.qty)} {it.stockUom}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Meta label="Unit of Measure" value={it.stockUom} />
@@ -341,7 +412,14 @@ export function ItemDetail({
               <Meta label="Storage Bin" value={it.storageLocation ?? "—"} />
               <Meta label="Default Warehouse" value={it.defaultWarehouseName ?? "—"} />
               <Meta label="Valuation Rate (cost)" value={fmtMoney(it.valuationRate)} />
-              <Meta label="Standard Selling Rate" value={fmtMoney(it.salesRate)} />
+              <Meta
+                label="Dealer Price"
+                value={it.dealerPrice ? fmtMoney(it.dealerPrice) : "—"}
+              />
+              <Meta
+                label="Customer Price"
+                value={it.customerPrice ? fmtMoney(it.customerPrice) : "—"}
+              />
               <Meta label="Reorder Level" value={it.reorderLevel || "—"} />
               <Meta label="Maintain Stock" value={it.isStockItem ? "Yes" : "No"} />
               <Meta label="Serial No." value={it.hasSerialNo ? "Yes" : "No"} />

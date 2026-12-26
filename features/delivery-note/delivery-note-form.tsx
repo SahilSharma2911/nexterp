@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useItemOptions } from "@/features/items/queries";
+import { pickItemPrice } from "@/features/items/schema";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useCustomerOptions } from "@/features/customers/queries";
 import { useSalesOrderPrefill } from "@/features/sales-order/queries";
@@ -293,9 +294,10 @@ export function DeliveryNoteForm({
                                     const opt = itemOptions.find((o) => o.id === v);
                                     const cur = form.getValues(`items.${i}.rate`);
                                     if (opt && (!cur || cur === 0)) {
+                                      // Delivering to a customer → Customer Price.
                                       form.setValue(
                                         `items.${i}.rate`,
-                                        opt.valuationRate,
+                                        pickItemPrice(opt, "customer"),
                                       );
                                     }
                                     if (opt && !form.getValues(`items.${i}.uom`)) {

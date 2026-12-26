@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { getStockAgeing } from "@/lib/services/stock-reports";
 import { voucherHrefs } from "@/lib/voucher-links";
+import { classifyWarehouse } from "@/features/warehouses/schema";
 
 export async function getStockLedger(filter?: { itemId?: string; warehouseId?: string }) {
   const rows = await prisma.stockLedgerEntry.findMany({
@@ -46,7 +47,14 @@ export async function getStockBalance() {
     prisma.bin.findMany({
       include: {
         item: { select: { itemCode: true, itemName: true, stockUom: true } },
-        warehouse: { select: { warehouseName: true } },
+        warehouse: {
+          select: {
+            warehouseName: true,
+            warehouseType: true,
+            dealerId: true,
+            departments: { select: { name: true }, take: 1 },
+          },
+        },
       },
       orderBy: [
         { item: { itemCode: "asc" } },
@@ -70,6 +78,8 @@ export async function getStockBalance() {
       uom: r.item.stockUom,
       warehouseId: r.warehouseId,
       warehouse: r.warehouse.warehouseName,
+      warehouseClass: classifyWarehouse(r.warehouse.warehouseType, r.warehouse.dealerId),
+      departmentName: r.warehouse.departments[0]?.name ?? null,
       actualQty: r.actualQty,
       reservedQty: r.reservedQty,
       heldQty: r.heldQty,

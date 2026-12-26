@@ -29,6 +29,7 @@ export const itemFormSchema = z.object({
   operationalType: z.enum(OPERATIONAL_TYPES).optional().nullable(),
   manufacturer: z.string().trim().optional(),
   modelNo: z.string().trim().optional(),
+  rtoRequired: z.boolean(), // vehicle models: does a built unit need RTO registration?
   lifecycleStatus: z.enum(ITEM_LIFECYCLES),
   canPurchase: z.boolean(),
   canManufacture: z.boolean(),
@@ -50,8 +51,11 @@ export const itemFormSchema = z.object({
   shelfLifeDays: z.number().int().min(0).optional().nullable(),
   requireExpiry: z.boolean(),
   serialPrefix: z.string().trim().optional().nullable(),
-  valuationRate: z.number().min(0, "Must be ≥ 0"),
-  salesRate: z.number().min(0, "Must be ≥ 0"),
+  valuationRate: z.number().min(0, "Must be ≥ 0"), // cost
+  salesRate: z.number().min(0, "Must be ≥ 0"), // legacy base price (no longer edited; kept as fallback)
+  dealerPrice: z.number().min(0, "Must be ≥ 0"), // selling to a dealer / distributor
+  customerPrice: z.number().min(0, "Must be ≥ 0"), // selling to an end customer
+  // NOTE: pickItemPrice() below resolves the right price for a given buyer.
   reorderLevel: z.number().min(0, "Must be ≥ 0"),
   imageUrl: z.string().optional().nullable(),
   disabled: z.boolean(),
@@ -98,6 +102,7 @@ export const emptyItem: ItemFormValues = {
   operationalType: null,
   manufacturer: "",
   modelNo: "",
+  rtoRequired: true,
   lifecycleStatus: "ACTIVE",
   canPurchase: true,
   canManufacture: true,
@@ -123,6 +128,8 @@ export const emptyItem: ItemFormValues = {
   serialPrefix: null,
   valuationRate: 0,
   salesRate: 0,
+  dealerPrice: 0,
+  customerPrice: 0,
   reorderLevel: 0,
   imageUrl: null,
   disabled: false,
@@ -155,6 +162,7 @@ export type Item = {
   operationalType: string | null;
   manufacturer: string | null;
   modelNo: string | null;
+  rtoRequired: boolean;
   lifecycleStatus: string;
   canPurchase: boolean;
   canManufacture: boolean;
@@ -180,6 +188,8 @@ export type Item = {
   serialPrefix: string | null;
   valuationRate: number;
   salesRate: number;
+  dealerPrice: number;
+  customerPrice: number;
   reorderLevel: number;
   imageUrl: string | null;
   disabled: boolean;
@@ -230,6 +240,21 @@ export const emptyStockSplit: StockSplit = {
   damaged: 0,
 };
 
+// Where an item's company stock physically sits. manufacturing + inStock = the
+// company on-hand (onHand). atDealers is OUT with dealers — deducted on
+// allocation, so it is NOT part of onHand; shown only for reference.
+export type StockLocation = {
+  manufacturing: number; // in production departments' stores (WIP)
+  inStock: number; // in ordinary company stock warehouses
+  atDealers: number; // out with dealers / distributors (not company stock)
+};
+
+export const emptyStockLocation: StockLocation = {
+  manufacturing: 0,
+  inStock: 0,
+  atDealers: 0,
+};
+
 export type ItemListItem = {
   id: string;
   itemCode: string;
@@ -239,8 +264,10 @@ export type ItemListItem = {
   stockUom: string;
   isStockItem: boolean;
   valuationRate: number;
-  onHand: number; // qty physically on hand across all bins/warehouses
+  onHand: number; // company on-hand (manufacturing + inStock); excludes dealer stock
   stock: StockSplit; // the bifurcation of onHand
+  location: StockLocation; // where that on-hand sits (+ dealer-held, for reference)
+  producedQty: number; // cumulative built via work orders (products / BoM output)
   disabled: boolean;
   hasVariants: boolean;
   isVariant: boolean;
@@ -257,6 +284,8 @@ export type ItemOption = {
   stockUom: string;
   valuationRate: number;
   salesRate: number;
+  dealerPrice: number;
+  customerPrice: number;
   imageUrl: string | null;
   defaultWarehouseId: string | null;
   barcode: string | null;
@@ -265,6 +294,41 @@ export type ItemOption = {
   itemLevel: string; // CENTRAL | PRODUCT — catalogue tier
   hasStock: boolean; // any on-hand now — tracking mode is locked once true
 };
+
+// Who we're selling to — picks which price tier applies. "basic" is the base /
+// fallback used when a specific tier isn't set.
+export type PriceAudience = "basic" | "dealer" | "customer";
+
+// The item price fields needed to resolve a rate. dealerPrice / customerPrice
+// are the two user-set selling prices; salesRate is a legacy base price kept
+// only as a fallback for older items; valuationRate (cost) is the last resort.
+export type ItemPriced = {
+  dealerPrice: number;
+  customerPrice: number;
+  salesRate?: number; // legacy base price — fallback for items priced before the split
+  valuationRate?: number; // cost — last-resort fallback
+};
+
+// Resolve the price for a buyer. Dealer and Customer each use their own price
+// if set, else fall back to the other tier, then to any legacy base price, then
+// to cost. Single source of truth for "what rate applies" across the platform
+// (sales docs, fulfilments, vehicle pricing, etc.).
+export function pickItemPrice(item: ItemPriced, audience: PriceAudience): number {
+  const dealer = Number(item.dealerPrice) || 0;
+  const customer = Number(item.customerPrice) || 0;
+  const legacy = Number(item.salesRate ?? 0) || 0;
+  const cost = Number(item.valuationRate ?? 0) || 0;
+  if (audience === "dealer") return dealer || customer || legacy || cost;
+  // "customer" and the generic "basic" default both lead with the customer price.
+  return customer || dealer || legacy || cost;
+}
+
+// Map an item-request channel to the price tier that should apply.
+export function audienceForChannel(channel: string): PriceAudience {
+  if (channel === "DEALER" || channel === "DISTRIBUTOR") return "dealer";
+  if (channel === "INDEPENDENT_CUSTOMER") return "customer";
+  return "basic";
+}
 
 // Shape of the TanStack Table `meta` for the items table.
 export type ItemsTableMeta = {

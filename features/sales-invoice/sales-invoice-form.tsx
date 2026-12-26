@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { fmtMoney } from "@/lib/format";
 import { useItemOptions } from "@/features/items/queries";
+import { pickItemPrice } from "@/features/items/schema";
 import { useCustomerOptions } from "@/features/customers/queries";
 import { useDeliveryNote } from "@/features/delivery-note/queries";
 import {
@@ -226,9 +227,10 @@ export function SalesInvoiceForm({
                                       `items.${i}.rate`,
                                     );
                                     if (opt && (!cur || cur === 0)) {
+                                      // Invoicing a customer → Customer Price.
                                       form.setValue(
                                         `items.${i}.rate`,
-                                        opt.valuationRate,
+                                        pickItemPrice(opt, "customer"),
                                       );
                                     }
                                   }}

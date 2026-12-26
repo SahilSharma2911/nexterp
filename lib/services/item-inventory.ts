@@ -8,6 +8,7 @@ import {
   type MovementTotals,
 } from "@/lib/item-movement";
 import { voucherHrefs } from "@/lib/voucher-links";
+import { classifyWarehouse } from "@/features/warehouses/schema";
 
 // The item's single source of quantity truth (client's "Item Quantity &
 // Inventory Management" requirement): the Item master only defines the
@@ -16,14 +17,17 @@ import { voucherHrefs } from "@/lib/voucher-links";
 
 export type ItemInventorySummary = {
   // live position
-  physical: number; // on hand, all warehouses
-  reserved: number;
-  held: number;
-  available: number; // physical − reserved − held
+  physical: number; // grand total on hand, all warehouses (incl. dealers) — not shown
+  reserved: number; // reserved within ordinary stock warehouses
+  held: number; // held (QI / blocked) within ordinary stock warehouses
+  available: number; // inStock − reserved − held: the stock team's sellable stock
   pendingPurchase: number; // ordered from suppliers, not yet received
   projected: number; // available + pending purchase
-  atCentral: number; // physically in company warehouses
-  atDealers: number; // physically in dealer warehouses
+  atCentral: number; // total company on-hand (manufacturing + inStock)
+  manufacturing: number; // in production departments' stores (WIP) — theirs to build with
+  inStock: number; // in ordinary company stock warehouses (the sellable pool)
+  atDealers: number; // physically in dealer warehouses (out of company stock)
+  byDepartment: { name: string; qty: number }[]; // manufacturing split by team
   stockValue: number;
   warehouseCount: number;
   // purchasing
@@ -98,7 +102,16 @@ export async function getItemInventorySummary(
   const [bins, ledger, poLines, reservations] = await Promise.all([
     prisma.bin.findMany({
       where: { itemId },
-      include: { warehouse: { select: { dealerId: true } } },
+      include: {
+        warehouse: {
+          select: {
+            dealerId: true,
+            warehouseType: true,
+            warehouseName: true,
+            departments: { select: { name: true }, take: 1 },
+          },
+        },
+      },
     }),
     prisma.stockLedgerEntry.findMany({
       where: { itemId, isCancelled: false },
@@ -128,21 +141,46 @@ export async function getItemInventorySummary(
     }),
   ]);
 
-  let physical = 0,
+  // Everything shown as a headline figure is COMPANY stock — dealer-held stock
+  // (allocated out) is tracked apart as atDealers, never in the on-hand /
+  // available / reserved totals. So "available" can never exceed "in stock".
+  let physical = 0, // grand total across all warehouses (incl. dealers)
     reserved = 0,
     held = 0,
     pendingPurchase = 0,
     atDealers = 0,
+    manufacturing = 0,
+    inStock = 0,
     stockValue = 0;
+  // Manufacturing on-hand split by the production department that holds it.
+  const byDept = new Map<string, number>();
   for (const b of bins) {
     physical += b.actualQty;
-    reserved += b.reservedQty;
-    held += b.heldQty;
-    pendingPurchase += b.orderedQty;
-    if (b.warehouse.dealerId) atDealers += b.actualQty;
+    pendingPurchase += b.orderedQty; // incoming lands in company stock
+    const cls = classifyWarehouse(b.warehouse.warehouseType, b.warehouse.dealerId);
+    if (cls === "dealer") {
+      atDealers += b.actualQty;
+      continue; // out with the dealer — not part of any company figure
+    }
     stockValue += Number(b.stockValue);
+    if (cls === "manufacturing") {
+      // In a production team's store — it's theirs to build with, not the
+      // stock team's to sell. Counts as on-hand, but NOT as available.
+      manufacturing += b.actualQty;
+      const name = b.warehouse.departments[0]?.name ?? b.warehouse.warehouseName;
+      if (b.actualQty !== 0) byDept.set(name, (byDept.get(name) ?? 0) + b.actualQty);
+    } else {
+      // Ordinary stock the stock team manages — only this is sellable.
+      inStock += b.actualQty;
+      reserved += b.reservedQty;
+      held += b.heldQty;
+    }
   }
-  const available = Math.max(0, physical - reserved - held);
+  const atCentral = manufacturing + inStock; // total company on-hand
+  // Available = only the stock team's sellable stock, minus what's reserved /
+  // held there. Stock sitting in manufacturing stores (or out at dealers) is
+  // deliberately excluded — it's no longer the stock team's to allocate.
+  const available = Math.max(0, inStock - reserved - held);
   const categorised = await categorise(ledger);
 
   return {
@@ -152,8 +190,13 @@ export async function getItemInventorySummary(
     available,
     pendingPurchase,
     projected: available + pendingPurchase,
-    atCentral: physical - atDealers,
+    atCentral,
+    manufacturing,
+    inStock,
     atDealers,
+    byDepartment: [...byDept.entries()]
+      .map(([name, qty]) => ({ name, qty }))
+      .sort((a, b) => b.qty - a.qty),
     stockValue,
     warehouseCount: bins.filter((b) => b.actualQty !== 0).length,
     totalOrdered: poLines._sum.qty ?? 0,

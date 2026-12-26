@@ -108,7 +108,7 @@ function NumberField({
   step = "0.01",
 }: {
   form: ReturnType<typeof useForm<ItemFormValues>>;
-  name: "valuationRate" | "salesRate" | "reorderLevel";
+  name: "valuationRate" | "salesRate" | "dealerPrice" | "customerPrice" | "reorderLevel";
   label: string;
   description?: string;
   step?: string;
@@ -237,6 +237,7 @@ export function ItemForm({
           null,
         manufacturer: existing.manufacturer ?? "",
         modelNo: existing.modelNo ?? "",
+        rtoRequired: existing.rtoRequired,
         lifecycleStatus:
           existing.lifecycleStatus as ItemFormValues["lifecycleStatus"],
         canPurchase: existing.canPurchase,
@@ -258,6 +259,8 @@ export function ItemForm({
         hasBatchNo: existing.hasBatchNo,
         valuationRate: existing.valuationRate,
         salesRate: existing.salesRate,
+        dealerPrice: existing.dealerPrice,
+        customerPrice: existing.customerPrice,
         reorderLevel: existing.reorderLevel,
         imageUrl: existing.imageUrl ?? null,
         disabled: existing.disabled,
@@ -677,6 +680,27 @@ export function ItemForm({
                 </FormItem>
               )}
             />
+            {isProduct && (
+              <FormField
+                control={form.control}
+                name="rtoRequired"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start gap-2 space-y-0 rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                    <FormControl>
+                      <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                    <div className="space-y-0.5">
+                      <FormLabel className="font-normal">RTO registration required</FormLabel>
+                      <FormDescription>
+                        On for road-legal EVs that need a number plate + road tax.
+                        Turn off for low-speed / non-RTO models — their vehicles skip
+                        the registration step.
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="taxCode"
@@ -974,9 +998,15 @@ export function ItemForm({
             />
             <NumberField
               form={form}
-              name="salesRate"
-              label="Standard Selling Rate"
-              description="Default price on sales documents."
+              name="dealerPrice"
+              label="Dealer Price"
+              description="Price when selling to a dealer / distributor."
+            />
+            <NumberField
+              form={form}
+              name="customerPrice"
+              label="Customer Price"
+              description="Price when selling to an end customer."
             />
           </CardContent>
         </Card>
