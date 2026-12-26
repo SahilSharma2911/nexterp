@@ -116,6 +116,8 @@ export type DealerVehicleRow = {
   sellingRate: number;
   deliveredAt: string | null;
   imageUrl: string | null;
+  /** Who bought it (from the CRM booking linked to this vehicle). */
+  customer: { id: string; name: string; mobile: string } | null;
 };
 
 export type DealerDemandRow = {

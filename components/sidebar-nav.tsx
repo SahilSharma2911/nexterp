@@ -59,6 +59,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useCrmMe } from "@/modules/crm/use-crm-me";
 import {
   sessionCanNav,
   sessionCanNavFeature,
@@ -151,8 +152,10 @@ const NAV: NavGroup[] = [
       { href: "/crm/test-drives", label: "Test Drives", icon: Car },
       { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
       { href: "/crm/customers", label: "Customers", icon: Contact },
-      { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning },
+      { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
+      { href: "/crm/performance", label: "My Performance", icon: BarChart3 },
       { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
+      { href: "/crm/settings", label: "Settings", icon: SlidersHorizontal },
     ],
   },
   {
@@ -255,7 +258,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
       { href: "/crm/test-drives", label: "Test Drives", icon: Car },
       { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
-      { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning },
+      { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/routing", label: "Lead Routing", icon: Route },
       { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3 },
       { href: "/crm/analytics", label: "CRM Analytics", icon: BarChart3 },
@@ -414,7 +417,13 @@ export function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const groups = visibleNavGroups(role, nav, features);
+  // Dealer staff below owner / manager have nothing to manage in Settings.
+  const { data: crmMe } = useCrmMe(role === "DEALER");
+  const groups = visibleNavGroups(role, nav, features).map((g) =>
+    role === "DEALER" && crmMe && !crmMe.canApproveDiscount
+      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings") }
+      : g,
+  );
 
   // Explicit open/closed overrides per section (expanded mode). A section with
   // no override defaults to open when it contains the active route.

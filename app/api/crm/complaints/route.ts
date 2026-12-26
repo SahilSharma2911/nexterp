@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
       await listComplaints(s, {
         status: q.get("status"), priority: q.get("priority"), overdue: q.get("overdue") === "1",
         customerId: q.get("customerId"), search: q.get("search"),
+        stage: q.get("stage"), type: q.get("type"), bookingId: q.get("bookingId"),
       }),
     );
   } catch (e) {

@@ -28,7 +28,7 @@ const LINKS = [
   { href: "/crm/follow-ups", label: "Follow-ups", icon: CalendarClock },
   { href: "/crm/test-drives", label: "Test Drives", icon: Car },
   { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
-  { href: "/crm/complaints", label: "Complaints", icon: MessageSquareWarning },
+  { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
   { href: "/crm/routing", label: "Lead Routing", icon: Route, central: true },
   { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, central: true },
   { href: "/crm/analytics", label: "Analytics", icon: BarChart3, central: true },
@@ -43,7 +43,11 @@ const ATTENTION_TONE = {
   positive: "border-emerald-200 bg-emerald-50/60 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200",
 };
 const ACTIVITY_DOT = { lead: "bg-blue-500", booking: "bg-emerald-500", complaint: "bg-rose-500" };
-const ACTIVITY_LABEL = { lead: "Lead", booking: "Booking", complaint: "Complaint" };
+const ACTIVITY_LABEL = { lead: "Lead", booking: "Booking", complaint: "Ticket" };
+
+function CountPill({ n }: { n: number }) {
+  return n > 0 ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">{n}</span> : null;
+}
 
 export function CrmOverview() {
   const [days, setDays] = useState("30");
@@ -67,10 +71,10 @@ export function CrmOverview() {
   const kpis: StatItem[] = [
     { label: "New leads", value: k.leads, icon: UserPlus, color: "blue", href: "/crm/leads", sub: `Last ${d.days} days` },
     { label: "Hot leads", value: k.hot, icon: Flame, tone: k.hot > 0 ? "negative" : "default", href: "/crm/leads", sub: "Buying in 7 days" },
-    { label: "Test drives done", value: k.testDrives, icon: Car, color: "violet", href: "/crm/test-drives" },
+    { label: "Test drives", value: k.testDrives, icon: Car, color: "violet", href: "/crm/test-drives", sub: "Completed" },
     { label: "Bookings", value: k.booked, icon: ClipboardList, color: "teal", href: "/crm/bookings" },
     { label: "Delivered", value: k.delivered, icon: Truck, color: "green", href: "/crm/bookings", sub: `${k.conversionPct}% converted` },
-    { label: "Open complaints", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Within SLA" },
+    { label: "Open tickets", value: k.openComplaints, icon: MessageSquareWarning, tone: k.complaintsOverdue > 0 ? "negative" : "default", href: "/crm/complaints", sub: k.complaintsOverdue ? `${k.complaintsOverdue} past SLA` : "Open, within SLA" },
   ];
   const actionable = d.attention.filter((a) => a.count > 0);
 
@@ -123,7 +127,7 @@ export function CrmOverview() {
       </Card>
 
       {/* 2. Key numbers */}
-      <StatCards items={kpis} count={6} className="lg:grid-cols-6" />
+      <StatCards items={kpis} count={6} className="lg:grid-cols-3 xl:grid-cols-6" />
 
       {/* 3. Customer journey */}
       <Card>
@@ -148,15 +152,15 @@ export function CrmOverview() {
         <CardContent><StagePipeline stages={d.pipeline.stages} total={d.pipeline.kpis.total} /></CardContent>
       </Card>
 
-      {/* 5. Today + recent activity */}
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle className="text-sm">Today&apos;s test drives</CardTitle>
-            <Link href="/crm/test-drives" className="text-xs text-primary hover:underline">All</Link>
+      {/* 5. Today + recent activity — equal-height cards, lists scroll inside. */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="h-[26rem]">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm">Today&apos;s test drives<CountPill n={d.today.testDrives.length} /></CardTitle>
+            <Link href="/crm/test-drives" className="text-xs font-medium text-primary hover:underline">View all</Link>
           </CardHeader>
-          <CardContent className="p-0">
-            <ul className="divide-y text-sm">
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
+            <ul className="h-full divide-y text-sm">
               {d.today.testDrives.map((t) => (
                 <li key={t.id} className="flex items-center gap-3 px-4 py-2">
                   <InitialsAvatar name={t.customer} className="size-8" />
@@ -167,18 +171,18 @@ export function CrmOverview() {
                   <span className="text-xs tabular-nums text-muted-foreground">{fmtDateTime(t.at).split(", ").pop()}</span>
                 </li>
               ))}
-              {d.today.testDrives.length === 0 && <li className="flex flex-col items-center gap-1 px-4 py-6 text-center text-muted-foreground"><Car className="size-5 opacity-60" />No test drives today.<Link href="/crm/test-drives" className="text-xs font-medium text-primary hover:underline">Schedule one</Link></li>}
+              {d.today.testDrives.length === 0 && <li className="flex h-full min-h-60 flex-col items-center justify-center gap-1 px-4 text-center text-muted-foreground"><Car className="size-5 opacity-60" />No test drives today.<Link href="/crm/test-drives" className="text-xs font-medium text-primary hover:underline">Schedule one</Link></li>}
             </ul>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle className="text-sm">Follow-ups due</CardTitle>
-            <Link href="/crm/follow-ups" className="text-xs text-primary hover:underline">All</Link>
+        <Card className="h-[26rem]">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b pb-3">
+            <CardTitle className="flex items-center gap-2 text-sm">Follow-ups due<CountPill n={d.today.followUps.length} /></CardTitle>
+            <Link href="/crm/follow-ups" className="text-xs font-medium text-primary hover:underline">View all</Link>
           </CardHeader>
-          <CardContent className="p-0">
-            <ul className="divide-y text-sm">
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
+            <ul className="h-full divide-y text-sm">
               {d.today.followUps.map((f) => (
                 <li key={f.id} className="flex items-center gap-3 px-4 py-2">
                   <InitialsAvatar name={f.customer} className="size-8" />
@@ -191,14 +195,14 @@ export function CrmOverview() {
                   </span>
                 </li>
               ))}
-              {d.today.followUps.length === 0 && <li className="flex flex-col items-center gap-1 px-4 py-6 text-center text-muted-foreground"><CheckCircle2 className="size-5 text-emerald-600" />No follow-ups due.</li>}
+              {d.today.followUps.length === 0 && <li className="flex h-full min-h-60 flex-col items-center justify-center gap-1 px-4 text-center text-muted-foreground"><CheckCircle2 className="size-5 text-emerald-600" />No follow-ups due.</li>}
             </ul>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Latest activity</CardTitle></CardHeader>
-          <CardContent className="p-0">
+        <Card className="h-[26rem]">
+          <CardHeader className="border-b pb-3"><CardTitle className="text-sm">Latest activity</CardTitle></CardHeader>
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.activity.map((a, i) => (
                 <li key={i}>
@@ -212,7 +216,7 @@ export function CrmOverview() {
                   </Link>
                 </li>
               ))}
-              {d.activity.length === 0 && <li className="px-4 py-3 text-muted-foreground">Nothing yet.</li>}
+              {d.activity.length === 0 && <li className="flex min-h-60 items-center justify-center px-4 text-muted-foreground">Nothing yet.</li>}
             </ul>
           </CardContent>
         </Card>

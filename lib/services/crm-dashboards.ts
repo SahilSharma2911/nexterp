@@ -105,6 +105,7 @@ export async function testDriveDashboard(s: CrmScope, f: { days?: number | null 
     take: 5000,
     select: {
       status: true, satisfaction: true, scheduledAt: true,
+      dealer: { select: { city: true } },
       lead: { select: { temperature: true, bookings: { orderBy: { createdAt: "asc" }, take: 1, select: { createdAt: true } } } },
     },
   });
@@ -112,6 +113,20 @@ export async function testDriveDashboard(s: CrmScope, f: { days?: number | null 
     status: d.status, satisfaction: d.satisfaction, scheduledAt: d.scheduledAt,
     leadTemperature: d.lead?.temperature ?? null, leadBookingAt: d.lead?.bookings[0]?.createdAt ?? null,
   })));
+
+  // Per city: today's drives (IST calendar day) and the whole period; cancelled ones don't count.
+  const istDay = (d: Date) => new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const todayKey = istDay(new Date());
+  const cityMap = new Map<string, { city: string; today: number; period: number }>();
+  for (const d of drives) {
+    if (d.status === "CANCELLED") continue;
+    const city = d.dealer?.city?.trim() || "No city";
+    const c = cityMap.get(city) ?? { city, today: 0, period: 0 };
+    c.period++;
+    if (istDay(d.scheduledAt) === todayKey) c.today++;
+    cityMap.set(city, c);
+  }
+  const byCity = [...cityMap.values()].sort((a, b) => b.today - a.today || b.period - a.period || a.city.localeCompare(b.city));
 
   const upcoming = await prisma.testDrive.findMany({
     where: { AND: [scope, { status: { in: ["REQUESTED", "SCHEDULED", "CONFIRMED", "RESCHEDULED"] }, scheduledAt: { gte: new Date(Date.now() - 3600_000) } }] },
@@ -163,6 +178,7 @@ export async function testDriveDashboard(s: CrmScope, f: { days?: number | null 
       { label: "Interested", count: funnel.interested, pct: funnel.interestedPct },
       { label: "Booked", count: funnel.booked, pct: funnel.bookedPct },
     ],
+    byCity,
     upcoming: upcoming.map((t) => ({
       id: t.id, leadId: t.leadId, customer: t.customer.name, model: t.model, dealer: t.dealer?.name ?? null,
       at: t.scheduledAt.toISOString(), status: t.status,

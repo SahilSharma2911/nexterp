@@ -5,6 +5,7 @@ import { Users, CheckCircle2, Flame, Inbox, Hourglass, CalendarClock, Car, Clipb
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
@@ -68,9 +69,9 @@ export function CrmAnalyticsView() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardContent className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-muted-foreground">From<Input type="date" className="mt-1 w-40" value={f.from} onChange={(e) => set("from")(e.target.value)} /></label>
-          <label className="text-xs text-muted-foreground">To<Input type="date" className="mt-1 w-40" value={f.to} onChange={(e) => set("to")(e.target.value)} /></label>
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <div className="space-y-2"><Label htmlFor="an-from">From</Label><Input id="an-from" type="date" className="w-40" value={f.from} onChange={(e) => set("from")(e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="an-to">To</Label><Input id="an-to" type="date" className="w-40" value={f.to} onChange={(e) => set("to")(e.target.value)} /></div>
           {d.options.regions.length > 0 && (
             <Pick value={f.region} onChange={set("region")} placeholder="All regions" options={d.options.regions.map((r) => ({ value: r.id, label: r.name }))} />
           )}

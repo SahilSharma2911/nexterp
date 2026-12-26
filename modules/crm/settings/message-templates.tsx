@@ -75,7 +75,7 @@ export function MessageTemplates() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
-          Automatic messages go out on WhatsApp / SMS / email when the event happens — only to customers who gave consent,
+          Automatic messages go out by email when the event happens — only to customers who gave consent,
           and only once a provider is connected.
         </p>
         {editing === "new" && editor(null)}

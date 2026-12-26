@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, LifeBuoy } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,11 +115,18 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
             {d.booking.name} · {d.booking.model}
             <Badge variant="outline">{BK_STATUS_LABELS[d.booking.status] ?? d.booking.status}</Badge>
           </CardTitle>
-          {open && (
-            <Button size="sm" variant="outline" onClick={openEdit}>
-              <Pencil className="size-4" /> Edit
+          <div className="flex items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/crm/complaints/new?customerId=${d.booking.customerId}&bookingId=${d.booking.id}`}>
+                <LifeBuoy className="size-4" /> Raise ticket
+              </Link>
             </Button>
-          )}
+            {open && (
+              <Button size="sm" variant="outline" onClick={openEdit}>
+                <Pencil className="size-4" /> Edit
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           <Field label="Customer" value={<Link href={`/crm/customers/${d.booking.customerId}`} className="text-primary hover:underline">{d.booking.customer}</Link>} />

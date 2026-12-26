@@ -267,6 +267,16 @@ body {
   html {
     @apply font-sans;
   }
+  /* Tailwind v4 dropped the pointer cursor on buttons — bring it back. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  label[for],
+  summary {
+    cursor: pointer;
+  }
   /* Crisper headings with slightly tightened tracking. */
   h1,
   h2,
@@ -294,4 +304,71 @@ body {
     margin: 0 !important;
     padding: 0 !important;
   }
+}
+
+/* CRM data tables — one consistent look across every list (dmsjoy-style):
+   tinted header, uppercase column labels, roomy rows, soft hover. */
+.crm-ui table thead tr {
+  background: color-mix(in oklch, var(--muted) 80%, transparent);
+}
+.crm-ui table thead th {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.crm-ui table tbody tr {
+  transition: background-color 150ms ease;
+}
+.crm-ui table tbody tr:hover {
+  background: color-mix(in oklch, var(--primary) 5%, transparent);
+}
+.crm-ui table td {
+  vertical-align: middle;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-ui table tbody tr { transition: none; }
+}
+
+/* A card that ends in an edge-to-edge table (CardContent with p-0) has no
+   empty band under the last row. */
+.crm-ui [data-slot="card"]:has(> [data-slot="card-content"].p-0:last-child) {
+  padding-bottom: 0;
+}
+
+/* Thin, quiet scrollbar for lists that scroll inside a card. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+  overscroll-behavior: contain;
+}
+.scroll-thin::-webkit-scrollbar { width: 8px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-thin:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+}
+
+/* Row ⋯ menu column: sticks to the right edge while a wide table scrolls. */
+.crm-ui .row-actions {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  width: 3rem;
+  text-align: right;
+  background: var(--card);
+  box-shadow: inset 1px 0 0 var(--border);
+}
+.crm-ui thead .row-actions {
+  background: color-mix(in oklch, var(--muted) 80%, var(--card));
+}
+.crm-ui tbody tr:hover .row-actions {
+  background: color-mix(in oklch, var(--primary) 5%, var(--card));
 }

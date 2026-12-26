@@ -15,10 +15,10 @@ import { fmtDateTime } from "@/lib/format";
 import { errMsg } from "@/modules/crm/use-crm-me";
 
 type Comms = {
-  channels: { channel: "WHATSAPP" | "SMS" | "EMAIL"; configured: boolean }[];
+  channels: { channel: "EMAIL"; configured: boolean }[];
   rows: { id: string; channel: string; recipient: string; template: string | null; body: string; status: string; error: string | null; sentBy: string | null; createdAt: string }[];
 };
-const LABEL: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email" };
+const LABEL: Record<string, string> = { EMAIL: "Email" };
 const STATUS_TONE: Record<string, string> = {
   SENT: "border-emerald-300 text-emerald-700",
   FAILED: "border-rose-300 text-rose-700",
@@ -26,10 +26,10 @@ const STATUS_TONE: Record<string, string> = {
   QUEUED: "",
 };
 
-// Send a WhatsApp / SMS / email to the customer and see every message's delivery status.
+// Email the customer and see every message's delivery status.
 export function LeadCommunications({ leadId, customerId }: { leadId: string; customerId: string }) {
   const [d, setD] = useState<Comms | null>(null);
-  const [channel, setChannel] = useState("WHATSAPP");
+  const channel = "EMAIL"; // customer messages go by email only
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [templates, setTemplates] = useState<{ key: string; name: string; body: string }[]>([]);
@@ -63,12 +63,9 @@ export function LeadCommunications({ leadId, customerId }: { leadId: string; cus
       <CardHeader><CardTitle className="text-sm">Messages to customer</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-start gap-2">
-          <Select value={channel} onValueChange={setChannel}>
-            <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {d.channels.map((c) => <SelectItem key={c.channel} value={c.channel}>{LABEL[c.channel]}{c.configured ? "" : " (not set up)"}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <span className="flex h-9 items-center rounded-lg border bg-muted/40 px-3 text-sm font-medium">
+            Email{d.channels[0]?.configured ? "" : " (not set up)"}
+          </span>
           {templates.length > 0 && (
             <Select value="" onValueChange={(k) => setBody(templates.find((t) => t.key === k)?.body ?? "")}>
               <SelectTrigger className="w-40"><SelectValue placeholder="Use a template…" /></SelectTrigger>

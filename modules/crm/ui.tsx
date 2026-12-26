@@ -1,10 +1,13 @@
 "use client";
 
-import {
-  Banknote, BadgeCheck, CheckCircle2, ClipboardCheck, FileText, Gift, IdCard, Mail, MessageCircle, MessageSquare,
-  Phone, ShieldCheck, Wrench,
-} from "lucide-react";
+import Link from "next/link";
+
+import { Banknote, BadgeCheck, CheckCircle2, ClipboardCheck, FileText, Gift, IdCard, Mail, MessageCircle, MessageSquare, Phone, ShieldCheck, Wrench, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 // Shared CRM visuals (dmsjoy-style): initials avatars, the booking → delivery
 // stage pipeline, the customer-journey steps and channel icons.
@@ -13,6 +16,73 @@ const AVATAR = [
   "bg-blue-100 text-blue-700", "bg-violet-100 text-violet-700", "bg-emerald-100 text-emerald-700",
   "bg-orange-100 text-orange-700", "bg-cyan-100 text-cyan-700", "bg-rose-100 text-rose-700",
 ];
+
+export type RowAction = {
+  label: string;
+  icon?: React.ElementType;
+  /** Navigate here… */
+  href?: string;
+  /** …or run this. */
+  onSelect?: () => void;
+  destructive?: boolean;
+  /** Draw a divider above this item. */
+  separator?: boolean;
+};
+
+/**
+ * The ⋯ menu at the end of a list row. Lives in a sticky right-hand cell
+ * (className "row-actions" on the th / td) so it stays put while the rest of
+ * a wide table scrolls. Clicks don't bubble to clickable rows.
+ */
+export function RowActions({ label, actions }: { label: string; actions: (RowAction | false | null | undefined)[] }) {
+  const items = actions.filter(Boolean) as RowAction[];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-8" aria-label={`Actions for ${label}`} onClick={(e) => e.stopPropagation()}>
+          <MoreHorizontal className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44" onClick={(e) => e.stopPropagation()}>
+        {items.map((a, i) => {
+          const Icon = a.icon;
+          const body = <>{Icon && <Icon className="size-4" />}{a.label}</>;
+          return (
+            <span key={a.label + i} className="contents">
+              {a.separator && i > 0 && <DropdownMenuSeparator />}
+              {a.href ? (
+                <DropdownMenuItem asChild variant={a.destructive ? "destructive" : "default"}>
+                  <Link href={a.href}>{body}</Link>
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem variant={a.destructive ? "destructive" : "default"} onSelect={() => a.onSelect?.()}>
+                  {body}
+                </DropdownMenuItem>
+              )}
+            </span>
+          );
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** On/off quick filter in a list toolbar (e.g. "Awaiting acceptance"). */
+export function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "h-9 rounded-lg border px-3 text-sm font-medium transition-colors",
+        on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground/80 hover:bg-muted",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 /** Placeholder rows while a list loads — so "nothing found" never flashes first. */
 export function ListSkeleton({ rows = 5 }: { rows?: number }) {

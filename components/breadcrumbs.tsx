@@ -9,9 +9,23 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // "stock-entry" -> "Stock Entry", a uuid -> "Detail".
+// Path segments whose label differs from the plain title-cased slug (matches the menu).
+const NAMES: Record<string, string> = {
+  dms: "Dealership",
+  crm: "CRM",
+  complaints: "Support Tickets",
+  routing: "Lead Routing",
+  performance: "Dealer Performance",
+  analytics: "Analytics",
+  coverage: "Network Coverage",
+  "follow-ups": "Follow-ups",
+  "test-drives": "Test Drives",
+  duplicates: "Duplicates",
+};
+
 function labelFor(segment: string) {
   if (UUID.test(segment)) return "Detail";
-  if (segment === "dms") return "Dealership";
+  if (NAMES[segment]) return NAMES[segment];
   return segment.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 

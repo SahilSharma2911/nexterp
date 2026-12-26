@@ -94,7 +94,7 @@ export type PipelineSummary = {
   kyc: { verified: number; submitted: number; rejected: number; pending: number };
   subsidy: { eligible: number; approvedAmount: number; pending: number; disbursedAmount: number; avgPerBooking: number };
   rows: {
-    id: string; name: string; customer: string; model: string; variant: string | null; dealer: string | null;
+    id: string; name: string; customer: string; customerId: string; model: string; variant: string | null; dealer: string | null;
     amount: number; expectedDeliveryAt: string | null; status: string; stage: string; stageState: string;
   }[];
 };

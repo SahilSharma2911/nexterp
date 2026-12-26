@@ -412,6 +412,7 @@ function RecentVehicles({
                 <th className="p-3 font-medium">VIN</th>
                 <th className="p-3 font-medium">Model</th>
                 <th className="p-3 font-medium">Stage</th>
+                <th className="p-3 font-medium">Customer</th>
                 <th className="p-3 text-right font-medium">Selling price</th>
                 <th className="p-3 text-right font-medium">Delivered</th>
               </tr>
@@ -432,6 +433,15 @@ function RecentVehicles({
                   </td>
                   <td className="p-3">
                     <StatusBadge status={v.status} />
+                  </td>
+                  <td className="p-3">
+                    {v.customer ? (
+                      <Link href={`/crm/customers/${v.customer.id}`} className="font-medium text-primary hover:underline">
+                        {v.customer.name}
+                      </Link>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </td>
                   <td className="p-3 text-right tabular-nums">
                     {fmtMoney(v.sellingRate)}

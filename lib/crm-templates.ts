@@ -36,13 +36,18 @@ export const EVENT_TEMPLATES: Record<string, TemplateDef> = {
     vars: ["name", "model"],
   },
   COMPLAINT_REGISTERED: {
-    name: "Complaint registered",
-    body: "Hi {{name}}, we've registered your complaint {{ref}} ({{subject}}). Our team will resolve it by {{due}}.",
+    name: "Support ticket raised",
+    body: "Hi {{name}}, we've raised support ticket {{ref}} ({{subject}}). Our team will resolve it by {{due}}.",
     vars: ["name", "ref", "subject", "due"],
   },
+  TICKET_NEEDS_INFO: {
+    name: "Support ticket — we need something from you",
+    body: "Hi {{name}}, to move your support ticket {{ref}} forward we need: {{needed}}. Please reply or call us.",
+    vars: ["name", "ref", "needed"],
+  },
   COMPLAINT_RESOLVED: {
-    name: "Complaint resolved",
-    body: "Hi {{name}}, your complaint {{ref}} has been resolved: {{resolution}}. Reply if anything is still not right.",
+    name: "Support ticket resolved",
+    body: "Hi {{name}}, your support ticket {{ref}} has been resolved: {{resolution}}. Reply if anything is still not right.",
     vars: ["name", "ref", "resolution"],
   },
 };

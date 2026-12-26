@@ -24,6 +24,8 @@ const DEALER_CRM_PAGES = [
   "/crm/bookings",
   "/crm/complaints",
   "/crm/notifications",
+  "/crm/performance", // the dealer's own numbers vs target
+  "/crm/settings", // the dealer's own team logins + email (SMTP)
 ];
 
 export async function proxy(req: NextRequest) {
@@ -35,6 +37,10 @@ export async function proxy(req: NextRequest) {
   // Machine endpoints authenticate themselves (API key / cron secret).
   if (pathname.startsWith("/api/public/") || pathname.startsWith("/api/cron/"))
     return NextResponse.next();
+  // Customer-facing support pages (raise / track a ticket) need no login.
+  if (pathname === "/support" || pathname.startsWith("/support/")) return NextResponse.next();
+  // One-time "set your password" links for invited users.
+  if (pathname.startsWith("/invite/")) return NextResponse.next();
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token ? await verifySession(token) : null;
@@ -83,6 +89,9 @@ export async function proxy(req: NextRequest) {
       // Self-service account page is available to every role, dealers included.
       pathname === "/account" ||
       pathname.startsWith("/api/me") ||
+      // Header bell — the service shows a dealer only notifications addressed to them.
+      pathname === "/api/notifications" ||
+      pathname.startsWith("/api/notifications/") ||
       pathname === "/api/uploads" ||
       // Booking KYC / insurance / RC documents.
       pathname === "/api/uploads/file" ||

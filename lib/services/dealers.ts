@@ -392,6 +392,13 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     (s, a) => s + Math.max(0, a.qty - a.qtyAllocated),
     0,
   );
+  // The customer each recent vehicle was sold to (CRM booking ↔ ERP vehicle).
+  const recent = d.vehicles.slice(0, 8);
+  const sold = await prisma.booking.findMany({
+    where: { vehicleId: { in: recent.map((v) => v.id) }, status: { not: "CANCELLED" } },
+    select: { vehicleId: true, customer: { select: { id: true, name: true, mobile: true } } },
+  });
+  const buyer = new Map(sold.map((b) => [b.vehicleId, b.customer]));
 
   return {
     id: d.id,
@@ -434,7 +441,7 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     byStatus,
     deliveriesByMonth: deliveriesByMonth(d.vehicles),
     demand,
-    recentVehicles: d.vehicles.slice(0, 8).map((v) => ({
+    recentVehicles: recent.map((v) => ({
       id: v.id,
       vin: v.vin,
       model: v.model,
@@ -443,6 +450,7 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
       sellingRate: Number(v.sellingRate),
       deliveredAt: v.deliveredAt ? v.deliveredAt.toISOString() : null,
       imageUrl: v.imageUrl,
+      customer: buyer.get(v.id) ?? null,
     })),
   };
 }

@@ -67,10 +67,10 @@ export async function addActivity(
 }
 
 // ── Follow-ups ──────────────────────────────────────────────────────────────
-type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true } } } }>;
+type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true; mobile: true } } } }>;
 function fuRow(f: FuPayload): FollowUpRow {
   return {
-    id: f.id, leadId: f.leadId, leadName: f.lead.name, customer: f.customer.name,
+    id: f.id, leadId: f.leadId, leadName: f.lead.name, customer: f.customer.name, customerId: f.customerId, mobile: f.customer.mobile,
     dealer: f.lead.dealer?.name ?? null, owner: f.salesperson,
     type: f.type, scheduledAt: f.scheduledAt.toISOString(), status: f.status,
     priority: f.priority, description: f.description,
@@ -78,7 +78,7 @@ function fuRow(f: FuPayload): FollowUpRow {
     escalated: !!f.escalatedAt && f.status === "PENDING",
   };
 }
-const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true } } } as const;
+const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true, mobile: true } } } as const;
 
 export async function createFollowUp(
   s: CrmScope,
@@ -344,7 +344,7 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
       .filter((b) => b.vehicle?.deliveredAt)
       .map((b) => ({ at: b.vehicle!.deliveredAt!.toISOString(), kind: "Delivery", text: `${b.model} delivered · VIN ${b.vehicle!.vin}`, by: null })),
     ...jobs.map((j) => ({ at: j.serviceDate.toISOString(), kind: "Service", text: `${j.name} · ${j.vehicle.vin}${j.complaint ? ` · ${j.complaint}` : ""}`, by: null })),
-    ...complaints.map((x) => ({ at: x.createdAt.toISOString(), kind: "Complaint", text: `${x.name} · ${x.subject}`, by: null })),
+    ...complaints.map((x) => ({ at: x.createdAt.toISOString(), kind: "Ticket", text: `${x.name} · ${x.subject}`, by: null })),
   ]
     .sort((a, b) => (a.at < b.at ? 1 : -1))
     .slice(0, 60);

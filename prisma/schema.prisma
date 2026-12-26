@@ -41,6 +41,8 @@ model User {
   region             Region?        @relation("UserRegion", fields: [regionId], references: [id], onDelete: SetNull)
   salesLeads         Lead[]         @relation("LeadSalesperson")
   assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
+  managedDealers     Dealer[]       @relation("DealerSalesManager")
+  invites            UserInvite[]
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
@@ -2121,6 +2123,11 @@ model Dealer {
   // (comma-separated; empty = all) and a priority used to break ties.
   regionId           String?                @db.Uuid
   region             Region?                @relation("DealerRegion", fields: [regionId], references: [id], onDelete: SetNull)
+  // Central sales manager who looks after this dealer / distributor (sees its
+  // CRM data and performance against target).
+  salesManagerId     String?                @db.Uuid
+  salesManager       User?                  @relation("DealerSalesManager", fields: [salesManagerId], references: [id], onDelete: SetNull)
+  emailSettings      EmailSettings?
   leadCapacity       Int? // max open leads at a time; null = unlimited
   authorizedModels   String?
   routingPriority    Int                    @default(0)
@@ -2353,6 +2360,7 @@ model Quotation {
 
   @@index([status])
   @@index([customerId])
+  @@index([dealerId, createdAt]) // dealer-scoped lists & reports
 }
 
 enum BookingStatus {
@@ -2423,6 +2431,8 @@ model Booking {
 
   @@index([status])
   @@index([customerId])
+  @@index([dealerId, status]) // dealer-scoped lists & reports
+  @@index([vehicleId]) // dealer-scoped lists & reports
 }
 
 enum BookingKycStatus {
@@ -2574,6 +2584,7 @@ model TestDrive {
 
   @@index([status])
   @@index([customerId])
+  @@index([dealerId, scheduledAt]) // dealer-scoped lists & reports
 }
 
 enum LeadStatus {
@@ -2608,6 +2619,10 @@ model Lead {
   campaign         String?
   interestedModel  String?
   vehicleCategory  String?
+  /** Accessories / add-ons the customer picked on the website configurator. */
+  accessories      String[] @default([])
+  /** Where the lead came from for conversion credit: CENTRAL (Seeka — website, ads, central team) or DEALER (the dealership's own walk-in / call). */
+  origin           String   @default("CENTRAL")
   purchaseTimeline String?
   priority         String           @default("NORMAL") // NORMAL / HIGH
   status           LeadStatus       @default(NEW)
@@ -2653,6 +2668,7 @@ model Lead {
   @@index([createdAt])
   @@index([salespersonId])
   @@index([externalRef])
+  @@index([dealerId, createdAt]) // dealer-scoped lists & reports
 }
 
 // Immutable assignment history — every (re)assignment is a separate record.
@@ -2673,6 +2689,7 @@ model LeadAssignment {
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
+  @@index([toDealerId, at]) // dealer-scoped lists & reports
 }
 
 // A PIN code mapped to a dealer. A PIN may map to several dealers (one primary);
@@ -3737,13 +3754,17 @@ model CommunicationLog {
   @@index([createdAt])
 }
 
-// ── CRM complaints (customer issues: product, service, delivery, dealer) ─────
+// ── CRM support tickets (stored as CrmComplaint): any customer issue, query or
+// request — raised before the sale, during booking / delivery, after delivery
+// or at service. Waiting states pause the SLA clock.
 enum ComplaintStatus {
   OPEN
   IN_PROGRESS
   RESOLVED
   CLOSED
   REOPENED
+  WAITING_CUSTOMER // waiting on the customer — SLA paused
+  WAITING_INTERNAL // waiting on parts / OEM / another team — SLA paused
 }
 
 enum ComplaintPriority {
@@ -3755,20 +3776,30 @@ enum ComplaintPriority {
 
 model CrmComplaint {
   id           String            @id @default(uuid()) @db.Uuid
-  name         String            @unique // CMP-2026-00001
+  name         String            @unique // TKT-2026-00001 (older: CMP-…)
+  ticketType   String            @default("COMPLAINT") // COMPLAINT / QUERY / REQUEST
+  stage        String? // PRE_SALE / BOOKING / DELIVERY / POST_DELIVERY / SERVICE — when it was raised
   customerId   String            @db.Uuid
   dealerId     String?           @db.Uuid
   vehicleId    String?           @db.Uuid // loose ref to the ERP vehicle (VIN) it is about
   bookingId    String?           @db.Uuid // loose ref
-  category     String // PRODUCT / BATTERY / CHARGING / SERVICE / DELIVERY / DEALER / BILLING / OTHER
+  jobCardId    String?           @db.Uuid // loose ref to the ERP service job card it is about
+  category     String // see lib/complaint-rules.ts TICKET_CATEGORIES
   channel      String? // how it was raised: CALL / WALK_IN / WHATSAPP / EMAIL / OTHER
   subject      String
   description  String?
   priority     ComplaintPriority @default(MEDIUM)
   status       ComplaintStatus   @default(OPEN)
   assignedToId String?           @db.Uuid
-  dueAt        DateTime? // SLA, from priority
+  dueAt        DateTime? // resolution SLA, from priority (pushed out while waiting)
   escalatedAt  DateTime? // overdue escalation sent (once per SLA)
+  firstResponseDueAt DateTime? // first-response SLA, from priority
+  firstResponseAt    DateTime? // first staff reply / pick-up
+  pausedAt     DateTime? // set while WAITING_* — the SLA clock is stopped
+  waitingOn    String? // what the ticket is waiting for
+  rating       Int? // customer satisfaction 1–5, captured at close
+  feedback     String?
+  attachments  Json? // [{ url, name }] photos / documents
   resolution   String?
   resolvedAt   DateTime?
   resolvedBy   String?
@@ -3786,6 +3817,7 @@ model CrmComplaint {
   @@index([status])
   @@index([customerId])
   @@index([dealerId])
+  @@index([createdAt]) // dealer-scoped lists & reports
 }
 
 model CrmComplaintNote {
@@ -3814,4 +3846,53 @@ model CrmMessageTemplate {
   updatedBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ── Logins & email ──────────────────────────────────────────────────────────
+// One-time link that lets an invited user (e.g. a dealer's staff) set their
+// own password. Only a hash of the token is stored.
+model UserInvite {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdBy String?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Outgoing email (SMTP) for the central team (dealerId null, scope "central")
+// or one dealership. The SMTP password is stored encrypted (lib/secret-box).
+model EmailSettings {
+  id          String   @id @default(uuid()) @db.Uuid
+  scope       String   @unique // "central" or the dealer id
+  dealerId    String?  @unique @db.Uuid
+  host        String
+  port        Int      @default(587)
+  secure      Boolean  @default(false) // true = SMTPS (465); false = STARTTLS
+  username    String
+  passwordEnc String
+  fromName    String
+  fromEmail   String
+  replyTo     String?
+  active      Boolean  @default(true)
+  lastTestAt  DateTime?
+  lastTestOk  Boolean?
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dealer Dealer? @relation(fields: [dealerId], references: [id], onDelete: Cascade)
+}
+
+// Failed-login counter per email and per IP (fixed window) — brute-force guard.
+model LoginAttempt {
+  key         String    @id // "email:<email>" or "ip:<address>"
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
 }

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const body = z.object({
   customerId: z.string().uuid(),
   leadId: z.string().uuid().optional().nullable(),
-  channel: z.enum(["WHATSAPP", "SMS", "EMAIL"]),
+  channel: z.enum(["EMAIL"]).default("EMAIL"),
   body: z.string().trim().min(1, "Write the message").max(1000),
   subject: z.string().trim().max(150).optional().nullable(),
 });

@@ -69,7 +69,8 @@ export const tdUpdateSchema = z.object({
 
 export type ActivityRow = { id: string; type: string; title: string | null; summary: string | null; outcome: string | null; by: string | null; at: string };
 export type FollowUpRow = {
-  id: string; leadId: string; leadName: string; customer: string; dealer: string | null; owner: string | null; type: string | null;
+  id: string; leadId: string; leadName: string; customer: string; customerId: string; mobile: string;
+  dealer: string | null; owner: string | null; type: string | null;
   scheduledAt: string; status: string; priority: string; description: string | null; overdue: boolean; escalated: boolean;
 };
 export type TestDriveRow = {

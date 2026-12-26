@@ -15,11 +15,12 @@ export type CrmMe = {
   canApproveDiscount: boolean;
 };
 
-export function useCrmMe() {
+export function useCrmMe(enabled = true) {
   return useQuery({
     queryKey: ["crm", "me"],
     queryFn: async () => (await api.get<CrmMe>("/crm/me")).data,
     staleTime: 5 * 60_000,
+    enabled,
   });
 }
 

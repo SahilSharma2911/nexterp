@@ -16,7 +16,7 @@ export async function nextCrmCode(
     testDrive: "TD",
     quotation: "QT",
     booking: "BKG",
-    complaint: "CMP",
+    complaint: "TKT",
   }[kind];
   const start = `${prefix}-${new Date().getFullYear()}-`;
   let last: string | undefined;

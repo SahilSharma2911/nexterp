@@ -89,7 +89,7 @@ export function LeadCaptureForm() {
             <FormField control={form.control} name="consent" render={({ field }) => (
               <FormItem className="flex flex-row items-center gap-2 space-y-0 self-end rounded-lg border bg-muted/30 p-3">
                 <FormControl><input type="checkbox" checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)} /></FormControl>
-                <FormLabel className="!mt-0 font-normal">Customer agrees to WhatsApp / SMS / email updates</FormLabel>
+                <FormLabel className="!mt-0 font-normal">Customer agrees to email updates</FormLabel>
               </FormItem>
             )} />
             <FormField control={form.control} name="pinCode" render={({ field }) => (

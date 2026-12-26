@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellRing, CalendarCheck, Car, MessageCircle, Target } from "lucide-react";
+import { BellRing, CalendarCheck, Car, MapPin, MessageCircle, Target } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +61,8 @@ export function TestDriveDashboardView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Test drive performance</h2>
         <Select value={days} onValueChange={setDays}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>{["7", "30", "90", "365"].map((x) => <SelectItem key={x} value={x}>Last {x} days</SelectItem>)}</SelectContent>
@@ -69,10 +70,35 @@ export function TestDriveDashboardView() {
       </div>
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <Card>
+      {/* Test drives per city — today and over the period. */}
+      <Card className="gap-0 py-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+          <h3 className="text-base font-semibold">Test drives by city</h3>
+          <span className="text-sm text-muted-foreground">Today · last {d.days} days</span>
+        </div>
+        <CardContent className="p-3">
+          {d.byCity.length === 0 ? (
+            <p className="py-3 text-center text-sm text-muted-foreground">No test drives in this period.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {d.byCity.map((c) => (
+                <div key={c.city} className="flex min-w-40 flex-1 basis-44 items-center justify-between gap-3 rounded-xl border px-3 py-2.5">
+                  <span className="flex items-center gap-2 font-medium"><MapPin className="size-4 text-muted-foreground" />{c.city}</span>
+                  <span className="text-right">
+                    <span className="block text-lg leading-tight font-bold tabular-nums">{c.today}<span className="ml-1 text-xs font-medium text-muted-foreground">today</span></span>
+                    <span className="block text-xs text-muted-foreground tabular-nums">{c.period} in {d.days} days</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="h-[26rem]">
           <CardHeader><CardTitle className="text-sm">Upcoming test drives</CardTitle></CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.upcoming.map((t) => (
                 <li key={t.id} className="flex items-center gap-3 px-4 py-2">
@@ -89,9 +115,9 @@ export function TestDriveDashboardView() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="h-[26rem]">
           <CardHeader><CardTitle className="text-sm">Follow-up reminders</CardTitle></CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.followUps.map((f) => (
                 <li key={f.id} className="flex items-center gap-3 px-4 py-2">
@@ -110,9 +136,9 @@ export function TestDriveDashboardView() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="h-[26rem]">
           <CardHeader><CardTitle className="text-sm">Conversion funnel</CardTitle></CardHeader>
-          <CardContent className="space-y-1.5">
+          <CardContent className="flex-1 space-y-1.5">
             {d.funnel.map((f, i) => (
               <div
                 key={f.label}

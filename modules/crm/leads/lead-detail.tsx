@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Trash2, X } from "lucide-react";
+import { Check, Trash2, X, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
@@ -174,6 +174,11 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           </CardTitle>
           <div className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>
+                <LifeBuoy className="size-4" /> Raise ticket
+              </Link>
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -203,6 +208,15 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           {lead.referralName && <Field label="Referred by" value={lead.referralName} />}
           {lead.utm && <Field label="UTM" value={[lead.utm.source, lead.utm.medium, lead.utm.campaign].filter(Boolean).join(" / ")} />}
           <Field label="Interested model" value={lead.interestedModel} />
+          <Field label="Brought in by" value={lead.origin === "DEALER" ? "Dealership (own walk-in / call)" : "Seeka (website, ads, central team)"} />
+          {lead.accessories.length > 0 && (
+            <div className="sm:col-span-2">
+              <Field
+                label="Accessories / add-ons picked"
+                value={<span className="flex flex-wrap gap-1.5 pt-0.5">{lead.accessories.map((a) => <Badge key={a} variant="outline" className="border-violet-200 bg-violet-50 font-medium text-violet-700">{a}</Badge>)}</span>}
+              />
+            </div>
+          )}
           <Field label="Priority" value={lead.priority} />
           <Field label="Dealer" value={lead.dealer ?? "Unassigned"} />
           <Field label="Salesperson" value={lead.salesperson ?? "Not assigned"} />
