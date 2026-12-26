@@ -38,6 +38,14 @@ export const vehicleSpecSchema = z.object({
   value: z.string().trim(),
 });
 
+export const REGISTRATION_STATUSES = ["NOT_STARTED", "APPLIED", "REGISTERED"] as const;
+export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
+export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
+  NOT_STARTED: "Not registered",
+  APPLIED: "Applied to RTO",
+  REGISTERED: "Registered",
+};
+
 export const vehicleFormSchema = z.object({
   vin: z.string().trim().min(1, "VIN is required"),
   itemId: z.string().optional().nullable(), // catalog Item (model) link
@@ -60,6 +68,15 @@ export const vehicleFormSchema = z.object({
   warehouseId: z.string().optional().nullable(),
   dealerId: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
+  // RTO registration (meaningful only for RTO-required models).
+  registrationNo: z.string().trim().optional().nullable(),
+  registrationStatus: z.enum(REGISTRATION_STATUSES),
+  rtoOffice: z.string().trim().optional().nullable(),
+  registeredAt: z.string().optional().nullable(),
+  // Insurance.
+  insurer: z.string().trim().optional().nullable(),
+  insurancePolicyNo: z.string().trim().optional().nullable(),
+  insuranceValidTill: z.string().optional().nullable(),
   remarks: z.string().trim().optional(),
   specifications: z.array(vehicleSpecSchema),
 });
@@ -84,6 +101,13 @@ export const emptyVehicle: VehicleFormValues = {
   warehouseId: "",
   dealerId: "",
   imageUrl: null,
+  registrationNo: "",
+  registrationStatus: "NOT_STARTED",
+  rtoOffice: "",
+  registeredAt: "",
+  insurer: "",
+  insurancePolicyNo: "",
+  insuranceValidTill: "",
   remarks: "",
   specifications: [],
 };
@@ -109,6 +133,14 @@ export type Vehicle = {
   dealerId: string | null;
   dealer: string | null;
   imageUrl: string | null;
+  registrationNo: string | null;
+  registrationStatus: RegistrationStatus;
+  rtoOffice: string | null;
+  registeredAt: string | null;
+  insurer: string | null;
+  insurancePolicyNo: string | null;
+  insuranceValidTill: string | null;
+  rtoRequired: boolean; // from the linked catalog item (model-level)
   remarks: string | null;
   specifications?: VehicleSpec[]; // populated on the detail view only
 };

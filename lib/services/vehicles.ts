@@ -18,13 +18,13 @@ const SORTABLE = ["vin", "model", "status", "batterySoH", "createdAt"] as const;
 type Row = Prisma.VehicleGetPayload<{
   include: {
     dealer: { select: { name: true } };
-    item: { select: { itemName: true } };
+    item: { select: { itemName: true; rtoRequired: true } };
   };
 }>;
 
 const WITH_DEALER = {
   dealer: { select: { name: true } },
-  item: { select: { itemName: true } },
+  item: { select: { itemName: true, rtoRequired: true } },
 } as const;
 
 // Resolve core Warehouse names for a set of ids. The DMS module references the
@@ -63,6 +63,14 @@ function toItem(r: Row, wh: Map<string, string>): Vehicle {
     dealerId: r.dealerId,
     dealer: r.dealer?.name ?? null,
     imageUrl: r.imageUrl,
+    registrationNo: r.registrationNo,
+    registrationStatus: r.registrationStatus,
+    rtoOffice: r.rtoOffice,
+    registeredAt: r.registeredAt ? r.registeredAt.toISOString() : null,
+    insurer: r.insurer,
+    insurancePolicyNo: r.insurancePolicyNo,
+    insuranceValidTill: r.insuranceValidTill ? r.insuranceValidTill.toISOString() : null,
+    rtoRequired: r.item?.rtoRequired ?? true,
     remarks: r.remarks,
   };
 }
@@ -92,6 +100,13 @@ function toData(v: VehicleFormValues) {
     warehouseId: v.warehouseId || null,
     dealerId,
     imageUrl: v.imageUrl?.trim() || null,
+    registrationNo: v.registrationNo?.trim() || null,
+    registrationStatus: v.registrationStatus,
+    rtoOffice: v.rtoOffice?.trim() || null,
+    registeredAt: v.registeredAt ? new Date(v.registeredAt) : null,
+    insurer: v.insurer?.trim() || null,
+    insurancePolicyNo: v.insurancePolicyNo?.trim() || null,
+    insuranceValidTill: v.insuranceValidTill ? new Date(v.insuranceValidTill) : null,
     remarks: v.remarks?.trim() || null,
   };
 }

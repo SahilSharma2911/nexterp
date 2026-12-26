@@ -42,7 +42,7 @@ import { VehiclePdiTab } from "@/modules/dms/pdi/vehicle-pdi-tab";
 import { VehicleGenealogy } from "@/features/genealogy/vehicle-genealogy";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
-import { VEHICLE_STATUS_LABELS } from "./schema";
+import { VEHICLE_STATUS_LABELS, REGISTRATION_STATUS_LABELS } from "./schema";
 import { StatusBadge } from "./columns";
 import { useDeleteVehicle, useVehicle, useVehicleRelated } from "./queries";
 import { VehicleLifecyclePanel } from "./vehicle-lifecycle-panel";
@@ -353,6 +353,49 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
               />
               {v.remarks && (
                 <Field icon={Pencil} label="Remarks" value={v.remarks} />
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm">RTO registration &amp; insurance</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Field
+                icon={ShieldCheck}
+                label="RTO registration"
+                value={
+                  !v.rtoRequired ? (
+                    <span className="text-muted-foreground">Non-RTO model — no registration needed</span>
+                  ) : (
+                    <span
+                      className={
+                        v.registrationStatus === "REGISTERED"
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : v.registrationStatus === "APPLIED"
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-muted-foreground"
+                      }
+                    >
+                      {REGISTRATION_STATUS_LABELS[v.registrationStatus]}
+                    </span>
+                  )
+                }
+              />
+              {v.registrationNo && (
+                <Field icon={ShieldCheck} label="Registration no." value={v.registrationNo} />
+              )}
+              {v.rtoOffice && <Field icon={ShieldCheck} label="RTO office" value={v.rtoOffice} />}
+              {v.registeredAt && (
+                <Field icon={Calendar} label="Registered on" value={fmtDateTime(v.registeredAt)} />
+              )}
+              {v.insurer && <Field icon={ShieldCheck} label="Insurer" value={v.insurer} />}
+              {v.insurancePolicyNo && (
+                <Field icon={ShieldCheck} label="Policy no." value={v.insurancePolicyNo} />
+              )}
+              {v.insuranceValidTill && (
+                <Field icon={Calendar} label="Insurance valid till" value={fmtDateTime(v.insuranceValidTill)} />
               )}
             </CardContent>
           </Card>
