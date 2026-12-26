@@ -146,6 +146,52 @@ export async function listDealers(
   };
 }
 
+// The dealership network grouped as a hierarchy: each distributor with the
+// dealers under it, plus independent dealers (no distributor) on their own.
+export type DealerNetwork = {
+  distributors: { distributor: Dealer; dealers: Dealer[] }[];
+  independents: Dealer[];
+  totals: { distributors: number; dealers: number; independents: number };
+};
+
+export async function dealerNetwork(): Promise<DealerNetwork> {
+  const rows = await prisma.dealer.findMany({
+    orderBy: { name: "asc" },
+    include: dealerBaseInclude,
+  });
+  const all = rows.map(toItem);
+  const distributors = all.filter((d) => d.partyType === "DISTRIBUTOR");
+  const distributorIds = new Set(distributors.map((d) => d.id));
+  const dealers = all.filter((d) => d.partyType === "DEALER");
+
+  const byParent = new Map<string, Dealer[]>();
+  const independents: Dealer[] = [];
+  for (const d of dealers) {
+    // A dealer belongs to a distributor only if that parent really is one;
+    // otherwise (or with no parent) it's independent.
+    if (d.parentDistributorId && distributorIds.has(d.parentDistributorId)) {
+      const g = byParent.get(d.parentDistributorId) ?? [];
+      g.push(d);
+      byParent.set(d.parentDistributorId, g);
+    } else {
+      independents.push(d);
+    }
+  }
+
+  return {
+    distributors: distributors.map((distributor) => ({
+      distributor,
+      dealers: byParent.get(distributor.id) ?? [],
+    })),
+    independents,
+    totals: {
+      distributors: distributors.length,
+      dealers: dealers.length,
+      independents: independents.length,
+    },
+  };
+}
+
 // Management insights for the Dealers list header.
 export async function dealerAnalytics(): Promise<DealerAnalytics> {
   const [dealers, deliveredRows] = await Promise.all([

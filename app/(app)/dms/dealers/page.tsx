@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/page-header";
-import { DealersTable } from "@/modules/dms/dealers/dealers-table";
+import { DealersView } from "@/modules/dms/dealers/dealers-view";
 import { DealerAnalytics } from "@/modules/dms/dealers/dealer-analytics";
 
 export const metadata = { title: "Dealers · Seeka Motor" };
@@ -10,12 +10,12 @@ export default function DealersPage() {
   return (
     <>
       <PageHeader
-        title="Dealers"
-        subtitle="Dealership network — onboard new dealers & distributors from Settings › Users"
+        title="Dealers & distributors"
+        subtitle="Dealership network — distributors and the dealers under them, plus independent dealers. Onboard new ones from Settings › Users."
       />
       <div className="space-y-6">
         <DealerAnalytics compact />
-        <DealersTable />
+        <DealersView />
       </div>
     </>
   );

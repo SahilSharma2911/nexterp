@@ -25,6 +25,17 @@ export async function fetchDistributorOptions() {
   return data;
 }
 
+export type DealerNetwork = {
+  distributors: { distributor: Dealer; dealers: Dealer[] }[];
+  independents: Dealer[];
+  totals: { distributors: number; dealers: number; independents: number };
+};
+
+export async function fetchDealerNetwork() {
+  const { data } = await api.get<DealerNetwork>("/dealers/network");
+  return data;
+}
+
 export async function fetchDealerAnalytics() {
   const { data } = await api.get<DealerAnalytics>("/dealers/analytics");
   return data;

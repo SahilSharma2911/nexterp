@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
+import { Building2, Store } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { sortableHeader } from "@/components/data-table/sortable-header";
 import { CellAction } from "./cell-action";
@@ -24,25 +25,38 @@ export const columns: ColumnDef<Dealer>[] = [
     accessorKey: "name",
     header: sortableHeader<Dealer>("name", "Dealer"),
     cell: ({ row }) => (
-      <div className="flex flex-col gap-0.5">
-        <span className="flex items-center gap-2">
-          <Link
-            href={`/dms/dealers/${row.original.id}`}
-            className="font-medium hover:underline"
-          >
-            {row.original.name}
-          </Link>
-          {row.original.partyType === "DISTRIBUTOR" && (
-            <Badge variant="outline" className="text-[10px]">Distributor</Badge>
-          )}
-        </span>
-        {row.original.partyType === "DEALER" && (
-          <span className="text-xs text-muted-foreground">
-            {row.original.parentDistributorName ?? "Independent"}
-          </span>
-        )}
-      </div>
+      <Link
+        href={`/dms/dealers/${row.original.id}`}
+        className="font-medium hover:underline"
+      >
+        {row.original.name}
+      </Link>
     ),
+  },
+  {
+    id: "relationship",
+    header: "Type / Distributor",
+    cell: ({ row }) => {
+      const d = row.original;
+      if (d.partyType === "DISTRIBUTOR")
+        return (
+          <Badge className="gap-1 bg-primary/10 text-primary hover:bg-primary/10">
+            <Building2 className="size-3" /> Distributor
+          </Badge>
+        );
+      // A dealer: either under a distributor, or independent.
+      return d.parentDistributorName ? (
+        <span className="inline-flex items-center gap-1.5 text-sm">
+          <Building2 className="size-3.5 text-muted-foreground" />
+          <span className="text-muted-foreground">under</span>
+          <span className="font-medium">{d.parentDistributorName}</span>
+        </span>
+      ) : (
+        <Badge variant="outline" className="gap-1 text-muted-foreground">
+          <Store className="size-3" /> Independent
+        </Badge>
+      );
+    },
   },
   {
     id: "location",

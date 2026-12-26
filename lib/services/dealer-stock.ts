@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { listDealerReturns } from "./dealer-returns";
 
 // Dealer distribution — visibility of stock held in dealer warehouses (mapped via
 // Warehouse.dealerId in Phase 2). Allocations/returns to dealers are stock
@@ -298,4 +299,192 @@ export async function getDealerStockSummary(): Promise<DealerStockSummaryRow[]> 
       stockValue: v.stockValue,
     }))
     .sort((a, b) => b.stockValue - a.stockValue);
+}
+
+// ---------------------------------------------------------------------------
+// Overview — one cockpit over the whole dealer / distributor Distribution flow:
+// stock allocated out to dealers, the requests coming in, returns coming back,
+// and what's currently held in the field. Headline KPIs, a 6-month value trend,
+// top dealers, and a mixed recent-activity feed.
+// ---------------------------------------------------------------------------
+
+const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
+
+export type DealerOverviewRecent = {
+  kind: "allocation" | "request" | "return";
+  id: string;
+  name: string;
+  dealer: string | null;
+  when: string;
+  label: string;
+  href: string;
+  tone: "blue" | "amber" | "emerald" | "rose" | "slate";
+};
+
+export type DealerDistributionOverview = {
+  alloc: {
+    count: number;
+    units: number;
+    value: number;
+    thisMonthValue: number;
+    momDeltaPct: number | null;
+  };
+  req: {
+    total: number;
+    open: number;
+    done: number;
+    fulfilmentRate: number | null;
+  };
+  ret: {
+    total: number;
+    pending: number;
+    accepted: number;
+    rejected: number;
+    units: number;
+    value: number;
+  };
+  onHand: { dealers: number; items: number; units: number; value: number };
+  allocSeries: { name: string; value: number }[];
+  topDealers: { name: string; value: number; units: number }[];
+  recent: DealerOverviewRecent[];
+};
+
+const REQ_OPEN = new Set(["PENDING", "APPROVED", "PARTIALLY_APPROVED"]);
+const REQ_DONE = new Set(["FULFILLED"]);
+
+export async function dealerDistributionOverview(): Promise<DealerDistributionOverview> {
+  const now = new Date();
+  const [allocs, returns, summary, requests] = await Promise.all([
+    listDealerAllocations(),
+    listDealerReturns(),
+    getDealerStockSummary(),
+    prisma.itemRequest.findMany({
+      where: { channel: { in: ["DEALER", "DISTRIBUTOR"] } },
+      orderBy: { createdAt: "desc" },
+      take: 400,
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        createdAt: true,
+        dealer: { select: { name: true } },
+      },
+    }),
+  ]);
+
+  // 6-month allocation-value buckets, ending with the current month.
+  const buckets: { key: string; name: string; value: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    buckets.push({ key: monthKey(d), name: MONTHS[d.getMonth()], value: 0 });
+  }
+  const bucketOf = new Map(buckets.map((b, i) => [b.key, i]));
+  const thisKey = monthKey(new Date(now.getFullYear(), now.getMonth(), 1));
+  const lastKey = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+
+  const outbound = allocs.filter((a) => a.direction === "ALLOCATE");
+  const dealerAgg = new Map<string, { value: number; units: number }>();
+  let allocUnits = 0, allocValue = 0, thisMonthValue = 0, lastMonthValue = 0;
+  for (const a of outbound) {
+    allocUnits += a.qty;
+    allocValue += a.value;
+    const k = monthKey(new Date(a.at));
+    const bi = bucketOf.get(k);
+    if (bi != null) buckets[bi].value += a.value;
+    if (k === thisKey) thisMonthValue += a.value;
+    if (k === lastKey) lastMonthValue += a.value;
+    const name = a.dealerName ?? "—";
+    const d = dealerAgg.get(name) ?? { value: 0, units: 0 };
+    d.value += a.value; d.units += a.qty; dealerAgg.set(name, d);
+  }
+  const momDeltaPct =
+    lastMonthValue > 0
+      ? Math.round(((thisMonthValue - lastMonthValue) / lastMonthValue) * 100)
+      : null;
+
+  const reqOpen = requests.filter((r) => REQ_OPEN.has(r.status)).length;
+  const reqDone = requests.filter((r) => REQ_DONE.has(r.status)).length;
+  const reqDecided = requests.filter(
+    (r) => REQ_DONE.has(r.status) || r.status === "REJECTED",
+  ).length;
+
+  const retPending = returns.filter((r) => r.status === "Pending").length;
+  const retAccepted = returns.filter((r) => r.status === "Accepted").length;
+  const retRejected = returns.filter((r) => r.status === "Rejected").length;
+
+  // Mixed recent feed — newest allocations, requests and returns interleaved.
+  const recent: DealerOverviewRecent[] = [
+    ...outbound.slice(0, 6).map((a): DealerOverviewRecent => ({
+      kind: "allocation",
+      id: a.id,
+      name: a.ref,
+      dealer: a.dealerName,
+      when: a.at,
+      label: `Allocated ${a.itemsLabel}`,
+      href: `/stock/allocation/${a.id}`,
+      tone: "blue",
+    })),
+    ...requests.slice(0, 6).map((r): DealerOverviewRecent => ({
+      kind: "request",
+      id: r.id,
+      name: r.name,
+      dealer: r.dealer?.name ?? null,
+      when: r.createdAt.toISOString(),
+      label: `Request · ${r.status.toLowerCase().replace(/_/g, " ")}`,
+      href: `/stock/item-requests/${r.id}`,
+      tone: r.status === "FULFILLED" ? "emerald" : r.status === "REJECTED" ? "rose" : "amber",
+    })),
+    ...returns.slice(0, 6).map((r): DealerOverviewRecent => ({
+      kind: "return",
+      id: r.id,
+      name: r.name,
+      dealer: r.dealerName,
+      when: r.postingAt,
+      label: `Return · ${r.reason ?? r.status}`,
+      href: `/stock/item-requests/returns/${r.id}`,
+      tone: r.status === "Pending" ? "amber" : r.status === "Rejected" ? "rose" : "emerald",
+    })),
+  ]
+    .sort((a, b) => +new Date(b.when) - +new Date(a.when))
+    .slice(0, 8);
+
+  return {
+    alloc: {
+      count: outbound.length,
+      units: allocUnits,
+      value: allocValue,
+      thisMonthValue,
+      momDeltaPct,
+    },
+    req: {
+      total: requests.length,
+      open: reqOpen,
+      done: reqDone,
+      fulfilmentRate: reqDecided ? Math.round((reqDone / reqDecided) * 100) : null,
+    },
+    ret: {
+      total: returns.length,
+      pending: retPending,
+      accepted: retAccepted,
+      rejected: retRejected,
+      units: returns.reduce((s, r) => s + r.units, 0),
+      value: returns.reduce((s, r) => s + r.totalValue, 0),
+    },
+    onHand: {
+      dealers: summary.length,
+      items: summary.reduce((s, r) => s + r.items, 0),
+      units: summary.reduce((s, r) => s + r.totalQty, 0),
+      value: summary.reduce((s, r) => s + r.stockValue, 0),
+    },
+    allocSeries: buckets.map((b) => ({ name: b.name, value: b.value })),
+    topDealers: [...dealerAgg.entries()]
+      .map(([name, v]) => ({ name, ...v }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6),
+    recent,
+  };
 }
