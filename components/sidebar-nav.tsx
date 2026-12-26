@@ -268,7 +268,7 @@ const NAV: NavGroup[] = [
     heading: "Dealership",
     items: [
       { href: "/dms/vehicles", label: "Vehicles", icon: Car, feature: "dms:catalog" },
-      { href: "/dms/dealers", label: "Dealers", icon: Building2, feature: "dms:catalog" },
+      { href: "/dms/dealers", label: "Dealers & distributors", icon: Building2, feature: "dms:catalog" },
       { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle, feature: "dms:catalog" },
       { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes, feature: "dms:stock" },
     ],
@@ -283,20 +283,25 @@ const NAV: NavGroup[] = [
     ],
   },
   {
-    heading: "Aftersales",
+    heading: "Warranty Management",
     items: [
-      { href: "/dms/warranties", label: "Warranties", icon: ShieldCheck, feature: "dms:aftersales" },
-      { href: "/dms/warranty-claims", label: "Claims", icon: FileWarning, feature: "dms:aftersales" },
-      { href: "/dms/recalls", label: "Recalls", icon: Megaphone, feature: "dms:aftersales" },
+      { href: "/dms/warranties/analytics", label: "Reports", icon: BarChart3, feature: "dms:aftersales" },
+      { href: "/dms/warranties/registrations", label: "Registration at Sale", icon: ScrollText, feature: "dms:aftersales" },
+      { href: "/dms/warranties", label: "Active Warranties", icon: ShieldCheck, feature: "dms:aftersales" },
+      { href: "/dms/warranties/plans", label: "Warranty Plans", icon: Layers, feature: "dms:aftersales" },
+      { href: "/dms/warranty-claims", label: "Warranty Claims", icon: FileWarning, feature: "dms:aftersales" },
     ],
   },
-  {
-    heading: "Subsidies",
-    items: [
-      { href: "/dms/subsidy-schemes", label: "Subsidy Schemes", icon: BadgePercent, feature: "dms:aftersales" },
-      { href: "/dms/subsidy-claims", label: "Subsidy Claims", icon: BadgeIndianRupee, feature: "dms:aftersales" },
-    ],
-  },
+  // Out of scope for the current phase — hidden for now, to be brought back in a
+  // later phase. Recalls + the whole Subsidy area (schemes + claims).
+  // {
+  //   heading: "Aftersales",
+  //   items: [
+  //     { href: "/dms/recalls", label: "Recalls", icon: Megaphone, feature: "dms:aftersales" },
+  //     { href: "/dms/subsidy-schemes", label: "Subsidy Schemes", icon: BadgePercent, feature: "dms:aftersales" },
+  //     { href: "/dms/subsidy-claims", label: "Subsidy Claims", icon: BadgeIndianRupee, feature: "dms:aftersales" },
+  //   ],
+  // },
   {
     heading: "Settings",
     items: [
@@ -327,9 +332,22 @@ function matchesHref(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
 }
 
+// Every nav href, used to resolve the single best (most-specific) match so a
+// section root (e.g. "/dms/warranties" Active Warranties) never stays lit while
+// a child item ("/dms/warranties/plans") is the real page.
+const ALL_HREFS = NAV.flatMap((g) => g.items.map((i) => i.href));
+
 function isActive(pathname: string, item: NavItem) {
-  if (matchesHref(pathname, item.href)) return true;
-  return (item.altHrefs ?? []).some((h) => matchesHref(pathname, h));
+  const self =
+    matchesHref(pathname, item.href) ||
+    (item.altHrefs ?? []).some((h) => matchesHref(pathname, h));
+  if (!self) return false;
+  // Suppress this item if a more specific sibling (a longer child href) also
+  // matches the current path — the deepest match wins.
+  const childWins = ALL_HREFS.some(
+    (h) => h.startsWith(item.href + "/") && matchesHref(pathname, h),
+  );
+  return !childWins;
 }
 
 // Nav groups this role is allowed to see (also feeds the header quick search).
