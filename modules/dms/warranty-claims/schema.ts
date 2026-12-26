@@ -19,10 +19,30 @@ export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
   CANCELLED: "Cancelled",
 };
 
+export const CLAIM_TYPES = ["Warranty", "Extended", "Goodwill", "Component Replacement"] as const;
+export const CLAIM_CATEGORIES = [
+  "Component Failure",
+  "Wear & Tear",
+  "Software / Firmware",
+  "Manufacturing Defect",
+  "Accidental",
+] as const;
+export const FAILURE_LOCATIONS = ["Road", "Workshop", "Home", "Highway", "Other"] as const;
+
 export const claimFormSchema = z.object({
   warrantyId: z.string().min(1, "Select a warranty"),
   jobCardId: z.string().optional().nullable(),
   claimDate: z.string().optional().nullable(),
+  claimType: z.string().trim().optional(),
+  claimCategory: z.string().trim().optional(),
+  primaryCoverage: z.string().trim().optional(),
+  rootCause: z.string().trim().optional(),
+  correction: z.string().trim().optional(),
+  technicianName: z.string().trim().optional(),
+  failureDate: z.string().optional().nullable(),
+  failureOdometer: z.number().int().min(0).optional().nullable(),
+  failureLocation: z.string().trim().optional(),
+  incidentDate: z.string().optional().nullable(),
   faultCode: z.string().trim().optional(),
   laborCode: z.string().trim().optional(),
   diagnosis: z.string().trim().optional(),
@@ -41,6 +61,16 @@ export const emptyClaim: ClaimFormValues = {
   warrantyId: "",
   jobCardId: "",
   claimDate: "",
+  claimType: "Warranty",
+  claimCategory: "Component Failure",
+  primaryCoverage: "",
+  rootCause: "",
+  correction: "",
+  technicianName: "",
+  failureDate: "",
+  failureOdometer: null,
+  failureLocation: "",
+  incidentDate: "",
   faultCode: "",
   laborCode: "",
   diagnosis: "",
@@ -152,6 +182,16 @@ export type ClaimDetail = {
   jobCardId: string | null;
   jobCard: string | null;
   claimDate: string;
+  claimType: string | null;
+  claimCategory: string | null;
+  primaryCoverage: string | null;
+  rootCause: string | null;
+  correction: string | null;
+  technicianName: string | null;
+  failureDate: string | null;
+  failureOdometer: number | null;
+  failureLocation: string | null;
+  incidentDate: string | null;
   faultCode: string | null;
   laborCode: string | null;
   diagnosis: string | null;

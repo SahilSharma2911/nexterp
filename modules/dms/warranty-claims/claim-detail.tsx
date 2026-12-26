@@ -92,7 +92,7 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
     },
     reject: {
       title: `Reject ${c.name}?`,
-      body: "Mark this claim as rejected by the OEM. This is final.",
+      body: "Mark this claim as rejected. This is final.",
       action: "Reject",
     },
     cancel: {
@@ -132,7 +132,7 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
                 </Button>
                 <Button size="sm" disabled={busy} onClick={() => submit.mutate(c.id)}>
                   <Send className="size-4" />
-                  {submit.isPending ? "Submitting…" : "Submit to OEM"}
+                  {submit.isPending ? "Submitting…" : "Submit Claim"}
                 </Button>
               </>
             )}
@@ -235,7 +235,6 @@ export function ClaimDetail({ claimId }: { claimId: string }) {
             label="Approved amount"
             value={c.approvedAmount > 0 ? fmtMoney(c.approvedAmount) : dash}
           />
-          <Field icon={Hash} label="OEM ref" value={c.oemRef ?? dash} />
           <Field icon={FileWarning} label="Fault code" value={c.faultCode ?? dash} />
           <Field icon={Hash} label="Labor code" value={c.laborCode ?? dash} />
           {c.diagnosis && (

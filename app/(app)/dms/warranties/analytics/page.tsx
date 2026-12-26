@@ -9,8 +9,8 @@ export default function WarrantyAnalyticsPage() {
   return (
     <>
       <PageHeader
-        title="Warranty Analytics"
-        subtitle="EV-specific — claim frequency, rejections, fault codes, cost forecast & battery fleet"
+        title="Warranty Analytics (EV)"
+        subtitle="Comprehensive insights into warranty performance, claim trends, and battery health across your EV fleet."
       />
       <WarrantyInsights />
     </>

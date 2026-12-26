@@ -141,13 +141,23 @@ export async function getWarrantyRegistration(
           model: true,
           variant: true,
           color: true,
+          status: true,
+          deliveredAt: true,
+          batterySoH: true,
+          customerName: true,
           motorSerial: true,
           batterySerial: true,
           controllerSerial: true,
         },
       },
-      plan: { select: { code: true, name: true } },
-      dealer: { select: { name: true } },
+      plan: {
+        select: {
+          code: true,
+          name: true,
+          coverages: { select: { component: true, transferable: true, claimablePct: true } },
+        },
+      },
+      dealer: { select: { name: true, city: true } },
       coverages: {
         orderBy: { component: "asc" },
         include: { extensions: { orderBy: { createdAt: "desc" } } },
@@ -156,6 +166,12 @@ export async function getWarrantyRegistration(
     },
   });
   if (!r) return null;
+  // Transferable / claimable% live on the plan's coverage lines — map them onto
+  // each component. Auto-registered (no plan) coverages default to transferable
+  // + 100% claimable (the sale-coverage default).
+  const planCov = new Map(
+    (r.plan?.coverages ?? []).map((c) => [c.component, c]),
+  );
   return {
     id: r.id,
     certNo: r.certNo,
@@ -165,15 +181,21 @@ export async function getWarrantyRegistration(
     invoiceDate: r.invoiceDate ? r.invoiceDate.toISOString() : null,
     customerName: r.customerName,
     dealer: r.dealer?.name ?? null,
+    dealerCity: r.dealer?.city ?? null,
     planName: r.plan?.name ?? null,
     planCode: r.plan?.code ?? null,
     notes: r.notes,
+    createdAt: r.createdAt.toISOString(),
     vehicle: {
       id: r.vehicleId,
       vin: r.vehicle.vin,
       model: r.vehicle.model,
       variant: r.vehicle.variant,
       color: r.vehicle.color,
+      status: r.vehicle.status,
+      deliveredAt: r.vehicle.deliveredAt ? r.vehicle.deliveredAt.toISOString() : null,
+      batterySoH: r.vehicle.batterySoH,
+      customerName: r.vehicle.customerName,
       motorSerial: r.vehicle.motorSerial,
       batterySerial: r.vehicle.batterySerial,
       controllerSerial: r.vehicle.controllerSerial,
@@ -181,6 +203,7 @@ export async function getWarrantyRegistration(
     coverages: r.coverages.map((c) => {
       const addedMonths = c.extensions.reduce((s, e) => s + e.addedMonths, 0);
       const addedKm = c.extensions.reduce((s, e) => s + (e.addedKm ?? 0), 0);
+      const pc = planCov.get(c.component);
       return {
         id: c.id,
         component: c.component,
@@ -192,6 +215,8 @@ export async function getWarrantyRegistration(
         expiryDate: warrantyExpiry(c.startDate, c.months).toISOString(),
         extendedMonths: addedMonths,
         extendedKm: addedKm,
+        transferable: pc?.transferable ?? true,
+        claimablePct: pc?.claimablePct ?? 100,
       };
     }),
     transfers: r.transfers.map((t) => ({
@@ -254,6 +279,49 @@ export async function transferRegistration(v: TransferValues): Promise<void> {
     prisma.vehicle.update({
       where: { id: reg.vehicleId },
       data: { customerName: to },
+    }),
+  ]);
+}
+
+export type RegistrationAnalytics = {
+  total: number;
+  active: number;
+  voided: number;
+  thisMonth: number;
+  coverages: number;
+};
+
+// Headline numbers for the registrations list, so the page isn't just a table.
+export async function warrantyRegistrationAnalytics(): Promise<RegistrationAnalytics> {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [total, active, voided, thisMonth, coverages] = await Promise.all([
+    prisma.warrantyRegistration.count(),
+    prisma.warrantyRegistration.count({ where: { status: "ACTIVE" } }),
+    prisma.warrantyRegistration.count({ where: { status: "VOID" } }),
+    prisma.warrantyRegistration.count({ where: { createdAt: { gte: monthStart } } }),
+    prisma.warranty.count({ where: { registrationId: { not: null } } }),
+  ]);
+  return { total, active, voided, thisMonth, coverages };
+}
+
+// Cancel a registration — void the master certificate and every component
+// coverage under it. No stock moves; claims already settled are untouched.
+export async function voidRegistration(id: string): Promise<void> {
+  const reg = await prisma.warrantyRegistration.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!reg) throw new Error("Registration not found");
+  if (reg.status === "VOID") throw new Error("This warranty is already cancelled");
+  await prisma.$transaction([
+    prisma.warrantyRegistration.update({
+      where: { id },
+      data: { status: "VOID" },
+    }),
+    prisma.warranty.updateMany({
+      where: { registrationId: id },
+      data: { status: "VOID" },
     }),
   ]);
 }
