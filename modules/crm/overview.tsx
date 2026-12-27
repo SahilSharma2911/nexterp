@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowRight, BarChart3, Bell, Car, CalendarClock, CheckCircle2, ClipboardList, Contact, Flame, MessageSquareWarning, Route, Settings, Truck, UserPlus, Users, Workflow, Inbox, Hourglass, PhoneCall, IdCard, Landmark, PackageCheck, AlarmClock,
+  AlertTriangle, ArrowRight, BarChart3, Car, CalendarClock, CheckCircle2, ClipboardList, Contact, Flame, MessageSquareWarning, Route, Settings, Truck, UserPlus, Users, Workflow, Inbox, Hourglass, PhoneCall, IdCard, Landmark, PackageCheck, AlarmClock,
 } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +32,6 @@ const LINKS = [
   { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, central: true },
   { href: "/crm/analytics", label: "Network Analytics", icon: BarChart3, central: true },
   { href: "/crm/coverage", label: "Network Coverage", icon: Workflow, central: true },
-  { href: "/crm/notifications", label: "Notifications", icon: Bell },
   { href: "/crm/settings", label: "CRM Settings", icon: Settings, central: true },
 ];
 

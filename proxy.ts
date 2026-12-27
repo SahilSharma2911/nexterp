@@ -23,7 +23,6 @@ const DEALER_CRM_PAGES = [
   "/crm/test-drives",
   "/crm/bookings",
   "/crm/complaints",
-  "/crm/notifications",
   "/crm/performance", // the dealer's own numbers vs target
   "/crm/dealer-analytics", // the dealership's own analytics
   "/crm/settings", // the dealer's own team logins + email (SMTP)
@@ -89,6 +88,8 @@ export async function proxy(req: NextRequest) {
       pathname.startsWith("/api/crm/") ||
       // Self-service account page is available to every role, dealers included.
       pathname === "/account" ||
+      // Full list behind the header bell (only notifications addressed to them).
+      pathname === "/notifications" ||
       pathname.startsWith("/api/me") ||
       // Header bell — the service shows a dealer only notifications addressed to them.
       pathname === "/api/notifications" ||
