@@ -30,7 +30,7 @@ const LINKS = [
   { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
   { href: "/crm/routing", label: "Lead Routing", icon: Route, central: true },
   { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, central: true },
-  { href: "/crm/analytics", label: "Analytics", icon: BarChart3, central: true },
+  { href: "/crm/analytics", label: "Network Analytics", icon: BarChart3, central: true },
   { href: "/crm/coverage", label: "Network Coverage", icon: Workflow, central: true },
   { href: "/crm/notifications", label: "Notifications", icon: Bell },
   { href: "/crm/settings", label: "CRM Settings", icon: Settings, central: true },

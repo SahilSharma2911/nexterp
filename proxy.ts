@@ -25,6 +25,7 @@ const DEALER_CRM_PAGES = [
   "/crm/complaints",
   "/crm/notifications",
   "/crm/performance", // the dealer's own numbers vs target
+  "/crm/dealer-analytics", // the dealership's own analytics
   "/crm/settings", // the dealer's own team logins + email (SMTP)
 ];
 

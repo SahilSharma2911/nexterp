@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/page-header";
-import { CrmAnalyticsView } from "@/modules/crm/analytics/analytics-view";
-export const metadata = { title: "CRM Analytics · Seeka CRM" };
+import { NetworkAnalyticsView } from "@/modules/crm/insights/network-view";
+export const metadata = { title: "Network Analytics · Seeka CRM" };
 export const dynamic = "force-dynamic";
-export default function CrmAnalyticsPage() {
-  return (<><PageHeader title="CRM Analytics" subtitle="Lead funnel, temperature & source attribution" /><CrmAnalyticsView /></>);
+export default function NetworkAnalyticsPage() {
+  return (<><PageHeader title="Network Analytics" subtitle="How the whole dealer network is doing — funnel, dealer ranking, regions, cities and sources" /><NetworkAnalyticsView /></>);
 }
