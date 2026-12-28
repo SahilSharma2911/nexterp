@@ -217,9 +217,7 @@ export function PortalRequestForm({
                                   value: o.id,
                                   label:
                                     `${o.name} (${o.code})` +
-                                    (o.onHand > 0
-                                      ? ` · ${o.onHand} in stock`
-                                      : " · out of stock"),
+                                    (o.onHand > 0 ? " · in stock" : " · out of stock"),
                                 }))}
                                 value={l.itemId}
                                 onChange={(v) => setLine(c.key, i, { itemId: v })}
@@ -234,7 +232,7 @@ export function PortalRequestForm({
                                   <span className="text-muted-foreground">·</span>
                                   {opt.onHand > 0 ? (
                                     <span className="text-emerald-600 dark:text-emerald-400">
-                                      {opt.onHand} {opt.uom} at Seeka
+                                      In stock at Seeka
                                     </span>
                                   ) : (
                                     <span className="text-amber-600 dark:text-amber-400">

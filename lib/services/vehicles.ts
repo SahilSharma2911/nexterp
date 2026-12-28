@@ -18,12 +18,14 @@ const SORTABLE = ["vin", "model", "status", "batterySoH", "createdAt"] as const;
 type Row = Prisma.VehicleGetPayload<{
   include: {
     dealer: { select: { name: true } };
+    warrantyPlan: { select: { name: true } };
     item: { select: { itemName: true; rtoRequired: true } };
   };
 }>;
 
 const WITH_DEALER = {
   dealer: { select: { name: true } },
+  warrantyPlan: { select: { name: true } },
   item: { select: { itemName: true, rtoRequired: true } },
 } as const;
 
@@ -71,6 +73,8 @@ function toItem(r: Row, wh: Map<string, string>): Vehicle {
     insurancePolicyNo: r.insurancePolicyNo,
     insuranceValidTill: r.insuranceValidTill ? r.insuranceValidTill.toISOString() : null,
     rtoRequired: r.item?.rtoRequired ?? true,
+    warrantyPlanId: r.warrantyPlanId,
+    warrantyPlanName: r.warrantyPlan?.name ?? null,
     remarks: r.remarks,
   };
 }
@@ -251,6 +255,26 @@ export async function warrantyEligibleVehicleOptions() {
   }));
 }
 
+// Vehicles that CURRENTLY carry warranty coverage — i.e. sold units with an
+// active registration. This is the right set for an eligibility check (you
+// check a warranty that exists), as opposed to warrantyEligibleVehicleOptions
+// which lists units still waiting to be registered.
+export async function warrantyCoveredVehicleOptions() {
+  const rows = await prisma.vehicle.findMany({
+    where: { warrantyRegs: { some: { status: "ACTIVE" } } },
+    orderBy: { deliveredAt: "desc" },
+    select: { id: true, vin: true, model: true, status: true, customerName: true },
+    take: 500,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    vin: r.vin,
+    model: r.model,
+    status: r.status,
+    customerName: r.customerName,
+  }));
+}
+
 // Free-form key/value specs — keep only rows with a label, in entry order.
 function specCreate(v: VehicleFormValues) {
   return v.specifications
@@ -272,8 +296,14 @@ export async function getVehicleById(id: string): Promise<Vehicle | null> {
   });
   if (!r) return null;
   const wh = await warehouseNames([r.warehouseId]);
+  const [regCount, coverCount] = await Promise.all([
+    prisma.warrantyRegistration.count({ where: { vehicleId: id, status: "ACTIVE" } }),
+    prisma.warranty.count({ where: { vehicleId: id, status: "ACTIVE" } }),
+  ]);
   return {
     ...toItem(r, wh),
+    warrantyRegistered: regCount > 0,
+    warrantyCovered: coverCount > 0,
     specifications: r.specifications.map((s) => ({
       label: s.label,
       value: s.value,

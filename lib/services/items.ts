@@ -186,6 +186,8 @@ function toListItem(
     stockUom: r.stockUom,
     isStockItem: r.isStockItem,
     valuationRate: Number(r.valuationRate),
+    dealerPrice: Number(r.dealerPrice),
+    customerPrice: Number(r.customerPrice),
     onHand,
     stock,
     location,
@@ -613,6 +615,7 @@ export async function itemOptions(role?: ItemOptionRole) {
       barcode: true,
       hasBatchNo: true,
       hasSerialNo: true,
+      rtoRequired: true,
       itemLevel: true,
     },
   });
@@ -638,6 +641,7 @@ export async function itemOptions(role?: ItemOptionRole) {
     barcode: r.barcode,
     hasBatchNo: r.hasBatchNo,
     hasSerialNo: r.hasSerialNo,
+    rtoRequired: r.rtoRequired,
     itemLevel: r.itemLevel,
     hasStock: (onHand.get(r.id) ?? 0) > 1e-9,
   }));

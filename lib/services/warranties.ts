@@ -151,12 +151,18 @@ export async function warrantyOptions(
   const rows = await prisma.warranty.findMany({
     where: { status: "ACTIVE", ...(vehicleId ? { vehicleId } : {}) },
     orderBy: { startDate: "desc" },
-    include: { vehicle: { select: { vin: true } } },
+    include: {
+      vehicle: { select: { vin: true, model: true, customerName: true } },
+    },
   });
   return rows.map((r) => ({
     id: r.id,
     component: r.component,
     label: `${r.vehicle.vin} · ${COMPONENT_LABELS[r.component]}`,
+    vehicleId: r.vehicleId,
+    vin: r.vehicle.vin,
+    model: r.vehicle.model,
+    customerName: r.vehicle.customerName,
   }));
 }
 

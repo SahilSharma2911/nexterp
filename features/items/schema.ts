@@ -264,6 +264,8 @@ export type ItemListItem = {
   stockUom: string;
   isStockItem: boolean;
   valuationRate: number;
+  dealerPrice: number;
+  customerPrice: number;
   onHand: number; // company on-hand (manufacturing + inStock); excludes dealer stock
   stock: StockSplit; // the bifurcation of onHand
   location: StockLocation; // where that on-hand sits (+ dealer-held, for reference)
@@ -291,6 +293,7 @@ export type ItemOption = {
   barcode: string | null;
   hasBatchNo: boolean;
   hasSerialNo: boolean;
+  rtoRequired: boolean; // vehicle model: does a built unit need RTO registration?
   itemLevel: string; // CENTRAL | PRODUCT — catalogue tier
   hasStock: boolean; // any on-hand now — tracking mode is locked once true
 };

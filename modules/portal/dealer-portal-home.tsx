@@ -136,10 +136,11 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
 
       <StatCards items={stats} />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { href: "/portal/stock", label: "My Stock", desc: "What you hold now", icon: Boxes },
-          { href: "/portal/parts", label: "Spare Parts", desc: "Catalogue & availability", icon: Wrench },
+          { href: "/portal/products", label: "Vehicles", desc: "Ready-to-sell EVs", icon: Car },
+          { href: "/portal/parts", label: "Spare Parts & Accessories", desc: "Catalogue & availability", icon: Wrench },
           { href: "/portal/requests", label: "My Requests", desc: "Ask for stock", icon: ClipboardList },
         ].map((l) => {
           const Icon = l.icon;

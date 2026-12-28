@@ -685,18 +685,30 @@ export function ItemForm({
                 control={form.control}
                 name="rtoRequired"
                 render={({ field }) => (
-                  <FormItem className="flex flex-row items-start gap-2 space-y-0 rounded-lg border bg-muted/30 p-3 sm:col-span-2">
+                  <FormItem className="space-y-3 rounded-lg border p-4 sm:col-span-2">
+                    <FormLabel className="text-sm font-medium">
+                      RTO registration — does a unit need a number plate?
+                    </FormLabel>
                     <FormControl>
-                      <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                      <TileSelect
+                        value={field.value ? "RTO" : "NON_RTO"}
+                        onChange={(v) => field.onChange(v === "RTO")}
+                        columns={2}
+                        options={[
+                          {
+                            value: "RTO",
+                            label: "RTO registered",
+                            description: "Road-legal EV — needs a number plate & road tax at registration.",
+                          },
+                          {
+                            value: "NON_RTO",
+                            label: "Non-RTO",
+                            description: "Low-speed EV (≤25 km/h) — no plate or registration needed.",
+                          },
+                        ]}
+                      />
                     </FormControl>
-                    <div className="space-y-0.5">
-                      <FormLabel className="font-normal">RTO registration required</FormLabel>
-                      <FormDescription>
-                        On for road-legal EVs that need a number plate + road tax.
-                        Turn off for low-speed / non-RTO models — their vehicles skip
-                        the registration step.
-                      </FormDescription>
-                    </div>
+                    <FormMessage />
                   </FormItem>
                 )}
               />
@@ -856,7 +868,7 @@ export function ItemForm({
                               field.onChange(v === "none" ? null : v)
                             }
                           >
-                            <SelectTrigger className="mt-1 w-full sm:max-w-xs">
+                            <SelectTrigger className="mt-1 w-full">
                               <SelectValue placeholder="Plain part (unset)" />
                             </SelectTrigger>
                             <SelectContent>
@@ -943,7 +955,7 @@ export function ItemForm({
               />
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="manufacturer"

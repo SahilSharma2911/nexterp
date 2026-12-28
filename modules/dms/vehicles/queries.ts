@@ -26,7 +26,7 @@ export function useVehicles(params: vehiclesApi.VehiclesQuery) {
   });
 }
 
-export function useVehicleOptions(scope?: "warranty") {
+export function useVehicleOptions(scope?: "warranty" | "covered") {
   return useQuery({
     queryKey: [...vehicleKeys.all, "options", scope ?? "all"] as const,
     queryFn: () => vehiclesApi.fetchVehicleOptions(scope),

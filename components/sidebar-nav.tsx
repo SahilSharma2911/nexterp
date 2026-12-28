@@ -42,6 +42,7 @@ import {
   BadgeIndianRupee,
   BadgePercent,
   Building2,
+  Store,
   CalendarClock,
   Car,
   HardHat,
@@ -138,7 +139,9 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/portal", label: "Overview", icon: Building2 },
       { href: "/portal/stock", label: "My Stock", icon: Boxes },
-      { href: "/portal/parts", label: "Spare Parts", icon: Wrench },
+      { href: "/portal/products", label: "Vehicles", icon: Car },
+      { href: "/portal/parts", label: "Spare Parts & Accessories", icon: Wrench },
+      { href: "/portal/network", label: "My Dealers", icon: Store },
       { href: "/portal/requests", label: "My Requests", icon: ClipboardList },
     ],
   },
@@ -289,10 +292,11 @@ const NAV: NavGroup[] = [
     heading: "Warranty Management",
     items: [
       { href: "/dms/warranties/analytics", label: "Reports", icon: BarChart3, feature: "dms:aftersales" },
-      { href: "/dms/warranties/registrations", label: "Registration at Sale", icon: ScrollText, feature: "dms:aftersales" },
-      { href: "/dms/warranties", label: "Active Warranties", icon: ShieldCheck, feature: "dms:aftersales" },
+      { href: "/dms/warranties", label: "Warranties", icon: ShieldCheck, feature: "dms:aftersales" },
       { href: "/dms/warranties/plans", label: "Warranty Plans", icon: Layers, feature: "dms:aftersales" },
+      { href: "/dms/warranties/eligibility", label: "Eligibility Check", icon: ClipboardCheck, feature: "dms:aftersales" },
       { href: "/dms/warranty-claims", label: "Warranty Claims", icon: FileWarning, feature: "dms:aftersales" },
+      { href: "/dms/warranties/fault-codes", label: "Fault Codes", icon: Wrench, feature: "dms:aftersales" },
     ],
   },
   // Out of scope for the current phase — hidden for now, to be brought back in a

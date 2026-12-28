@@ -19,7 +19,7 @@ export async function fetchVehicles(params: VehiclesQuery) {
   return data;
 }
 
-export async function fetchVehicleOptions(scope?: "warranty") {
+export async function fetchVehicleOptions(scope?: "warranty" | "covered") {
   const { data } = await api.get<VehicleOption[]>("/vehicles/options", {
     params: scope ? { scope } : undefined,
   });
