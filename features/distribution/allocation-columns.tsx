@@ -11,6 +11,8 @@ const STATUS_STYLE: Record<string, string> = {
   PENDING: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
   APPROVED: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
   PARTIALLY_APPROVED: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400",
+  IN_TRANSIT: "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
+  RECEIVED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   SUBMITTED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   FULFILLED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
 };
@@ -18,6 +20,8 @@ const STATUS_LABEL: Record<string, string> = {
   PENDING: "Pending approval",
   APPROVED: "Approved",
   PARTIALLY_APPROVED: "Part-approved",
+  IN_TRANSIT: "In transit",
+  RECEIVED: "Received",
   SUBMITTED: "Posted",
   FULFILLED: "Fulfilled",
 };
@@ -104,15 +108,6 @@ export const allocationColumns: ColumnDef<DealerAllocationRow>[] = [
       ) : (
         <span className="tabular-nums">{fmtMoney(row.original.value)}</span>
       ),
-  },
-  {
-    accessorKey: "counterparty",
-    header: "Company warehouse",
-    cell: ({ row }) => (
-      <span className="text-muted-foreground">
-        {row.original.counterparty ?? "—"}
-      </span>
-    ),
   },
   {
     accessorKey: "status",

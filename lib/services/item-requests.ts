@@ -8,6 +8,7 @@ import {
 import { createStockEntry, submitStockEntry } from "@/lib/services/stock-entry";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { notify } from "@/lib/services/notifications";
+import { ALLOCATION_PURPOSE_LABELS } from "@/features/allocation-trade/schema";
 import type { SessionUser } from "@/lib/session";
 import { sessionCanApprove, sessionCanWrite } from "@/lib/permissions";
 import { visibleStoreIds } from "@/lib/services/production-stores";
@@ -235,7 +236,7 @@ export async function listItemRequests(
   if (filter.dealerId) where.dealerId = filter.dealerId;
   // Staff-initiated allocations/sales (raised from the allocation form) live on
   // the Allocations tab, not the Requests inbox — keep them out of here.
-  else where.purpose = { notIn: ["Sell to dealer", "Allocate to dealer"] };
+  else where.purpose = { notIn: ALLOCATION_PURPOSE_LABELS };
   if (filter.q)
     where.OR = [
       { name: { contains: filter.q, mode: "insensitive" } },

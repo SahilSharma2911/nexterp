@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { fmtMoney, fmtDateTime } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Dealer · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -39,7 +39,6 @@ export default async function ChildDealerDetailPage({
   const stats: StatItem[] = [
     { label: "Stock lines", value: d.stock.length, color: "blue" },
     { label: "Units on hand", value: d.totalUnits },
-    { label: "Stock value", value: fmtMoney(d.stockValue), color: "green" },
     { label: "Open requests", value: d.requests.length, color: "amber" },
   ];
 
@@ -136,7 +135,6 @@ export default async function ChildDealerDetailPage({
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="p-3 font-medium">Item</th>
                     <th className="p-3 text-right font-medium">Qty</th>
-                    <th className="p-3 text-right font-medium">Value</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -151,7 +149,6 @@ export default async function ChildDealerDetailPage({
                       <td className="p-3 text-right tabular-nums">
                         {l.qty} <span className="text-xs text-muted-foreground">{l.uom}</span>
                       </td>
-                      <td className="p-3 text-right tabular-nums">{fmtMoney(l.stockValue)}</td>
                     </tr>
                   ))}
                 </tbody>

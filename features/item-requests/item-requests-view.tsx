@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ClipboardList, PackageCheck, Search, Timer } from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { AlertTriangle, ClipboardList, PackageCheck, Timer } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -16,16 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ClientDataTable } from "@/components/data-table/client-data-table";
+import { SortHeader } from "@/components/data-table/sort-header";
 import { cn } from "@/lib/utils";
 import { useItemRequestAnalytics, useItemRequests } from "./queries";
+import type { ItemRequestListItem } from "./schema";
 import {
   CHANNELS,
   CHANNEL_LABELS,
@@ -60,6 +54,93 @@ export const STATUS_CLASS: Record<ItemRequestStatus, string> = {
   FULFILLED: "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-300",
   CANCELLED: "text-muted-foreground",
 };
+
+const requestColumns: ColumnDef<ItemRequestListItem>[] = [
+  {
+    accessorKey: "name",
+    header: ({ column }) => <SortHeader column={column} label="Request" />,
+    cell: ({ row }) => {
+      const r = row.original;
+      return (
+        <div>
+          <Link
+            href={`/stock/item-requests/${r.id}`}
+            className="font-mono text-xs font-medium text-primary hover:underline"
+          >
+            {r.name}
+          </Link>
+          <p className="text-xs text-muted-foreground">
+            {r.lineCount} item{r.lineCount === 1 ? "" : "s"} · from {r.sourceWarehouse}
+          </p>
+        </div>
+      );
+    },
+  },
+  {
+    accessorKey: "priority",
+    header: "Priority",
+    cell: ({ row }) => (
+      <Badge variant="outline" className={PRIORITY_CLASS[row.original.priority]}>
+        {PRIORITY_LABELS[row.original.priority]}
+      </Badge>
+    ),
+  },
+  {
+    accessorKey: "party",
+    header: "Channel · party",
+    cell: ({ row }) => {
+      const r = row.original;
+      return (
+        <div>
+          <p className="flex items-center gap-1.5 text-sm">
+            {CHANNEL_LABELS[r.channel]}
+            {r.usage && (
+              <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", USAGE_CLASS[r.usage])}>
+                {USAGE_SHORT[r.usage]}
+              </span>
+            )}
+          </p>
+          {r.party && <p className="text-xs text-muted-foreground">{r.party}</p>}
+        </div>
+      );
+    },
+  },
+  {
+    accessorKey: "requiredBy",
+    header: ({ column }) => <SortHeader column={column} label="Required by" />,
+    cell: ({ row }) => {
+      const r = row.original;
+      const overdue =
+        r.requiredBy &&
+        new Date(r.requiredBy) < new Date() &&
+        ["PENDING", "APPROVED", "PARTIALLY_APPROVED"].includes(r.status);
+      return (
+        <span className={cn("whitespace-nowrap text-sm", overdue && "font-semibold text-rose-600")}>
+          {r.requiredBy ? new Date(r.requiredBy).toLocaleDateString("en-IN") : "—"}
+        </span>
+      );
+    },
+  },
+  {
+    accessorKey: "requestedQty",
+    header: ({ column }) => <SortHeader column={column} label="Requested" />,
+    cell: ({ row }) => <span className="tabular-nums">{n(row.original.requestedQty)}</span>,
+  },
+  {
+    accessorKey: "approvedQty",
+    header: "Approved",
+    cell: ({ row }) => <span className="tabular-nums">{n(row.original.approvedQty)}</span>,
+  },
+  {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ row }) => (
+      <Badge variant="outline" className={STATUS_CLASS[row.original.status]}>
+        {STATUS_LABELS[row.original.status]}
+      </Badge>
+    ),
+  },
+];
 
 function ChannelBreakdown() {
   const { data } = useItemRequestAnalytics();
@@ -106,11 +187,9 @@ export function ItemRequestsView() {
   const { data: a, isLoading: aLoading } = useItemRequestAnalytics();
   const [status, setStatus] = useQueryState("status", parseAsString.withDefault("OPEN"));
   const [channel, setChannel] = useQueryState("channel", parseAsString.withDefault(""));
-  const [q, setQ] = useState("");
   const { data: rows = [], isLoading } = useItemRequests({
     status: status === "ALL" ? undefined : status,
     channel: channel || undefined,
-    q: q || undefined,
   });
 
   const cards: StatItem[] | undefined = a && [
@@ -152,130 +231,50 @@ export function ItemRequestsView() {
       <StatCards items={cards} loading={aLoading} />
       <ChannelBreakdown />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-xs">
-          <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search request, dealer, customer…"
-            className="pl-8"
-          />
-        </div>
-        <Select value={status} onValueChange={(v) => setStatus(v)}>
-          <SelectTrigger className="w-[190px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="OPEN">Open (queue)</SelectItem>
-            <SelectItem value="ALL">All statuses</SelectItem>
-            {(Object.keys(STATUS_LABELS) as ItemRequestStatus[]).map((s) => (
-              <SelectItem key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={channel || "all"} onValueChange={(v) => setChannel(v === "all" ? null : v)}>
-          <SelectTrigger className="w-[190px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All channels</SelectItem>
-            {CHANNELS.map((c) => (
-              <SelectItem key={c} value={c}>
-                {CHANNEL_LABELS[c]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <span className="ml-auto text-xs text-muted-foreground">
-          Sorted by priority, then required-by date, then oldest first
-        </span>
-      </div>
-
-      <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
-        <Table>
-          <TableHeader className="bg-muted/40">
-            <TableRow>
-              <TableHead>#</TableHead>
-              <TableHead>Request</TableHead>
-              <TableHead>Priority</TableHead>
-              <TableHead>Channel · party</TableHead>
-              <TableHead>Required by</TableHead>
-              <TableHead className="text-right">Requested</TableHead>
-              <TableHead className="text-right">Approved</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={8}>
-                  <Skeleton className="h-24 w-full" />
-                </TableCell>
-              </TableRow>
-            ) : rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
-                  No requests here.
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((r, i) => (
-                <TableRow key={r.id}>
-                  <TableCell className="text-xs text-muted-foreground tabular-nums">{i + 1}</TableCell>
-                  <TableCell>
-                    <Link
-                      href={`/stock/item-requests/${r.id}`}
-                      className="font-mono text-xs font-medium text-primary hover:underline"
-                    >
-                      {r.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {r.lineCount} item{r.lineCount === 1 ? "" : "s"} · from {r.sourceWarehouse}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={PRIORITY_CLASS[r.priority]}>
-                      {PRIORITY_LABELS[r.priority]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <p className="flex items-center gap-1.5 text-sm">
-                      {CHANNEL_LABELS[r.channel]}
-                      {r.usage && (
-                        <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", USAGE_CLASS[r.usage])}>
-                          {USAGE_SHORT[r.usage]}
-                        </span>
-                      )}
-                    </p>
-                    {r.party && <p className="text-xs text-muted-foreground">{r.party}</p>}
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "whitespace-nowrap text-sm",
-                      r.requiredBy &&
-                        new Date(r.requiredBy) < new Date() &&
-                        ["PENDING", "APPROVED", "PARTIALLY_APPROVED"].includes(r.status) &&
-                        "font-semibold text-rose-600",
-                    )}
-                  >
-                    {r.requiredBy ? new Date(r.requiredBy).toLocaleDateString("en-IN") : "—"}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{n(r.requestedQty)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{n(r.approvedQty)}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={STATUS_CLASS[r.status]}>
-                      {STATUS_LABELS[r.status]}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      {isLoading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : (
+        <ClientDataTable
+          columns={requestColumns}
+          data={rows}
+          searchPlaceholder="Search request, dealer, customer…"
+          emptyMessage="No requests here."
+          toolbar={
+            <>
+              <Select value={status} onValueChange={(v) => setStatus(v)}>
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="OPEN">Open (queue)</SelectItem>
+                  <SelectItem value="ALL">All statuses</SelectItem>
+                  {(Object.keys(STATUS_LABELS) as ItemRequestStatus[]).map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {STATUS_LABELS[s]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={channel || "all"}
+                onValueChange={(v) => setChannel(v === "all" ? null : v)}
+              >
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All channels</SelectItem>
+                  {CHANNELS.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {CHANNEL_LABELS[c]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          }
+        />
+      )}
     </div>
   );
 }

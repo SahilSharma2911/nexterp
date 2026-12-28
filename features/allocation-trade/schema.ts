@@ -12,6 +12,17 @@ export const TRADE_PURPOSES = [
 ] as const;
 export type TradePurpose = (typeof TRADE_PURPOSES)[number];
 
+// Purpose labels that mark a request as a staff-initiated allocation/sale to a
+// dealer/distributor (vs a request the dealer raised). Stored on ItemRequest.purpose
+// as PURPOSE_META[p].label. Includes legacy labels so old data still classifies.
+// Used to (a) show these on the Allocations tab and (b) keep them out of the
+// generic Requests inbox — keep this the single source of truth for both.
+export const ALLOCATION_PURPOSE_LABELS = [
+  "Sell to dealer / distributor", // current (SELL_DEALER)
+  "Sell to dealer", // legacy
+  "Allocate to dealer", // legacy (removed free-allocate purpose)
+];
+
 // What each purpose asks for, and a one-line description for the tiles.
 export const PURPOSE_META: Record<
   TradePurpose,

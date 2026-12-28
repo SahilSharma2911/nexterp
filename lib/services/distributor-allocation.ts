@@ -157,6 +157,58 @@ export type DistributorDealerRequest = {
 
 // Open requests raised by this distributor's dealers — so the distributor can
 // fulfil them from its own stock instead of (or before) Seeka.
+export type OutgoingAllocation = {
+  id: string;
+  name: string;
+  dealerName: string;
+  itemsLabel: string;
+  qty: number;
+  status: string; // IN_TRANSIT / RECEIVED / etc.
+  at: string;
+};
+
+// Allocations this distributor has made to its dealers (the DA-… records), with
+// the lifecycle status (in transit until the dealer confirms, then received).
+export async function distributorOutgoingAllocations(
+  distributorId: string,
+): Promise<OutgoingAllocation[]> {
+  const kids = await prisma.dealer.findMany({
+    where: { parentDistributorId: distributorId, disabled: false },
+    select: { id: true, name: true },
+  });
+  if (kids.length === 0) return [];
+  const nameById = new Map(kids.map((k) => [k.id, k.name]));
+
+  const reqs = await prisma.itemRequest.findMany({
+    where: { dealerId: { in: kids.map((k) => k.id) }, name: { startsWith: "DA-" } },
+    orderBy: { createdAt: "desc" },
+    include: {
+      lines: { select: { requestedQty: true, item: { select: { itemName: true } } } },
+    },
+  });
+
+  return reqs.map((r) => {
+    const first = r.lines[0];
+    const status =
+      r.status === "FULFILLED"
+        ? r.receivedAt
+          ? "RECEIVED"
+          : "IN_TRANSIT"
+        : r.status;
+    return {
+      id: r.id,
+      name: r.name,
+      dealerName: nameById.get(r.dealerId as string) ?? "—",
+      itemsLabel: first
+        ? `${first.item.itemName}${r.lines.length > 1 ? ` +${r.lines.length - 1} more` : ""}`
+        : "—",
+      qty: r.lines.reduce((s, l) => s + l.requestedQty, 0),
+      status,
+      at: r.createdAt.toISOString(),
+    };
+  });
+}
+
 export async function distributorDealerRequests(
   distributorId: string,
 ): Promise<DistributorDealerRequest[]> {
@@ -458,10 +510,39 @@ export async function allocateToChildDealer(
     data: { referenceNo: DIST_ALLOC_TAG },
   });
   await submitStockEntry(entry.id);
-  await notifyDealer(input.dealerId, {
-    title: `Stock allocated · ${entry.name}`,
-    message: `Your distributor allocated stock to you (${entry.name}). See My Stock.`,
-    href: "/portal/stock",
+
+  // Track the allocation as a lifecycle record so the dealer sees it "in transit"
+  // and confirms receipt — reusing the dealer-portal handshake. Stock already
+  // moved via the transfer above; this record is purely the acknowledgement.
+  const reqName = entry.name.replace(/^SE-/, "DA-");
+  const req = await prisma.itemRequest.create({
+    data: {
+      name: reqName,
+      channel: "DEALER",
+      status: "FULFILLED",
+      dealerId: input.dealerId,
+      sourceWarehouseId: from.id,
+      targetWarehouseId: toWarehouseId,
+      purpose: "Sell to dealer / distributor",
+      requestedBy: by ?? null,
+      fulfilledAt: new Date(),
+      fulfilmentEntryNo: entry.name,
+      remarks: input.remarks?.trim() || `Distributor allocation to ${child.name}`,
+      lines: {
+        create: lines.map((l) => ({
+          itemId: l.itemId,
+          requestedQty: Number(l.qty),
+          approvedQty: Number(l.qty),
+          fulfilledQty: Number(l.qty),
+        })),
+      },
+    },
   });
-  return { id: entry.id, name: entry.name };
+
+  await notifyDealer(input.dealerId, {
+    title: `Stock allocated · ${req.name}`,
+    message: `Your distributor allocated stock to you — in transit. Confirm receipt once it arrives.`,
+    href: `/portal/requests/${req.id}`,
+  });
+  return { id: entry.id, name: req.name };
 }

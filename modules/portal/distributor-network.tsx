@@ -4,20 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Store, Trash2, PackagePlus } from "lucide-react";
+import { Store, PackagePlus, Warehouse } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 
 type Child = {
   id: string;
@@ -72,12 +63,6 @@ export function DistributorNetwork({
   vehicles: Vehicle[];
 }) {
   const router = useRouter();
-  const [openFor, setOpenFor] = useState<Child | null>(null);
-  const [lines, setLines] = useState<{ itemId: string; qty: number }[]>([
-    { itemId: "", qty: 1 },
-  ]);
-  const [remarks, setRemarks] = useState("");
-  const [busy, setBusy] = useState(false);
   const [fulfilling, setFulfilling] = useState<string | null>(null);
   const [vehDealer, setVehDealer] = useState<Record<string, string>>({});
   const [allocatingVeh, setAllocatingVeh] = useState<string | null>(null);
@@ -122,47 +107,40 @@ export function DistributorNetwork({
     }
   }
 
-  const start = (d: Child) => {
-    setLines([{ itemId: "", qty: 1 }]);
-    setRemarks("");
-    setOpenFor(d);
-  };
-
-  async function submit() {
-    const valid = lines.filter((l) => l.itemId && l.qty > 0);
-    if (!valid.length) {
-      toast.error("Add at least one item with a quantity");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.post("/portal/distributor/allocate", {
-        dealerId: openFor?.id,
-        lines: valid,
-        remarks: remarks || undefined,
-      });
-      toast.success(`Stock allocated to ${openFor?.name}`);
-      setOpenFor(null);
-      router.refresh();
-    } catch (e) {
-      toast.error(
-        (e as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ?? "Allocation failed",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const noStock = ownStock.length === 0;
 
   return (
     <>
-      {noStock && (
+      {noStock ? (
         <p className="mb-4 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
           Your distribution store is empty — request stock from Seeka first, then
           allocate it to your dealers here.
         </p>
+      ) : (
+        /* My own stock — the pool the distributor allocates from. */
+        <div className="mb-6 space-y-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+            <Warehouse className="size-4 text-muted-foreground" /> My stock
+            <span className="font-normal text-muted-foreground">
+              · {ownStock.length} item{ownStock.length === 1 ? "" : "s"} to allocate
+            </span>
+          </h2>
+          <Card>
+            <CardContent className="flex flex-wrap gap-2 p-3">
+              {ownStock.map((s) => (
+                <span
+                  key={s.itemId}
+                  className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-sm"
+                >
+                  {s.itemName}
+                  <span className="font-semibold tabular-nums">
+                    {s.qty} {s.uom}
+                  </span>
+                </span>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
       )}
 
       {/* Open requests from your dealers */}
@@ -261,6 +239,10 @@ export function DistributorNetwork({
         </div>
       )}
 
+      <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+        <Store className="size-4 text-muted-foreground" /> My dealers &amp; their stock
+        <span className="font-normal text-muted-foreground">· {dealers.length}</span>
+      </h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {dealers.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
@@ -291,21 +273,24 @@ export function DistributorNetwork({
                   {d.itemsHeld} item{d.itemsHeld === 1 ? "" : "s"} in their stock
                 </div>
                 <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    asChild
-                  >
+                  <Button size="sm" variant="outline" className="flex-1" asChild>
                     <Link href={`/portal/network/${d.id}`}>View</Link>
                   </Button>
                   <Button
                     size="sm"
                     className="flex-1"
                     disabled={noStock || !d.warehouseId}
-                    onClick={() => start(d)}
+                    asChild={!noStock && !!d.warehouseId}
                   >
-                    <PackagePlus className="size-4" /> Allocate
+                    {noStock || !d.warehouseId ? (
+                      <span>
+                        <PackagePlus className="size-4" /> Allocate
+                      </span>
+                    ) : (
+                      <Link href={`/portal/network/${d.id}/allocate`}>
+                        <PackagePlus className="size-4" /> Allocate
+                      </Link>
+                    )}
                   </Button>
                 </div>
               </CardContent>
@@ -313,90 +298,6 @@ export function DistributorNetwork({
           ))
         )}
       </div>
-
-      <Dialog open={!!openFor} onOpenChange={(o) => !o && setOpenFor(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Allocate stock to {openFor?.name}</DialogTitle>
-            <DialogDescription>
-              Moves stock from your distribution store into {openFor?.name}&apos;s
-              warehouse.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            {lines.map((l, i) => {
-              const picked = ownStock.find((s) => s.itemId === l.itemId);
-              return (
-                <div key={i} className="flex items-start gap-2">
-                  <div className="flex-1">
-                    <Combobox
-                      className="w-full"
-                      options={ownStock.map((s) => ({
-                        value: s.itemId,
-                        label: `${s.itemName} · ${s.qty} ${s.uom} available`,
-                      }))}
-                      value={l.itemId}
-                      onChange={(v) =>
-                        setLines((a) => a.map((x, j) => (j === i ? { ...x, itemId: v } : x)))
-                      }
-                      placeholder="Pick an item…"
-                      searchPlaceholder="Search your stock…"
-                    />
-                    {picked && l.qty > picked.qty && (
-                      <p className="mt-0.5 text-[11px] text-amber-600">
-                        Only {picked.qty} {picked.uom} available
-                      </p>
-                    )}
-                  </div>
-                  <Input
-                    type="number"
-                    min="1"
-                    className="w-20"
-                    value={l.qty}
-                    onChange={(e) =>
-                      setLines((a) =>
-                        a.map((x, j) =>
-                          j === i ? { ...x, qty: Number(e.target.value) || 0 } : x,
-                        ),
-                      )
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9 shrink-0"
-                    onClick={() => setLines((a) => a.filter((_, j) => j !== i))}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              );
-            })}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setLines((a) => [...a, { itemId: "", qty: 1 }])}
-            >
-              <Plus className="size-4" /> Add item
-            </Button>
-            <Input
-              placeholder="Remarks (optional)"
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenFor(null)}>
-              Cancel
-            </Button>
-            <Button disabled={busy} onClick={submit}>
-              {busy ? "Allocating…" : "Allocate"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

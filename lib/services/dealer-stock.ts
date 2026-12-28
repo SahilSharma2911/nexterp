@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { listDealerReturns } from "./dealer-returns";
+import { ALLOCATION_PURPOSE_LABELS } from "@/features/allocation-trade/schema";
+import { getItemById } from "./items";
+import type { Item } from "@/features/items/schema";
 
 // Dealer distribution — visibility of stock held in dealer warehouses (mapped via
 // Warehouse.dealerId in Phase 2). Allocations/returns to dealers are stock
@@ -129,14 +132,14 @@ export async function getDealerAllocation(
 export async function listDealerAllocations(
   dealerId?: string,
 ): Promise<DealerAllocationRow[]> {
-  // Allocations still in the pipeline — raised from the allocation/sale form but
-  // not yet fulfilled (pending approval / approved). Shown with their status so
-  // the whole lifecycle lives on this tab, not buried under generic Requests.
-  const openReqs = await prisma.itemRequest.findMany({
+  // Allocation requests shown through their WHOLE lifecycle — pending → approved
+  // → in transit (fulfilled, not received) → received. Keyed by the request (IR-)
+  // so the row never "changes identity" to a stock entry when it's fulfilled.
+  const allocReqs = await prisma.itemRequest.findMany({
     where: {
-      status: { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED"] },
+      status: { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED", "FULFILLED"] },
       channel: { in: ["DEALER", "DISTRIBUTOR"] },
-      purpose: { in: ["Sell to dealer", "Allocate to dealer"] },
+      purpose: { in: ALLOCATION_PURPOSE_LABELS },
       ...(dealerId ? { dealerId } : {}),
     },
     orderBy: { createdAt: "desc" },
@@ -146,8 +149,20 @@ export async function listDealerAllocations(
       lines: { select: { requestedQty: true, item: { select: { itemName: true } } } },
     },
   });
-  const openRows: DealerAllocationRow[] = openReqs.map((r) => {
+  // The stock entries created by fulfilling these requests — excluded from the
+  // movement rows below so each allocation appears once (as its IR- row).
+  const requestEntryNos = new Set(
+    allocReqs.map((r) => r.fulfilmentEntryNo).filter(Boolean) as string[],
+  );
+  const openRows: DealerAllocationRow[] = allocReqs.map((r) => {
     const first = r.lines[0];
+    // Derive the lifecycle status shown to staff (mirrors the dealer side).
+    const status =
+      r.status === "FULFILLED"
+        ? r.receivedAt
+          ? "RECEIVED"
+          : "IN_TRANSIT"
+        : r.status;
     return {
       id: r.id,
       ref: r.name,
@@ -162,7 +177,7 @@ export async function listDealerAllocations(
         : "—",
       qty: r.lines.reduce((s, l) => s + l.requestedQty, 0),
       value: 0,
-      status: r.status,
+      status,
       kind: "request",
       remarks: r.remarks ?? null,
     };
@@ -188,6 +203,9 @@ export async function listDealerAllocations(
   });
 
   const movementRows = rows
+    // Drop the stock entries that are just the fulfilment of an allocation
+    // request — those already appear as their IR- row above (no duplicates).
+    .filter((se) => !requestEntryNos.has(se.name))
     .map((se): DealerAllocationRow => {
       const toDealer = !!se.toWarehouse?.dealerId;
       const dealerWh = toDealer ? se.toWarehouse : se.fromWarehouse;
@@ -544,5 +562,113 @@ export async function dealerDistributionOverview(): Promise<DealerDistributionOv
       .sort((a, b) => b.value - a.value)
       .slice(0, 6),
     recent,
+  };
+}
+
+// ── Dealer stock item detail ────────────────────────────────────────────────
+export type DealerStockMovement = {
+  id: string;
+  at: string;
+  // Dealer-facing activity — never the internal voucher type / number.
+  label: string;
+  qty: number; // +in / -out
+  balanceAfter: number; // the dealer's own on-hand after this movement
+};
+
+// Translate an internal stock-ledger row into a plain, dealer-facing activity.
+// Hides Seeka's voucher types ("Stock Entry", "Material Transfer") and numbers.
+function dealerMovementLabel(voucherType: string, inbound: boolean): string {
+  const vt = voucherType.toLowerCase();
+  if (inbound) return "Stock received";
+  if (vt.includes("delivery") || vt.includes("vehicle") || vt.includes("invoice"))
+    return "Sold / delivered";
+  if (vt.includes("return")) return "Returned";
+  if (vt.includes("transfer")) return "Returned to Seeka";
+  return "Stock issued";
+}
+export type StockHolder = {
+  name: string; // "My stock" for self, else the dealer's name
+  qty: number;
+  isSelf: boolean;
+};
+export type DealerStockItemDetail = {
+  item: Item;
+  warehouse: string | null;
+  qty: number;
+  stockValue: number;
+  avgRate: number;
+  movements: DealerStockMovement[];
+  // Where this item sits across the viewer's network — their own hand plus each
+  // of their dealers (only populated for a distributor). Answers "who holds it".
+  holders: StockHolder[];
+};
+
+// One item the dealer holds — catalogue info, current holding and full movement
+// history (allocations in, returns out…) in the dealer's own warehouse(s).
+// Scoped: returns null if the dealer doesn't hold / has never held the item.
+export async function getDealerStockItemDetail(
+  dealerId: string,
+  itemId: string,
+): Promise<DealerStockItemDetail | null> {
+  const whs = await prisma.warehouse.findMany({
+    where: { dealerId },
+    select: { id: true, warehouseName: true },
+  });
+  if (whs.length === 0) return null;
+  const whIds = whs.map((w) => w.id);
+
+  const item = await getItemById(itemId);
+  if (!item) return null;
+
+  const line = (await getDealerStock(dealerId)).find((l) => l.itemId === itemId);
+
+  const ledger = await prisma.stockLedgerEntry.findMany({
+    where: { itemId, warehouseId: { in: whIds } },
+    orderBy: { postingAt: "desc" },
+    take: 100,
+  });
+  // No holding and no history → the dealer has nothing to do with this item.
+  if (!line && ledger.length === 0) return null;
+
+  const movements: DealerStockMovement[] = ledger.map((l) => ({
+    id: l.id,
+    at: l.postingAt.toISOString(),
+    label: dealerMovementLabel(l.voucherType, l.actualQty >= 0),
+    qty: l.actualQty,
+    balanceAfter: l.qtyAfterTransaction,
+  }));
+
+  const qty = line?.qty ?? 0;
+  const stockValue = line?.stockValue ?? 0;
+
+  // Who holds this item across the viewer's network — the viewer's own hand,
+  // plus each of its dealers (for a distributor). Lets a distributor see whether
+  // stock is still with them or already allocated to a specific dealer.
+  const holders: StockHolder[] = [];
+  if (qty > 0) holders.push({ name: "My stock", qty, isSelf: true });
+  const children = await prisma.dealer.findMany({
+    where: { parentDistributorId: dealerId, disabled: false },
+    select: { id: true, name: true },
+  });
+  if (children.length > 0) {
+    const childIds = new Set(children.map((c) => c.id));
+    const allStock = await getDealerStock();
+    for (const c of children) {
+      const l = allStock.find(
+        (s) => s.dealerId === c.id && s.itemId === itemId && childIds.has(c.id),
+      );
+      if (l && l.qty > 0)
+        holders.push({ name: c.name, qty: l.qty, isSelf: false });
+    }
+  }
+
+  return {
+    item,
+    warehouse: line?.warehouse ?? whs[0]?.warehouseName ?? null,
+    qty,
+    stockValue,
+    avgRate: qty > 0 ? stockValue / qty : 0,
+    movements,
+    holders,
   };
 }

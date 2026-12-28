@@ -4,7 +4,6 @@ import { getDealerStock } from "@/lib/services/dealer-stock";
 import { PageHeader } from "@/components/page-header";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { PortalStockTabs } from "@/modules/portal/portal-stock-tabs";
-import { fmtMoney } from "@/lib/format";
 
 export const metadata = { title: "My Stock · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -15,11 +14,11 @@ export default async function PortalStockPage() {
 
   const lines = await getDealerStock(session.dealerId);
   const totalQty = lines.reduce((s, l) => s + l.qty, 0);
-  const totalValue = lines.reduce((s, l) => s + l.stockValue, 0);
+  const vehicles = lines.filter((l) => l.isVehicle).length;
   const stats: StatItem[] = [
     { label: "Stock lines", value: lines.length, color: "blue" },
     { label: "Units on hand", value: totalQty },
-    { label: "Stock value", value: fmtMoney(totalValue), color: "green" },
+    { label: "Vehicles vs parts", value: `${vehicles} / ${lines.length - vehicles}` },
   ];
 
   return (
