@@ -3865,6 +3865,25 @@ model UserInvite {
   @@index([userId])
 }
 
+/// WhatsApp Business (Meta Cloud API) account that automatic customer messages
+/// go out from. One account for the whole network, set up by the central team.
+/// Each automatic event maps to a template already approved in Meta.
+model WhatsAppSettings {
+  id             String    @id @default(uuid()) @db.Uuid
+  scope          String    @unique // "central"
+  phoneNumberId  String // Meta "Phone number ID" of the business number
+  accessTokenEnc String // permanent access token, sealed (lib/secret-box.ts)
+  displayNumber  String? // the business number as customers see it, e.g. +91 98xxxxxx
+  language       String    @default("en") // template language code
+  templates      Json? // { EVENT_KEY: "approved_template_name" }
+  active         Boolean   @default(true)
+  lastTestAt     DateTime?
+  lastTestOk     Boolean?
+  updatedBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
 // Outgoing email (SMTP) for the central team (dealerId null, scope "central")
 // or one dealership. The SMTP password is stored encrypted (lib/secret-box).
 model EmailSettings {

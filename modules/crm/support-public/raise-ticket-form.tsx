@@ -180,7 +180,7 @@ export function RaiseTicketForm() {
           </label>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />
-            <span className="text-muted-foreground">Email me updates about this ticket.</span>
+            <span className="text-muted-foreground">Send me updates about this ticket on email and WhatsApp.</span>
           </label>
           {/* Honeypot: hidden from people, filled by bots. */}
           <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />

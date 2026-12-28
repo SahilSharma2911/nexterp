@@ -4,16 +4,18 @@ import { assertCustomer, assertLead } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
 import { EVENT_TEMPLATES, renderTemplate } from "@/lib/crm-templates";
 import { emailConfigured, sendEmail } from "@/lib/services/email-settings";
+import { sendWhatsAppTemplate, templateParams, whatsappTemplateFor } from "@/lib/services/whatsapp";
 
-// Customer communication by email only (PRD §12.3–12.4, §19.2). WhatsApp and
-// SMS sending are not used — staff can still log a call / WhatsApp chat as an
-// activity. Email goes out over the dealership's own SMTP, else the central
-// team's (CRM Settings → Email), else Resend from env; until one is set up
-// every message is still logged (status SKIPPED) so nothing silently
-// disappears. A message goes out only with the customer's consent and an
-// email on file.
+// Customer communication (PRD §12.3–12.4, §19.2). Messages staff write go by
+// email. Automatic event messages go by email AND WhatsApp, each when set up:
+// email over the dealership's own SMTP, else the central team's (CRM Settings
+// → Email), else Resend from env; WhatsApp over the central business number
+// with a Meta-approved template per event (CRM Settings → WhatsApp). Every
+// message is logged — SKIPPED when it can't go out — and goes out only with
+// the customer's consent. SMS is not used.
 
-export type Channel = "EMAIL";
+export type Channel = "EMAIL" | "WHATSAPP";
+/** Channels staff can write a free-text message on (WhatsApp needs approved templates). */
 export const CHANNELS: Channel[] = ["EMAIL"];
 
 /** The dealership a message is sent on behalf of: the booking's, the lead's, else the customer's latest. */
@@ -100,22 +102,58 @@ export async function notifyCustomer(
   v: { customerId: string; leadId?: string | null; bookingId?: string | null; dedupeKey: string; data: Record<string, string> },
 ) {
   try {
-    const channel: Channel = "EMAIL";
-    const dealerId = await dealerFor(v);
-    if (!(await emailConfigured(dealerId))) return;
-    const key = `${template}:${v.dedupeKey}`;
-    if (await prisma.communicationLog.findFirst({ where: { template: key, status: "SENT" }, select: { id: true } })) return;
     const body = await eventTemplateBody(template);
-    if (!body) return;
+    if (!body) return; // switched off in CRM Settings → Customer messages
+    const key = `${template}:${v.dedupeKey}`;
+    const sent = async (channel: Channel) =>
+      !!(await prisma.communicationLog.findFirst({ where: { template: key, channel, status: "SENT" }, select: { id: true } }));
     const c = await prisma.crmCustomer.findUnique({ where: { id: v.customerId }, select: { name: true } });
     const data = { name: c?.name ?? "there", ...v.data, dealerAt: v.data.dealer ? ` at ${v.data.dealer}` : "" };
-    await sendToCustomer({
-      customerId: v.customerId, leadId: v.leadId, bookingId: v.bookingId, channel, template: key,
-      body: renderTemplate(body, data), sentBy: "System", dealerId,
-    });
+    const text = renderTemplate(body, data);
+
+    const dealerId = await dealerFor(v);
+    if ((await emailConfigured(dealerId)) && !(await sent("EMAIL")))
+      await sendToCustomer({
+        customerId: v.customerId, leadId: v.leadId, bookingId: v.bookingId, channel: "EMAIL", template: key,
+        body: text, sentBy: "System", dealerId,
+      });
+
+    const waTemplate = await whatsappTemplateFor(template);
+    if (waTemplate && !(await sent("WHATSAPP")))
+      await sendWhatsAppToCustomer({
+        customerId: v.customerId, leadId: v.leadId, bookingId: v.bookingId, logKey: key, text,
+        template: waTemplate, params: templateParams(template, data),
+      });
   } catch {
     // customer messaging must never break the business flow
   }
+}
+
+/** One approved WhatsApp template to a customer, logged like any other message. */
+async function sendWhatsAppToCustomer(v: {
+  customerId: string; leadId?: string | null; bookingId?: string | null; logKey: string; text: string; template: string; params: string[];
+}) {
+  const c = await prisma.crmCustomer.findUnique({ where: { id: v.customerId }, select: { mobile: true, consent: true } });
+  if (!c) return;
+  const log = await prisma.communicationLog.create({
+    data: {
+      channel: "WHATSAPP", recipient: c.mobile || "—", customerId: v.customerId, leadId: v.leadId ?? null,
+      bookingId: v.bookingId ?? null, template: v.logKey, body: v.text, sentBy: "System",
+    },
+  });
+  if (!c.consent) {
+    await prisma.communicationLog.update({ where: { id: log.id }, data: { status: "SKIPPED", error: "Customer has not given communication consent" } });
+    return;
+  }
+  const res = await sendWhatsAppTemplate({ to: c.mobile, template: v.template, params: v.params });
+  await prisma.communicationLog.update({
+    where: { id: log.id },
+    data: res.ok ? { status: "SENT", sentAt: new Date(), providerRef: res.ref ?? null } : { status: "FAILED", error: res.error },
+  });
+  if (res.ok && v.leadId)
+    await prisma.crmActivity.create({
+      data: { customerId: v.customerId, leadId: v.leadId, type: "WHATSAPP", summary: v.text.slice(0, 500), createdBy: "System", title: v.logKey },
+    });
 }
 
 export const istTime = (d: Date) =>

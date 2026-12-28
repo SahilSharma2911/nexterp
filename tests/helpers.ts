@@ -6,6 +6,7 @@ export async function resetDb() {
   // CRM (references dealers / users / vehicles) — cleared first.
   await prisma.loginAttempt.deleteMany();
   await prisma.emailSettings.deleteMany();
+  await prisma.whatsAppSettings.deleteMany();
   await prisma.userInvite.deleteMany();
   await prisma.crmComplaintNote.deleteMany();
   await prisma.crmComplaint.deleteMany();
