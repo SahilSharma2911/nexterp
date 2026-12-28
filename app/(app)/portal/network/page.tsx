@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import { Building2 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { PageHeader } from "@/components/page-header";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   getDistributorInfo,
   distributorChildDealers,
@@ -20,17 +22,66 @@ export default async function PortalNetworkPage() {
   const info = await getDistributorInfo(session.dealerId);
   if (!info) redirect("/portal");
 
+  // A sub-dealer under a distributor → show who supplies them (their
+  // distributor), not sibling dealers.
+  if (!info.isDistributor && info.parent) {
+    const p = info.parent;
+    const contact = [p.contactPerson, p.phone, p.email].filter(Boolean).join(" · ");
+    return (
+      <>
+        <PageHeader
+          title="My Distributor"
+          subtitle="The distributor who supplies your dealership"
+        />
+        <Card className="max-w-xl">
+          <CardContent className="space-y-3 p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Building2 className="size-5" />
+              </span>
+              <div>
+                <div className="text-base font-semibold">{p.name}</div>
+                {p.city && (
+                  <div className="text-sm text-muted-foreground">{p.city}</div>
+                )}
+              </div>
+            </div>
+            {contact && (
+              <p className="text-sm text-muted-foreground">{contact}</p>
+            )}
+            <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+              Stock and vehicles are supplied to you by {p.name}. Raise a request
+              on <strong>My Requests</strong> and they&apos;ll fulfil it.
+            </p>
+          </CardContent>
+        </Card>
+      </>
+    );
+  }
+
+  // Independent dealer (no distributor) → supplied directly by Seeka.
   if (!info.isDistributor) {
     return (
       <>
         <PageHeader
-          title="My Dealers"
-          subtitle="Allocate stock to the dealers in your network"
+          title="My Network"
+          subtitle="How your dealership is supplied"
         />
-        <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          This view is for <strong>distributors</strong> who manage sub-dealers.
-          Your account isn&apos;t set up as a distributor.
-        </div>
+        <Card className="max-w-xl">
+          <CardContent className="flex items-start gap-3 p-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Building2 className="size-5" />
+            </span>
+            <div>
+              <div className="text-base font-semibold">Seeka Motors</div>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                You&apos;re an independent dealer — supplied directly by Seeka
+                Motors, with no distributor in between. Raise a request on{" "}
+                <strong>My Requests</strong> to get stock allocated.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       </>
     );
   }

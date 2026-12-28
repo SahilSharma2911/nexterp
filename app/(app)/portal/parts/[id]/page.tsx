@@ -95,7 +95,7 @@ export default async function PortalPartDetailPage({
   return (
     <div className="space-y-5">
       <Link
-        href={isProduct ? "/portal/products" : "/portal/parts"}
+        href={isProduct ? "/portal/shop?tab=vehicles" : "/portal/shop?tab=parts"}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" /> Back to catalogue

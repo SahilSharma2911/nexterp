@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Store, Trash2, PackagePlus } from "lucide-react";
@@ -269,29 +270,44 @@ export function DistributorNetwork({
           dealers.map((d) => (
             <Card key={d.id}>
               <CardContent className="space-y-3 p-4">
-                <div className="flex items-start gap-2.5">
+                <Link
+                  href={`/portal/network/${d.id}`}
+                  className="group flex items-start gap-2.5"
+                >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Store className="size-4.5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate font-semibold">{d.name}</div>
+                    <div className="truncate font-semibold group-hover:text-primary group-hover:underline">
+                      {d.name}
+                    </div>
                     <div className="text-xs text-muted-foreground">
                       {d.code}
                       {d.city ? ` · ${d.city}` : ""}
                     </div>
                   </div>
-                </div>
+                </Link>
                 <div className="text-xs text-muted-foreground">
                   {d.itemsHeld} item{d.itemsHeld === 1 ? "" : "s"} in their stock
                 </div>
-                <Button
-                  size="sm"
-                  className="w-full"
-                  disabled={noStock || !d.warehouseId}
-                  onClick={() => start(d)}
-                >
-                  <PackagePlus className="size-4" /> Allocate stock
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1"
+                    asChild
+                  >
+                    <Link href={`/portal/network/${d.id}`}>View</Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    disabled={noStock || !d.warehouseId}
+                    onClick={() => start(d)}
+                  >
+                    <PackagePlus className="size-4" /> Allocate
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))

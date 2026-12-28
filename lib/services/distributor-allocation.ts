@@ -1,6 +1,28 @@
 import { prisma } from "@/lib/prisma";
 import { createStockEntry, submitStockEntry } from "./stock-entry";
 import { getDealerStock } from "./dealer-stock";
+import { notify } from "./notifications";
+
+// Notify a dealer's own portal users (they don't see area/role broadcasts).
+async function notifyDealer(
+  dealerId: string,
+  n: { title: string; message: string; href?: string },
+): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { dealerId, disabled: false },
+    select: { id: true },
+  });
+  for (const u of users)
+    await notify({
+      area: "system",
+      event: "DEALER_STOCK_UPDATE",
+      title: n.title,
+      message: n.message,
+      severity: "INFO",
+      href: n.href ?? "/portal/stock",
+      recipientUserId: u.id,
+    });
+}
 
 // A distributor re-distributing its own stock to one of its dealers is, under
 // the hood, a posted Material Transfer: distributor warehouse → dealer warehouse.
@@ -15,14 +37,26 @@ export type DistributorChild = {
   itemsHeld: number; // distinct items currently in the dealer's warehouse
 };
 
+export type DistributorParent = {
+  id: string;
+  name: string;
+  city: string | null;
+  contactPerson: string | null;
+  phone: string | null;
+  email: string | null;
+};
 export type DistributorInfo = {
   id: string;
   name: string;
   isDistributor: boolean;
   warehouseId: string | null;
+  // The distributor this party is a sub-dealer of (null for distributors and
+  // independent dealers).
+  parent: DistributorParent | null;
 };
 
-// The logged-in portal party, with whether it's a distributor + its own store.
+// The logged-in portal party: whether it's a distributor, its own store, and —
+// if it's a sub-dealer — who its distributor is.
 export async function getDistributorInfo(
   dealerId: string,
 ): Promise<DistributorInfo | null> {
@@ -33,6 +67,16 @@ export async function getDistributorInfo(
       name: true,
       partyType: true,
       warehouses: { select: { id: true }, take: 1, orderBy: { warehouseName: "asc" } },
+      parentDistributor: {
+        select: {
+          id: true,
+          name: true,
+          city: true,
+          contactPerson: true,
+          phone: true,
+          email: true,
+        },
+      },
     },
   });
   if (!d) return null;
@@ -41,6 +85,7 @@ export async function getDistributorInfo(
     name: d.name,
     isDistributor: d.partyType === "DISTRIBUTOR",
     warehouseId: d.warehouses[0]?.id ?? null,
+    parent: d.parentDistributor ?? null,
   };
 }
 
@@ -207,6 +252,73 @@ export async function fulfilChildRequest(
   return entry;
 }
 
+export type ChildDealerDetail = {
+  id: string;
+  code: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  contactPerson: string | null;
+  phone: string | null;
+  email: string | null;
+  stock: {
+    itemId: string;
+    itemCode: string;
+    itemName: string;
+    uom: string;
+    qty: number;
+    stockValue: number;
+  }[];
+  requests: DistributorDealerRequest[];
+  totalUnits: number;
+  stockValue: number;
+};
+
+// One of the distributor's child dealers, with its stock + open requests.
+// Scoped: returns null if the dealer isn't a child of this distributor.
+export async function getChildDealerDetail(
+  distributorId: string,
+  dealerId: string,
+): Promise<ChildDealerDetail | null> {
+  const d = await prisma.dealer.findFirst({
+    where: { id: dealerId, parentDistributorId: distributorId },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      city: true,
+      state: true,
+      contactPerson: true,
+      phone: true,
+      email: true,
+    },
+  });
+  if (!d) return null;
+
+  const stock = (await getDealerStock(dealerId))
+    .filter((l) => l.qty > 0)
+    .map((l) => ({
+      itemId: l.itemId,
+      itemCode: l.itemCode,
+      itemName: l.itemName,
+      uom: l.uom,
+      qty: l.qty,
+      stockValue: l.stockValue,
+    }));
+
+  const requests = (await distributorDealerRequests(distributorId)).filter(
+    (r) => r.dealerId === dealerId,
+  );
+
+  return {
+    ...d,
+    stock,
+    requests,
+    totalUnits: stock.reduce((s, l) => s + l.qty, 0),
+    stockValue: stock.reduce((s, l) => s + l.stockValue, 0),
+  };
+}
+
 export type DistributorVehicle = {
   id: string;
   vin: string;
@@ -282,6 +394,11 @@ export async function allocateVehicleToChildDealer(
     });
   });
 
+  await notifyDealer(dealerId, {
+    title: `Vehicle allocated · ${v.vin}`,
+    message: `Your distributor allocated vehicle ${v.vin} to you. See My Stock.`,
+    href: "/portal/stock",
+  });
   return { vin: v.vin, dealer: child.name };
 }
 
@@ -341,5 +458,10 @@ export async function allocateToChildDealer(
     data: { referenceNo: DIST_ALLOC_TAG },
   });
   await submitStockEntry(entry.id);
+  await notifyDealer(input.dealerId, {
+    title: `Stock allocated · ${entry.name}`,
+    message: `Your distributor allocated stock to you (${entry.name}). See My Stock.`,
+    href: "/portal/stock",
+  });
   return { id: entry.id, name: entry.name };
 }

@@ -15,6 +15,7 @@ import {
   Truck,
   User,
   Wrench,
+  ShoppingBag,
 } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Badge } from "@/components/ui/badge";
@@ -136,11 +137,10 @@ export function DealerPortalHome({ firstName }: { firstName: string }) {
 
       <StatCards items={stats} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[
+          { href: "/portal/shop", label: "Shop", desc: "Vehicles, parts & accessories", icon: ShoppingBag },
           { href: "/portal/stock", label: "My Stock", desc: "What you hold now", icon: Boxes },
-          { href: "/portal/products", label: "Vehicles", desc: "Ready-to-sell EVs", icon: Car },
-          { href: "/portal/parts", label: "Spare Parts & Accessories", desc: "Catalogue & availability", icon: Wrench },
           { href: "/portal/requests", label: "My Requests", desc: "Ask for stock", icon: ClipboardList },
         ].map((l) => {
           const Icon = l.icon;
