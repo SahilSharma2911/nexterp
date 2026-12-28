@@ -49,7 +49,7 @@ function LineStock({ itemId, warehouseId }: { itemId: string; warehouseId: strin
   );
 }
 
-export function AllocationTradeForm() {
+export function AllocationTradeForm({ approverLabel }: { approverLabel: string }) {
   const router = useRouter();
   const { data: items = [] } = useItemOptions("sell");
   const { data: dealers = [] } = useDealerOptions();
@@ -66,7 +66,7 @@ export function AllocationTradeForm() {
   const form = useForm<AllocationTradeValues>({
     resolver: zodResolver(allocationTradeSchema),
     defaultValues: {
-      purpose: "ALLOCATE_DEALER",
+      purpose: "SELL_DEALER",
       dealerWarehouseId: "",
       customerId: "",
       warrantyClaimId: "",
@@ -84,7 +84,10 @@ export function AllocationTradeForm() {
   const homeWhById = new Map(items.map((it) => [it.id, it.defaultWarehouseId]));
   const dealerOpts = dealers
     .filter((d) => d.warehouseId)
-    .map((d) => ({ value: d.warehouseId as string, label: `${d.name} · ${d.code}` }));
+    .map((d) => ({
+      value: d.warehouseId as string,
+      label: `${d.name} · ${d.code}${d.partyType === "DISTRIBUTOR" ? " · Distributor" : ""}`,
+    }));
 
   const run = useMutation({
     mutationFn: async (v: AllocationTradeValues) => {
@@ -104,7 +107,7 @@ export function AllocationTradeForm() {
     onSuccess: ({ docs, pending }) => {
       toast.success(
         pending
-          ? `Raised ${docs.join(", ")} — awaiting Super Admin / Director approval`
+          ? `Raised ${docs.join(", ")} — awaiting ${approverLabel} approval`
           : `${meta.label} — posted ${docs.join(", ")}`,
       );
       setDone(pending ? `pending:${docs.join(", ")}` : docs.join(", "));
@@ -152,7 +155,7 @@ export function AllocationTradeForm() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">
-              {meta.party === "dealer" ? "Dealer" : "Customer"}
+              {meta.party === "dealer" ? "Dealer / distributor" : "Customer"}
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -162,22 +165,22 @@ export function AllocationTradeForm() {
                 name="dealerWarehouseId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Dealer</FormLabel>
+                    <FormLabel>Dealer / distributor</FormLabel>
                     <FormControl>
                       <Combobox
                         options={dealerOpts}
                         value={field.value ?? ""}
                         onChange={field.onChange}
-                        placeholder="Select a dealer…"
-                        searchPlaceholder="Search dealers…"
+                        placeholder="Select a dealer or distributor…"
+                        searchPlaceholder="Search dealers / distributors…"
                       />
                     </FormControl>
                     <FormDescription>
                       {dealerOpts.length === 0
-                        ? "No dealer has a warehouse yet — add one on the Dealer first."
+                        ? "No dealer or distributor has a warehouse yet — add one first."
                         : isReturn
-                          ? "Stock comes back from this dealer's warehouse."
-                          : "Stock moves into this dealer's warehouse."}
+                          ? "Stock comes back from this party's warehouse."
+                          : "Stock moves into this party's warehouse."}
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -320,8 +323,8 @@ export function AllocationTradeForm() {
               </p>
             ) : (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                This is raised for approval — a Super Admin / Director must approve
-                before stock moves.
+                This is raised for approval — {approverLabel} must approve before
+                stock moves.
               </p>
             )}
             <FormField
@@ -344,7 +347,7 @@ export function AllocationTradeForm() {
             {done.startsWith("pending:") ? (
               <>
                 Raised <span className="font-medium">{done.slice(8)}</span> for
-                approval. A Super Admin / Director approves it on the{" "}
+                approval. {approverLabel} approves it on the{" "}
                 <span className="font-medium">Requests</span> tab, then it&apos;s
                 fulfilled and stock moves.
               </>

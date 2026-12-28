@@ -3630,8 +3630,14 @@ model ItemRequest {
   decidedBy         String?
   decidedAt         DateTime?
   rejectionReason   String?
+  approvalNote      String? // note the approver added when approving (shown to dealer)
   fulfilledAt       DateTime?
   fulfilmentEntryNo String? // stock entry that moved the stock
+  // Dealer-side goods-received confirmation. After a dealer allocation is
+  // fulfilled (dispatched), the dealer confirms receipt — until then it reads as
+  // "in transit", after as "received".
+  receivedAt        DateTime?
+  receiptNote       String? // note the dealer added when confirming receipt
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 

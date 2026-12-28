@@ -86,8 +86,11 @@ async function toRequest(r: Row): Promise<ItemRequest> {
     decidedBy: r.decidedBy,
     decidedAt: r.decidedAt?.toISOString() ?? null,
     rejectionReason: r.rejectionReason,
+    approvalNote: r.approvalNote,
     fulfilledAt: r.fulfilledAt?.toISOString() ?? null,
     fulfilmentEntryNo: r.fulfilmentEntryNo,
+    receivedAt: r.receivedAt?.toISOString() ?? null,
+    receiptNote: r.receiptNote,
     createdAt: r.createdAt.toISOString(),
     lines: r.lines.map((l, i) => ({
       id: l.id,
@@ -114,6 +117,33 @@ async function nextName(): Promise<string> {
   });
   const n = last ? Number(last.name.slice(prefix.length)) + 1 : 1;
   return `${prefix}${String(n).padStart(5, "0")}`;
+}
+
+// Notify a dealer's/distributor's own portal users. Dealers don't see area or
+// role broadcasts, so stock movements to them must be addressed to each of their
+// users personally (recipientUserId). No-op for non-dealer requests.
+async function notifyDealerUsers(
+  dealerId: string | null | undefined,
+  n: { title: string; message: string; entityId: string; href?: string },
+): Promise<void> {
+  if (!dealerId) return;
+  const users = await prisma.user.findMany({
+    where: { dealerId, disabled: false },
+    select: { id: true },
+  });
+  for (const u of users) {
+    await notify({
+      area: "system", // dealers see system + personally-addressed notices
+      event: "DEALER_STOCK_UPDATE",
+      title: n.title,
+      message: n.message,
+      severity: "INFO",
+      entityType: "ItemRequest",
+      entityId: n.entityId,
+      href: n.href ?? "/portal/requests",
+      recipientUserId: u.id,
+    });
+  }
 }
 
 export async function createItemRequest(
@@ -203,6 +233,9 @@ export async function listItemRequests(
   else if (filter.status) where.status = filter.status as ItemRequest["status"];
   if (filter.channel) where.channel = filter.channel as ItemRequestChannel;
   if (filter.dealerId) where.dealerId = filter.dealerId;
+  // Staff-initiated allocations/sales (raised from the allocation form) live on
+  // the Allocations tab, not the Requests inbox — keep them out of here.
+  else where.purpose = { notIn: ["Sell to dealer", "Allocate to dealer"] };
   if (filter.q)
     where.OR = [
       { name: { contains: filter.q, mode: "insensitive" } },
@@ -253,8 +286,45 @@ export async function listItemRequests(
     lineCount: r.lines.length,
     requestedQty: r.lines.reduce((s, l) => s + l.requestedQty, 0),
     approvedQty: r.lines.reduce((s, l) => s + l.approvedQty, 0),
+    purpose: r.purpose ?? null,
+    receivedAt: r.receivedAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),
   }));
+}
+
+// Dealer confirms they received a fulfilled allocation (goods-received). Scoped:
+// only that dealer, only their own fulfilled-but-unreceived request.
+export async function confirmDealerReceipt(
+  requestId: string,
+  dealerId: string,
+  note?: string | null,
+): Promise<void> {
+  const r = await prisma.itemRequest.findUnique({
+    where: { id: requestId },
+    select: { dealerId: true, status: true, receivedAt: true, name: true },
+  });
+  if (!r || r.dealerId !== dealerId)
+    throw new Error("That request isn't yours.");
+  if (r.status !== "FULFILLED")
+    throw new Error("Only a dispatched allocation can be confirmed as received.");
+  if (r.receivedAt) return; // already confirmed — idempotent
+
+  const n = note?.trim() || null;
+  await prisma.itemRequest.update({
+    where: { id: requestId },
+    data: { receivedAt: new Date(), receiptNote: n },
+  });
+  // Let the stock team know the dealer has it.
+  await notify({
+    area: "stock",
+    event: "DEALER_RECEIPT_CONFIRMED",
+    title: `${r.name} received`,
+    message: `The dealer confirmed receipt of ${r.name}.${n ? ` Note: ${n}` : ""}`,
+    severity: "INFO",
+    entityType: "ItemRequest",
+    entityId: requestId,
+    href: `/stock/item-requests/${requestId}`,
+  });
 }
 
 // Approve (fully / partly) and reserve the approved qty from the source
@@ -324,15 +394,26 @@ export async function approveItemRequest(
     throw e;
   }
 
+  const note = decision.note?.trim() || null;
   const updated = await prisma.itemRequest.update({
     where: { id },
     data: {
       status: plan.full ? "APPROVED" : "PARTIALLY_APPROVED",
       decidedBy: decidedBy ?? null,
       decidedAt: new Date(),
+      approvalNote: note,
     },
     include,
   });
+  // Tell the dealer their allocation/request was approved.
+  if (r.channel === "DEALER" || r.channel === "DISTRIBUTOR") {
+    await notifyDealerUsers(r.dealerId, {
+      title: `${r.name} approved`,
+      message: `Your allocation ${r.name} was ${plan.full ? "approved" : "partly approved"} — stock will be dispatched shortly.${note ? ` Note: ${note}` : ""}`,
+      entityId: id,
+      href: `/portal/requests/${id}`,
+    });
+  }
   return toRequest(updated);
 }
 
@@ -405,7 +486,10 @@ async function writeOffRequestLines(
 //       – Dealer / Distributor    → Stock Transfer (consignment)
 //       – Independent Customer    → Delivery Note  (commercial sale)
 //       – Manufacturing / Internal→ Material Issue (consumed)
-export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
+export async function fulfilItemRequest(
+  id: string,
+  dispatchNote?: string | null,
+): Promise<ItemRequest> {
   const r = await prisma.itemRequest.findUnique({ where: { id }, include });
   if (!r) throw new Error("Item request not found");
   if (r.status !== "APPROVED" && r.status !== "PARTIALLY_APPROVED")
@@ -629,6 +713,14 @@ export async function fulfilItemRequest(id: string): Promise<ItemRequest> {
     data: { status: "FULFILLED", fulfilledAt: new Date(), fulfilmentEntryNo: entryName },
     include,
   });
+  // Tell the dealer the stock has shipped to their warehouse.
+  if (r.channel === "DEALER" || r.channel === "DISTRIBUTOR")
+    await notifyDealerUsers(r.dealerId, {
+      title: `Stock dispatched · ${r.name}`,
+      message: `${r.name} has been dispatched and is in transit — confirm receipt once it reaches your warehouse.${dispatchNote?.trim() ? ` Note: ${dispatchNote.trim()}` : ""}`,
+      entityId: id,
+      href: `/portal/requests/${id}`,
+    });
   return toRequest(updated);
 }
 

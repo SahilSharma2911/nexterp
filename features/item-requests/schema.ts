@@ -119,6 +119,7 @@ export const itemRequestDecisionSchema = z.object({
   lines: z
     .array(z.object({ lineId: z.string(), qty: z.number().min(0) }))
     .optional(),
+  note: z.string().trim().optional(),
 });
 export type ItemRequestDecision = z.infer<typeof itemRequestDecisionSchema>;
 
@@ -158,8 +159,11 @@ export type ItemRequest = {
   decidedBy: string | null;
   decidedAt: string | null;
   rejectionReason: string | null;
+  approvalNote: string | null;
   fulfilledAt: string | null;
   fulfilmentEntryNo: string | null;
+  receivedAt: string | null;
+  receiptNote: string | null;
   createdAt: string;
   lines: ItemRequestLine[];
 };
@@ -177,6 +181,8 @@ export type ItemRequestListItem = {
   lineCount: number;
   requestedQty: number;
   approvedQty: number;
+  purpose: string | null;
+  receivedAt: string | null;
   createdAt: string;
 };
 

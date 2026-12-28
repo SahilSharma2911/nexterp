@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import { useCustomerOptions } from "@/features/customers/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
@@ -141,6 +142,10 @@ export function ItemRequestDetail({ id }: { id: string }) {
   const [approveQty, setApproveQty] = useState<Record<string, number>>({});
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [confirmingApprove, setConfirmingApprove] = useState(false);
+  const [approveNote, setApproveNote] = useState("");
+  const [confirmingFulfil, setConfirmingFulfil] = useState(false);
+  const [fulfilNote, setFulfilNote] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
   // Draft for the customer / dealer-warehouse editor (null = "use what's set").
   const [partyDraft, setPartyDraft] = useState<string | null>(null);
@@ -209,6 +214,9 @@ export function ItemRequestDetail({ id }: { id: string }) {
             <Meta label="Decided" value={`${fmtDateTime(r.decidedAt)}${r.decidedBy ? ` · ${r.decidedBy}` : ""}`} />
           )}
           {r.fulfilmentEntryNo && <Meta label="Fulfilled by stock entry" value={r.fulfilmentEntryNo} />}
+          {r.receivedAt && (
+            <Meta label="Received by dealer" value={fmtDateTime(r.receivedAt)} />
+          )}
           {r.rejectionReason && (
             <div className="sm:col-span-2 lg:col-span-4">
               <Meta label="Rejection reason" value={r.rejectionReason} />
@@ -216,7 +224,17 @@ export function ItemRequestDetail({ id }: { id: string }) {
           )}
           {r.remarks && (
             <div className="sm:col-span-2 lg:col-span-4">
-              <Meta label="Remarks" value={r.remarks} />
+              <Meta label="Remarks (from requester)" value={r.remarks} />
+            </div>
+          )}
+          {r.approvalNote && (
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Meta label="Approver's note" value={r.approvalNote} />
+            </div>
+          )}
+          {r.receiptNote && (
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Meta label="Dealer's receipt note" value={r.receiptNote} />
             </div>
           )}
         </CardContent>
@@ -368,17 +386,41 @@ export function ItemRequestDetail({ id }: { id: string }) {
               </Button>
               <Button
                 disabled={approve.isPending}
-                onClick={() =>
-                  approve.mutate({
-                    lines: r.lines.map((l) => ({ lineId: l.id, qty: suggest(l) })),
-                  })
-                }
+                onClick={() => {
+                  setApproveNote("");
+                  setConfirmingApprove(true);
+                }}
               >
                 <Check className="size-4" />
                 {shortage > 0 ? "Approve partly & allocate" : "Approve & allocate"}
               </Button>
             </div>
           )}
+
+          <ConfirmDialog
+            open={confirmingApprove}
+            onOpenChange={setConfirmingApprove}
+            title={shortage > 0 ? "Approve partly & allocate?" : "Approve & allocate?"}
+            description="The approved quantity is reserved from stock, ready to fulfil. Add a note if you want (shared with the dealer)."
+            confirmLabel="Approve & allocate"
+            destructive={false}
+            onConfirm={() =>
+              approve.mutateAsync({
+                lines: r.lines.map((l) => ({ lineId: l.id, qty: suggest(l) })),
+                note: approveNote.trim() || undefined,
+              })
+            }
+          >
+            <div className="space-y-1.5">
+              <Label>Note (optional)</Label>
+              <Textarea
+                rows={2}
+                value={approveNote}
+                onChange={(e) => setApproveNote(e.target.value)}
+                placeholder="e.g. dispatching from main store today…"
+              />
+            </div>
+          </ConfirmDialog>
 
           {canWrite && pending && rejecting && (
             <div className="space-y-2 rounded-lg border p-3">
@@ -408,12 +450,38 @@ export function ItemRequestDetail({ id }: { id: string }) {
                     ? "Raises a Delivery Note and dispatches the approved qty as a sale."
                     : "Issues the approved qty out of the source warehouse for consumption."}
               </p>
-              <Button disabled={fulfil.isPending} onClick={() => fulfil.mutate()}>
+              <Button
+                disabled={fulfil.isPending}
+                onClick={() => {
+                  setFulfilNote("");
+                  setConfirmingFulfil(true);
+                }}
+              >
                 <PackageCheck className="size-4" />
                 {fulfil.isPending ? "Posting…" : "Fulfil & move stock"}
               </Button>
             </div>
           )}
+
+          <ConfirmDialog
+            open={confirmingFulfil}
+            onOpenChange={setConfirmingFulfil}
+            title="Fulfil & move stock?"
+            description="This posts the stock movement out of the source warehouse. Add a dispatch note if you want (shared with the dealer)."
+            confirmLabel="Fulfil & move stock"
+            destructive={false}
+            onConfirm={() => fulfil.mutateAsync(fulfilNote.trim() || undefined)}
+          >
+            <div className="space-y-1.5">
+              <Label>Dispatch note (optional)</Label>
+              <Textarea
+                rows={2}
+                value={fulfilNote}
+                onChange={(e) => setFulfilNote(e.target.value)}
+                placeholder="e.g. sent via Blue Dart, 2 boxes…"
+              />
+            </div>
+          </ConfirmDialog>
         </CardContent>
       </Card>
 

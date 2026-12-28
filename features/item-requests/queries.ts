@@ -64,7 +64,10 @@ export function useCancelItemRequest(id: string) {
   return useAction(() => reqApi.cancelItemRequest(id), "Request cancelled");
 }
 export function useFulfilItemRequest(id: string) {
-  return useAction(() => reqApi.fulfilItemRequest(id), "Fulfilled — stock moved");
+  return useAction(
+    (note?: string) => reqApi.fulfilItemRequest(id, note),
+    "Fulfilled — stock moved",
+  );
 }
 export function useSetItemRequestParty(id: string) {
   return useAction(

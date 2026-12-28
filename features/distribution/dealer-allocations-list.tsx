@@ -2,10 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftRight, Plus, Search } from "lucide-react";
+import { ArrowLeftRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -14,30 +13,24 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ClientDataTable } from "@/components/data-table/client-data-table";
 import { useCanWrite } from "@/components/session-context";
-import { AllocationRow } from "@/features/allocation/allocation-row";
+import { allocationColumns } from "./allocation-columns";
 import { useDealerAllocations } from "./queries";
 
 export function DealerAllocationsList() {
   const { data: rows = [], isLoading } = useDealerAllocations();
   const canWrite = useCanWrite("stock");
-  const [q, setQ] = useState("");
   const [dealer, setDealer] = useState("all");
 
   const dealers = useMemo(
     () => [...new Set(rows.map((r) => r.dealerName).filter(Boolean))].sort() as string[],
     [rows],
   );
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (dealer !== "all" && r.dealerName !== dealer) return false;
-      if (!needle) return true;
-      return [r.ref, r.dealerName, r.counterparty, r.itemsLabel]
-        .filter(Boolean)
-        .some((v) => v!.toLowerCase().includes(needle));
-    });
-  }, [rows, q, dealer]);
+  const data = useMemo(
+    () => (dealer === "all" ? rows : rows.filter((r) => r.dealerName === dealer)),
+    [rows, dealer],
+  );
 
   if (isLoading) {
     return (
@@ -76,18 +69,13 @@ export function DealerAllocationsList() {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-52">
-          <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search ref, dealer, item, warehouse…"
-            className="pl-8"
-          />
-        </div>
-        {dealers.length > 1 && (
+    <ClientDataTable
+      columns={allocationColumns}
+      data={data}
+      searchPlaceholder="Search ref, dealer, item, warehouse…"
+      emptyMessage="No allocations match your filters."
+      toolbar={
+        dealers.length > 1 ? (
           <Select value={dealer} onValueChange={setDealer}>
             <SelectTrigger className="w-52">
               <SelectValue placeholder="All dealers" />
@@ -101,43 +89,8 @@ export function DealerAllocationsList() {
               ))}
             </SelectContent>
           </Select>
-        )}
-        <span className="text-xs text-muted-foreground">
-          {filtered.length} of {rows.length}
-        </span>
-      </div>
-
-      <Card>
-        <CardContent className="overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="p-3 font-medium">Ref</th>
-                <th className="p-3 font-medium">When</th>
-                <th className="p-3 font-medium">Direction</th>
-                <th className="p-3 font-medium">Dealer</th>
-                <th className="p-3 font-medium">Items</th>
-                <th className="p-3 text-right font-medium">Qty</th>
-                <th className="p-3 text-right font-medium">Value</th>
-                <th className="p-3 font-medium">Company warehouse</th>
-                <th className="p-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="p-8 text-center text-sm text-muted-foreground">
-                    No allocations match your filters.
-                  </td>
-                </tr>
-              )}
-              {filtered.map((r) => (
-                <AllocationRow key={r.id} row={r} />
-              ))}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
-    </div>
+        ) : undefined
+      }
+    />
   );
 }

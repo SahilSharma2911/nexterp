@@ -91,8 +91,7 @@ export async function createAllocationTrade(
     throw new Error("Select the customer for a sale");
 
   const channel = isDealer ? "DEALER" : "INDEPENDENT_CUSTOMER";
-  const usage =
-    p === "ALLOCATE_DEALER" ? null : p === "WARRANTY_ISSUE" ? "WARRANTY_SERVICE" : "FOR_SALE";
+  const usage = p === "WARRANTY_ISSUE" ? "WARRANTY_SERVICE" : "FOR_SALE";
 
   const docs: string[] = [];
   for (const [wh, gItems] of groups) {

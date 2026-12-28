@@ -1,9 +1,10 @@
 import { z } from "zod";
 
-// The 5 stock-trade purposes (the manager's "all in allocation"). Client-safe
+// The stock-trade purposes (the manager's "all in allocation"). Client-safe
 // (no server imports) so both the form and the service can share these.
+// A dealer is an external party, so stock going to one is always a priced sale
+// (no free "allocate to dealer" — only internal team transfers are free).
 export const TRADE_PURPOSES = [
-  "ALLOCATE_DEALER",
   "SELL_DEALER",
   "SELL_CUSTOMER",
   "WARRANTY_ISSUE",
@@ -16,14 +17,9 @@ export const PURPOSE_META: Record<
   TradePurpose,
   { label: string; blurb: string; party: "dealer" | "customer"; charged: boolean; icon: string }
 > = {
-  ALLOCATE_DEALER: {
-    label: "Allocate to dealer",
-    blurb: "Transfer stock into a dealer's warehouse — no charge.",
-    party: "dealer", charged: false, icon: "share",
-  },
   SELL_DEALER: {
-    label: "Sell to dealer",
-    blurb: "Transfer to a dealer and charge them (rate captured).",
+    label: "Sell to dealer / distributor",
+    blurb: "Transfer stock to a dealer or distributor and charge them — rate captured, invoice raised.",
     party: "dealer", charged: true, icon: "cart",
   },
   SELL_CUSTOMER: {

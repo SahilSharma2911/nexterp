@@ -99,6 +99,7 @@ export type DealerOption = {
   id: string;
   code: string;
   name: string;
+  partyType: PartyType;
   warehouseId: string | null; // the dealer's own warehouse (for allocation)
 };
 

@@ -44,8 +44,10 @@ export async function cancelItemRequest(id: string) {
   return data;
 }
 
-export async function fulfilItemRequest(id: string) {
-  const { data } = await api.post<ItemRequest>(`/item-requests/${id}/fulfil`);
+export async function fulfilItemRequest(id: string, note?: string) {
+  const { data } = await api.post<ItemRequest>(`/item-requests/${id}/fulfil`, {
+    note,
+  });
   return data;
 }
 

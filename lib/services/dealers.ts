@@ -463,6 +463,7 @@ export async function dealerOptions() {
       id: true,
       code: true,
       name: true,
+      partyType: true,
       // The dealer's own warehouse — allocation moves stock into it.
       warehouses: { select: { id: true }, take: 1, orderBy: { warehouseName: "asc" } },
     },
@@ -471,6 +472,7 @@ export async function dealerOptions() {
     id: r.id,
     code: r.code,
     name: r.name,
+    partyType: r.partyType,
     warehouseId: r.warehouses[0]?.id ?? null,
   }));
 }

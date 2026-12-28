@@ -15,6 +15,8 @@ export type DealerStockLine = {
   itemId: string;
   itemCode: string;
   itemName: string;
+  itemGroup: string | null;
+  isVehicle: boolean; // finished-good (vehicle) vs part/accessory
   uom: string;
   qty: number;
   stockValue: number;
@@ -35,7 +37,7 @@ export type DealerStockSummaryRow = {
 // item-request fulfilments (both post a MATERIAL_TRANSFER to a dealer warehouse).
 export type DealerAllocationRow = {
   id: string;
-  ref: string; // stock-entry name
+  ref: string; // stock-entry or request name
   at: string;
   direction: "ALLOCATE" | "RETURN";
   dealerId: string | null;
@@ -46,6 +48,9 @@ export type DealerAllocationRow = {
   qty: number;
   value: number;
   status: string;
+  // "movement" = posted stock transfer; "request" = an allocation still awaiting
+  // approval/fulfilment (links to the request, not a stock entry).
+  kind: "movement" | "request";
   remarks: string | null;
 };
 
@@ -124,6 +129,45 @@ export async function getDealerAllocation(
 export async function listDealerAllocations(
   dealerId?: string,
 ): Promise<DealerAllocationRow[]> {
+  // Allocations still in the pipeline — raised from the allocation/sale form but
+  // not yet fulfilled (pending approval / approved). Shown with their status so
+  // the whole lifecycle lives on this tab, not buried under generic Requests.
+  const openReqs = await prisma.itemRequest.findMany({
+    where: {
+      status: { in: ["PENDING", "APPROVED", "PARTIALLY_APPROVED"] },
+      channel: { in: ["DEALER", "DISTRIBUTOR"] },
+      purpose: { in: ["Sell to dealer", "Allocate to dealer"] },
+      ...(dealerId ? { dealerId } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    include: {
+      dealer: { select: { name: true } },
+      sourceWarehouse: { select: { warehouseName: true } },
+      lines: { select: { requestedQty: true, item: { select: { itemName: true } } } },
+    },
+  });
+  const openRows: DealerAllocationRow[] = openReqs.map((r) => {
+    const first = r.lines[0];
+    return {
+      id: r.id,
+      ref: r.name,
+      at: r.createdAt.toISOString(),
+      direction: "ALLOCATE",
+      dealerId: r.dealerId,
+      dealerName: r.dealer?.name ?? null,
+      counterparty: r.sourceWarehouse?.warehouseName ?? null,
+      items: r.lines.length,
+      itemsLabel: first
+        ? `${first.item.itemName}${r.lines.length > 1 ? ` +${r.lines.length - 1} more` : ""}`
+        : "—",
+      qty: r.lines.reduce((s, l) => s + l.requestedQty, 0),
+      value: 0,
+      status: r.status,
+      kind: "request",
+      remarks: r.remarks ?? null,
+    };
+  });
+
   const rows = await prisma.stockEntry.findMany({
     where: {
       purpose: "MATERIAL_TRANSFER",
@@ -143,7 +187,7 @@ export async function listDealerAllocations(
     },
   });
 
-  return rows
+  const movementRows = rows
     .map((se): DealerAllocationRow => {
       const toDealer = !!se.toWarehouse?.dealerId;
       const dealerWh = toDealer ? se.toWarehouse : se.fromWarehouse;
@@ -165,17 +209,29 @@ export async function listDealerAllocations(
         qty: se.items.reduce((s, d) => s + d.qty, 0),
         value: se.items.reduce((s, d) => s + Number(d.amount), 0),
         status: se.status,
+        kind: "movement",
         remarks: se.remarks ?? null,
       };
     })
     .filter((r) => !dealerId || r.dealerId === dealerId);
+
+  // Open allocation requests first (pending work), then posted movements.
+  return [...openRows, ...movementRows];
 }
 
 async function dealerBins() {
   return prisma.bin.findMany({
     where: { warehouse: { dealerId: { not: null } } },
     include: {
-      item: { select: { itemCode: true, itemName: true, stockUom: true } },
+      item: {
+        select: {
+          itemCode: true,
+          itemName: true,
+          stockUom: true,
+          operationalType: true,
+          itemGroup: true,
+        },
+      },
       warehouse: {
         select: {
           warehouseName: true,
@@ -205,6 +261,8 @@ export async function getDealerStock(
       itemId: b.itemId,
       itemCode: b.item.itemCode,
       itemName: b.item.itemName,
+      itemGroup: b.item.itemGroup,
+      isVehicle: b.item.operationalType === "FINISHED_GOOD",
       uom: b.item.stockUom,
       qty: b.actualQty,
       stockValue: Number(b.stockValue),
