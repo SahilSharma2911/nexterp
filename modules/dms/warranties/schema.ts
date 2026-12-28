@@ -103,6 +103,10 @@ export type WarrantyOption = {
   id: string;
   label: string;
   component: WarrantyComponent;
+  vehicleId: string;
+  vin: string;
+  model: string;
+  customerName: string | null;
 };
 
 export type WarrantyAnalytics = {

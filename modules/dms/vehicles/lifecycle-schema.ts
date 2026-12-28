@@ -36,6 +36,9 @@ export const PDI_CHECKLIST = [
 
 export const allocateSchema = z.object({
   dealerId: z.string().min(1, "Select a dealer"),
+  // Optional pre-attach — staff may set the intended plan now, but it's
+  // enforced (and can be changed) at delivery, where the sale actually happens.
+  warrantyPlanId: z.string().optional().nullable(),
   note: z.string().trim().optional(),
 });
 
@@ -64,6 +67,9 @@ export const vehicleAccessorySchema = z.object({
 export const deliverSchema = z.object({
   customerId: z.string().optional().nullable(),
   customerName: z.string().trim().min(1, "Customer name is required"),
+  // A warranty plan is mandatory at delivery — the sale can't complete without
+  // one. It registers the certificate immediately on hand-over.
+  warrantyPlanId: z.string().min(1, "Select a warranty plan"),
   accessories: z.array(vehicleAccessorySchema).default([]),
   note: z.string().trim().optional(),
 });
@@ -73,6 +79,12 @@ export type PdiValues = z.infer<typeof pdiSchema>;
 export type VehicleAccessoryValues = z.infer<typeof vehicleAccessorySchema>;
 // z.input so `accessories` (which has a default) is optional for callers.
 export type DeliverValues = z.input<typeof deliverSchema>;
+// Service-facing input: the API + UI enforce a warranty plan, but internal
+// callers (handover, seed) and legacy vehicles may omit it — the delivery
+// service then falls back to the default factory coverage.
+export type DeliverInput = Omit<DeliverValues, "warrantyPlanId"> & {
+  warrantyPlanId?: string | null;
+};
 
 // ---- read models ----
 
@@ -107,6 +119,8 @@ export type AccessoryRead = {
 
 export type VehicleLifecycle = {
   stage: VehicleStatus;
+  // Plan pre-attached at allocation (pre-fills the delivery picker; may be null).
+  warrantyPlanId: string | null;
   // FIFO position among in-stock units of the same model (null unless in stock).
   fifo: { olderInStock: number; isOldest: boolean } | null;
   // Dealer with the top open request for this model (FIFO order), suggested on allocate.

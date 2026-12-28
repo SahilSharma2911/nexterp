@@ -33,6 +33,14 @@ export function useFaultCode(id?: string) {
   });
 }
 
+export function useFaultCodeOptions() {
+  return useQuery({
+    queryKey: [...faultCodeKeys.all, "options"] as const,
+    queryFn: () => fcApi.fetchFaultCodeOptions(),
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useCreateFaultCode() {
   const qc = useQueryClient();
   return useMutation({

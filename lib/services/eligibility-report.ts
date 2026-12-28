@@ -71,24 +71,13 @@ const VEH_SELECT = {
 export async function automatedEligibilityReport(
   vehicleId?: string,
 ): Promise<AutomatedEligibility | null> {
-  // Default to the most recently registered vehicle (a proper WRN cert), else
-  // any vehicle with an active coverage.
-  let vid = vehicleId;
-  if (!vid) {
-    const reg = await prisma.warrantyRegistration.findFirst({
-      where: { status: "ACTIVE" },
-      orderBy: { createdAt: "desc" },
-      select: { vehicleId: true },
-    });
-    vid = reg?.vehicleId ?? undefined;
-  }
-  const vehicle = vid
-    ? await prisma.vehicle.findUnique({ where: { id: vid }, select: VEH_SELECT })
-    : await prisma.vehicle.findFirst({
-        where: { warranties: { some: { status: "ACTIVE" } } },
-        orderBy: { deliveredAt: "desc" },
-        select: VEH_SELECT,
-      });
+  // A report is always for a specific vehicle — the caller must name one. No
+  // silent "default to some car" fallback (that read as useless/confusing).
+  if (!vehicleId) return null;
+  const vehicle = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: VEH_SELECT,
+  });
   if (!vehicle) return null;
 
   const covers = await prisma.warranty.findMany({
@@ -134,6 +123,7 @@ export async function automatedEligibilityReport(
         vehicleSoH: vehicle.batterySoH,
         odometerKm: odometer,
         faultCode,
+        faultComponent: faultRow?.component ?? null,
         lastServiceAt: lastService,
       })
     : null;

@@ -1,18 +1,8 @@
-import { PageHeader } from "@/components/page-header";
-import { EligibilityCheck } from "@/modules/dms/warranty-claims/eligibility-check";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Eligibility Check · Seeka Motor" };
-
-export const dynamic = "force-dynamic";
-
+// Eligibility checking is consolidated into one place — the Warranties
+// "Eligibility Check" page (vehicle picker → full report). This duplicate
+// claims-side checker now redirects there.
 export default function EligibilityCheckPage() {
-  return (
-    <>
-      <PageHeader
-        title="Automated Eligibility Check"
-        subtitle="EV-specific — coverage, mileage, battery SoH, fault code & maintenance"
-      />
-      <EligibilityCheck />
-    </>
-  );
+  redirect("/dms/warranties/eligibility");
 }

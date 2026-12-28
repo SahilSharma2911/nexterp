@@ -450,6 +450,15 @@ export async function previewEligibility(p: {
     select: { serviceDate: true },
   });
 
+  // Resolve the fault's component from the catalogue so the coverage match is
+  // driven by maintained data, not code-level prefixes.
+  const faultRow = p.faultCode
+    ? await prisma.faultCode.findUnique({
+        where: { code: p.faultCode.trim().toUpperCase() },
+        select: { component: true },
+      })
+    : null;
+
   const report = evaluateEligibilityReport({
     component: w.component,
     startDate: w.startDate,
@@ -460,6 +469,7 @@ export async function previewEligibility(p: {
     vehicleSoH: w.vehicle.batterySoH,
     odometerKm: latestOdo,
     faultCode: p.faultCode,
+    faultComponent: faultRow?.component ?? null,
     lastServiceAt: lastService?.serviceDate ?? null,
   });
   const expiry = new Date(w.startDate);

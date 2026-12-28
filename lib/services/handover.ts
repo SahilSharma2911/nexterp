@@ -295,6 +295,10 @@ export async function completeHandover(id: string, by?: string | null) {
     throw new Error("Capture the customer sign-off before completing");
   if (h.vehicle.status !== "PDI_DONE")
     throw new Error("Vehicle must have passed PDI before handover");
+  if (!h.vehicle.warrantyPlanId)
+    throw new Error(
+      "Attach a warranty plan to this vehicle (at allocation) before completing the handover.",
+    );
 
   const accessories = h.vehicle.accessories.map((a) => ({
     itemId: a.itemId,
@@ -308,6 +312,7 @@ export async function completeHandover(id: string, by?: string | null) {
     {
       customerId: h.customerId,
       customerName: h.customerName.trim(),
+      warrantyPlanId: h.vehicle.warrantyPlanId,
       accessories,
       note: `Handover ${h.name}`,
     },

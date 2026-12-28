@@ -49,7 +49,7 @@ export function WarrantyCertificateSheet({
         <div className="grid grid-cols-2 gap-4 py-5 text-sm sm:grid-cols-3">
           <Cell label="Customer" value={r.customerName} />
           <Cell label="Selling dealer" value={r.dealer} />
-          <Cell label="Plan" value={r.planName} />
+          <Cell label="Plan" value={r.planName ?? "Factory warranty (standard)"} />
           <Cell label="Model" value={`${r.vehicle.model}${r.vehicle.variant ? " · " + r.vehicle.variant : ""}`} />
           <Cell label="VIN / chassis" value={r.vehicle.vin} />
           <Cell label="Colour" value={r.vehicle.color} />

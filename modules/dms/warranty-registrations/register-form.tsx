@@ -23,7 +23,7 @@ import { useVehicleOptions } from "@/modules/dms/vehicles/queries";
 import { useWarrantyPlanOptions } from "@/modules/dms/warranty-plans/queries";
 import { registerSchema, type RegisterValues } from "./schema";
 
-export function WarrantyRegisterForm() {
+export function WarrantyRegisterForm({ prefillVehicleId }: { prefillVehicleId?: string } = {}) {
   const router = useRouter();
   // Only warranty-eligible vehicles — a warranty is for a sold finished vehicle
   // (a VIN unit), never a stock item or spare part.
@@ -34,7 +34,7 @@ export function WarrantyRegisterForm() {
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
-      vehicleId: "",
+      vehicleId: prefillVehicleId ?? "",
       planId: "",
       deliveryDate: "",
       invoiceNo: "",

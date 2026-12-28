@@ -3,12 +3,12 @@ import type { Prisma, VehicleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postGL, getAccountId } from "@/lib/gl";
 import { postStockLedger } from "@/lib/stock-ledger";
-import { SALE_COVERAGE } from "@/lib/services/warranty-eligibility";
+import { activateWarrantyOnDelivery } from "@/lib/services/warranty-registrations";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 import type {
   AllocateValues,
-  DeliverValues,
+  DeliverInput,
   PdiValues,
   VehicleLifecycle,
   VehicleScanResult,
@@ -89,7 +89,15 @@ export async function allocateVehicle(
   await prisma.$transaction(async (tx) => {
     await tx.vehicle.update({
       where: { id },
-      data: { status: "ALLOCATED", dealerId: values.dealerId },
+      data: {
+        status: "ALLOCATED",
+        dealerId: values.dealerId,
+        // Only overwrite the attached plan when one is supplied, so re-allocating
+        // doesn't wipe a plan set elsewhere.
+        ...(values.warrantyPlanId !== undefined
+          ? { warrantyPlanId: values.warrantyPlanId || null }
+          : {}),
+      },
     });
     await logEvent(tx, {
       vehicleId: id,
@@ -200,7 +208,7 @@ async function incomeAccountId(
 
 export async function deliverVehicle(
   id: string,
-  values: DeliverValues,
+  values: DeliverInput,
   by?: string | null,
 ) {
   const v = await requireStage(id, "PDI_DONE", "deliver");
@@ -237,6 +245,12 @@ export async function deliverVehicle(
         customerId: values.customerId || null,
         customerName: customer,
         deliveredAt: new Date(),
+        // Lock in the warranty plan chosen at the sale — the post-commit
+        // auto-register reads this to issue the certificate. Only overwrite when
+        // supplied (internal/legacy callers may omit and fall back to factory).
+        ...(values.warrantyPlanId
+          ? { warrantyPlanId: values.warrantyPlanId }
+          : {}),
         accessories: { create: accessories },
       },
     });
@@ -291,23 +305,6 @@ export async function deliverVehicle(
       });
     }
 
-    // Activate the standard OEM warranty pack at the point of sale — each
-    // component with its own terms. Only if the car has no cover yet.
-    const existingCover = await tx.warranty.count({ where: { vehicleId: id } });
-    if (existingCover === 0) {
-      await tx.warranty.createMany({
-        data: SALE_COVERAGE.map((c) => ({
-          vehicleId: id,
-          component: c.component,
-          startDate: new Date(),
-          months: c.months,
-          kmLimit: c.kmLimit,
-          soHThreshold: c.soHThreshold,
-          autoRegistered: true,
-        })),
-      });
-    }
-
     await logEvent(tx, {
       vehicleId: id,
       stage: "DELIVERED",
@@ -320,6 +317,11 @@ export async function deliverVehicle(
       by,
     });
   });
+
+  // Warranty: honour the global auto-register setting — issue the attached
+  // plan's certificate, or activate default coverage, or (manual mode) leave it
+  // for staff. Best-effort: the sale is already committed above.
+  await activateWarrantyOnDelivery(id).catch(() => {});
 
   // CRM: the booking this vehicle was allocated to completes and its lead
   // converts (idempotent; never fails the delivery itself).
@@ -368,7 +370,7 @@ export async function getVehicleLifecycle(
 ): Promise<VehicleLifecycle | null> {
   const vehicle = await prisma.vehicle.findUnique({
     where: { id },
-    select: { status: true, model: true, createdAt: true },
+    select: { status: true, model: true, createdAt: true, warrantyPlanId: true },
   });
   if (!vehicle) return null;
 
@@ -444,6 +446,7 @@ export async function getVehicleLifecycle(
 
   return {
     stage: vehicle.status,
+    warrantyPlanId: vehicle.warrantyPlanId,
     fifo,
     suggestedDealer,
     timeline: events.map((e) => ({

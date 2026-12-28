@@ -89,6 +89,117 @@ export async function getWarrantyPlan(id: string): Promise<WarrantyPlan | null> 
   return r ? toPlan(r, true) : null;
 }
 
+// Plan + how it's being used: registrations issued under it, vehicles covered,
+// claims traced back through those registrations, and a 6-month trend. Powers
+// the plan detail page.
+export type WarrantyPlanDetail = WarrantyPlan & {
+  usage: {
+    registrations: number;
+    active: number;
+    voided: number;
+    vehicles: number;
+    thisMonth: number;
+    coverages: number; // component coverages activated under this plan
+    claims: number; // claims on coverages from this plan's registrations
+    claimValue: number;
+    trend: { name: string; value: number }[]; // registrations/month, 6mo
+    topModels: { name: string; value: number }[];
+    recent: {
+      id: string;
+      certNo: string;
+      vehicle: string;
+      model: string;
+      customerName: string | null;
+      deliveryDate: string;
+      status: string;
+    }[];
+  };
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export async function getWarrantyPlanDetail(
+  id: string,
+): Promise<WarrantyPlanDetail | null> {
+  const plan = await prisma.warrantyPlan.findUnique({
+    where: { id },
+    include: { coverages: true },
+  });
+  if (!plan) return null;
+
+  const regs = await prisma.warrantyRegistration.findMany({
+    where: { planId: id },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      certNo: true,
+      status: true,
+      deliveryDate: true,
+      createdAt: true,
+      customerName: true,
+      vehicleId: true,
+      vehicle: { select: { vin: true, model: true } },
+      _count: { select: { coverages: true } },
+    },
+  });
+
+  const regIds = regs.map((r) => r.id);
+  const [claimAgg, coverageCount] = await Promise.all([
+    regIds.length
+      ? prisma.warrantyClaim.findMany({
+          where: { warranty: { registrationId: { in: regIds } } },
+          select: { claimAmount: true },
+        })
+      : Promise.resolve([]),
+    prisma.warranty.count({ where: { registrationId: { in: regIds.length ? regIds : ["-"] } } }),
+  ]);
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const buckets: { key: string; name: string; value: number }[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    buckets.push({ key: `${d.getFullYear()}-${d.getMonth()}`, name: MONTHS[d.getMonth()], value: 0 });
+  }
+  const bucketOf = new Map(buckets.map((b, i) => [b.key, i]));
+  const modelAgg = new Map<string, number>();
+  for (const r of regs) {
+    const k = `${r.createdAt.getFullYear()}-${r.createdAt.getMonth()}`;
+    const bi = bucketOf.get(k);
+    if (bi != null) buckets[bi].value += 1;
+    const m = r.vehicle.model || "—";
+    modelAgg.set(m, (modelAgg.get(m) ?? 0) + 1);
+  }
+
+  return {
+    ...toPlan(plan, true),
+    usage: {
+      registrations: regs.length,
+      active: regs.filter((r) => r.status === "ACTIVE").length,
+      voided: regs.filter((r) => r.status === "VOID").length,
+      vehicles: new Set(regs.map((r) => r.vehicleId)).size,
+      thisMonth: regs.filter((r) => r.createdAt >= monthStart).length,
+      coverages: coverageCount,
+      claims: claimAgg.length,
+      claimValue: Math.round(claimAgg.reduce((s, c) => s + Number(c.claimAmount), 0)),
+      trend: buckets.map((b) => ({ name: b.name, value: b.value })),
+      topModels: [...modelAgg.entries()]
+        .map(([name, value]) => ({ name, value }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 6),
+      recent: regs.slice(0, 8).map((r) => ({
+        id: r.id,
+        certNo: r.certNo,
+        vehicle: r.vehicle.vin,
+        model: r.vehicle.model,
+        customerName: r.customerName,
+        deliveryDate: r.deliveryDate.toISOString(),
+        status: r.status,
+      })),
+    },
+  };
+}
+
 export async function warrantyPlanOptions() {
   const rows = await prisma.warrantyPlan.findMany({
     where: { active: true },

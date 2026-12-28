@@ -123,6 +123,9 @@ export type EligibilityReport = {
 
 export type EligibilityReportInput = EligibilityInput & {
   faultCode?: string | null;
+  // The component this fault maps to in the Fault-Code catalogue (authoritative
+  // when supplied — overrides the code-prefix heuristic below).
+  faultComponent?: WarrantyComponent | null;
   lastServiceAt?: Date | null;
   maintenanceScheduleMonths?: number; // OEM cadence, default 12
 };
@@ -227,7 +230,20 @@ export function evaluateEligibilityReport(
       status: "pass",
       detail: `${fc} — bumper-to-bumper covers all systems.`,
     });
+  } else if (p.faultComponent != null) {
+    // Catalogue is authoritative: the fault maps to a known component. It's
+    // covered when that component matches this coverage.
+    const matches = p.faultComponent === p.component;
+    checks.push({
+      key: "faultCode",
+      label: "Fault code verification",
+      status: matches ? "pass" : "warn",
+      detail: matches
+        ? `${fc} maps to ${COMPONENT_LABEL[p.component]} (per fault-code catalogue).`
+        : `${fc} maps to ${COMPONENT_LABEL[p.faultComponent]}, not the ${COMPONENT_LABEL[p.component]} cover being claimed.`,
+    });
   } else {
+    // Code not in the catalogue → fall back to the prefix heuristic.
     const matches = (COVERED_FAULT_PREFIXES[p.component] ?? []).some((pre) =>
       fc.startsWith(pre),
     );
@@ -237,7 +253,7 @@ export function evaluateEligibilityReport(
       status: matches ? "pass" : "warn",
       detail: matches
         ? `${fc} matches the ${COMPONENT_LABEL[p.component]} cover.`
-        : `${fc} isn't a typical ${COMPONENT_LABEL[p.component]} code — OEM may query.`,
+        : `${fc} isn't catalogued or a typical ${COMPONENT_LABEL[p.component]} code — OEM may query.`,
     });
   }
 

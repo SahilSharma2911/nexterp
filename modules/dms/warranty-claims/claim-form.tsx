@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
@@ -29,12 +29,16 @@ import {
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { MultiImageUpload } from "@/components/multi-image-upload";
+import { MultiFileUpload } from "@/components/multi-file-upload";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWarrantyOptions } from "@/modules/dms/warranties/queries";
+import { COMPONENT_LABELS } from "@/modules/dms/warranties/schema";
+import { useFaultCodeOptions } from "@/modules/dms/fault-codes/queries";
 import { fetchClaimJobDefaults } from "./api";
 import {
   claimFormSchema,
@@ -67,7 +71,6 @@ function numChange(onChange: (v: number) => void) {
   return (e: React.ChangeEvent<HTMLInputElement>) =>
     onChange(e.target.value === "" ? 0 : Number(e.target.value));
 }
-const linesToArr = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 const d = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB") : "—");
 
 export function ClaimForm({
@@ -83,6 +86,7 @@ export function ClaimForm({
   const isEdit = !!claimId;
   const { data: existing, isLoading } = useClaim(claimId);
   const { data: warrantyOptions = [] } = useWarrantyOptions();
+  const { data: faultCodes = [] } = useFaultCodeOptions();
   const create = useCreateClaim();
   const update = useUpdateClaim();
   const submit = useSubmitClaim();
@@ -182,6 +186,58 @@ export function ClaimForm({
       form.setValue("primaryCoverage", elig.coverage.component);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elig]);
+
+  // ── Vehicle-first selection ──────────────────────────────────────────────
+  // Staff pick a VEHICLE (searchable by VIN / customer / model); the fault code
+  // then decides which component coverage the claim is filed under. We resolve
+  // the underlying warrantyId from (vehicle + fault component) automatically.
+  const [vehicleId, setVehicleId] = useState("");
+
+  // One row per covered vehicle, from the active-coverage list.
+  const vehicleOpts = useMemo(() => {
+    const seen = new Map<string, { value: string; label: string }>();
+    for (const w of warrantyOptions) {
+      if (!seen.has(w.vehicleId))
+        seen.set(w.vehicleId, {
+          value: w.vehicleId,
+          label: `${w.vin} · ${w.customerName ?? "—"} · ${w.model}`,
+        });
+    }
+    return [...seen.values()];
+  }, [warrantyOptions]);
+
+  const vehicleCoverages = useMemo(
+    () => warrantyOptions.filter((w) => w.vehicleId === vehicleId),
+    [warrantyOptions, vehicleId],
+  );
+
+  // Edit / prefill: if a warranty is already set, back-fill its vehicle.
+  useEffect(() => {
+    const wid = form.getValues("warrantyId");
+    if (wid && !vehicleId) {
+      const w = warrantyOptions.find((o) => o.id === wid);
+      if (w) setVehicleId(w.vehicleId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warrantyOptions, existing]);
+
+  // Resolve warrantyId from the picked vehicle + the fault's component.
+  const resolvedCoverage = useMemo(() => {
+    if (!vehicleId || vehicleCoverages.length === 0) return null;
+    const comp = faultCodes.find((o) => o.code === faultCode)?.component;
+    return (
+      (comp && vehicleCoverages.find((w) => w.component === comp)) ||
+      vehicleCoverages.find((w) => w.component === "VEHICLE") ||
+      vehicleCoverages[0] ||
+      null
+    );
+  }, [vehicleId, vehicleCoverages, faultCodes, faultCode]);
+
+  useEffect(() => {
+    if (resolvedCoverage && resolvedCoverage.id !== form.getValues("warrantyId"))
+      form.setValue("warrantyId", resolvedCoverage.id, { shouldValidate: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedCoverage]);
 
   const pending = create.isPending || update.isPending || submit.isPending;
 
@@ -283,17 +339,33 @@ export function ClaimForm({
                 <Card>
                   <CardHeader><CardTitle className="text-sm">Claim details</CardTitle></CardHeader>
                   <CardContent className="grid gap-4 sm:grid-cols-3">
-                    <Field name="warrantyId" label="Warranty" className="sm:col-span-3">
-                      {(f) => (
-                        <Combobox
-                          options={warrantyOptions.map((w) => ({ value: w.id, label: w.label }))}
-                          value={f.value}
-                          onChange={f.onChange}
-                          placeholder="Select an active warranty…"
-                          searchPlaceholder="Search warranties…"
-                        />
+                    <FormField
+                      control={form.control}
+                      name="warrantyId"
+                      render={() => (
+                        <FormItem className="sm:col-span-3">
+                          <FormLabel>Vehicle</FormLabel>
+                          <FormControl>
+                            <Combobox
+                              options={vehicleOpts}
+                              value={vehicleId}
+                              onChange={setVehicleId}
+                              placeholder="Select a vehicle…"
+                              searchPlaceholder="Search VIN / customer / model…"
+                              emptyText="No vehicle under active warranty"
+                            />
+                          </FormControl>
+                          {vehicleId ? (
+                            <FormDescription>
+                              {resolvedCoverage
+                                ? `Claiming under: ${COMPONENT_LABELS[resolvedCoverage.component] ?? resolvedCoverage.component} coverage${faultCode ? " (from the selected fault code)" : ""}.`
+                                : "This vehicle has no active coverage to claim."}
+                            </FormDescription>
+                          ) : null}
+                          <FormMessage />
+                        </FormItem>
                       )}
-                    </Field>
+                    />
                     <SelectField form={form} name="claimType" label="Claim type" options={CLAIM_TYPES} />
                     <SelectField form={form} name="claimCategory" label="Claim category" options={CLAIM_CATEGORIES} />
                     <Field name="primaryCoverage" label="Primary coverage">
@@ -335,11 +407,49 @@ export function ClaimForm({
                   <CardHeader><CardTitle className="text-sm">Fault codes &amp; diagnosis</CardTitle></CardHeader>
                   <CardContent className="grid gap-4 sm:grid-cols-2">
                     <Field name="faultCode" label="Fault code">
-                      {(f) => <Input placeholder="e.g. P1A34, BMS-012" {...f} value={f.value ?? ""} />}
+                      {(f) => {
+                        const opts = faultCodes.map((o) => ({
+                          value: o.code,
+                          label: `${o.code} · ${o.description}`,
+                        }));
+                        // Keep an existing / uncatalogued value selectable.
+                        if (f.value && !opts.some((o) => o.value === f.value))
+                          opts.unshift({ value: f.value, label: f.value });
+                        return (
+                          <Combobox
+                            options={opts}
+                            value={f.value ?? ""}
+                            onChange={(code) => {
+                              f.onChange(code);
+                              const picked = faultCodes.find((o) => o.code === code);
+                              // Auto-fill the coverage this fault maps to.
+                              if (picked?.component)
+                                form.setValue("primaryCoverage", picked.component);
+                            }}
+                            placeholder="Select a fault code…"
+                            searchPlaceholder="Search code / description…"
+                            emptyText="No fault code — add it in Fault Codes"
+                          />
+                        );
+                      }}
                     </Field>
                     <Field name="laborCode" label="Labor code">
                       {(f) => <Input placeholder="Labor operation code" {...f} value={f.value ?? ""} />}
                     </Field>
+                    {(() => {
+                      const picked = faultCodes.find((o) => o.code === faultCode);
+                      if (!picked) return null;
+                      return (
+                        <p className="text-xs text-muted-foreground sm:col-span-2">
+                          <span className="font-medium text-foreground">
+                            {picked.description}
+                          </span>
+                          {picked.component ? ` · Coverage: ${picked.component}` : ""}
+                          {` · Severity: ${picked.severity}`}
+                          {picked.eligibilityNote ? ` — ${picked.eligibilityNote}` : ""}
+                        </p>
+                      );
+                    })()}
                     <Field name="technicianName" label="Technician name">
                       {(f) => <Input placeholder="e.g. Rakesh Kumar" {...f} value={f.value ?? ""} />}
                     </Field>
@@ -392,23 +502,21 @@ export function ClaimForm({
                 <Card>
                   <CardHeader><CardTitle className="text-sm">Supporting documentation</CardTitle></CardHeader>
                   <CardContent className="grid gap-4">
-                    <Field name="evidence" label="Photo / video evidence">
+                    <Field name="evidence" label="Photo evidence">
                       {(f) => (
-                        <Textarea
-                          rows={3}
-                          placeholder="One link per line"
-                          value={(f.value ?? []).join("\n")}
-                          onChange={(e) => f.onChange(linesToArr(e.target.value))}
+                        <MultiImageUpload
+                          value={f.value ?? []}
+                          onChange={f.onChange}
                         />
                       )}
                     </Field>
                     <Field name="documents" label="Documents">
                       {(f) => (
-                        <Textarea
-                          rows={3}
-                          placeholder="One document name / link per line"
-                          value={(f.value ?? []).join("\n")}
-                          onChange={(e) => f.onChange(linesToArr(e.target.value))}
+                        <MultiFileUpload
+                          value={f.value ?? []}
+                          onChange={f.onChange}
+                          label="Upload documents (PDF, images, etc.)"
+                          accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"
                         />
                       )}
                     </Field>

@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Search,
-  Edit,
   ShieldCheck,
   Layers,
   CalendarRange,
@@ -111,7 +110,7 @@ export function WarrantyPlansGrid() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (
-            <PlanCard key={p.id} p={p} canWrite={canWrite} />
+            <PlanCard key={p.id} p={p} />
           ))}
         </div>
       )}
@@ -119,16 +118,17 @@ export function WarrantyPlansGrid() {
   );
 }
 
-function PlanCard({ p, canWrite }: { p: WarrantyPlan; canWrite: boolean }) {
+function PlanCard({ p }: { p: WarrantyPlan }) {
   const covers = p.coverages ?? [];
   const maxMonths = Math.max(0, ...covers.map((c) => c.months));
   return (
-    <Card className="flex flex-col">
+    <Link href={`/dms/warranties/plans/${p.id}`} className="group block">
+      <Card className="flex h-full flex-col transition-shadow group-hover:shadow-md">
       <CardContent className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="flex items-center gap-2 font-semibold">
-              <span className="truncate">{p.name}</span>
+              <span className="truncate group-hover:text-primary">{p.name}</span>
               <Badge
                 variant="secondary"
                 className={
@@ -142,13 +142,6 @@ function PlanCard({ p, canWrite }: { p: WarrantyPlan; canWrite: boolean }) {
             </p>
             <p className="font-mono text-xs text-muted-foreground">{p.code}</p>
           </div>
-          {canWrite && (
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/dms/warranties/plans/${p.id}/edit`}>
-                <Edit className="size-3.5" /> Edit
-              </Link>
-            </Button>
-          )}
         </div>
 
         {p.description && (
@@ -192,7 +185,8 @@ function PlanCard({ p, canWrite }: { p: WarrantyPlan; canWrite: boolean }) {
           <span>up to {maxMonths ? yearsLabel(maxMonths) : "—"}</span>
         </div>
       </CardContent>
-    </Card>
+      </Card>
+    </Link>
   );
 }
 

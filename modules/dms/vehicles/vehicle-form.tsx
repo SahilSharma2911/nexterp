@@ -94,6 +94,15 @@ export function VehicleForm({
     name: "specifications",
   });
 
+  // Whether the picked model needs RTO registration. Reads the chosen catalog
+  // item; on edit without a (re)selection, falls back to the saved vehicle's
+  // inherited flag. Default true so unknown models still prompt for registration.
+  const pickedItemId = form.watch("itemId");
+  const rtoRequired =
+    itemOptions.find((o) => o.id === pickedItemId)?.rtoRequired ??
+    existing?.rtoRequired ??
+    true;
+
   useEffect(() => {
     if (isEdit && existing) {
       form.reset({
@@ -335,67 +344,75 @@ export function VehicleForm({
             <CardTitle className="text-sm">RTO registration &amp; insurance</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <FormField
-              control={form.control}
-              name="registrationStatus"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Registration status</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={REGISTRATION_STATUSES.map((s) => ({
-                        value: s,
-                        label: REGISTRATION_STATUS_LABELS[s],
-                      }))}
-                      value={field.value}
-                      onChange={field.onChange}
-                      placeholder="Status"
-                    />
-                  </FormControl>
-                  <FormDescription>Non-RTO models stay &ldquo;Not registered&rdquo;.</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="registrationNo"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Registration no.</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. GJ01EV1234" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="rtoOffice"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>RTO office</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g. Ahmedabad RTO" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="registeredAt"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Registered on</FormLabel>
-                  <FormControl>
-                    <Input type="date" {...field} value={field.value ?? ""} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {rtoRequired ? (
+              <>
+                <FormField
+                  control={form.control}
+                  name="registrationStatus"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Registration status</FormLabel>
+                      <FormControl>
+                        <Combobox
+                          options={REGISTRATION_STATUSES.map((s) => ({
+                            value: s,
+                            label: REGISTRATION_STATUS_LABELS[s],
+                          }))}
+                          value={field.value}
+                          onChange={field.onChange}
+                          placeholder="Status"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="registrationNo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Registration no.</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. GJ01EV1234" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="rtoOffice"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>RTO office</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Ahmedabad RTO" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="registeredAt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Registered on</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} value={field.value ?? ""} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            ) : (
+              <div className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground sm:col-span-2 lg:col-span-4">
+                <span className="font-medium text-foreground">Non-RTO model</span> — no
+                number plate / road-tax registration needed. Insurance can still be recorded below.
+              </div>
+            )}
             <FormField
               control={form.control}
               name="insurer"

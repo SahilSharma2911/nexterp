@@ -1,16 +1,7 @@
-import { PageHeader } from "@/components/page-header";
-import { WarrantyForm } from "@/modules/dms/warranties/warranty-form";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "New Warranty · Seeka Motor" };
-
+// Loose single-coverage entry is retired — every coverage must roll up to a
+// registration certificate. Send anyone landing here to the register flow.
 export default function NewWarrantyPage() {
-  return (
-    <>
-      <PageHeader
-        title="New Warranty"
-        subtitle="Register component coverage for a vehicle"
-      />
-      <WarrantyForm />
-    </>
-  );
+  redirect("/dms/warranties/register");
 }

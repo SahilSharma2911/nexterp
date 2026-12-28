@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
-import { warrantyExpiry } from "@/lib/services/warranty-eligibility";
+import { warrantyExpiry, SALE_COVERAGE } from "@/lib/services/warranty-eligibility";
+import { isWarrantyAutoRegister } from "@/lib/services/app-settings";
 import type {
   RegisterValues,
   ExtendValues,
@@ -16,6 +17,79 @@ async function nextCertNo(): Promise<string> {
   const year = new Date().getFullYear();
   const count = await prisma.warrantyRegistration.count();
   return `WRN-${year}-${String(count + 1).padStart(5, "0")}`;
+}
+
+// Called at vehicle delivery. Honours the global auto-register setting:
+//  - manual mode → does nothing (staff register by hand)
+//  - auto mode + an attached plan → issues the plan-based certificate
+//  - auto mode + no plan → activates the default sale coverage so the customer
+//    is never uncovered (the vehicle then shows a "no formal plan" warning)
+// Best-effort: callers run it after the delivery transaction commits, so a
+// warranty hiccup never rolls the sale back.
+export async function activateWarrantyOnDelivery(
+  vehicleId: string,
+): Promise<{ mode: "plan" | "default" | "skipped"; certNo?: string }> {
+  if (!(await isWarrantyAutoRegister())) return { mode: "skipped" };
+
+  const v = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: {
+      warrantyPlanId: true,
+      deliveredAt: true,
+      dealerId: true,
+      customerName: true,
+    },
+  });
+  if (!v) return { mode: "skipped" };
+
+  // Don't double-register.
+  const existingReg = await prisma.warrantyRegistration.findFirst({
+    where: { vehicleId, status: "ACTIVE" },
+    select: { id: true },
+  });
+  if (existingReg) return { mode: "skipped" };
+
+  const start = v.deliveredAt ?? new Date();
+
+  if (v.warrantyPlanId) {
+    const r = await registerFromPlan({
+      vehicleId,
+      planId: v.warrantyPlanId,
+      deliveryDate: start.toISOString(),
+    });
+    return { mode: "plan", certNo: r.certNo };
+  }
+
+  // No plan attached → issue a default "factory warranty" certificate so every
+  // delivered vehicle still rolls up to a registration (no loose coverages).
+  // Skip if coverages already exist (old data / manual entry).
+  const existingCover = await prisma.warranty.count({ where: { vehicleId } });
+  if (existingCover > 0) return { mode: "default" };
+
+  const certNo = await nextCertNo();
+  const reg = await prisma.warrantyRegistration.create({
+    data: {
+      certNo,
+      vehicleId,
+      planId: null,
+      dealerId: v.dealerId,
+      customerName: v.customerName,
+      deliveryDate: start,
+      notes: "Default factory warranty — no plan attached at delivery.",
+      coverages: {
+        create: SALE_COVERAGE.map((c) => ({
+          vehicleId,
+          component: c.component,
+          startDate: start,
+          months: c.months,
+          kmLimit: c.kmLimit,
+          soHThreshold: c.soHThreshold,
+          autoRegistered: true,
+        })),
+      },
+    },
+  });
+  return { mode: "default", certNo: reg.certNo };
 }
 
 // Create the master registration + generate a coverage per plan line.
@@ -289,20 +363,43 @@ export type RegistrationAnalytics = {
   voided: number;
   thisMonth: number;
   coverages: number;
+  // Certificates with at least one coverage expiring within the next 30 days.
+  expiringSoon: number;
 };
 
 // Headline numbers for the registrations list, so the page isn't just a table.
 export async function warrantyRegistrationAnalytics(): Promise<RegistrationAnalytics> {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const [total, active, voided, thisMonth, coverages] = await Promise.all([
-    prisma.warrantyRegistration.count(),
-    prisma.warrantyRegistration.count({ where: { status: "ACTIVE" } }),
-    prisma.warrantyRegistration.count({ where: { status: "VOID" } }),
-    prisma.warrantyRegistration.count({ where: { createdAt: { gte: monthStart } } }),
-    prisma.warranty.count({ where: { registrationId: { not: null } } }),
-  ]);
-  return { total, active, voided, thisMonth, coverages };
+  const soonCut = new Date(now);
+  soonCut.setDate(soonCut.getDate() + 30);
+  const [total, active, voided, thisMonth, coverages, activeCovers] =
+    await Promise.all([
+      prisma.warrantyRegistration.count(),
+      prisma.warrantyRegistration.count({ where: { status: "ACTIVE" } }),
+      prisma.warrantyRegistration.count({ where: { status: "VOID" } }),
+      prisma.warrantyRegistration.count({ where: { createdAt: { gte: monthStart } } }),
+      prisma.warranty.count({ where: { registrationId: { not: null } } }),
+      prisma.warranty.findMany({
+        where: { status: "ACTIVE", registrationId: { not: null } },
+        select: { registrationId: true, startDate: true, months: true },
+      }),
+    ]);
+  // Expiry = startDate + months; flag certs with any cover expiring in ≤30 days.
+  const expiringCerts = new Set<string>();
+  for (const c of activeCovers) {
+    const exp = warrantyExpiry(c.startDate, c.months);
+    if (exp >= now && exp <= soonCut && c.registrationId)
+      expiringCerts.add(c.registrationId);
+  }
+  return {
+    total,
+    active,
+    voided,
+    thisMonth,
+    coverages,
+    expiringSoon: expiringCerts.size,
+  };
 }
 
 // Cancel a registration — void the master certificate and every component

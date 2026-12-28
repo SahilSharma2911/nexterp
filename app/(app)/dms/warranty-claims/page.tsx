@@ -19,7 +19,7 @@ export default function WarrantyClaimsPage() {
         actions={
           <div className="flex gap-2">
             <Button asChild variant="outline">
-              <Link href="/dms/warranty-claims/check">
+              <Link href="/dms/warranties/eligibility">
                 <ShieldCheck className="size-4" />
                 Check eligibility
               </Link>

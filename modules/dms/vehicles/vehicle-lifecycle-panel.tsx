@@ -29,6 +29,7 @@ import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
+import { useWarrantyPlanOptions } from "@/modules/dms/warranty-plans/queries";
 import { useCustomerOptions } from "@/features/customers/queries";
 import { useItemOptions } from "@/features/items/queries";
 import { fmtMoney } from "@/lib/format";
@@ -58,6 +59,7 @@ export function VehicleLifecyclePanel({
   const canWrite = useCanWrite("dms");
   const { data } = useVehicleLifecycle(vehicleId);
   const { data: dealerOptions = [] } = useDealerOptions();
+  const { data: planOptions = [] } = useWarrantyPlanOptions();
   const { data: customerOptions = [] } = useCustomerOptions();
   // Vehicle add-ons are accessories (helmet, mat, seat cover) — not parts/raw.
   const { data: itemOptions = [] } = useItemOptions("accessory");
@@ -73,6 +75,7 @@ export function VehicleLifecyclePanel({
   const [open, setOpen] = useState<DialogKind>(null);
   const [newAcc, setNewAcc] = useState({ itemId: "", qty: 1, rate: 0 });
   const [dealerId, setDealerId] = useState("");
+  const [warrantyPlanId, setWarrantyPlanId] = useState("");
   const [note, setNote] = useState("");
   const [inspector, setInspector] = useState("");
   const [items, setItems] = useState(
@@ -96,6 +99,8 @@ export function VehicleLifecyclePanel({
     setItems(PDI_CHECKLIST.map((label) => ({ label, ok: true, note: "" })));
     setCustomerId("");
     setCustomerName("");
+    // Deliver: pre-fill the plan attached at allocation (staff can change it).
+    setWarrantyPlanId(k === "deliver" ? (data.warrantyPlanId ?? "") : "");
     // Carry already-fitted accessories into the delivery sale.
     setAccessories(
       k === "deliver"
@@ -420,6 +425,29 @@ export function VehicleLifecyclePanel({
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-1.5">
+              <Label>Warranty plan (optional)</Label>
+              <Select
+                value={warrantyPlanId || "none"}
+                onValueChange={(v) => setWarrantyPlanId(v === "none" ? "" : v)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="No plan yet" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No plan yet</SelectItem>
+                  {planOptions.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} · {p.code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Optional here — you can pre-attach the intended plan now, but
+                it's confirmed (and required) at delivery.
+              </p>
+            </div>
             <NoteField value={note} onChange={setNote} />
           </div>
           <DialogFooter>
@@ -430,7 +458,7 @@ export function VehicleLifecyclePanel({
               disabled={busy || !dealerId}
               onClick={() =>
                 allocate.mutate(
-                  { dealerId, note: note || undefined },
+                  { dealerId, warrantyPlanId: warrantyPlanId || null, note: note || undefined },
                   { onSuccess: close },
                 )
               }
@@ -566,6 +594,28 @@ export function VehicleLifecyclePanel({
               />
             </div>
 
+            <div className="space-y-1.5">
+              <Label>Warranty plan</Label>
+              <Select
+                value={warrantyPlanId || undefined}
+                onValueChange={setWarrantyPlanId}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select a warranty plan…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {planOptions.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name} · {p.code}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Required — issues the warranty certificate on hand-over.
+              </p>
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label>Accessories (optional)</Label>
@@ -659,12 +709,13 @@ export function VehicleLifecyclePanel({
               Cancel
             </Button>
             <Button
-              disabled={busy || !customerName.trim()}
+              disabled={busy || !customerName.trim() || !warrantyPlanId}
               onClick={() =>
                 deliver.mutate(
                   {
                     customerId: customerId || null,
                     customerName,
+                    warrantyPlanId,
                     accessories: accessories.filter((a) => a.itemId),
                     note: note || undefined,
                   },

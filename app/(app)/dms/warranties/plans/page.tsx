@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { NewButton } from "@/components/new-button";
 import { WarrantyPlansGrid } from "@/modules/dms/warranty-plans/plans-grid";
+import { WarrantyAutoRegisterToggle } from "@/modules/dms/warranty-plans/auto-register-toggle";
 
 export const metadata = { title: "Warranty Plans · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,9 @@ export default function WarrantyPlansPage() {
           <NewButton href="/dms/warranties/plans/new" label="New Plan" area="dms" />
         }
       />
+      <div className="mb-5">
+        <WarrantyAutoRegisterToggle />
+      </div>
       <WarrantyPlansGrid />
     </>
   );

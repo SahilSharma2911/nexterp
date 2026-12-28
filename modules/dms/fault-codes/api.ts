@@ -16,6 +16,20 @@ export async function fetchFaultCode(id: string) {
   return data;
 }
 
+export type FaultCodeOption = {
+  code: string;
+  description: string;
+  component: string | null;
+  severity: string;
+  oemResponsible: boolean;
+  eligibilityNote: string | null;
+};
+
+export async function fetchFaultCodeOptions() {
+  const { data } = await api.get<FaultCodeOption[]>("/fault-codes/options");
+  return data;
+}
+
 export async function createFaultCode(values: FaultCodeFormValues) {
   const { data } = await api.post<FaultCode>("/fault-codes", values);
   return data;

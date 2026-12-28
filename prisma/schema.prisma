@@ -1645,11 +1645,15 @@ model Vehicle {
   insurer            String?
   insurancePolicyNo  String?
   insuranceValidTill DateTime?
+  // Intended warranty plan — staff attach it (e.g. at allocation). When the
+  // vehicle is delivered, auto-registration issues the certificate from it.
+  warrantyPlanId     String?       @db.Uuid
   remarks          String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
   dealer            Dealer?                @relation(fields: [dealerId], references: [id])
+  warrantyPlan      WarrantyPlan?          @relation(fields: [warrantyPlanId], references: [id])
   item              Item?                  @relation(fields: [itemId], references: [id])
   warrantyRegs      WarrantyRegistration[]
   eligibilityChecks EligibilityCheck[]
@@ -2918,8 +2922,16 @@ model WarrantyPlan {
   updatedAt     DateTime               @updatedAt
   coverages     WarrantyPlanCoverage[]
   registrations WarrantyRegistration[]
+  vehicles      Vehicle[]
 
   @@index([active])
+}
+
+// Tiny key/value store for global app settings (e.g. warranty auto-register).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @default(now())
 }
 
 model WarrantyPlanCoverage {

@@ -18,6 +18,7 @@ import {
   Printer,
   ScanLine,
   ShieldCheck,
+  ShieldAlert,
   Trash2,
   TrendingUp,
   Wallet,
@@ -42,7 +43,7 @@ import { VehiclePdiTab } from "@/modules/dms/pdi/vehicle-pdi-tab";
 import { VehicleGenealogy } from "@/features/genealogy/vehicle-genealogy";
 import { cn } from "@/lib/utils";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
-import { VEHICLE_STATUS_LABELS, REGISTRATION_STATUS_LABELS } from "./schema";
+import { VEHICLE_STATUS_LABELS, REGISTRATION_STATUS_LABELS, type Vehicle } from "./schema";
 import { StatusBadge } from "./columns";
 import { useDeleteVehicle, useVehicle, useVehicleRelated } from "./queries";
 import { VehicleLifecyclePanel } from "./vehicle-lifecycle-panel";
@@ -79,6 +80,66 @@ function Stat({
       </p>
     </div>
   );
+}
+
+// Warranty status at the top of a vehicle — the "attach a plan / register" call
+// to action. Delivered vehicles without a formal registration are flagged so
+// staff follow up and associate a plan.
+function WarrantyBanner({ v }: { v: Vehicle }) {
+  const delivered = v.status === "DELIVERED";
+  const registered = !!v.warrantyRegistered;
+  const covered = !!v.warrantyCovered;
+
+  // Registered under a plan → nothing to nag about.
+  if (registered) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+        <ShieldCheck className="size-4 shrink-0" />
+        <span>
+          <span className="font-medium">Warranty registered</span>
+          {v.warrantyPlanName ? ` under ${v.warrantyPlanName}` : ""}.
+        </span>
+        <Link href={`/dms/warranties/vehicle/${v.id}`} className="ml-auto font-medium hover:underline">
+          View warranty
+        </Link>
+      </div>
+    );
+  }
+
+  // Delivered but no formal registration → warn (covered or not).
+  if (delivered) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+        <ShieldAlert className="size-4 shrink-0" />
+        <span>
+          <span className="font-medium">No warranty plan registered.</span>{" "}
+          {covered
+            ? "Default coverage is active — attach a plan to issue the certificate."
+            : "This delivered vehicle has no coverage — register a warranty."}
+        </span>
+        <Link
+          href={`/dms/warranties/register?vehicle=${v.id}`}
+          className="ml-auto font-medium hover:underline"
+        >
+          Register warranty
+        </Link>
+      </div>
+    );
+  }
+
+  // Not delivered yet — if a plan is attached, reassure it'll auto-register.
+  if (v.warrantyPlanName) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
+        <ShieldCheck className="size-4 shrink-0" />
+        <span>
+          Plan <span className="font-medium text-foreground">{v.warrantyPlanName}</span> attached —
+          it auto-registers when this vehicle is delivered.
+        </span>
+      </div>
+    );
+  }
+  return null;
 }
 
 // Compact icon-led label/value for the detail cards.
@@ -168,6 +229,8 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
           </>
         )}
       </div>
+
+      <WarrantyBanner v={v} />
 
       {/* Compact header: image + identity + inline metrics */}
       <Card>

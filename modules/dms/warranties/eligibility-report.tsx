@@ -71,11 +71,15 @@ export function EligibilityReport({
               System validates warranty eligibility based on multiple OEM criteria before claim creation.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline"><Printer className="size-4" /> Print Report</Button>
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <Button asChild variant="outline">
+              <Link href={`/dms/warranties/eligibility/${r.vehicle.id}/print`}>
+                <Printer className="size-4" /> Download PDF
+              </Link>
+            </Button>
             {canWrite && (
               <Button asChild>
-                <Link href="/dms/warranty-claims/check"><Plus className="size-4" /> New Eligibility Check</Link>
+                <Link href="/dms/warranties/eligibility"><Plus className="size-4" /> New Eligibility Check</Link>
               </Button>
             )}
           </div>

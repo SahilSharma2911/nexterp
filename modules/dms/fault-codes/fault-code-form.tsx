@@ -222,18 +222,6 @@ export function FaultCodeForm({ faultCodeId }: { faultCodeId?: string } = {}) {
             />
             <FormField
               control={form.control}
-              name="oemResponsible"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center gap-2 space-y-0">
-                  <FormControl>
-                    <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                  <FormLabel className="font-normal">OEM responsible</FormLabel>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
               name="active"
               render={({ field }) => (
                 <FormItem className="flex flex-row items-center gap-2 space-y-0">

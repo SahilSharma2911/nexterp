@@ -74,7 +74,6 @@ export function FaultCodesTable() {
                   <th className="p-3 font-medium">Description</th>
                   <th className="p-3 font-medium">Component</th>
                   <th className="p-3 font-medium">Severity</th>
-                  <th className="p-3 font-medium">OEM</th>
                   <th className="p-3 font-medium">Status</th>
                 </tr>
               </thead>
@@ -83,7 +82,7 @@ export function FaultCodesTable() {
                   <tr key={f.id} className="border-b last:border-0 hover:bg-muted/40">
                     <td className="p-3">
                       <Link
-                        href={`/dms/warranties/fault-codes/${f.id}/edit`}
+                        href={`/dms/warranties/fault-codes/${f.id}`}
                         className="font-mono text-xs font-medium text-primary hover:underline"
                       >
                         {f.code}
@@ -97,9 +96,6 @@ export function FaultCodesTable() {
                       <Badge variant="outline" className={SEV_STYLE[f.severity]}>
                         {SEVERITY_LABELS[f.severity]}
                       </Badge>
-                    </td>
-                    <td className="p-3 text-muted-foreground">
-                      {f.oemResponsible ? "Yes" : "—"}
                     </td>
                     <td className="p-3">
                       <Badge variant="outline" className={f.active ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>

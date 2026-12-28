@@ -141,6 +141,10 @@ export type Vehicle = {
   insurancePolicyNo: string | null;
   insuranceValidTill: string | null;
   rtoRequired: boolean; // from the linked catalog item (model-level)
+  warrantyPlanId: string | null; // intended warranty plan attached to this unit
+  warrantyPlanName: string | null;
+  warrantyRegistered?: boolean; // active WarrantyRegistration exists (detail only)
+  warrantyCovered?: boolean; // any active component coverage exists (detail only)
   remarks: string | null;
   specifications?: VehicleSpec[]; // populated on the detail view only
 };

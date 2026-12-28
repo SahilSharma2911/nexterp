@@ -89,10 +89,10 @@ export function RegistrationDetail({
       {/* Breadcrumb + title */}
       <div>
         <p className="text-xs text-muted-foreground">
-          <Link href="/dms/warranties/registrations" className="hover:underline">
-            Warranty Management
+          <Link href="/dms/warranties" className="hover:underline">
+            Warranties
           </Link>{" "}
-          <ArrowRight className="inline size-3" /> Warranty Registration at Sale (EV)
+          <ArrowRight className="inline size-3" /> Warranty Certificate (EV)
         </p>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
           <div>
