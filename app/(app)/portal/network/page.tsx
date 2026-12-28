@@ -6,6 +6,7 @@ import {
   distributorChildDealers,
   distributorOwnStock,
   distributorDealerRequests,
+  distributorVehicles,
 } from "@/lib/services/distributor-allocation";
 import { DistributorNetwork } from "@/modules/portal/distributor-network";
 
@@ -34,10 +35,11 @@ export default async function PortalNetworkPage() {
     );
   }
 
-  const [dealers, ownStock, requests] = await Promise.all([
+  const [dealers, ownStock, requests, vehicles] = await Promise.all([
     distributorChildDealers(info.id),
     distributorOwnStock(info.id),
     distributorDealerRequests(info.id),
+    distributorVehicles(info.id),
   ]);
 
   return (
@@ -46,7 +48,12 @@ export default async function PortalNetworkPage() {
         title="My Dealers"
         subtitle="Your dealers and the stock you allocate to them from your distribution store"
       />
-      <DistributorNetwork dealers={dealers} ownStock={ownStock} requests={requests} />
+      <DistributorNetwork
+        dealers={dealers}
+        ownStock={ownStock}
+        requests={requests}
+        vehicles={vehicles}
+      />
     </>
   );
 }

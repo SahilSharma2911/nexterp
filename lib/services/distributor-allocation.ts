@@ -207,6 +207,84 @@ export async function fulfilChildRequest(
   return entry;
 }
 
+export type DistributorVehicle = {
+  id: string;
+  vin: string;
+  model: string;
+  variant: string | null;
+  color: string | null;
+  status: string;
+};
+
+// VIN-tracked vehicles currently assigned to the distributor that it can pass
+// on to a dealer (anything not yet delivered / in service).
+export async function distributorVehicles(
+  distributorId: string,
+): Promise<DistributorVehicle[]> {
+  const vs = await prisma.vehicle.findMany({
+    where: {
+      dealerId: distributorId,
+      status: { notIn: ["DELIVERED", "IN_SERVICE"] },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, vin: true, model: true, variant: true, color: true, status: true },
+  });
+  return vs.map((v) => ({
+    id: v.id,
+    vin: v.vin,
+    model: v.model,
+    variant: v.variant,
+    color: v.color,
+    status: v.status,
+  }));
+}
+
+// Re-allocate one VIN unit from the distributor to a child dealer. A vehicle is
+// assigned logically (dealerId + status) — the unit stays in company stock until
+// the dealer sells it — so this reassigns it and restarts the dealer's
+// fulfilment lifecycle at ALLOCATED.
+export async function allocateVehicleToChildDealer(
+  {
+    distributorId,
+    vehicleId,
+    dealerId,
+  }: { distributorId: string; vehicleId: string; dealerId: string },
+  by?: string | null,
+): Promise<{ vin: string; dealer: string }> {
+  const child = await prisma.dealer.findFirst({
+    where: { id: dealerId, parentDistributorId: distributorId },
+    select: { name: true },
+  });
+  if (!child) throw new Error("That dealer isn't part of your distribution network.");
+
+  const v = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: { dealerId: true, status: true, vin: true },
+  });
+  if (!v || v.dealerId !== distributorId)
+    throw new Error("That vehicle isn't in your stock.");
+  if (v.status === "DELIVERED" || v.status === "IN_SERVICE")
+    throw new Error("This vehicle can't be re-allocated.");
+
+  await prisma.$transaction(async (tx) => {
+    await tx.vehicle.update({
+      where: { id: vehicleId },
+      data: { dealerId, status: "ALLOCATED" },
+    });
+    await tx.vehicleEvent.create({
+      data: {
+        vehicleId,
+        stage: "ALLOCATED",
+        dealerId,
+        note: `Re-allocated by distributor to ${child.name}`,
+        byUser: by ?? null,
+      },
+    });
+  });
+
+  return { vin: v.vin, dealer: child.name };
+}
+
 export type DistributorAllocationInput = {
   distributorId: string;
   dealerId: string; // must be a child of the distributor

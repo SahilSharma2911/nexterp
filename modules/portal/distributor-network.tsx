@@ -50,15 +50,25 @@ type DealerRequest = {
   createdAt: string;
   lines: ReqLine[];
 };
+type Vehicle = {
+  id: string;
+  vin: string;
+  model: string;
+  variant: string | null;
+  color: string | null;
+  status: string;
+};
 
 export function DistributorNetwork({
   dealers,
   ownStock,
   requests,
+  vehicles,
 }: {
   dealers: Child[];
   ownStock: StockItem[];
   requests: DealerRequest[];
+  vehicles: Vehicle[];
 }) {
   const router = useRouter();
   const [openFor, setOpenFor] = useState<Child | null>(null);
@@ -68,6 +78,32 @@ export function DistributorNetwork({
   const [remarks, setRemarks] = useState("");
   const [busy, setBusy] = useState(false);
   const [fulfilling, setFulfilling] = useState<string | null>(null);
+  const [vehDealer, setVehDealer] = useState<Record<string, string>>({});
+  const [allocatingVeh, setAllocatingVeh] = useState<string | null>(null);
+
+  async function allocateVehicle(v: Vehicle) {
+    const dealerId = vehDealer[v.id];
+    if (!dealerId) {
+      toast.error("Pick a dealer first");
+      return;
+    }
+    setAllocatingVeh(v.id);
+    try {
+      await api.post("/portal/distributor/allocate-vehicle", {
+        vehicleId: v.id,
+        dealerId,
+      });
+      toast.success(`${v.vin} allocated to ${dealers.find((d) => d.id === dealerId)?.name}`);
+      router.refresh();
+    } catch (e) {
+      toast.error(
+        (e as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message ?? "Allocation failed",
+      );
+    } finally {
+      setAllocatingVeh(null);
+    }
+  }
 
   async function fulfil(req: DealerRequest) {
     setFulfilling(req.id);
@@ -162,6 +198,61 @@ export function DistributorNetwork({
                   >
                     {fulfilling === req.id ? "Fulfilling…" : "Fulfil from my stock"}
                   </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Your vehicles — allocate a VIN unit to a dealer */}
+      {vehicles.length > 0 && (
+        <div className="mb-6 space-y-2">
+          <h2 className="text-sm font-semibold">
+            Your vehicles
+            <span className="ml-1.5 font-normal text-muted-foreground">
+              · {vehicles.length} to allocate
+            </span>
+          </h2>
+          <div className="space-y-2">
+            {vehicles.map((v) => (
+              <Card key={v.id}>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <span className="font-mono text-xs">{v.vin}</span>
+                      <span className="text-muted-foreground">·</span>
+                      <span>
+                        {v.model}
+                        {v.variant ? ` ${v.variant}` : ""}
+                      </span>
+                      {v.color && (
+                        <span className="text-xs text-muted-foreground">({v.color})</span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">
+                      Status: {v.status === "IN_SERVICE" ? "In service" : v.status}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Combobox
+                      className="w-44"
+                      options={dealers.map((d) => ({ value: d.id, label: d.name }))}
+                      value={vehDealer[v.id] ?? ""}
+                      onChange={(val) =>
+                        setVehDealer((m) => ({ ...m, [v.id]: val }))
+                      }
+                      placeholder="Allocate to…"
+                      searchPlaceholder="Dealer…"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={allocatingVeh === v.id || !vehDealer[v.id]}
+                      onClick={() => allocateVehicle(v)}
+                    >
+                      {allocatingVeh === v.id ? "…" : "Allocate"}
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
