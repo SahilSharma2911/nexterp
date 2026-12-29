@@ -19,6 +19,13 @@ import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { useDealerReturn } from "./queries";
 import { DealerReturnReviewActions } from "./dealer-return-review-actions";
 
+const REPLACEMENT_MSG: Record<string, string> = {
+  REPLACING_TO_DIST: "in transit to the distributor",
+  AT_DISTRIBUTOR: "received by the distributor — awaiting forward to the dealer",
+  REPLACING_TO_DEALER: "in transit to the dealer",
+  COMPLETE: "received by the dealer — return complete",
+};
+
 export function DealerReturnDetail({ id }: { id: string }) {
   const { data: r, isLoading, isError, refetch } = useDealerReturn(id);
 
@@ -57,6 +64,15 @@ export function DealerReturnDetail({ id }: { id: string }) {
         <div className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
           <span className="font-medium">Rejected</span> by Store / Admin —
           nothing moved; it stays with the dealer.
+        </div>
+      )}
+
+      {/* Replacement progress — where the fresh unit currently is. */}
+      {r.replacementStage && REPLACEMENT_MSG[r.replacementStage] && (
+        <div className="rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
+          <span className="font-medium">Replacement</span> —{" "}
+          {REPLACEMENT_MSG[r.replacementStage]}
+          {r.viaDistributor && " (routed via the distributor)"}
         </div>
       )}
 

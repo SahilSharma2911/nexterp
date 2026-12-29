@@ -21,7 +21,8 @@ export type DealerStockLine = {
   itemGroup: string | null;
   isVehicle: boolean; // finished-good (vehicle) vs part/accessory
   uom: string;
-  qty: number;
+  qty: number; // on hand (physical)
+  availableQty: number; // on hand minus reserved / held — what can actually move
   stockValue: number;
 };
 
@@ -283,6 +284,7 @@ export async function getDealerStock(
       isVehicle: b.item.operationalType === "FINISHED_GOOD",
       uom: b.item.stockUom,
       qty: b.actualQty,
+      availableQty: Math.max(0, b.actualQty - b.reservedQty - b.heldQty),
       stockValue: Number(b.stockValue),
     }))
     .sort(

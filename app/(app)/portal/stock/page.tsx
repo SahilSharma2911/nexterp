@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { Undo2 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getDealerStock } from "@/lib/services/dealer-stock";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { PortalStockTabs } from "@/modules/portal/portal-stock-tabs";
 
@@ -23,7 +26,19 @@ export default async function PortalStockPage() {
 
   return (
     <>
-      <PageHeader title="My Stock" subtitle="What you currently hold in your dealership warehouse" />
+      <PageHeader
+        title="My Stock"
+        subtitle="What you currently hold in your dealership warehouse"
+        actions={
+          lines.length > 0 && (
+            <Button asChild variant="outline">
+              <Link href="/portal/stock/return">
+                <Undo2 className="size-4" /> Return / replace
+              </Link>
+            </Button>
+          )
+        }
+      />
       <div className="space-y-4">
         <StatCards items={stats} count={3} />
         <PortalStockTabs lines={lines} />

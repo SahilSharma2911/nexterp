@@ -3,6 +3,10 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { listItemRequests } from "@/lib/services/item-requests";
+import {
+  listDealerReturns,
+  listDistributorDealerReturns,
+} from "@/lib/services/dealer-returns";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { PortalRequestsTabs } from "@/modules/portal/portal-requests-tabs";
@@ -39,6 +43,23 @@ export default async function PortalRequestsPage() {
   const toDealers = info?.isDistributor
     ? await distributorOutgoingAllocations(info.id)
     : [];
+  // Returns the distributor's dealers sent up to them to review / escalate.
+  const dealerReturns = info?.isDistributor
+    ? await listDistributorDealerReturns(info.id)
+    : [];
+
+  // The dealer's own returns & replacements (status Pending/Accepted/Rejected).
+  const returns = (await listDealerReturns(session.dealerId)).map((r) => ({
+    id: r.id,
+    name: r.name,
+    status: r.status,
+    reason: r.reason ?? "—",
+    writeOff: r.writeOff,
+    units: r.units,
+    reviewer: r.reviewer,
+    replacementStage: r.replacementStage,
+    at: r.postingAt,
+  }));
 
   return (
     <>
@@ -58,6 +79,8 @@ export default async function PortalRequestsPage() {
         fromSeeka={fromSeeka}
         fromDistributor={fromDistributor}
         toDealers={toDealers}
+        returns={returns}
+        dealerReturns={dealerReturns}
         isDistributor={!!info?.isDistributor}
       />
     </>
