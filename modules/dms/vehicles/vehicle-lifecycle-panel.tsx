@@ -1,7 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, ClipboardCheck, Plus, Trash2 } from "lucide-react";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Plus,
+  Trash2,
+  Check,
+  Warehouse,
+  UserCheck,
+  Truck,
+  Store,
+  PackageCheck,
+  Wrench,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -33,9 +46,8 @@ import { useWarrantyPlanOptions } from "@/modules/dms/warranty-plans/queries";
 import { useCustomerOptions } from "@/features/customers/queries";
 import { useItemOptions } from "@/features/items/queries";
 import { fmtMoney } from "@/lib/format";
-import { VEHICLE_STATUS_LABELS } from "./schema";
+import { VEHICLE_STATUS_LABELS, VEHICLE_STATUS_COLORS } from "./schema";
 import { LIFECYCLE_ORDER, PDI_CHECKLIST } from "./lifecycle-schema";
-import { StatusBadge } from "./columns";
 import {
   useAddVehicleAccessory,
   useAllocateVehicle,
@@ -48,6 +60,80 @@ import {
 } from "./lifecycle-queries";
 
 type DialogKind = null | "allocate" | "dispatch" | "receive" | "pdi" | "deliver";
+
+const STAGE_ICON: Record<string, LucideIcon> = {
+  IN_STOCK: Warehouse,
+  ALLOCATED: UserCheck,
+  IN_TRANSIT: Truck,
+  AT_DEALER: Store,
+  PDI_DONE: ClipboardCheck,
+  DELIVERED: PackageCheck,
+  IN_SERVICE: Wrench,
+};
+
+// A horizontal progress tracker: filled nodes for done stages, a ringed node
+// for the current one, muted for what's ahead — the journey at a glance.
+function LifecycleStepper({ stage }: { stage: string }) {
+  const curIdx = LIFECYCLE_ORDER.indexOf(stage as (typeof LIFECYCLE_ORDER)[number]);
+  // A delivered-then-serviced unit has finished the whole delivery path.
+  const effIdx = stage === "IN_SERVICE" ? LIFECYCLE_ORDER.length : curIdx;
+  const last = LIFECYCLE_ORDER.length - 1;
+
+  return (
+    <div className="rounded-xl border bg-gradient-to-b from-muted/40 to-transparent p-4">
+      <div className="flex min-w-0 items-start overflow-x-auto">
+        {LIFECYCLE_ORDER.map((s, i) => {
+          const done = i < effIdx;
+          const current = i === effIdx;
+          const Icon = done ? Check : STAGE_ICON[s];
+          return (
+            <div key={s} className="flex min-w-[64px] flex-1 flex-col items-center">
+              <div className="flex w-full items-center">
+                <span
+                  className={cn(
+                    "h-0.5 flex-1 rounded-full",
+                    i === 0 ? "opacity-0" : i <= effIdx ? "bg-primary" : "bg-border",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                    done
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : current
+                        ? "border-primary bg-primary/10 text-primary ring-4 ring-primary/15"
+                        : "border-border bg-background text-muted-foreground",
+                  )}
+                >
+                  <Icon className="size-[18px]" />
+                </span>
+                <span
+                  className={cn(
+                    "h-0.5 flex-1 rounded-full",
+                    i === last ? "opacity-0" : i < effIdx ? "bg-primary" : "bg-border",
+                  )}
+                />
+              </div>
+              <span
+                className={cn(
+                  "mt-2 text-center text-[11px] leading-tight",
+                  current ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
+                )}
+              >
+                {VEHICLE_STATUS_LABELS[s]}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {stage === "IN_SERVICE" && (
+        <div className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-600 dark:text-purple-400">
+          <Wrench className="size-3.5" /> Currently in service
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function VehicleLifecyclePanel({
   vehicleId,
@@ -89,7 +175,6 @@ export function VehicleLifecyclePanel({
 
   if (!data) return null;
   const stage = data.stage;
-  const curIdx = LIFECYCLE_ORDER.indexOf(stage);
   const close = () => setOpen(null);
 
   const openDialog = (k: DialogKind) => {
@@ -177,37 +262,8 @@ export function VehicleLifecyclePanel({
       </CardHeader>
 
       <CardContent className="space-y-5">
-        {/* Stepper */}
-        <ol className="flex flex-wrap items-center gap-1 text-xs">
-          {LIFECYCLE_ORDER.map((s, i) => {
-            const done = curIdx >= 0 && i < curIdx;
-            const current = s === stage;
-            return (
-              <li key={s} className="flex items-center gap-1">
-                <span
-                  className={cn(
-                    "rounded px-2 py-1 font-medium",
-                    current
-                      ? "bg-primary text-primary-foreground"
-                      : done
-                        ? "bg-primary/10 text-primary"
-                        : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {VEHICLE_STATUS_LABELS[s]}
-                </span>
-                {i < LIFECYCLE_ORDER.length - 1 && (
-                  <ArrowRight className="size-3 text-muted-foreground" />
-                )}
-              </li>
-            );
-          })}
-          {stage === "IN_SERVICE" && (
-            <li className="ml-2">
-              <StatusBadge status="IN_SERVICE" />
-            </li>
-          )}
-        </ol>
+        {/* Progress tracker */}
+        <LifecycleStepper stage={stage} />
 
         {(data.accessories.length > 0 ||
           (canWrite && stage !== "DELIVERED")) && (
@@ -335,32 +391,50 @@ export function VehicleLifecyclePanel({
           </div>
         )}
 
-        {/* Timeline */}
+        {/* Activity timeline */}
         {data.timeline.length > 0 ? (
-          <ol className="space-y-3 border-l pl-4">
-            {data.timeline.map((e) => (
-              <li key={e.id} className="relative">
-                <span className="absolute top-1.5 -left-[22px] size-2.5 rounded-full border-2 border-background bg-primary" />
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <StatusBadge status={e.stage} />
-                  <span className="text-muted-foreground">
-                    {fmtDateTime(e.at)}
-                  </span>
-                  {e.dealer && (
-                    <span className="text-muted-foreground">· {e.dealer}</span>
-                  )}
-                  {e.byUser && (
-                    <span className="text-muted-foreground">· {e.byUser}</span>
-                  )}
-                </div>
-                {e.note && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">{e.note}</p>
-                )}
-              </li>
-            ))}
-          </ol>
+          <div>
+            <p className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Activity
+            </p>
+            <ol>
+              {data.timeline.map((e, i) => {
+                const color = VEHICLE_STATUS_COLORS[e.stage];
+                const Icon = STAGE_ICON[e.stage] ?? CheckCircle2;
+                const isLast = i === data.timeline.length - 1;
+                return (
+                  <li key={e.id} className="relative flex gap-3 pb-4 last:pb-0">
+                    {!isLast && (
+                      <span className="absolute top-9 bottom-0 left-[15px] w-px bg-border" />
+                    )}
+                    <span
+                      className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-background"
+                      style={{ backgroundColor: `${color}22`, color }}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1 pt-1">
+                      <p className="text-sm font-medium leading-tight">
+                        {VEHICLE_STATUS_LABELS[e.stage]}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {fmtDateTime(e.at)}
+                        {e.dealer ? ` · ${e.dealer}` : ""}
+                        {e.byUser ? ` · ${e.byUser}` : ""}
+                      </p>
+                      {e.note && (
+                        <p className="mt-1 rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground">
+                          {e.note}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
             No movements yet — allocate this vehicle to start its journey.
           </p>
         )}

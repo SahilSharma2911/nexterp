@@ -48,13 +48,18 @@ export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
 
 export const vehicleFormSchema = z.object({
   vin: z.string().trim().min(1, "VIN is required"),
+  chassisNo: z.string().trim().optional().nullable(),
+  keyNo: z.string().trim().optional().nullable(),
   itemId: z.string().optional().nullable(), // catalog Item (model) link
   model: z.string().trim().min(1, "Model is required"),
   variant: z.string().trim().optional(),
   color: z.string().trim().optional(),
   motorSerial: z.string().trim().optional(),
-  batterySerial: z.string().trim().optional(),
   controllerSerial: z.string().trim().optional(),
+  inverterSerial: z.string().trim().optional(),
+  batterySerial: z.string().trim().optional(),
+  bmsSerial: z.string().trim().optional(),
+  chargerSerial: z.string().trim().optional(),
   batterySoH: z
     .number()
     .min(0, "0–100")
@@ -86,13 +91,18 @@ export type VehicleSpec = { label: string; value: string };
 
 export const emptyVehicle: VehicleFormValues = {
   vin: "",
+  chassisNo: "",
+  keyNo: "",
   itemId: "",
   model: "",
   variant: "",
   color: "",
   motorSerial: "",
-  batterySerial: "",
   controllerSerial: "",
+  inverterSerial: "",
+  batterySerial: "",
+  bmsSerial: "",
+  chargerSerial: "",
   batterySoH: null,
   status: "IN_STOCK",
   mfgDate: "",
@@ -115,14 +125,19 @@ export const emptyVehicle: VehicleFormValues = {
 export type Vehicle = {
   id: string;
   vin: string;
+  chassisNo: string | null;
+  keyNo: string | null;
   itemId: string | null;
   itemName: string | null; // catalog model name, when linked
   model: string;
   variant: string | null;
   color: string | null;
   motorSerial: string | null;
-  batterySerial: string | null;
   controllerSerial: string | null;
+  inverterSerial: string | null;
+  batterySerial: string | null;
+  bmsSerial: string | null;
+  chargerSerial: string | null;
   batterySoH: number | null;
   status: VehicleStatus;
   mfgDate: string | null;

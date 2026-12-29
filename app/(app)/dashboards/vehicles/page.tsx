@@ -16,6 +16,28 @@ export default async function VehicleDashboardPage() {
   }
   const vehiclesByState = [...byState].map(([name, value]) => ({ name, value }));
 
+  // Bucket the 7 lifecycle stages into the 4 the field cares about, for the
+  // status-distribution donut (In Warehouse / In Transit / At Showroom / Delivered).
+  const BUCKET: Record<string, { label: string; color: string }> = {
+    "At Warehouse": { label: "In Warehouse", color: "#10b981" },
+    Allocated: { label: "In Warehouse", color: "#10b981" },
+    "In Transit": { label: "In Transit", color: "#f59e0b" },
+    "At Dealer": { label: "At Showroom", color: "#8b5cf6" },
+    "PDI Passed": { label: "At Showroom", color: "#8b5cf6" },
+    Delivered: { label: "Delivered", color: "#2563eb" },
+    "In Service": { label: "In Service", color: "#ec4899" },
+  };
+  const distMap = new Map<string, { value: number; color: string }>();
+  for (const s of v.byStage) {
+    const b = BUCKET[s.name];
+    if (!b) continue;
+    const cur = distMap.get(b.label) ?? { value: 0, color: b.color };
+    distMap.set(b.label, { value: cur.value + s.value, color: b.color });
+  }
+  const distribution = [...distMap]
+    .map(([name, x]) => ({ name, value: x.value, color: x.color }))
+    .filter((x) => x.value > 0);
+
   return (
     <>
       <PageHeader
@@ -44,6 +66,7 @@ export default async function VehicleDashboardPage() {
             })),
           },
           byStage: v.byStage,
+          distribution,
           deliveries: v.deliveriesByMonth,
           vehiclesByState,
           recent: v.recentActivity.slice(0, 8).map((e) => ({

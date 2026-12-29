@@ -107,13 +107,18 @@ export function VehicleForm({
     if (isEdit && existing) {
       form.reset({
         vin: existing.vin,
+        chassisNo: existing.chassisNo ?? "",
+        keyNo: existing.keyNo ?? "",
         itemId: existing.itemId ?? "",
         model: existing.model,
         variant: existing.variant ?? "",
         color: existing.color ?? "",
         motorSerial: existing.motorSerial ?? "",
-        batterySerial: existing.batterySerial ?? "",
         controllerSerial: existing.controllerSerial ?? "",
+        inverterSerial: existing.inverterSerial ?? "",
+        batterySerial: existing.batterySerial ?? "",
+        bmsSerial: existing.bmsSerial ?? "",
+        chargerSerial: existing.chargerSerial ?? "",
         batterySoH: existing.batterySoH,
         status: existing.status,
         mfgDate: existing.mfgDate ? existing.mfgDate.slice(0, 10) : "",
@@ -171,6 +176,32 @@ export function VehicleForm({
                   <FormLabel>VIN</FormLabel>
                   <FormControl>
                     <Input placeholder="MD2A…" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="chassisNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Chassis no.</FormLabel>
+                  <FormControl>
+                    <Input placeholder="If separate from VIN" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="keyNo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Key no.</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Key / fob number" {...field} value={field.value ?? ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -304,10 +335,49 @@ export function VehicleForm({
             />
             <FormField
               control={form.control}
+              name="inverterSerial"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Inverter Serial</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
               name="batterySerial"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Battery Serial</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="bmsSerial"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>BMS Serial</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="chargerSerial"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Charger Serial</FormLabel>
                   <FormControl>
                     <Input {...field} value={field.value ?? ""} />
                   </FormControl>

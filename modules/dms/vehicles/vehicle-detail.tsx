@@ -303,14 +303,29 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <Field icon={Cpu} label="Motor serial" value={v.motorSerial ?? dash} />
               <Field
+                icon={Cpu}
+                label="Controller serial"
+                value={v.controllerSerial ?? dash}
+              />
+              <Field
+                icon={Cpu}
+                label="Inverter serial"
+                value={v.inverterSerial ?? dash}
+              />
+              <Field
                 icon={BatteryCharging}
                 label="Battery serial"
                 value={v.batterySerial ?? dash}
               />
               <Field
-                icon={Cpu}
-                label="Controller serial"
-                value={v.controllerSerial ?? dash}
+                icon={BatteryCharging}
+                label="BMS serial"
+                value={v.bmsSerial ?? dash}
+              />
+              <Field
+                icon={BatteryCharging}
+                label="Charger serial"
+                value={v.chargerSerial ?? dash}
               />
               <Field
                 icon={Gauge}
@@ -326,6 +341,8 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
                 }
               />
               <Field icon={Palette} label="Colour" value={v.color ?? dash} />
+              <Field icon={Cpu} label="Chassis no." value={v.chassisNo ?? dash} />
+              <Field icon={Cpu} label="Key no." value={v.keyNo ?? dash} />
             </CardContent>
           </Card>
 
@@ -550,7 +567,9 @@ function VehicleHistory({ vehicleId }: { vehicleId: string }) {
 
   return (
     <>
-      <HistoryPanel
+      {/* Service history (job cards) and Subsidy claims are out of scope for now
+          — hidden until those modules are in play. Warranties stays. */}
+      {/* <HistoryPanel
         icon={Wrench}
         title="Service history"
         empty={data.jobCards.length === 0}
@@ -571,7 +590,7 @@ function VehicleHistory({ vehicleId }: { vehicleId: string }) {
             </span>
           </li>
         ))}
-      </HistoryPanel>
+      </HistoryPanel> */}
 
       <HistoryPanel
         icon={ShieldCheck}
@@ -597,7 +616,7 @@ function VehicleHistory({ vehicleId }: { vehicleId: string }) {
         ))}
       </HistoryPanel>
 
-      <HistoryPanel
+      {/* <HistoryPanel
         icon={BadgeIndianRupee}
         title="Subsidy claims"
         empty={data.subsidyClaims.length === 0}
@@ -618,7 +637,7 @@ function VehicleHistory({ vehicleId }: { vehicleId: string }) {
             </span>
           </li>
         ))}
-      </HistoryPanel>
+      </HistoryPanel> */}
     </>
   );
 }

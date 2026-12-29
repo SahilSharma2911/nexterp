@@ -41,6 +41,18 @@ function sohClass(soh: number) {
   return "text-red-600 dark:text-red-400";
 }
 
+// The single next action for each lifecycle stage — so the list reads as an
+// operational worklist, not just a status dump.
+const NEXT_STEP: Record<VehicleStatus, string> = {
+  IN_STOCK: "Allocate to dealer",
+  ALLOCATED: "Dispatch to dealer",
+  IN_TRANSIT: "Receive at dealer",
+  AT_DEALER: "Run PDI",
+  PDI_DONE: "Deliver to customer",
+  DELIVERED: "Completed",
+  IN_SERVICE: "Close service",
+};
+
 export const columns: ColumnDef<Vehicle>[] = [
   {
     accessorKey: "vin",
@@ -107,9 +119,28 @@ export const columns: ColumnDef<Vehicle>[] = [
       row.original.warehouse ?? <span className="text-muted-foreground">—</span>,
   },
   {
+    accessorKey: "dealer",
+    header: "Dealer",
+    cell: ({ row }) =>
+      row.original.dealer ? (
+        <span className="text-sm">{row.original.dealer}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
+  },
+  {
+    id: "nextStep",
+    header: "Next step",
+    cell: ({ row }) => (
+      <span className="text-xs text-muted-foreground">
+        {NEXT_STEP[row.original.status]}
+      </span>
+    ),
   },
   {
     id: "actions",

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
 import { TrendChart } from "@/components/analytics/trend-chart";
 import { RadialGauge } from "@/components/analytics/radial-gauge";
+import { DonutChart } from "@/components/analytics/donut-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 export type VehicleDashboardData = {
@@ -25,6 +26,7 @@ export type VehicleDashboardData = {
     queue: { id: string; vin: string; model: string; daysInStock: number }[];
   };
   byStage: { name: string; value: number }[];
+  distribution: { name: string; value: number; color: string }[];
   deliveries: { name: string; value: number }[];
   vehiclesByState: { name: string; value: number }[];
   recent: { id: string; vin: string; model: string; stage: string; at: string }[];
@@ -97,6 +99,24 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
         </CardContent>
       </Card>
 
+        {/* Distribution by status (bucketed) */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Car className="size-4" /> Distribution by status
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex min-h-[200px] items-center">
+            {d.distribution.length ? (
+              <DonutChart data={d.distribution} total={d.total} />
+            ) : (
+              <p className="text-sm text-muted-foreground">No vehicles yet.</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4">
         <TrendChart title="Deliveries · last 6 months" data={d.deliveries} />
       </div>
 
