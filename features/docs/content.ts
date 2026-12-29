@@ -1244,7 +1244,7 @@ export const DOCS: Doc[] = [
       {
         heading: "On a single vehicle",
         body: [
-          "From a vehicle's page, Allocate to dealer shows a live FIFO signal (is this the oldest unit of its model?) and suggests the dealer with the top open request for that model — one click to use it.",
+          "From a vehicle's page, Allocate to dealer/distributor shows a live FIFO signal (is this the oldest unit of its model?) and suggests the dealer with the top open request for that model — one click to use it.",
         ],
       },
       {

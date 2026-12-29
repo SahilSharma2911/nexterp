@@ -193,6 +193,35 @@ export async function createItemRequest(
     entityId: r.id,
     href: `/stock/item-requests/${r.id}`,
   });
+
+  // Hybrid model: a dealer under a distributor can be supplied by that
+  // distributor — so also tell the distributor (personal portal notice) that
+  // its dealer needs stock, with a link to fulfil it.
+  if (isDealer && v.dealerId) {
+    const dealer = await prisma.dealer.findUnique({
+      where: { id: v.dealerId },
+      select: { name: true, parentDistributorId: true },
+    });
+    if (dealer?.parentDistributorId) {
+      const distUsers = await prisma.user.findMany({
+        where: { dealerId: dealer.parentDistributorId, disabled: false },
+        select: { id: true },
+      });
+      for (const u of distUsers) {
+        await notify({
+          area: "system",
+          event: "DEALER_REQUEST_RAISED",
+          title: "Your dealer needs stock",
+          message: `${dealer.name} raised ${name} (${v.lines.length} item${v.lines.length === 1 ? "" : "s"}) — you can fulfil it from your stock.`,
+          severity: "ACTION",
+          entityType: "ItemRequest",
+          entityId: r.id,
+          href: "/portal/network",
+          recipientUserId: u.id,
+        });
+      }
+    }
+  }
   return toRequest(r);
 }
 

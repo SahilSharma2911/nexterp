@@ -19,9 +19,12 @@ export default async function PortalReturnPage({
   if (!session?.dealerId) redirect("/portal");
 
   const { item: preselectId } = await searchParams;
-  // Only what's actually available to send back (physical minus reserved / held).
+  // Only parts & accessories are returnable here — a finished good (vehicle) is
+  // a unique VIN-tracked unit, returned/replaced through its own lifecycle, not
+  // this quantity-based flow. And only what's actually available (physical minus
+  // reserved / held).
   const stock = (await getDealerStock(session.dealerId))
-    .filter((l) => l.availableQty > 0)
+    .filter((l) => !l.isVehicle && l.availableQty > 0)
     .map((l) => ({
       itemId: l.itemId,
       itemName: l.itemName,

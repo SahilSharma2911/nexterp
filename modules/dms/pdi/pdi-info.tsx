@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCanWrite } from "@/components/session-context";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { fmtDateTime } from "@/lib/format";
 import type { PdiActivityRow, PdiDetail } from "./schema";
 import { useUpdatePdiDetails } from "./queries";
@@ -166,22 +167,16 @@ export function PdiActivity({ activity }: { activity: PdiActivityRow[] }) {
           Activity Log
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-0">
-        {activity.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">No activity yet.</p>
-        ) : (
-          <ul className="divide-y">
-            {activity.map((e) => (
-              <li key={e.id} className="px-4 py-2.5 text-sm">
-                <p>{e.message}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {e.byUser ? `${e.byUser} · ` : ""}
-                  {fmtDateTime(e.at)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+      <CardContent>
+        <ActivityTimeline
+          items={activity.map((e) => ({
+            id: e.id,
+            title: e.message,
+            at: e.at,
+            meta: e.byUser,
+            icon: Activity,
+          }))}
+        />
       </CardContent>
     </Card>
   );

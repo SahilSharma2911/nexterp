@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -295,16 +296,15 @@ export function Customer360View({ customerId }: { customerId: string }) {
 
       <Card>
         <CardHeader><CardTitle className="text-sm">Timeline</CardTitle></CardHeader>
-        <CardContent className="p-0">
-          <ul className="divide-y text-sm">
-            {d.timeline.map((e, i) => (
-              <li key={i} className="flex items-start justify-between gap-3 px-4 py-2">
-                <span><Badge variant="outline" className="mr-2 text-[11px]">{e.kind}</Badge>{e.text}</span>
-                <span className="shrink-0 text-right text-xs text-muted-foreground">{fmtDateTime(e.at)}{e.by && <span className="block">{e.by}</span>}</span>
-              </li>
-            ))}
-            {d.timeline.length === 0 && <li className="px-4 py-3 text-muted-foreground">No activity yet.</li>}
-          </ul>
+        <CardContent>
+          <ActivityTimeline
+            items={d.timeline.map((e, i) => ({
+              id: String(i),
+              title: e.text,
+              at: e.at,
+              meta: [e.kind, e.by].filter(Boolean).join(" · ") || null,
+            }))}
+          />
         </CardContent>
       </Card>
 

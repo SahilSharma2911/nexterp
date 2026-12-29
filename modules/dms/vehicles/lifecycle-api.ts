@@ -29,6 +29,12 @@ export async function dispatch(id: string, note?: string) {
 export async function receiveAtDealer(id: string, note?: string) {
   await api.post(`/vehicles/${id}/receive`, { note });
 }
+export async function forwardToDealer(
+  id: string,
+  values: { dealerId: string; note?: string },
+) {
+  await api.post(`/vehicles/${id}/forward`, values);
+}
 export async function runPdi(id: string, values: PdiValues) {
   const { data } = await api.post<{ ok: boolean; result: "PASS" | "FAIL" }>(
     `/vehicles/${id}/pdi`,

@@ -37,7 +37,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { Barcode } from "@/components/barcode";
-import { TransportTab } from "@/modules/dms/gate-pass/transport-tab";
 import { HandoverTab } from "@/modules/dms/handover/handover-tab";
 import { VehiclePdiTab } from "@/modules/dms/pdi/vehicle-pdi-tab";
 import { VehicleGenealogy } from "@/features/genealogy/vehicle-genealogy";
@@ -182,6 +181,10 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
 
   const dash = <span className="text-muted-foreground">—</span>;
   const subtitle = [v.model, v.variant, v.color].filter(Boolean).join(" · ");
+  // Once the unit is at a dealer, PDI & delivery belong to the dealer (done in
+  // their portal). Staff watch but can't run them — mirror the portal's
+  // holder-guard by making the PDI/Handover tabs view-only.
+  const dealerHeld = v.status === "AT_DEALER" || v.status === "PDI_DONE";
 
   return (
     <div className="space-y-4">
@@ -283,7 +286,6 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="transport">Transport</TabsTrigger>
           <TabsTrigger value="pdi">PDI</TabsTrigger>
           <TabsTrigger value="handover">Handover</TabsTrigger>
         </TabsList>
@@ -291,7 +293,7 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
         <TabsContent value="overview">
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
-              <VehicleLifecyclePanel vehicleId={v.id} onNavigate={setTab} />
+              <VehicleLifecyclePanel vehicleId={v.id} />
 
           <Card>
             <CardHeader>
@@ -503,16 +505,16 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
           </div>
         </TabsContent>
 
-        <TabsContent value="transport">
-          <TransportTab vehicleId={v.id} vehicleStatus={v.status} />
-        </TabsContent>
-
         <TabsContent value="pdi">
-          <VehiclePdiTab vehicleId={v.id} />
+          <VehiclePdiTab vehicleId={v.id} dealerHeld={dealerHeld} />
         </TabsContent>
 
         <TabsContent value="handover">
-          <HandoverTab vehicleId={v.id} vehicleStatus={v.status} />
+          <HandoverTab
+            vehicleId={v.id}
+            vehicleStatus={v.status}
+            dealerHeld={dealerHeld}
+          />
         </TabsContent>
       </Tabs>
 

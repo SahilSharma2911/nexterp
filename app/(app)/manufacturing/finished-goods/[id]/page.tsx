@@ -86,7 +86,7 @@ export default async function FinishedGoodDetailPage(props: {
             </Button>
             <Button asChild>
               <Link href={`/dms/vehicles/new?itemId=${fg.itemId}`}>
-                <Truck className="size-4" /> Allocate to dealer
+                <Truck className="size-4" /> Allocate to dealer/distributor
               </Link>
             </Button>
           </div>
@@ -310,7 +310,7 @@ export default async function FinishedGoodDetailPage(props: {
         <CardContent className="p-0">
           {fg.units.length === 0 ? (
             <p className="px-6 pb-6 text-sm text-muted-foreground">
-              No units created yet. Use <span className="font-medium">Allocate to dealer</span> to register a produced unit.
+              No units created yet. Use <span className="font-medium">Allocate to dealer/distributor</span> to register a produced unit.
             </p>
           ) : (
             <div className="overflow-x-auto">

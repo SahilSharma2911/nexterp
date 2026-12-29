@@ -45,6 +45,12 @@ export const useDispatchVehicle = (id: string) =>
   useStageMutation<string | undefined>(id, (note) => lc.dispatch(id, note), "Dispatched");
 export const useReceiveVehicle = (id: string) =>
   useStageMutation<string | undefined>(id, (note) => lc.receiveAtDealer(id, note), "Received at dealer");
+export const useForwardVehicle = (id: string) =>
+  useStageMutation<{ dealerId: string; note?: string }>(
+    id,
+    (v) => lc.forwardToDealer(id, v),
+    "Allocated to dealer",
+  );
 export const useDeliverVehicle = (id: string) =>
   useStageMutation<DeliverValues>(id, (v) => lc.deliver(id, v), "Delivered to customer");
 export const useAddVehicleAccessory = (id: string) =>

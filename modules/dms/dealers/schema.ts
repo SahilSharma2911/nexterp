@@ -104,8 +104,19 @@ export type DealerOption = {
   code: string;
   name: string;
   partyType: PartyType;
+  parentDistributorName: string | null; // set for a dealer under a distributor
   warehouseId: string | null; // the dealer's own warehouse (for allocation)
 };
+
+// How a party sits in the network — shown in brackets on allocation pickers.
+export function dealerNetworkLabel(o: {
+  partyType: PartyType;
+  parentDistributorName: string | null;
+}): string {
+  if (o.partyType === "DISTRIBUTOR") return "Distributor";
+  if (o.parentDistributorName) return `under ${o.parentDistributorName}`;
+  return "Independent";
+}
 
 export type DealersTableMeta = {
   sort: string;

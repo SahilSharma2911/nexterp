@@ -6,11 +6,18 @@ import {
   getDistributorInfo,
   getChildDealerDetail,
 } from "@/lib/services/distributor-allocation";
+import { getChildDealerVehicles } from "@/lib/services/dealer-stock";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { PartyProfileCard } from "@/modules/portal/party-profile-card";
+import { VehicleThumb } from "@/components/vehicle-art";
+import {
+  VEHICLE_STATUS_LABELS,
+  VEHICLE_STATUS_COLORS,
+  type VehicleStatus,
+} from "@/modules/dms/vehicles/schema";
 import { fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Dealer · Seeka Motor" };
@@ -31,9 +38,12 @@ export default async function ChildDealerDetailPage({
   const d = await getChildDealerDetail(info.id, dealerId);
   if (!d) notFound();
 
+  // Finished goods (vehicles) this dealer currently holds / has incoming.
+  const vehicles = await getChildDealerVehicles(info.id, dealerId);
+
   const stats: StatItem[] = [
-    { label: "Stock lines", value: d.stock.length, color: "blue" },
-    { label: "Units on hand", value: d.totalUnits },
+    { label: "Vehicles", value: vehicles.length, color: "blue" },
+    { label: "Part lines", value: d.stock.length },
     { label: "Open requests", value: d.requests.length, color: "amber" },
   ];
 
@@ -122,10 +132,54 @@ export default async function ChildDealerDetailPage({
           </CardContent>
         </Card>
 
-        {/* What this dealer holds */}
+        {/* Vehicles this dealer holds / has incoming (finished goods). */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Current stock</CardTitle>
+            <CardTitle className="text-sm">Vehicles</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {vehicles.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No vehicles with this dealer yet.
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {vehicles.map((v) => {
+                  const color = VEHICLE_STATUS_COLORS[v.status as VehicleStatus] ?? "#64748b";
+                  const label = VEHICLE_STATUS_LABELS[v.status as VehicleStatus] ?? v.status;
+                  return (
+                    <Link
+                      key={v.id}
+                      href={`/portal/stock/vehicle/${v.id}`}
+                      className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm transition-shadow hover:shadow-md"
+                    >
+                      <VehicleThumb imageUrl={v.imageUrl} model={v.model} color={v.color} className="size-12" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{v.model}</p>
+                        {v.variant && (
+                          <p className="truncate text-xs text-muted-foreground">{v.variant}</p>
+                        )}
+                        <p className="font-mono text-[11px] text-muted-foreground">{v.vin}</p>
+                      </div>
+                      <Badge
+                        variant="secondary"
+                        style={{ backgroundColor: `${color}22`, color }}
+                        className="shrink-0 text-[10px] font-medium"
+                      >
+                        {v.held ? label : `Incoming`}
+                      </Badge>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Parts & accessories this dealer holds */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">Parts &amp; accessories</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
             {d.stock.length === 0 ? (

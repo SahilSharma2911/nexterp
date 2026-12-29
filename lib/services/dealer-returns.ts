@@ -76,6 +76,21 @@ export async function createPortalDealerReturn(
   const lines = input.lines.filter((l) => l.itemId && Number(l.qty) > 0);
   if (lines.length === 0) throw new Error("Add at least one item to return.");
 
+  // Guard: only parts & accessories are returnable here — a finished good is a
+  // unique VIN-tracked unit, handled through its own lifecycle, not this
+  // quantity-based return flow.
+  const fg = await prisma.item.findMany({
+    where: {
+      id: { in: lines.map((l) => l.itemId) },
+      operationalType: "FINISHED_GOOD",
+    },
+    select: { itemName: true },
+  });
+  if (fg.length)
+    throw new Error(
+      `${fg.map((f) => f.itemName).join(", ")} is a finished good — vehicles can't be returned through this flow.`,
+    );
+
   // Guard: can't return more than you have *available* (physical minus reserved
   // / held — stock promised elsewhere or in transit can't be sent back).
   const bins = await prisma.bin.findMany({

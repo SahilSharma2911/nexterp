@@ -131,7 +131,7 @@ export function ItemsTable({
             <Button asChild size="sm">
               <Link href={`/dms/dealer-stock/allocate?items=${selectedIds.join(",")}`}>
                 <Store className="size-4" />
-                Allocate to dealer
+                Allocate to dealer/distributor
               </Link>
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelection({})}>

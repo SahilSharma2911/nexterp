@@ -16,6 +16,7 @@ import { getDistributorDealerReturn } from "@/lib/services/dealer-returns";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { DistributorReturnActions } from "@/modules/portal/distributor-return-actions";
 import { ForwardReplacementButton } from "@/modules/portal/forward-replacement-button";
 import { ConfirmReceiptButton } from "@/modules/portal/confirm-receipt-button";
@@ -77,24 +78,6 @@ const STAGE: Record<
     note: "This return was declined back to the dealer — the stock stays with them.",
   },
 };
-
-function Step({ label, at }: { label: string; at: string | null }) {
-  return (
-    <li className="flex gap-3">
-      <span className="mt-1 size-2.5 shrink-0 rounded-full bg-primary" />
-      <div className="min-w-0">
-        <p className="text-sm font-medium">
-          {label}
-          {at && (
-            <span className="ml-2 font-normal text-muted-foreground">
-              {fmtDateTime(at)}
-            </span>
-          )}
-        </p>
-      </div>
-    </li>
-  );
-}
 
 export default async function DistributorReturnDetailPage({
   params,
@@ -177,12 +160,17 @@ export default async function DistributorReturnDetailPage({
           <CardTitle className="text-sm">Activity</CardTitle>
         </CardHeader>
         <CardContent>
-          <ol className="space-y-4">
-            <Step label={`Raised by ${r.dealerName ?? "the dealer"}`} at={r.postingAt} />
-            {r.events.map((e, i) => (
-              <Step key={i} label={e} at={null} />
-            ))}
-          </ol>
+          <ActivityTimeline
+            items={[
+              {
+                id: "raised",
+                title: `Raised by ${r.dealerName ?? "the dealer"}`,
+                at: r.postingAt,
+                icon: ArrowUpFromLine,
+              },
+              ...r.events.map((e, i) => ({ id: `e${i}`, title: e, at: null, icon: Truck })),
+            ]}
+          />
         </CardContent>
       </Card>
 

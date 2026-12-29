@@ -22,6 +22,7 @@ export default async function VehicleDashboardPage() {
     "At Warehouse": { label: "In Warehouse", color: "#10b981" },
     Allocated: { label: "In Warehouse", color: "#10b981" },
     "In Transit": { label: "In Transit", color: "#f59e0b" },
+    "At Distributor": { label: "In Transit", color: "#f59e0b" },
     "At Dealer": { label: "At Showroom", color: "#8b5cf6" },
     "PDI Passed": { label: "At Showroom", color: "#8b5cf6" },
     Delivered: { label: "Delivered", color: "#2563eb" },

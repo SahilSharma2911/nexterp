@@ -24,9 +24,10 @@ const NEXT: Record<
   VehicleStatus,
   { label: string; mode: "dispatch" | "receive" | "detail" | "done" }
 > = {
-  IN_STOCK: { label: "Allocate to a dealer", mode: "detail" },
+  IN_STOCK: { label: "Allocate to a dealer/distributor", mode: "detail" },
   ALLOCATED: { label: "Dispatch — mark in transit", mode: "dispatch" },
-  IN_TRANSIT: { label: "Receive at dealer", mode: "receive" },
+  IN_TRANSIT: { label: "Receive", mode: "receive" },
+  AT_DISTRIBUTOR: { label: "Allocate to a dealer", mode: "detail" },
   AT_DEALER: { label: "Run PDI inspection", mode: "detail" },
   PDI_DONE: { label: "Deliver to customer", mode: "detail" },
   DELIVERED: { label: "Lifecycle complete", mode: "done" },

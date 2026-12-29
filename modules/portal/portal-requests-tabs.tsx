@@ -46,34 +46,54 @@ export function PortalRequestsTabs({
   );
   const hasDistributor = fromDistributor.length > 0;
 
+  // The primary action is contextual to the active tab, shown top-right so it's
+  // always visible regardless of how long the list below is.
+  const topAction =
+    tab === "returns" ? (
+      <Button asChild size="sm" variant="outline">
+        <Link href="/portal/stock/return">
+          <Undo2 className="size-4" /> Raise a return
+        </Link>
+      </Button>
+    ) : isDistributor && tab === "todealers" ? (
+      <Button asChild size="sm">
+        <Link href="/portal/requests/allocate">
+          <PackagePlus className="size-4" /> Allocate to a dealer
+        </Link>
+      </Button>
+    ) : null;
+
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList>
-        <TabsTrigger value="requests">
-          My requests <Count n={requests.length} />
-        </TabsTrigger>
-        <TabsTrigger value="seeka">
-          From Seeka <Count n={fromSeeka.length} />
-        </TabsTrigger>
-        {hasDistributor && (
-          <TabsTrigger value="distributor">
-            From my distributor <Count n={fromDistributor.length} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TabsList>
+          <TabsTrigger value="requests">
+            My requests <Count n={requests.length} />
           </TabsTrigger>
-        )}
-        {isDistributor && (
-          <TabsTrigger value="todealers">
-            To my dealers <Count n={toDealers.length} />
+          <TabsTrigger value="seeka">
+            From Seeka <Count n={fromSeeka.length} />
           </TabsTrigger>
-        )}
-        {isDistributor && (
-          <TabsTrigger value="dealerreturns">
-            Dealer returns <Count n={dealerReturns.length} />
+          {hasDistributor && (
+            <TabsTrigger value="distributor">
+              From my distributor <Count n={fromDistributor.length} />
+            </TabsTrigger>
+          )}
+          {isDistributor && (
+            <TabsTrigger value="todealers">
+              To my dealers <Count n={toDealers.length} />
+            </TabsTrigger>
+          )}
+          {isDistributor && (
+            <TabsTrigger value="dealerreturns">
+              Dealer returns <Count n={dealerReturns.length} />
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="returns">
+            Returns &amp; replacements <Count n={returns.length} />
           </TabsTrigger>
-        )}
-        <TabsTrigger value="returns">
-          Returns &amp; replacements <Count n={returns.length} />
-        </TabsTrigger>
-      </TabsList>
+        </TabsList>
+        {topAction}
+      </div>
 
       <TabsContent value="requests" className="mt-4">
         <ClientDataTable
@@ -105,17 +125,10 @@ export function PortalRequestsTabs({
       {/* Distributor only — what they've allocated out to their dealers. */}
       {isDistributor && (
         <TabsContent value="todealers" className="mt-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              Stock you&apos;ve allocated to your dealers — in transit until they
-              confirm receipt.
-            </p>
-            <Button asChild size="sm">
-              <Link href="/portal/requests/allocate">
-                <PackagePlus className="size-4" /> Allocate to a dealer
-              </Link>
-            </Button>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Stock you&apos;ve allocated to your dealers — in transit until they
+            confirm receipt.
+          </p>
           <ClientDataTable
             columns={portalOutgoingColumns}
             data={toDealers}
@@ -138,17 +151,10 @@ export function PortalRequestsTabs({
 
       {/* Returns & replacements the dealer has raised from their own stock. */}
       <TabsContent value="returns" className="mt-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
-            Stock you&apos;ve sent back — the reviewer either scraps it &amp; sends
-            a replacement, or restocks it. Click a reference for the full timeline.
-          </p>
-          <Button asChild size="sm" variant="outline">
-            <Link href="/portal/stock/return">
-              <Undo2 className="size-4" /> Raise a return
-            </Link>
-          </Button>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Stock you&apos;ve sent back — the reviewer either scraps it &amp; sends a
+          replacement, or restocks it. Click a reference for the full timeline.
+        </p>
         <ClientDataTable
           columns={portalReturnColumns}
           data={returns}

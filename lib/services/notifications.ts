@@ -45,9 +45,16 @@ type Viewer = Pick<SessionUser, "id" | "role" | "n">;
 // access. Admin sees everything.
 function visibilityWhere(user: Viewer) {
   if (user.role === "ADMIN") return {};
-  // A dealer login sees only what is addressed to that user (and system
-  // notices) — never area / role broadcasts, which carry other dealers' events.
-  if (user.role === "DEALER") return { OR: [{ recipientUserId: user.id }, { area: "system" }] };
+  // A dealer login sees only what is addressed to that user, plus *genuine*
+  // system-wide broadcasts (no specific recipient) — never area / role
+  // broadcasts, nor another dealer's personally-addressed system notice.
+  if (user.role === "DEALER")
+    return {
+      OR: [
+        { recipientUserId: user.id },
+        { AND: [{ area: "system" }, { recipientUserId: null }] },
+      ],
+    };
   const areas = (user.n ?? []) as string[];
   return {
     OR: [

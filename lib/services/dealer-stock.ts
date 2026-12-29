@@ -1,3 +1,4 @@
+import type { VehicleStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { listDealerReturns } from "./dealer-returns";
 import { ALLOCATION_PURPOSE_LABELS } from "@/features/allocation-trade/schema";
@@ -292,6 +293,247 @@ export async function getDealerStock(
         a.dealerName.localeCompare(b.dealerName) ||
         a.itemCode.localeCompare(b.itemCode),
     );
+}
+
+// Dealer-facing detail for one of their vehicles — lifecycle + the info that
+// matters to them (identity, powertrain, RTO/insurance, warranty). No internal
+// cost / valuation is surfaced.
+export type DealerVehicleDetail = {
+  id: string;
+  vin: string;
+  chassisNo: string | null;
+  keyNo: string | null;
+  model: string;
+  variant: string | null;
+  color: string | null;
+  imageUrl: string | null;
+  status: string;
+  held: boolean;
+  mfgDate: string | null;
+  batterySoH: number | null;
+  motorSerial: string | null;
+  controllerSerial: string | null;
+  inverterSerial: string | null;
+  batterySerial: string | null;
+  bmsSerial: string | null;
+  chargerSerial: string | null;
+  rtoRequired: boolean;
+  registrationNo: string | null;
+  registrationStatus: string;
+  rtoOffice: string | null;
+  insurer: string | null;
+  insurancePolicyNo: string | null;
+  insuranceValidTill: string | null;
+  warrantyPlanId: string | null;
+  warrantyPlanName: string | null;
+  // True only when the viewer is the vehicle's *current* holder (can act on it).
+  // False when a distributor is merely tracking a unit now at one of its dealers.
+  isHolder: boolean;
+  holderName: string | null; // who holds it now (for the tracking banner)
+  // Whether this unit was routed through a distributor (shows the full two-leg
+  // journey), and whether it has already reached/passed the distributor.
+  viaDistributor: boolean;
+  pastDistributor: boolean;
+  timeline: {
+    id: string;
+    stage: string;
+    note: string | null;
+    at: string;
+    byUser: string | null;
+  }[];
+};
+
+export async function getDealerVehicleDetail(
+  dealerId: string,
+  vehicleId: string,
+): Promise<DealerVehicleDetail | null> {
+  // Scoped: a dealer / distributor sees a vehicle assigned to it, OR — for a
+  // distributor — one it allocated on to one of its own dealers (so it can keep
+  // tracking it). Both are within the caller's network.
+  const v = await prisma.vehicle.findFirst({
+    where: {
+      id: vehicleId,
+      OR: [{ dealerId }, { dealer: { parentDistributorId: dealerId } }],
+    },
+    select: {
+      id: true,
+      vin: true,
+      chassisNo: true,
+      keyNo: true,
+      model: true,
+      variant: true,
+      color: true,
+      imageUrl: true,
+      status: true,
+      mfgDate: true,
+      batterySoH: true,
+      motorSerial: true,
+      controllerSerial: true,
+      inverterSerial: true,
+      batterySerial: true,
+      bmsSerial: true,
+      chargerSerial: true,
+      registrationNo: true,
+      registrationStatus: true,
+      rtoOffice: true,
+      insurer: true,
+      insurancePolicyNo: true,
+      insuranceValidTill: true,
+      dealerId: true,
+      dealer: { select: { name: true } },
+      item: { select: { rtoRequired: true } },
+      warrantyPlanId: true,
+      warrantyPlan: { select: { name: true } },
+      events: { orderBy: { at: "desc" }, select: { id: true, stage: true, note: true, at: true, byUser: true } },
+    },
+  });
+  if (!v) return null;
+  return {
+    id: v.id,
+    vin: v.vin,
+    chassisNo: v.chassisNo,
+    keyNo: v.keyNo,
+    model: v.model,
+    variant: v.variant,
+    color: v.color,
+    imageUrl: v.imageUrl,
+    status: v.status,
+    held: HELD_STAGES.includes(v.status),
+    mfgDate: v.mfgDate ? v.mfgDate.toISOString() : null,
+    batterySoH: v.batterySoH,
+    motorSerial: v.motorSerial,
+    controllerSerial: v.controllerSerial,
+    inverterSerial: v.inverterSerial,
+    batterySerial: v.batterySerial,
+    bmsSerial: v.bmsSerial,
+    chargerSerial: v.chargerSerial,
+    rtoRequired: v.item?.rtoRequired ?? true,
+    registrationNo: v.registrationNo,
+    registrationStatus: v.registrationStatus,
+    rtoOffice: v.rtoOffice,
+    insurer: v.insurer,
+    insurancePolicyNo: v.insurancePolicyNo,
+    insuranceValidTill: v.insuranceValidTill ? v.insuranceValidTill.toISOString() : null,
+    warrantyPlanId: v.warrantyPlanId,
+    warrantyPlanName: v.warrantyPlan?.name ?? null,
+    isHolder: v.dealerId === dealerId,
+    holderName: v.dealer?.name ?? null,
+    viaDistributor:
+      v.status === "AT_DISTRIBUTOR" ||
+      v.events.some((e) => e.stage === "AT_DISTRIBUTOR"),
+    pastDistributor:
+      v.status !== "AT_DISTRIBUTOR" &&
+      v.events.some((e) => e.stage === "AT_DISTRIBUTOR"),
+    timeline: v.events.map((e) => ({
+      id: e.id,
+      stage: e.stage,
+      note: e.note,
+      at: e.at.toISOString(),
+      byUser: e.byUser,
+    })),
+  };
+}
+
+// A finished good is a unique physical unit — same model, different VIN/serials —
+// so a dealer's vehicles are shown as individual units, not an aggregated qty.
+export type DealerVehicleUnit = {
+  id: string;
+  vin: string;
+  model: string;
+  variant: string | null;
+  color: string | null;
+  imageUrl: string | null;
+  status: string;
+  batterySoH: number | null;
+  // Held = physically with the dealer/distributor now; incoming = on the way.
+  held: boolean;
+};
+
+const HELD_STAGES: VehicleStatus[] = ["AT_DEALER", "AT_DISTRIBUTOR", "PDI_DONE", "IN_SERVICE"];
+const INCOMING_STAGES: VehicleStatus[] = ["ALLOCATED", "IN_TRANSIT"];
+
+// A dealer's / distributor's finished-good units (not yet sold). Covers both
+// what they hold and what's incoming so the portal can show each unique VIN.
+export async function getDealerVehicleUnits(
+  dealerId: string,
+): Promise<DealerVehicleUnit[]> {
+  const rows = await prisma.vehicle.findMany({
+    where: {
+      dealerId,
+      status: { in: [...HELD_STAGES, ...INCOMING_STAGES] },
+    },
+    orderBy: [{ model: "asc" }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      vin: true,
+      model: true,
+      variant: true,
+      color: true,
+      imageUrl: true,
+      status: true,
+      batterySoH: true,
+    },
+  });
+  return rows.map((v) => ({
+    id: v.id,
+    vin: v.vin,
+    model: v.model,
+    variant: v.variant,
+    color: v.color,
+    imageUrl: v.imageUrl,
+    status: v.status,
+    batterySoH: v.batterySoH,
+    held: HELD_STAGES.includes(v.status),
+  }));
+}
+
+// A vehicle a distributor allocated down to one of its dealers — so the
+// distributor can keep tracking it after it left their own stock.
+export type ChildDealerVehicle = DealerVehicleUnit & {
+  dealerId: string;
+  dealerName: string;
+};
+
+// Vehicles currently at the distributor's dealers (not yet sold). Optionally
+// scoped to one child dealer. Lets the distributor track units it sent on.
+export async function getChildDealerVehicles(
+  distributorId: string,
+  dealerId?: string,
+): Promise<ChildDealerVehicle[]> {
+  const rows = await prisma.vehicle.findMany({
+    where: {
+      status: { in: [...HELD_STAGES, ...INCOMING_STAGES] },
+      dealer: dealerId
+        ? { id: dealerId, parentDistributorId: distributorId }
+        : { parentDistributorId: distributorId },
+    },
+    orderBy: [{ model: "asc" }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      vin: true,
+      model: true,
+      variant: true,
+      color: true,
+      imageUrl: true,
+      status: true,
+      batterySoH: true,
+      dealerId: true,
+      dealer: { select: { name: true } },
+    },
+  });
+  return rows.map((v) => ({
+    id: v.id,
+    vin: v.vin,
+    model: v.model,
+    variant: v.variant,
+    color: v.color,
+    imageUrl: v.imageUrl,
+    status: v.status,
+    batterySoH: v.batterySoH,
+    held: HELD_STAGES.includes(v.status),
+    dealerId: v.dealerId as string,
+    dealerName: v.dealer?.name ?? "—",
+  }));
 }
 
 // What a dealer already holds and has on order, keyed by itemId — so the

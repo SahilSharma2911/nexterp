@@ -4,8 +4,45 @@ import { prisma } from "@/lib/prisma";
 import { postGL, getAccountId } from "@/lib/gl";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { activateWarrantyOnDelivery } from "@/lib/services/warranty-registrations";
+import { notify } from "@/lib/services/notifications";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+// A dealer / distributor login only sees personally-addressed or "system"
+// notices — so address each of the party's users directly. Used to keep a
+// dealer/distributor in the loop as a vehicle moves through its lifecycle.
+async function notifyHolder(
+  dealerId: string | null | undefined,
+  n: { title: string; message: string; vehicleId: string },
+): Promise<void> {
+  if (!dealerId) return;
+  const users = await prisma.user.findMany({
+    where: { dealerId, disabled: false },
+    select: { id: true },
+  });
+  for (const u of users) {
+    await notify({
+      area: "system",
+      event: "DEALER_VEHICLE_UPDATE",
+      title: n.title,
+      message: n.message,
+      severity: "INFO",
+      entityType: "Vehicle",
+      entityId: n.vehicleId,
+      href: "/portal",
+      recipientUserId: u.id,
+    });
+  }
+}
+
+// VIN + model for a notification message.
+async function vehicleLabel(id: string): Promise<string> {
+  const v = await prisma.vehicle.findUnique({
+    where: { id },
+    select: { vin: true, model: true },
+  });
+  return v ? `${v.model} (${v.vin})` : "A vehicle";
+}
 import type {
   AllocateValues,
   DeliverInput,
@@ -107,6 +144,11 @@ export async function allocateVehicle(
       by,
     });
   });
+  await notifyHolder(values.dealerId, {
+    title: "Vehicle allocated to you",
+    message: `${await vehicleLabel(id)} has been allocated to you — it'll be dispatched shortly.`,
+    vehicleId: id,
+  });
 }
 
 export async function dispatchVehicle(
@@ -125,6 +167,11 @@ export async function dispatchVehicle(
       by,
     });
   });
+  await notifyHolder(v.dealerId, {
+    title: "Vehicle in transit to you",
+    message: `${await vehicleLabel(id)} has been dispatched and is on its way — confirm receipt once it arrives.`,
+    vehicleId: id,
+  });
 }
 
 export async function receiveVehicleAtDealer(
@@ -133,15 +180,55 @@ export async function receiveVehicleAtDealer(
   by?: string | null,
 ) {
   const v = await requireStage(id, "IN_TRANSIT", "receive");
+  // A distributor is an intermediate hop — receiving there lands the unit at
+  // AT_DISTRIBUTOR (it still has to be forwarded on to one of its dealers). A
+  // normal dealer is the end of the inbound journey → AT_DEALER.
+  const holder = v.dealerId
+    ? await prisma.dealer.findUnique({
+        where: { id: v.dealerId },
+        select: { partyType: true },
+      })
+    : null;
+  const stage: VehicleStatus =
+    holder?.partyType === "DISTRIBUTOR" ? "AT_DISTRIBUTOR" : "AT_DEALER";
   await prisma.$transaction(async (tx) => {
-    await tx.vehicle.update({ where: { id }, data: { status: "AT_DEALER" } });
+    await tx.vehicle.update({ where: { id }, data: { status: stage } });
+    await logEvent(tx, { vehicleId: id, stage, note, dealerId: v.dealerId, by });
+  });
+}
+
+// Distributor forwards an at-distributor unit on to one of its own dealers:
+// back to ALLOCATED (now against the child dealer), then the usual dispatch →
+// receive → PDI → deliver continues the journey to the final dealer.
+export async function forwardVehicleToDealer(
+  id: string,
+  values: { dealerId: string; note?: string },
+  by?: string | null,
+) {
+  const v = await requireStage(id, "AT_DISTRIBUTOR", "allocate to dealer");
+  const child = await prisma.dealer.findFirst({
+    where: { id: values.dealerId, parentDistributorId: v.dealerId ?? undefined },
+    select: { id: true },
+  });
+  if (!child)
+    throw new Error("Pick a dealer that belongs to this distributor.");
+  await prisma.$transaction(async (tx) => {
+    await tx.vehicle.update({
+      where: { id },
+      data: { status: "ALLOCATED", dealerId: values.dealerId },
+    });
     await logEvent(tx, {
       vehicleId: id,
-      stage: "AT_DEALER",
-      note,
-      dealerId: v.dealerId,
+      stage: "ALLOCATED",
+      note: values.note,
+      dealerId: values.dealerId,
       by,
     });
+  });
+  await notifyHolder(values.dealerId, {
+    title: "Vehicle allocated to you",
+    message: `Your distributor allocated ${await vehicleLabel(id)} to you — it'll be dispatched shortly.`,
+    vehicleId: id,
   });
 }
 
@@ -330,6 +417,18 @@ export async function deliverVehicle(
 
 // Fit an accessory onto a vehicle at any stage before delivery. Recorded on the
 // vehicle only — stock is issued and revenue posted later, at delivery.
+// Pre-fit accessories are a Seeka-side planning list, only editable while the
+// unit is still in our hands. Once it's dispatched (IN_TRANSIT onward) it has
+// left — the dealer finalises and bills accessories at delivery — so staff can
+// no longer change the list. Mutating it post-dispatch would silently alter what
+// gets billed and stock-issued at delivery, so this is a hard server guard.
+function assertAccessoriesEditable(status: VehicleStatus) {
+  if (status !== "IN_STOCK" && status !== "ALLOCATED")
+    throw new Error(
+      "Accessories can only be changed before dispatch — the dealer finalises them at delivery.",
+    );
+}
+
 export async function addVehicleAccessory(
   id: string,
   v: { itemId: string; qty: number; rate: number },
@@ -339,8 +438,7 @@ export async function addVehicleAccessory(
     select: { status: true },
   });
   if (!veh) throw new Error("Vehicle not found");
-  if (veh.status === "DELIVERED")
-    throw new Error("Vehicle already delivered — accessories are locked.");
+  assertAccessoriesEditable(veh.status);
   await prisma.vehicleAccessory.create({
     data: {
       vehicleId: id,
@@ -358,8 +456,7 @@ export async function removeVehicleAccessory(id: string, accessoryId: string) {
     select: { status: true },
   });
   if (!veh) throw new Error("Vehicle not found");
-  if (veh.status === "DELIVERED")
-    throw new Error("Vehicle already delivered — accessories are locked.");
+  assertAccessoriesEditable(veh.status);
   await prisma.vehicleAccessory.deleteMany({
     where: { id: accessoryId, vehicleId: id },
   });
@@ -370,7 +467,14 @@ export async function getVehicleLifecycle(
 ): Promise<VehicleLifecycle | null> {
   const vehicle = await prisma.vehicle.findUnique({
     where: { id },
-    select: { status: true, model: true, createdAt: true, warrantyPlanId: true },
+    select: {
+      status: true,
+      model: true,
+      createdAt: true,
+      warrantyPlanId: true,
+      dealerId: true,
+      dealer: { select: { id: true, name: true, partyType: true } },
+    },
   });
   if (!vehicle) return null;
 
@@ -444,9 +548,38 @@ export async function getVehicleLifecycle(
   const dealerMap = new Map(dealers.map((d) => [d.id, d.name]));
   const whMap = new Map(warehouses.map((w) => [w.id, w.warehouseName]));
 
+  // Distributor-hop awareness: a unit is "via distributor" if it's held by one
+  // now or has passed through one. pastDistributor positions the second leg of
+  // the stepper. When currently at a distributor, surface its child dealers so
+  // the panel can offer "Allocate to dealer".
+  const currentIsDistributor = vehicle.dealer?.partyType === "DISTRIBUTOR";
+  const distEvent = events.find((e) => e.stage === "AT_DISTRIBUTOR");
+  const pastDistributor = !!distEvent;
+  const viaDistributor = currentIsDistributor || pastDistributor;
+  const distributorName = currentIsDistributor
+    ? (vehicle.dealer?.name ?? null)
+    : distEvent?.dealerId
+      ? (dealerMap.get(distEvent.dealerId) ?? null)
+      : null;
+  const childDealers =
+    currentIsDistributor && vehicle.dealerId
+      ? (
+          await prisma.dealer.findMany({
+            where: { parentDistributorId: vehicle.dealerId, disabled: false },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true },
+          })
+        ).map((d) => ({ id: d.id, name: d.name }))
+      : [];
+
   return {
     stage: vehicle.status,
+    dealerName: vehicle.dealer?.name ?? null,
     warrantyPlanId: vehicle.warrantyPlanId,
+    viaDistributor,
+    pastDistributor,
+    distributorName,
+    childDealers,
     fifo,
     suggestedDealer,
     timeline: events.map((e) => ({

@@ -11,6 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -342,11 +343,13 @@ function SignoffCard({
 function HandoverWorkspace({
   vehicleId,
   handover,
+  dealerHeld,
 }: {
   vehicleId: string;
   handover: HandoverRead;
+  dealerHeld?: boolean;
 }) {
-  const canWrite = useCanWrite("dms");
+  const canWrite = useCanWrite("dms") && !dealerHeld;
   const complete = useCompleteHandover(vehicleId, handover.id);
   const cancel = useCancelHandover(vehicleId, handover.id);
   const addPhoto = useAddHandoverPhoto(vehicleId, handover.id);
@@ -355,7 +358,7 @@ function HandoverWorkspace({
 
   const done = handover.status === "COMPLETED";
   const cancelled = handover.status === "CANCELLED";
-  const readOnly = done || cancelled;
+  const readOnly = done || cancelled || !!dealerHeld;
   const ready =
     handover.progress === 100 &&
     handover.customerSigned &&
@@ -519,24 +522,16 @@ function HandoverWorkspace({
                 Activity
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
-              {handover.events.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">
-                  No activity yet.
-                </p>
-              ) : (
-                <ul className="divide-y">
-                  {handover.events.map((e) => (
-                    <li key={e.id} className="px-4 py-2.5 text-sm">
-                      <p>{e.message}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {e.byUser ? `${e.byUser} · ` : ""}
-                        {fmtDateTime(e.at)}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <CardContent>
+              <ActivityTimeline
+                items={handover.events.map((e) => ({
+                  id: e.id,
+                  title: e.message,
+                  at: e.at,
+                  meta: e.byUser,
+                  icon: Activity,
+                }))}
+              />
             </CardContent>
           </Card>
         </div>
@@ -576,16 +571,26 @@ function StartHandover({ vehicleId }: { vehicleId: string }) {
 export function HandoverTab({
   vehicleId,
   vehicleStatus,
+  dealerHeld,
 }: {
   vehicleId: string;
   vehicleStatus: string;
+  // The unit is at a dealer, so handover/delivery is the dealer's job (done in
+  // their portal). Staff can watch but can't run it on their behalf.
+  dealerHeld?: boolean;
 }) {
-  const canWrite = useCanWrite("dms");
+  const canWrite = useCanWrite("dms") && !dealerHeld;
   const { data: handover, isLoading } = useVehicleHandover(vehicleId);
 
   if (isLoading) return <Skeleton className="h-64 w-full rounded-xl" />;
 
   if (!handover) {
+    if (dealerHeld)
+      return (
+        <Card className="p-6 text-sm text-muted-foreground">
+          Delivery to the customer is handled by the dealer in their portal.
+        </Card>
+      );
     if (vehicleStatus === "PDI_DONE" && canWrite)
       return <StartHandover vehicleId={vehicleId} />;
     if (vehicleStatus === "DELIVERED")
@@ -601,5 +606,11 @@ export function HandoverTab({
     );
   }
 
-  return <HandoverWorkspace vehicleId={vehicleId} handover={handover} />;
+  return (
+    <HandoverWorkspace
+      vehicleId={vehicleId}
+      handover={handover}
+      dealerHeld={dealerHeld}
+    />
+  );
 }

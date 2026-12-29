@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  CheckCircle2,
   ClipboardCheck,
   Plus,
   Trash2,
@@ -13,6 +12,7 @@ import {
   Store,
   PackageCheck,
   Wrench,
+  Building2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -36,12 +36,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { BarcodeScan } from "@/components/barcode-scan";
 import { ItemThumb } from "@/components/item-art";
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
+import { dealerNetworkLabel } from "@/modules/dms/dealers/schema";
 import { useWarrantyPlanOptions } from "@/modules/dms/warranty-plans/queries";
 import { useCustomerOptions } from "@/features/customers/queries";
 import { useItemOptions } from "@/features/items/queries";
@@ -54,40 +56,94 @@ import {
   useDeliverVehicle,
   useDispatchVehicle,
   useReceiveVehicle,
+  useForwardVehicle,
   useRemoveVehicleAccessory,
   useRunPdi,
   useVehicleLifecycle,
 } from "./lifecycle-queries";
 
-type DialogKind = null | "allocate" | "dispatch" | "receive" | "pdi" | "deliver";
+type DialogKind = null | "allocate" | "dispatch" | "receive" | "pdi" | "deliver" | "forward";
 
 const STAGE_ICON: Record<string, LucideIcon> = {
   IN_STOCK: Warehouse,
   ALLOCATED: UserCheck,
   IN_TRANSIT: Truck,
+  AT_DISTRIBUTOR: Building2,
   AT_DEALER: Store,
   PDI_DONE: ClipboardCheck,
   DELIVERED: PackageCheck,
   IN_SERVICE: Wrench,
 };
 
+type StepNode = { label: string; icon: LucideIcon };
+const DIRECT_STEPS: StepNode[] = [
+  { label: "At Warehouse", icon: Warehouse },
+  { label: "Allocated", icon: UserCheck },
+  { label: "In transit", icon: Truck },
+  { label: "At dealer", icon: Store },
+  { label: "PDI passed", icon: ClipboardCheck },
+  { label: "Delivered", icon: PackageCheck },
+];
+// The via-distributor route adds the intermediate hop: allocate to the
+// distributor, deliver there, then it's allocated on to a dealer (transit again).
+const VIA_DIST_STEPS: StepNode[] = [
+  { label: "At Warehouse", icon: Warehouse },
+  { label: "To distributor", icon: UserCheck },
+  { label: "In transit", icon: Truck },
+  { label: "At distributor", icon: Building2 },
+  { label: "To dealer", icon: UserCheck },
+  { label: "In transit", icon: Truck },
+  { label: "At dealer", icon: Store },
+  { label: "PDI passed", icon: ClipboardCheck },
+  { label: "Delivered", icon: PackageCheck },
+];
+
+// Where the vehicle sits on the extended (via-distributor) path. ALLOCATED and
+// IN_TRANSIT appear on both legs — pastDistributor picks the second one.
+function viaIndex(stage: string, pastDistributor: boolean): number {
+  switch (stage) {
+    case "IN_STOCK": return 0;
+    case "ALLOCATED": return pastDistributor ? 4 : 1;
+    case "IN_TRANSIT": return pastDistributor ? 5 : 2;
+    case "AT_DISTRIBUTOR": return 3;
+    case "AT_DEALER": return 6;
+    case "PDI_DONE": return 7;
+    case "DELIVERED": return 8;
+    case "IN_SERVICE": return VIA_DIST_STEPS.length;
+    default: return 0;
+  }
+}
+
 // A horizontal progress tracker: filled nodes for done stages, a ringed node
 // for the current one, muted for what's ahead — the journey at a glance.
-function LifecycleStepper({ stage }: { stage: string }) {
-  const curIdx = LIFECYCLE_ORDER.indexOf(stage as (typeof LIFECYCLE_ORDER)[number]);
-  // A delivered-then-serviced unit has finished the whole delivery path.
-  const effIdx = stage === "IN_SERVICE" ? LIFECYCLE_ORDER.length : curIdx;
-  const last = LIFECYCLE_ORDER.length - 1;
+function LifecycleStepper({
+  stage,
+  viaDistributor,
+  pastDistributor,
+}: {
+  stage: string;
+  viaDistributor: boolean;
+  pastDistributor: boolean;
+}) {
+  const steps = viaDistributor ? VIA_DIST_STEPS : DIRECT_STEPS;
+  const effIdx = viaDistributor
+    ? viaIndex(stage, pastDistributor)
+    : stage === "IN_SERVICE"
+      ? DIRECT_STEPS.length
+      : DIRECT_STEPS.findIndex(
+          (_, i) => LIFECYCLE_ORDER[i] === stage,
+        );
+  const last = steps.length - 1;
 
   return (
     <div className="rounded-xl border bg-gradient-to-b from-muted/40 to-transparent p-4">
       <div className="flex min-w-0 items-start overflow-x-auto">
-        {LIFECYCLE_ORDER.map((s, i) => {
+        {steps.map((step, i) => {
           const done = i < effIdx;
           const current = i === effIdx;
-          const Icon = done ? Check : STAGE_ICON[s];
+          const Icon = done ? Check : step.icon;
           return (
-            <div key={s} className="flex min-w-[64px] flex-1 flex-col items-center">
+            <div key={i} className="flex min-w-[58px] flex-1 flex-col items-center">
               <div className="flex w-full items-center">
                 <span
                   className={cn(
@@ -120,7 +176,7 @@ function LifecycleStepper({ stage }: { stage: string }) {
                   current ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
                 )}
               >
-                {VEHICLE_STATUS_LABELS[s]}
+                {step.label}
               </span>
             </div>
           );
@@ -137,10 +193,8 @@ function LifecycleStepper({ stage }: { stage: string }) {
 
 export function VehicleLifecyclePanel({
   vehicleId,
-  onNavigate,
 }: {
   vehicleId: string;
-  onNavigate?: (tab: "transport" | "pdi" | "handover") => void;
 }) {
   const canWrite = useCanWrite("dms");
   const { data } = useVehicleLifecycle(vehicleId);
@@ -153,6 +207,7 @@ export function VehicleLifecyclePanel({
   const allocate = useAllocateVehicle(vehicleId);
   const dispatch = useDispatchVehicle(vehicleId);
   const receive = useReceiveVehicle(vehicleId);
+  const forward = useForwardVehicle(vehicleId);
   const pdi = useRunPdi(vehicleId);
   const deliver = useDeliverVehicle(vehicleId);
   const addAcc = useAddVehicleAccessory(vehicleId);
@@ -160,7 +215,9 @@ export function VehicleLifecyclePanel({
 
   const [open, setOpen] = useState<DialogKind>(null);
   const [newAcc, setNewAcc] = useState({ itemId: "", qty: 1, rate: 0 });
+  const [showAccForm, setShowAccForm] = useState(false);
   const [dealerId, setDealerId] = useState("");
+  const [forwardDealerId, setForwardDealerId] = useState("");
   const [warrantyPlanId, setWarrantyPlanId] = useState("");
   const [note, setNote] = useState("");
   const [inspector, setInspector] = useState("");
@@ -176,9 +233,19 @@ export function VehicleLifecyclePanel({
   if (!data) return null;
   const stage = data.stage;
   const close = () => setOpen(null);
+  // Once the unit is at a dealer, PDI and delivery are the dealer's job — done in
+  // their portal (where the holder-guard already lives). Seeka staff only watch,
+  // so we hide "Run PDI" / "Deliver" here and show a read-only note instead.
+  const dealerHeld = stage === "AT_DEALER" || stage === "PDI_DONE";
+  const holder = data.dealerName ?? "the dealer";
+  // Pre-fit accessories are a Seeka-side planning list, only meaningful while the
+  // unit is still with us. Once dispatched it has left — the dealer finalises and
+  // bills accessories at delivery (in their portal) — so staff can only view them.
+  const canEditAccessories = stage === "IN_STOCK" || stage === "ALLOCATED";
 
   const openDialog = (k: DialogKind) => {
     setDealerId("");
+    setForwardDealerId("");
     setNote("");
     setInspector("");
     setItems(PDI_CHECKLIST.map((label) => ({ label, ok: true, note: "" })));
@@ -203,6 +270,7 @@ export function VehicleLifecyclePanel({
     allocate.isPending ||
     dispatch.isPending ||
     receive.isPending ||
+    forward.isPending ||
     pdi.isPending ||
     deliver.isPending;
 
@@ -214,47 +282,26 @@ export function VehicleLifecyclePanel({
           <>
             {stage === "IN_STOCK" && (
               <Button size="sm" onClick={() => openDialog("allocate")}>
-                Allocate to dealer
+                Allocate to dealer/distributor
               </Button>
             )}
             {stage === "ALLOCATED" && (
-              <Button
-                size="sm"
-                onClick={() =>
-                  onNavigate ? onNavigate("transport") : openDialog("dispatch")
-                }
-              >
+              <Button size="sm" onClick={() => openDialog("dispatch")}>
+                <Truck className="size-4" />
                 Dispatch
               </Button>
             )}
             {stage === "IN_TRANSIT" && (
-              <Button
-                size="sm"
-                onClick={() =>
-                  onNavigate ? onNavigate("transport") : openDialog("receive")
-                }
-              >
-                Receive at dealer
+              <Button size="sm" onClick={() => openDialog("receive")}>
+                {data.viaDistributor && !data.pastDistributor
+                  ? "Receive at distributor"
+                  : "Receive at dealer"}
               </Button>
             )}
-            {stage === "AT_DEALER" && (
-              <Button
-                size="sm"
-                onClick={() => (onNavigate ? onNavigate("pdi") : openDialog("pdi"))}
-              >
-                <ClipboardCheck className="size-4" />
-                Run PDI
-              </Button>
-            )}
-            {stage === "PDI_DONE" && (
-              <Button
-                size="sm"
-                onClick={() =>
-                  onNavigate ? onNavigate("handover") : openDialog("deliver")
-                }
-              >
-                <CheckCircle2 className="size-4" />
-                Deliver
+            {stage === "AT_DISTRIBUTOR" && (
+              <Button size="sm" onClick={() => openDialog("forward")}>
+                <Store className="size-4" />
+                Allocate to dealer
               </Button>
             )}
           </>
@@ -263,189 +310,208 @@ export function VehicleLifecyclePanel({
 
       <CardContent className="space-y-5">
         {/* Progress tracker */}
-        <LifecycleStepper stage={stage} />
+        <LifecycleStepper
+          stage={stage}
+          viaDistributor={data.viaDistributor}
+          pastDistributor={data.pastDistributor}
+        />
+
+        {dealerHeld && (
+          <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
+            <Store className="mt-0.5 size-4 shrink-0" />
+            <span>
+              With <span className="font-medium text-foreground">{holder}</span> — PDI
+              and delivery are handled by the dealer in their portal. You can follow
+              progress here but can&apos;t run them on their behalf.
+            </span>
+          </div>
+        )}
 
         {(data.accessories.length > 0 ||
-          (canWrite && stage !== "DELIVERED")) && (
-          <div className="rounded-lg border">
-            <div className="border-b px-3 py-2 text-xs font-medium text-muted-foreground">
-              {stage === "DELIVERED"
-                ? "Accessories sold"
-                : "Accessories (fitted — billed at delivery)"}
-            </div>
-            <ul className="divide-y text-sm">
-              {data.accessories.map((a) => (
-                <li
-                  key={a.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2"
+          (canWrite && canEditAccessories)) && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                {stage === "DELIVERED"
+                  ? "Accessories sold"
+                  : "Accessories · billed at delivery"}
+              </p>
+              {canWrite && canEditAccessories && (
+                <Button
+                  size="sm"
+                  variant={showAccForm ? "secondary" : "outline"}
+                  onClick={() => setShowAccForm((v) => !v)}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <ItemThumb name={a.itemName} className="size-8" />
-                    <span>
-                      <span className="block font-medium">{a.itemName}</span>
-                      <span className="font-mono text-[11px] text-muted-foreground">{a.itemCode}</span>
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className="tabular-nums text-muted-foreground">
-                      {a.qty} × {fmtMoney(a.rate)} = {fmtMoney(a.amount)}
-                    </span>
-                    {canWrite && stage !== "DELIVERED" && (
+                  {showAccForm ? (
+                    <>Close</>
+                  ) : (
+                    <>
+                      <Plus className="size-4" /> Add accessory
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
+
+            {!canEditAccessories && stage !== "DELIVERED" && (
+              <p className="text-[11px] text-muted-foreground">
+                Locked after dispatch — the dealer finalises and bills accessories
+                at delivery.
+              </p>
+            )}
+
+            {/* Add form — only when the user opens it (not an always-on form). */}
+            {showAccForm && canWrite && canEditAccessories && (
+              <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+                <BarcodeScan
+                  placeholder="Scan accessory barcode…"
+                  onItem={(it) =>
+                    addAcc.mutate(
+                      { itemId: it.id, qty: 1, rate: it.valuationRate },
+                      { onSuccess: () => setShowAccForm(false) },
+                    )
+                  }
+                />
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-[160px] flex-1">
+                    <Label className="text-xs">Accessory</Label>
+                    <Select
+                      value={newAcc.itemId || undefined}
+                      onValueChange={(v) => {
+                        const opt = itemOptions.find((o) => o.id === v);
+                        setNewAcc((s) => ({
+                          ...s,
+                          itemId: v,
+                          rate: s.rate || (opt?.valuationRate ?? 0),
+                        }));
+                      }}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select item…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {itemOptions.map((o) => (
+                          <SelectItem key={o.id} value={o.id}>
+                            {o.itemCode} — {o.itemName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="w-20">
+                    <Label className="text-xs">Qty</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={newAcc.qty}
+                      onChange={(e) =>
+                        setNewAcc((s) => ({ ...s, qty: Number(e.target.value) }))
+                      }
+                    />
+                  </div>
+                  <div className="w-28">
+                    <Label className="text-xs">Rate</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={newAcc.rate}
+                      onChange={(e) =>
+                        setNewAcc((s) => ({ ...s, rate: Number(e.target.value) }))
+                      }
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!newAcc.itemId || newAcc.qty <= 0 || addAcc.isPending}
+                    onClick={() =>
+                      addAcc.mutate(newAcc, {
+                        onSuccess: () => {
+                          setNewAcc({ itemId: "", qty: 1, rate: 0 });
+                          setShowAccForm(false);
+                        },
+                      })
+                    }
+                  >
+                    <Plus className="size-4" />
+                    Add
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Fitted accessories as boxes. */}
+            {data.accessories.length === 0 ? (
+              <p className="rounded-xl border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                None fitted yet.
+              </p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {data.accessories.map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex items-center gap-2.5 rounded-xl border bg-card p-2.5"
+                  >
+                    <ItemThumb name={a.itemName} className="size-9" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{a.itemName}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">
+                        {a.itemCode}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-semibold tabular-nums">
+                        {fmtMoney(a.amount)}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {a.qty} × {fmtMoney(a.rate)}
+                      </p>
+                    </div>
+                    {canWrite && canEditAccessories && (
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-7"
+                        className="size-7 shrink-0"
                         disabled={removeAcc.isPending}
                         onClick={() => removeAcc.mutate(a.id)}
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
                     )}
-                  </span>
-                </li>
-              ))}
-              {data.accessories.length === 0 && (
-                <li className="px-3 py-2 text-xs text-muted-foreground">
-                  None fitted yet.
-                </li>
-              )}
-            </ul>
-            {canWrite && stage !== "DELIVERED" && (
-              <div className="space-y-2 border-t p-3">
-                <BarcodeScan
-                  placeholder="Scan accessory barcode…"
-                  onItem={(it) =>
-                    addAcc.mutate({
-                      itemId: it.id,
-                      qty: 1,
-                      rate: it.valuationRate,
-                    })
-                  }
-                />
-                <div className="flex flex-wrap items-end gap-2">
-                <div className="min-w-[160px] flex-1">
-                  <Label className="text-xs">Accessory</Label>
-                  <Select
-                    value={newAcc.itemId || undefined}
-                    onValueChange={(v) => {
-                      const opt = itemOptions.find((o) => o.id === v);
-                      setNewAcc((s) => ({
-                        ...s,
-                        itemId: v,
-                        rate: s.rate || (opt?.valuationRate ?? 0),
-                      }));
-                    }}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select item…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {itemOptions.map((o) => (
-                        <SelectItem key={o.id} value={o.id}>
-                          {o.itemCode} — {o.itemName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="w-20">
-                  <Label className="text-xs">Qty</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={newAcc.qty}
-                    onChange={(e) =>
-                      setNewAcc((s) => ({ ...s, qty: Number(e.target.value) }))
-                    }
-                  />
-                </div>
-                <div className="w-28">
-                  <Label className="text-xs">Rate</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={newAcc.rate}
-                    onChange={(e) =>
-                      setNewAcc((s) => ({ ...s, rate: Number(e.target.value) }))
-                    }
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  disabled={!newAcc.itemId || newAcc.qty <= 0 || addAcc.isPending}
-                  onClick={() =>
-                    addAcc.mutate(newAcc, {
-                      onSuccess: () =>
-                        setNewAcc({ itemId: "", qty: 1, rate: 0 }),
-                    })
-                  }
-                >
-                  <Plus className="size-4" />
-                  Add
-                </Button>
-                </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
         )}
 
         {/* Activity timeline */}
-        {data.timeline.length > 0 ? (
-          <div>
-            <p className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-              Activity
-            </p>
-            <ol>
-              {data.timeline.map((e, i) => {
-                const color = VEHICLE_STATUS_COLORS[e.stage];
-                const Icon = STAGE_ICON[e.stage] ?? CheckCircle2;
-                const isLast = i === data.timeline.length - 1;
-                return (
-                  <li key={e.id} className="relative flex gap-3 pb-4 last:pb-0">
-                    {!isLast && (
-                      <span className="absolute top-9 bottom-0 left-[15px] w-px bg-border" />
-                    )}
-                    <span
-                      className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-background"
-                      style={{ backgroundColor: `${color}22`, color }}
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1 pt-1">
-                      <p className="text-sm font-medium leading-tight">
-                        {VEHICLE_STATUS_LABELS[e.stage]}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {fmtDateTime(e.at)}
-                        {e.dealer ? ` · ${e.dealer}` : ""}
-                        {e.byUser ? ` · ${e.byUser}` : ""}
-                      </p>
-                      {e.note && (
-                        <p className="mt-1 rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground">
-                          {e.note}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        ) : (
-          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-            No movements yet — allocate this vehicle to start its journey.
+        <div>
+          <p className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            Activity
           </p>
-        )}
+          <ActivityTimeline
+            emptyMessage="No movements yet — allocate this vehicle to start its journey."
+            items={data.timeline.map((e) => ({
+              id: e.id,
+              title: VEHICLE_STATUS_LABELS[e.stage],
+              at: e.at,
+              meta: [e.dealer, e.byUser].filter(Boolean).join(" · ") || null,
+              note: e.note,
+              color: VEHICLE_STATUS_COLORS[e.stage],
+              icon: STAGE_ICON[e.stage],
+            }))}
+          />
+        </div>
       </CardContent>
 
       {/* ---- Allocate ---- */}
       <Dialog open={open === "allocate"} onOpenChange={(o) => !o && close()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Allocate to dealer</DialogTitle>
-            <DialogDescription>Assign this unit to a dealer.</DialogDescription>
+            <DialogTitle>Allocate to dealer/distributor</DialogTitle>
+            <DialogDescription>Assign this unit to a dealer or distributor.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             {data?.fifo &&
@@ -493,7 +559,10 @@ export function VehicleLifecyclePanel({
                 <SelectContent>
                   {dealerOptions.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
-                      {d.name}
+                      {d.name}{" "}
+                      <span className="text-muted-foreground">
+                        ({dealerNetworkLabel(d)})
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -543,11 +612,68 @@ export function VehicleLifecyclePanel({
         </DialogContent>
       </Dialog>
 
+      {/* ---- Forward from distributor to one of its dealers ---- */}
+      <Dialog open={open === "forward"} onOpenChange={(o) => !o && close()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Allocate to dealer</DialogTitle>
+            <DialogDescription>
+              {data.distributorName
+                ? `Forward this unit from ${data.distributorName} to one of its dealers — it goes back in transit until the dealer receives it.`
+                : "Forward this unit to one of the distributor's dealers."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Dealer</Label>
+              <Select value={forwardDealerId || undefined} onValueChange={setForwardDealerId}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select a dealer…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {data.childDealers.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {data.childDealers.length === 0 && (
+                <p className="text-xs text-amber-600">
+                  This distributor has no dealers yet — add one under its network first.
+                </p>
+              )}
+            </div>
+            <NoteField value={note} onChange={setNote} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              disabled={busy || !forwardDealerId}
+              onClick={() =>
+                forward.mutate(
+                  { dealerId: forwardDealerId, note: note || undefined },
+                  { onSuccess: close },
+                )
+              }
+            >
+              Allocate to dealer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* ---- Dispatch / Receive (note only) ---- */}
       <SimpleNoteDialog
         open={open === "dispatch"}
         onClose={close}
-        title="Dispatch to dealer"
+        title={
+          data.viaDistributor && !data.pastDistributor
+            ? `Dispatch to ${data.distributorName ?? "distributor"}`
+            : `Dispatch to ${holder}`
+        }
         action="Dispatch"
         note={note}
         setNote={setNote}

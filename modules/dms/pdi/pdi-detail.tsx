@@ -51,10 +51,13 @@ function Kpi({
 
 export function PdiDetail({
   pdiId,
+  // Force view-only (e.g. staff looking at a dealer-run PDI from the portal).
+  readOnly: forceReadOnly,
 }: {
   pdiId: string;
+  readOnly?: boolean;
 }) {
-  const canWrite = useCanWrite("dms");
+  const canWrite = useCanWrite("dms") && !forceReadOnly;
   const { data: pdi, isLoading } = usePdi(pdiId);
   const cancel = useCancelPdi(pdiId);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -71,7 +74,7 @@ export function PdiDetail({
 
   const v = pdi.vehicle;
   const vehicleLabel = [v.model, v.variant].filter(Boolean).join(" ");
-  const readOnly = pdi.status === "CANCELLED";
+  const readOnly = !!forceReadOnly || pdi.status === "CANCELLED";
   const canCancel =
     canWrite && pdi.status !== "CANCELLED" && pdi.status !== "SIGNED_OFF";
 

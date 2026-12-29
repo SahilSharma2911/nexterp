@@ -7,6 +7,7 @@ import { getPortalDealerReturn } from "@/lib/services/dealer-returns";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline, type ActivityItem } from "@/components/activity-timeline";
 import { ConfirmReceiptButton } from "@/modules/portal/confirm-receipt-button";
 import { fmtDateTime } from "@/lib/format";
 
@@ -30,34 +31,6 @@ const STATUS: Record<string, { tone: string; icon: LucideIcon; note: string }> =
     note: "This return was declined — the stock stays with you.",
   },
 };
-
-function Step({
-  label,
-  at,
-  tone = "default",
-}: {
-  label: string;
-  at: string | null;
-  tone?: "default" | "green" | "red";
-}) {
-  const dot =
-    tone === "green" ? "bg-emerald-500" : tone === "red" ? "bg-red-500" : "bg-primary";
-  return (
-    <li className="flex gap-3">
-      <span className={`mt-1 size-2.5 shrink-0 rounded-full ${dot}`} />
-      <div className="min-w-0">
-        <p className="text-sm font-medium">
-          {label}
-          {at && (
-            <span className="ml-2 font-normal text-muted-foreground">
-              {fmtDateTime(at)}
-            </span>
-          )}
-        </p>
-      </div>
-    </li>
-  );
-}
 
 export default async function PortalReturnDetailPage({
   params,
@@ -173,14 +146,21 @@ export default async function PortalReturnDetailPage({
           <CardTitle className="text-sm">Activity</CardTitle>
         </CardHeader>
         <CardContent>
-          <ol className="space-y-4">
-            <Step label="Return raised" at={r.postingAt} />
-            {r.events.map((e, i) => (
-              <Step key={i} label={e.label} at={e.at} />
-            ))}
-            {r.status === "Accepted" && <Step label="Accepted" at={null} tone="green" />}
-            {r.status === "Rejected" && <Step label="Rejected" at={null} tone="red" />}
-          </ol>
+          <ActivityTimeline
+            items={(() => {
+              const items: ActivityItem[] = [
+                { id: "raised", title: "Return raised", at: r.postingAt, icon: Undo2 },
+              ];
+              r.events.forEach((e, i) =>
+                items.push({ id: `e${i}`, title: e.label, at: e.at, icon: Truck }),
+              );
+              if (r.status === "Accepted")
+                items.push({ id: "accepted", title: "Accepted", at: null, color: "#10b981", icon: CheckCircle2 });
+              if (r.status === "Rejected")
+                items.push({ id: "rejected", title: "Rejected", at: null, color: "#ef4444", icon: XCircle });
+              return items;
+            })()}
+          />
         </CardContent>
       </Card>
 

@@ -29,6 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -551,22 +552,14 @@ function ActivityCard({ j, className }: { j: JobCard; className?: string }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <ol className="relative space-y-4 border-l pl-6">
-          {events.map((e, i) => {
-            const Icon = e.icon;
-            return (
-              <li key={i} className="relative">
-                <span className="absolute -left-[31px] flex size-6 items-center justify-center rounded-full border bg-background text-muted-foreground">
-                  <Icon className="size-3.5" />
-                </span>
-                <p className="text-sm font-medium">{e.label}</p>
-                <p className="text-xs text-muted-foreground">
-                  {fmtDateTime(e.at)}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
+        <ActivityTimeline
+          items={events.map((e, i) => ({
+            id: String(i),
+            title: e.label,
+            at: e.at,
+            icon: e.icon,
+          }))}
+        />
       </CardContent>
     </Card>
   );

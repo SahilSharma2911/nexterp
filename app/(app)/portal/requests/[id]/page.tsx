@@ -8,6 +8,7 @@ import { getItemRequest } from "@/lib/services/item-requests";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline, type ActivityItem } from "@/components/activity-timeline";
 import { fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Request · Seeka Motor" };
@@ -54,44 +55,6 @@ const STATUS: Record<
     note: "This request was cancelled.",
   },
 };
-
-function Step({
-  label,
-  at,
-  note,
-  by,
-  tone = "default",
-}: {
-  label: string;
-  at: string | null;
-  note?: string | null;
-  by?: string | null;
-  tone?: "default" | "green" | "red";
-}) {
-  const dot =
-    tone === "green" ? "bg-emerald-500" : tone === "red" ? "bg-red-500" : "bg-primary";
-  return (
-    <li className="flex gap-3">
-      <span className={`mt-1 size-2.5 shrink-0 rounded-full ${dot}`} />
-      <div className="min-w-0">
-        <p className="text-sm font-medium">
-          {label}
-          {at && (
-            <span className="ml-2 font-normal text-muted-foreground">
-              {fmtDateTime(at)}
-            </span>
-          )}
-          {by && <span className="ml-1 text-xs text-muted-foreground">· {by}</span>}
-        </p>
-        {note && (
-          <p className="mt-0.5 rounded-md bg-muted/50 px-2.5 py-1.5 text-sm text-muted-foreground">
-            “{note}”
-          </p>
-        )}
-      </div>
-    </li>
-  );
-}
 
 export default async function PortalRequestDetailPage({
   params,
@@ -184,41 +147,61 @@ export default async function PortalRequestDetailPage({
           <CardTitle className="text-sm">Activity</CardTitle>
         </CardHeader>
         <CardContent>
-          <ol className="space-y-4">
-            <Step
-              label="Request raised"
-              at={r.createdAt}
-              note={r.remarks}
-              by={r.requestedBy}
-            />
-            {r.rejectionReason ? (
-              <Step label="Rejected" at={r.decidedAt} note={r.rejectionReason} by={r.decidedBy} tone="red" />
-            ) : (
-              (r.decidedAt || r.status === "APPROVED" || r.status === "PARTIALLY_APPROVED") && (
-                <Step
-                  label={r.status === "PARTIALLY_APPROVED" ? "Partly approved" : "Approved"}
-                  at={r.decidedAt}
-                  note={r.approvalNote}
-                  by={r.decidedBy}
-                />
-              )
-            )}
-            {r.fulfilledAt && (
-              <Step
-                label="Dispatched (in transit)"
-                at={r.fulfilledAt}
-                note={r.fulfilmentEntryNo ? `Dispatch note ${r.fulfilmentEntryNo}` : null}
-              />
-            )}
-            {r.receivedAt && (
-              <Step
-                label="Received by you"
-                at={r.receivedAt}
-                note={r.receiptNote}
-                tone="green"
-              />
-            )}
-          </ol>
+          <ActivityTimeline
+            items={(() => {
+              const items: ActivityItem[] = [
+                {
+                  id: "raised",
+                  title: "Request raised",
+                  at: r.createdAt,
+                  meta: r.requestedBy,
+                  note: r.remarks,
+                  icon: Clock,
+                },
+              ];
+              if (r.rejectionReason) {
+                items.push({
+                  id: "rejected",
+                  title: "Rejected",
+                  at: r.decidedAt,
+                  meta: r.decidedBy,
+                  note: r.rejectionReason,
+                  color: "#ef4444",
+                  icon: XCircle,
+                });
+              } else if (r.decidedAt || r.status === "APPROVED" || r.status === "PARTIALLY_APPROVED") {
+                items.push({
+                  id: "approved",
+                  title: r.status === "PARTIALLY_APPROVED" ? "Partly approved" : "Approved",
+                  at: r.decidedAt,
+                  meta: r.decidedBy,
+                  note: r.approvalNote,
+                  color: "#3b82f6",
+                  icon: CheckCircle2,
+                });
+              }
+              if (r.fulfilledAt) {
+                items.push({
+                  id: "dispatched",
+                  title: "Dispatched (in transit)",
+                  at: r.fulfilledAt,
+                  note: r.fulfilmentEntryNo ? `Dispatch note ${r.fulfilmentEntryNo}` : null,
+                  icon: Truck,
+                });
+              }
+              if (r.receivedAt) {
+                items.push({
+                  id: "received",
+                  title: "Received by you",
+                  at: r.receivedAt,
+                  note: r.receiptNote,
+                  color: "#10b981",
+                  icon: PackageCheck,
+                });
+              }
+              return items;
+            })()}
+          />
         </CardContent>
       </Card>
 

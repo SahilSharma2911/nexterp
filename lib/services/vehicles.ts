@@ -555,6 +555,7 @@ export async function vehicleAnalytics(): Promise<VehicleAnalytics> {
   const pipelineStages: VehicleStatus[] = [
     "ALLOCATED",
     "IN_TRANSIT",
+    "AT_DISTRIBUTOR",
     "AT_DEALER",
     "PDI_DONE",
   ];

@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
@@ -319,39 +320,25 @@ function ActivityCard() {
           Allocation activity
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-0">
+      <CardContent>
         {isLoading ? (
-          <div className="space-y-2 p-4">
+          <div className="space-y-2">
             {Array.from({ length: 3 }).map((_, i) => (
               <Skeleton key={i} className="h-8 w-full" />
             ))}
           </div>
-        ) : !data || data.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            No allocations yet.
-          </p>
         ) : (
-          <ul className="divide-y text-sm">
-            {data.map((e) => (
-              <li
-                key={e.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5"
-              >
-                <Link
-                  href={`/dms/vehicles/${e.vehicleId}`}
-                  className="font-mono text-xs text-primary hover:underline"
-                >
-                  {e.vin}
-                </Link>
-                <span className="text-muted-foreground">{e.model}</span>
-                <span className="text-muted-foreground">→ {e.dealer ?? "—"}</span>
-                <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-                  {e.byUser && <span>{e.byUser}</span>}
-                  <span>{fmtDateTime(e.at)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <ActivityTimeline
+            emptyMessage="No allocations yet."
+            items={(data ?? []).map((e) => ({
+              id: e.id,
+              title: `${e.model} → ${e.dealer ?? "—"}`,
+              at: e.at,
+              meta: [e.vin, e.byUser].filter(Boolean).join(" · ") || null,
+              color: "#8b5cf6",
+              icon: Workflow,
+            }))}
+          />
         )}
       </CardContent>
     </Card>

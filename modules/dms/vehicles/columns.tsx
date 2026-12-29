@@ -16,6 +16,7 @@ const statusStyle: Record<VehicleStatus, string> = {
   IN_STOCK: "bg-muted text-muted-foreground",
   ALLOCATED: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   IN_TRANSIT: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  AT_DISTRIBUTOR: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
   AT_DEALER: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400",
   PDI_DONE: "bg-primary/10 text-primary",
   DELIVERED: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
@@ -44,9 +45,10 @@ function sohClass(soh: number) {
 // The single next action for each lifecycle stage — so the list reads as an
 // operational worklist, not just a status dump.
 const NEXT_STEP: Record<VehicleStatus, string> = {
-  IN_STOCK: "Allocate to dealer",
+  IN_STOCK: "Allocate to dealer/distributor",
   ALLOCATED: "Dispatch to dealer",
-  IN_TRANSIT: "Receive at dealer",
+  IN_TRANSIT: "Receive",
+  AT_DISTRIBUTOR: "Allocate to dealer",
   AT_DEALER: "Run PDI",
   PDI_DONE: "Deliver to customer",
   DELIVERED: "Completed",

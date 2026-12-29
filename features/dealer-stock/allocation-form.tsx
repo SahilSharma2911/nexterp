@@ -32,6 +32,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
+import { dealerNetworkLabel } from "@/modules/dms/dealers/schema";
 import {
   createStockEntry,
   submitStockEntry,
@@ -124,7 +125,10 @@ export function DealerAllocationForm({
   // Dealers with a warehouse — picking one sets the dealer-warehouse directly.
   const dealerOpts = dealers
     .filter((d) => d.warehouseId)
-    .map((d) => ({ value: d.warehouseId as string, label: `${d.name} · ${d.code}` }));
+    .map((d) => ({
+      value: d.warehouseId as string,
+      label: `${d.name} · ${d.code} (${dealerNetworkLabel(d)})`,
+    }));
 
   const run = useMutation({
     mutationFn: async (v: Values) => {
@@ -203,7 +207,7 @@ export function DealerAllocationForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="allocate">Allocate to dealer</SelectItem>
+                      <SelectItem value="allocate">Allocate to dealer/distributor</SelectItem>
                       <SelectItem value="return">Return from dealer</SelectItem>
                     </SelectContent>
                   </Select>

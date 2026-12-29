@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, Trash2 } from "lucide-react";
+import { FileText, Trash2, GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActivityTimeline } from "@/components/activity-timeline";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -125,16 +126,17 @@ export function DealerLifecycleCard({ dealerId, onChange }: { dealerId: string; 
               <Button size="sm" variant="ghost" onClick={() => setTarget(null)}>Back</Button>
             </div>
           )}
-          <ul className="divide-y text-sm">
-            {d.events.map((e) => (
-              <li key={e.id} className="py-1.5">
-                <span className="font-medium">{e.from ? `${DEALER_STATUS_LABELS[e.from as DealerStatus] ?? e.from} → ` : ""}{DEALER_STATUS_LABELS[e.to as DealerStatus] ?? e.to}</span>
-                {e.reason && <span className="text-muted-foreground"> · {e.reason}</span>}
-                <span className="block text-[11px] text-muted-foreground">{fmtDateTime(e.at)}{e.by ? ` · ${e.by}` : ""}</span>
-              </li>
-            ))}
-            {d.events.length === 0 && <li className="py-2 text-muted-foreground">No status changes recorded yet.</li>}
-          </ul>
+          <ActivityTimeline
+            emptyMessage="No status changes recorded yet."
+            items={d.events.map((e) => ({
+              id: e.id,
+              title: `${e.from ? `${DEALER_STATUS_LABELS[e.from as DealerStatus] ?? e.from} → ` : ""}${DEALER_STATUS_LABELS[e.to as DealerStatus] ?? e.to}`,
+              at: e.at,
+              meta: e.by,
+              note: e.reason,
+              icon: GitBranch,
+            }))}
+          />
         </CardContent>
       </Card>
 

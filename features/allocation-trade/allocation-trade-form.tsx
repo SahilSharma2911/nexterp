@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TileSelect } from "@/components/tile-select";
 import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
+import { dealerNetworkLabel } from "@/modules/dms/dealers/schema";
 import { useCustomerOptions } from "@/features/customers/queries";
 import {
   PURPOSE_META,
@@ -86,7 +87,7 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
     .filter((d) => d.warehouseId)
     .map((d) => ({
       value: d.warehouseId as string,
-      label: `${d.name} · ${d.code}${d.partyType === "DISTRIBUTOR" ? " · Distributor" : ""}`,
+      label: `${d.name} · ${d.code} (${dealerNetworkLabel(d)})`,
     }));
 
   const run = useMutation({
