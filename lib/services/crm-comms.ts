@@ -116,6 +116,7 @@ export async function notifyCustomer(
       await sendToCustomer({
         customerId: v.customerId, leadId: v.leadId, bookingId: v.bookingId, channel: "EMAIL", template: key,
         body: text, sentBy: "System", dealerId,
+        subject: `Seeka Motor — ${EVENT_TEMPLATES[template]?.name ?? "Update"}`,
       });
 
     const waTemplate = await whatsappTemplateFor(template);
