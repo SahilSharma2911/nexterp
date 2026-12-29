@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/services/audit-log";
 import { notify } from "@/lib/services/crm-notifications";
 import { notifyCustomer } from "@/lib/services/crm-comms";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
-import { canApproveDiscount, canConfigure, dealerRecordWhere, type CrmScope } from "@/lib/crm-access";
+import { canApproveDiscount, canConfigure, dealerRecordWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
 import {
   BOOKABLE_QUOTE,
   OPEN_BOOKING,
@@ -52,6 +52,18 @@ async function context(s: CrmScope, leadId: string | null | undefined, customerI
     return { leadId, dealerId: l.dealerId };
   }
   await assertCustomer(s, customerId);
+  // A salesperson sees quotes/bookings only through their lead, so one made
+  // from the customer (no lead picked) hangs off the customer's open lead
+  // assigned to them — otherwise they'd lose sight of it right away.
+  if (s.level === "sales") {
+    const l = await prisma.lead.findFirst({
+      where: { customerId, status: { notIn: ["LOST", "CONVERTED"] }, ...leadWhere(s) },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, dealerId: true },
+    });
+    if (!l) throw new HttpError(409, "This customer has no open lead assigned to you — start it from the lead.");
+    return { leadId: l.id, dealerId: l.dealerId };
+  }
   return { leadId: null, dealerId: s.level === "central" || s.level === "region" ? null : s.dealerId };
 }
 

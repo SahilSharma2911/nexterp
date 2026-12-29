@@ -10,9 +10,9 @@ import { sendWhatsAppTemplate, templateParams, whatsappTemplateFor } from "@/lib
 // email. Automatic event messages go by email AND WhatsApp, each when set up:
 // email over the dealership's own SMTP, else the central team's (CRM Settings
 // → Email), else Resend from env; WhatsApp over the central business number
-// with a Meta-approved template per event (CRM Settings → WhatsApp). Every
-// message is logged — SKIPPED when it can't go out — and goes out only with
-// the customer's consent. SMS is not used.
+// with a Meta-approved template per event (CRM Settings → WhatsApp). A channel
+// that isn't set up is skipped without a log row; on a set-up channel every
+// message is logged (SKIPPED when the customer hasn't consented). SMS is not used.
 
 export type Channel = "EMAIL" | "WHATSAPP";
 /** Channels staff can write a free-text message on (WhatsApp needs approved templates). */
