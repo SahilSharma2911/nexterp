@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
 import { open, seal } from "@/lib/secret-box";
 import { canApproveDiscount, type CrmScope } from "@/lib/crm-access";
+import { renderEmailHtml } from "@/lib/email-layout";
 
 // Outgoing email over SMTP. The central team sets up one account; each
 // dealership can set up its own so its customers hear from the dealer's own
@@ -88,6 +89,8 @@ function transporter(r: { host: string; port: number; secure: boolean; username:
   });
 }
 
+const TEST_TEXT = "Your SMTP settings work. Customer emails from the CRM will go out from this address, in this design.";
+
 /** Connects and sends a test email to the signed-in user's own address. */
 export async function testEmailSettings(s: CrmScope, to: string): Promise<{ ok: boolean; error?: string }> {
   const { key } = scopeKey(s);
@@ -98,7 +101,8 @@ export async function testEmailSettings(s: CrmScope, to: string): Promise<{ ok: 
   try {
     await transporter(r).sendMail({
       from: { name: r.fromName, address: r.fromEmail }, to, replyTo: r.replyTo ?? undefined,
-      subject: "Seeka CRM — test email", text: "Your SMTP settings work. Customer emails from the CRM will go out from this address.",
+      subject: "Seeka CRM — test email", text: TEST_TEXT,
+      html: renderEmailHtml({ eyebrow: "Email settings", title: "Your email settings work", body: TEST_TEXT, origin: process.env.APP_URL }),
     });
     result = { ok: true };
   } catch (e) {
@@ -118,7 +122,7 @@ export async function emailConfigured(dealerId?: string | null): Promise<boolean
 export type SendResult = { ok: true; ref?: string } | { ok: false; error: string };
 
 /** Sends one email: the dealership's SMTP, else central's, else Resend from env. */
-export async function sendEmail(m: { dealerId?: string | null; to: string; subject: string; text: string }): Promise<SendResult> {
+export async function sendEmail(m: { dealerId?: string | null; to: string; subject: string; text: string; html?: string }): Promise<SendResult> {
   try {
     const rows = await prisma.emailSettings.findMany({
       where: { active: true, scope: { in: m.dealerId ? [m.dealerId, "central"] : ["central"] } },
@@ -127,7 +131,7 @@ export async function sendEmail(m: { dealerId?: string | null; to: string; subje
     if (r) {
       const info = await transporter(r).sendMail({
         from: { name: r.fromName, address: r.fromEmail }, to: m.to, replyTo: r.replyTo ?? undefined,
-        subject: m.subject, text: m.text,
+        subject: m.subject, text: m.text, html: m.html,
       });
       return { ok: true, ref: info.messageId };
     }
@@ -135,7 +139,7 @@ export async function sendEmail(m: { dealerId?: string | null; to: string; subje
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
-        body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [m.to], subject: m.subject, text: m.text }),
+        body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
         signal: AbortSignal.timeout(10_000),
       });
       const j = (await res.json().catch(() => ({}))) as { id?: string; message?: string };

@@ -5,6 +5,7 @@ import type { CrmScope } from "@/lib/crm-access";
 import { EVENT_TEMPLATES, renderTemplate } from "@/lib/crm-templates";
 import { emailConfigured, sendEmail } from "@/lib/services/email-settings";
 import { sendWhatsAppTemplate, templateParams, whatsappTemplateFor } from "@/lib/services/whatsapp";
+import { CONSENT_NOTE, EVENT_EMAIL, renderEmailHtml, type EmailLayout } from "@/lib/email-layout";
 
 // Customer communication (PRD §12.3–12.4, §19.2). Messages staff write go by
 // email. Automatic event messages go by email AND WhatsApp, each when set up:
@@ -44,6 +45,8 @@ export async function sendToCustomer(v: {
   sentBy: string;
   /** Whose email account to send from; worked out from the booking / lead when omitted. */
   dealerId?: string | null;
+  /** Heading, facts and button for the branded email (the body is always v.body). */
+  layout?: Pick<EmailLayout, "eyebrow" | "title" | "details" | "cta">;
 }) {
   const c = await prisma.crmCustomer.findUnique({
     where: { id: v.customerId },
@@ -67,7 +70,9 @@ export async function sendToCustomer(v: {
     await skip(`${v.channel} provider not configured`);
     return { status: "SKIPPED" as const, error: "Provider not configured" };
   }
-  const res = await sendEmail({ dealerId, to: recipient, subject: v.subject ?? "Seeka Motor", text: v.body });
+  const dealer = dealerId ? (await prisma.dealer.findUnique({ where: { id: dealerId }, select: { name: true } }))?.name ?? null : null;
+  const html = renderEmailHtml({ ...v.layout, body: v.body, dealer, footnote: CONSENT_NOTE, origin: process.env.APP_URL });
+  const res = await sendEmail({ dealerId, to: recipient, subject: v.subject ?? "Seeka Motor", text: v.body, html });
   await prisma.communicationLog.update({
     where: { id: log.id },
     data: res.ok
@@ -117,6 +122,7 @@ export async function notifyCustomer(
         customerId: v.customerId, leadId: v.leadId, bookingId: v.bookingId, channel: "EMAIL", template: key,
         body: text, sentBy: "System", dealerId,
         subject: `Seeka Motor — ${EVENT_TEMPLATES[template]?.name ?? "Update"}`,
+        layout: emailLayoutFor(template, data),
       });
 
     const waTemplate = await whatsappTemplateFor(template);
@@ -155,6 +161,14 @@ async function sendWhatsAppToCustomer(v: {
     await prisma.crmActivity.create({
       data: { customerId: v.customerId, leadId: v.leadId, type: "WHATSAPP", summary: v.text.slice(0, 500), createdBy: "System", title: v.logKey },
     });
+}
+
+/** Event heading + facts for the branded email; support tickets link to tracking when the app URL is known. */
+function emailLayoutFor(template: string, data: Record<string, string>): Pick<EmailLayout, "eyebrow" | "title" | "details" | "cta"> {
+  const base = EVENT_EMAIL[template]?.(data) ?? {};
+  const origin = process.env.APP_URL?.trim().replace(/\/$/, "");
+  const ticket = template.startsWith("COMPLAINT_") || template === "TICKET_NEEDS_INFO";
+  return { ...base, ...(ticket && origin ? { cta: { label: "Track your ticket", url: `${origin}/support/track` } } : {}) };
 }
 
 export const istTime = (d: Date) =>
