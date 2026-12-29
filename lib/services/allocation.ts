@@ -411,8 +411,13 @@ export async function previewAllocation(): Promise<AllocationPlan> {
 // Commit the FIFO plan: allocate each matched vehicle to its dealer and advance
 // the requests. Recomputes the plan fresh so stale previews can't double-book.
 export async function commitAllocation(
+  warrantyPlanId: string,
   by?: string | null,
 ): Promise<{ allocated: number; requests: number }> {
+  // Warranty is Seeka's call and mandatory on every allocation — the bulk run
+  // attaches the chosen plan to each unit, so no vehicle is ever delivered
+  // without a plan.
+  if (!warrantyPlanId) throw new Error("Select a warranty plan for this allocation run.");
   const plan = await previewAllocation();
   let allocated = 0;
   for (const line of plan.lines) {
@@ -423,7 +428,7 @@ export async function commitAllocation(
     for (const v of line.vehicles) {
       await allocateVehicle(
         v.id,
-        { dealerId: req.dealerId, note: `FIFO allocation · ${req.name}` },
+        { dealerId: req.dealerId, warrantyPlanId, note: `FIFO allocation · ${req.name}` },
         by ?? "FIFO engine",
       );
       allocated++;

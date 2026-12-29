@@ -50,18 +50,35 @@ const STATUS_ICON: Record<EligCheckRow["status"], { icon: LucideIcon; cls: strin
 export function EligibilityReport({
   r,
   canWrite,
+  basePath = "/dms/warranties",
+  basePathLabel = "Warranty Management",
+  newCheckHref = "/dms/warranties/eligibility",
+  printHref,
+  vehicleHref,
+  registrationHref,
 }: {
   r: AutomatedEligibility;
   canWrite: boolean;
+  // Path overrides so the same report works on the staff + dealer-portal pages.
+  basePath?: string;
+  basePathLabel?: string;
+  newCheckHref?: string;
+  // Pass null to hide the PDF button (e.g. no print route on the portal).
+  printHref?: string | null;
+  vehicleHref?: string;
+  // When set, shows a "View warranty certificate" link to the registration.
+  registrationHref?: string;
 }) {
   const eligible = r.overall === "ELIGIBLE";
+  const _print = printHref === undefined ? `/dms/warranties/eligibility/${r.vehicle.id}/print` : printHref;
+  const _vehicle = vehicleHref ?? `/dms/vehicles/${r.vehicle.id}`;
 
   return (
     <div className="space-y-5">
       {/* Header */}
       <div>
         <p className="text-xs text-muted-foreground">
-          <Link href="/dms/warranties" className="hover:underline">Warranty Management</Link>{" "}
+          <Link href={basePath} className="hover:underline">{basePathLabel}</Link>{" "}
           <ArrowRight className="inline size-3" /> Automated Eligibility Check (EV)
         </p>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
@@ -72,14 +89,23 @@ export function EligibilityReport({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <Button asChild variant="outline">
-              <Link href={`/dms/warranties/eligibility/${r.vehicle.id}/print`}>
-                <Printer className="size-4" /> Download PDF
-              </Link>
-            </Button>
+            {registrationHref && (
+              <Button asChild variant="outline">
+                <Link href={registrationHref}>
+                  <ShieldCheck className="size-4" /> View warranty registration
+                </Link>
+              </Button>
+            )}
+            {_print && (
+              <Button asChild variant="outline">
+                <Link href={_print}>
+                  <Printer className="size-4" /> Download PDF
+                </Link>
+              </Button>
+            )}
             {canWrite && (
               <Button asChild>
-                <Link href="/dms/warranties/eligibility"><Plus className="size-4" /> New Eligibility Check</Link>
+                <Link href={newCheckHref}><Plus className="size-4" /> New Eligibility Check</Link>
               </Button>
             )}
           </div>
@@ -319,7 +345,7 @@ export function EligibilityReport({
               </div>
             </div>
             <Button variant="outline" size="sm" className="mt-3 w-full" asChild>
-              <Link href={`/dms/vehicles/${r.vehicle.id}`}>View Service History</Link>
+              <Link href={_vehicle}>View Service History</Link>
             </Button>
           </CardContent>
         </Card>

@@ -16,18 +16,24 @@ function day(iso: string) {
 
 export function WarrantyCertificateSheet({
   r,
+  hideToolbar,
 }: {
   r: WarrantyRegistrationDetail;
+  // Hide the built-in heading + Print button (e.g. when the page provides its
+  // own Print action at the top).
+  hideToolbar?: boolean;
 }) {
   const label = (c: string) => COMPONENT_LABELS[c as WarrantyComponent] ?? c;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex items-center justify-between print:hidden">
-        <h1 className="text-lg font-semibold">Warranty Certificate</h1>
-        <Button size="sm" onClick={() => window.print()}>
-          <Printer className="size-4" /> Print / Save PDF
-        </Button>
-      </div>
+      {!hideToolbar && (
+        <div className="flex items-center justify-between print:hidden">
+          <h1 className="text-lg font-semibold">Warranty Certificate</h1>
+          <Button size="sm" onClick={() => window.print()}>
+            <Printer className="size-4" /> Print / Save PDF
+          </Button>
+        </div>
+      )}
 
       <div className="rounded-xl border bg-card p-8 shadow-sm print:border-0 print:shadow-none">
         <div className="flex items-start justify-between border-b pb-4">

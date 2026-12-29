@@ -118,7 +118,7 @@ export function useUpdateRule() {
 export function useCommitAllocation() {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: () => a.commitAllocation(),
+    mutationFn: (warrantyPlanId: string) => a.commitAllocation(warrantyPlanId),
     onSuccess: (r) => {
       invalidate();
       toast.success(

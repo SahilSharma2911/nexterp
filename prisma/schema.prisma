@@ -1741,6 +1741,27 @@ model VehicleEvent {
   @@index([vehicleId])
 }
 
+// A dealer-portal counter sale of a spare part / accessory to an end customer.
+// Loose refs (like vehicle.customerId) — the row is the source of truth for the
+// dealer's account statement. Vehicles are sold through their own lifecycle.
+model DealerSale {
+  id           String   @id @default(uuid()) @db.Uuid
+  dealerId     String   @db.Uuid
+  itemId       String   @db.Uuid
+  customerId   String?  @db.Uuid // core Customer (loose ref), set at sale
+  customerName String
+  qty          Decimal  @default(0) @db.Decimal(18, 6)
+  unitPrice    Decimal  @default(0) @db.Decimal(18, 2)
+  amount       Decimal  @default(0) @db.Decimal(18, 2)
+  soldBy       String? // who recorded it (name/email from session)
+  soldAt       DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([dealerId])
+  @@index([itemId])
+  @@index([customerId])
+}
+
 // DMS vertical — Pre-Delivery Inspection, run before handover.
 model VehicleInspection {
   id        String           @id @default(uuid()) @db.Uuid

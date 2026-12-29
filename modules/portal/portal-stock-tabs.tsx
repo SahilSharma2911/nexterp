@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { parseAsString, useQueryState } from "nuqs";
-import { Car, Wrench, Search, Package, Store } from "lucide-react";
+import { Car, Wrench, Search, Package, Store, ShoppingCart } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { VehicleThumb } from "@/components/vehicle-art";
 import { ItemThumb } from "@/components/item-art";
 import { fmtQty } from "@/lib/format";
@@ -122,22 +123,36 @@ function VehicleCard({ v, holder }: { v: DealerVehicleUnit; holder?: string }) {
 }
 
 // Parts & accessories keep a quantity (interchangeable units) — one card per item.
+// Clicking the body opens the item; a dedicated action sells it to a customer.
 function PartCard({ p }: { p: DealerStockLine }) {
+  const inStock = p.qty > 0;
   return (
-    <Link
-      href={`/portal/stock/${p.itemId}`}
-      className="flex items-center gap-3 rounded-xl border bg-card p-3 shadow-sm transition-shadow hover:shadow-md"
-    >
-      <ItemThumb name={p.itemName} group={p.itemGroup} className="size-12" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{p.itemName}</p>
-        <p className="font-mono text-[11px] text-muted-foreground">{p.itemCode}</p>
+    <div className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md">
+      <Link href={`/portal/stock/${p.itemId}`} className="flex items-center gap-3 p-3">
+        <ItemThumb name={p.itemName} group={p.itemGroup} className="size-12" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{p.itemName}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">{p.itemCode}</p>
+        </div>
+        <div className="text-right">
+          <p className="text-lg font-bold leading-none tabular-nums">{fmtQty(p.qty)}</p>
+          <p className="text-[11px] text-muted-foreground">{p.uom}</p>
+        </div>
+      </Link>
+      <div className="mt-auto border-t bg-muted/30 p-2">
+        {inStock ? (
+          <Button asChild size="sm" variant="outline" className="w-full">
+            <Link href={`/portal/stock/${p.itemId}/sell`}>
+              <ShoppingCart className="size-4" /> Sell to customer
+            </Link>
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" className="w-full" disabled>
+            <ShoppingCart className="size-4" /> Out of stock
+          </Button>
+        )}
       </div>
-      <div className="text-right">
-        <p className="text-lg font-bold leading-none tabular-nums">{fmtQty(p.qty)}</p>
-        <p className="text-[11px] text-muted-foreground">{p.uom}</p>
-      </div>
-    </Link>
+    </div>
   );
 }
 

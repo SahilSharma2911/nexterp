@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Undo2 } from "lucide-react";
 import {
   getDealerStock,
   getDealerStockSummary,
@@ -34,10 +34,16 @@ export default async function DealerStockPage() {
                 {fmtMoney(totalValue)}
               </span>
             </span>
+            <Button asChild variant="outline">
+              <Link href="/stock/item-requests?tab=returns">
+                <Undo2 className="size-4" />
+                Return / replace
+              </Link>
+            </Button>
             <Button asChild>
-              <Link href="/dms/dealer-stock/allocate">
+              <Link href="/stock/item-requests?tab=allocations">
                 <ArrowLeftRight className="size-4" />
-                Allocate / Return
+                Allocate
               </Link>
             </Button>
           </div>
@@ -66,8 +72,8 @@ export default async function DealerStockPage() {
                       colSpan={5}
                       className="p-4 text-center text-muted-foreground"
                     >
-                      No dealer holds stock yet. Use “Allocate / Return” to move
-                      stock into a dealer’s warehouse.
+                      No dealer holds stock yet. Use “Allocate” to move stock
+                      into a dealer’s warehouse.
                     </td>
                   </tr>
                 ) : (

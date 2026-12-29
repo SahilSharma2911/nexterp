@@ -99,6 +99,7 @@ function toData(v: CustomerFormValues) {
     territory: s(v.territory),
     gstin: s(v.gstin),
     pan: s(v.pan),
+    aadhaar: s(v.aadhaar),
     currency: s(v.currency) ?? "INR",
     contactPerson: s(v.contactPerson),
     phone: s(v.phone),

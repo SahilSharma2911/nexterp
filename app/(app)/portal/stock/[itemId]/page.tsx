@@ -8,11 +8,13 @@ import {
   ArrowUpFromLine,
   Warehouse,
   Store,
+  ShoppingCart,
 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getDealerStockItemDetail } from "@/lib/services/dealer-stock";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { fmtQty, fmtDateTime } from "@/lib/format";
@@ -80,16 +82,25 @@ export default async function PortalStockItemPage({
         title={it.itemName}
         subtitle={it.itemCode}
         actions={
-          <Badge
-            className={
-              d.qty > 0
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-            }
-            variant="secondary"
-          >
-            {d.qty > 0 ? "In stock" : "Out of stock"}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge
+              className={
+                d.qty > 0
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              }
+              variant="secondary"
+            >
+              {d.qty > 0 ? "In stock" : "Out of stock"}
+            </Badge>
+            {!isVehicle && d.qty > 0 && (
+              <Button asChild>
+                <Link href={`/portal/stock/${itemId}/sell`}>
+                  <ShoppingCart className="size-4" /> Sell to customer
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
 

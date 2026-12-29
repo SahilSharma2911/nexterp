@@ -169,6 +169,15 @@ export const deliverSchema = z.object({
   note: z.string().trim().optional(),
 });
 
+// Dealer-portal delivery: the warranty plan is Seeka's call, locked in at
+// allocation — so the dealer only records the buyer. The attached plan carries
+// over (deliverVehicle keeps it), and accessories carry over from what was fitted.
+export const portalDeliverSchema = z.object({
+  customerId: z.string().optional().nullable(),
+  customerName: z.string().trim().min(1, "Customer name is required"),
+});
+export type PortalDeliverValues = z.infer<typeof portalDeliverSchema>;
+
 export type AllocateValues = z.infer<typeof allocateSchema>;
 export type PdiValues = z.infer<typeof pdiSchema>;
 export type VehicleAccessoryValues = z.infer<typeof vehicleAccessorySchema>;

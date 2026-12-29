@@ -38,6 +38,7 @@ import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
 import { FifoAgingCard } from "@/modules/dms/vehicles/fifo-aging-card";
+import { useWarrantyPlanOptions } from "@/modules/dms/warranty-plans/queries";
 import { FifoRulesCard } from "./fifo-rules";
 import {
   ALLOCATION_STATUS_LABELS,
@@ -105,8 +106,8 @@ export function AllocationWorkspace() {
             open={previewOpen}
             onOpenChange={setPreviewOpen}
             committing={commit.isPending}
-            onConfirm={() =>
-              commit.mutate(undefined, {
+            onConfirm={(warrantyPlanId) =>
+              commit.mutate(warrantyPlanId, {
                 onSuccess: () => setPreviewOpen(false),
               })
             }
@@ -353,10 +354,12 @@ function PreviewDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: (warrantyPlanId: string) => void;
   committing: boolean;
 }) {
   const { data, isLoading } = useAllocationPreview(open);
+  const { data: planOptions = [] } = useWarrantyPlanOptions();
+  const [planId, setPlanId] = useState("");
   const nothing = data && data.lines.length === 0;
 
   return (
@@ -429,13 +432,34 @@ function PreviewDialog({
           </div>
         )}
 
+        {!nothing && !isLoading && (
+          <div className="space-y-1.5 border-t pt-3">
+            <Label className="text-xs">Warranty plan (applied to every allocated unit)</Label>
+            <Select value={planId || undefined} onValueChange={setPlanId}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a warranty plan…" />
+              </SelectTrigger>
+              <SelectContent>
+                {planOptions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name} · {p.code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Required — the plan is locked in now and carried to the customer at delivery.
+            </p>
+          </div>
+        )}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
-            disabled={committing || isLoading || nothing}
-            onClick={onConfirm}
+            disabled={committing || isLoading || nothing || !planId}
+            onClick={() => onConfirm(planId)}
           >
             {committing
               ? "Allocating…"

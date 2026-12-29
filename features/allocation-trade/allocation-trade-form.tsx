@@ -26,7 +26,10 @@ import { TileSelect } from "@/components/tile-select";
 import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { dealerNetworkLabel } from "@/modules/dms/dealers/schema";
-import { useCustomerOptions } from "@/features/customers/queries";
+import {
+  StaffCustomerPicker,
+  type CustomerHit,
+} from "@/modules/dms/customers/staff-customer-picker";
 import {
   PURPOSE_META,
   TRADE_PURPOSES,
@@ -54,7 +57,9 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
   const router = useRouter();
   const { data: items = [] } = useItemOptions("sell");
   const { data: dealers = [] } = useDealerOptions();
-  const { data: customers = [] } = useCustomerOptions();
+  // Rich customer picker (search + full profile) keeps its selection here so the
+  // selected card can show all the buyer's info, not just the id on the form.
+  const [customer, setCustomer] = useState<CustomerHit | null>(null);
   // Open warranty claims to tie a warranty issue to (so parts are recorded on it).
   const { data: claims = [] } = useQuery({
     queryKey: ["warranty-claim-options"],
@@ -139,7 +144,7 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
                       value={field.value}
                       onChange={field.onChange}
                       columns={3}
-                      options={TRADE_PURPOSES.map((p) => ({
+                      options={TRADE_PURPOSES.filter((p) => p !== "DEALER_RETURN").map((p) => ({
                         value: p,
                         label: PURPOSE_META[p].label,
                         description: PURPOSE_META[p].blurb,
@@ -192,23 +197,21 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
                 control={form.control}
                 name="customerId"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="sm:col-span-2">
                     <FormLabel>Customer</FormLabel>
                     <FormControl>
-                      <Combobox
-                        options={customers.map((c) => ({ value: c.id, label: c.customerName }))}
-                        value={field.value ?? ""}
-                        onChange={field.onChange}
-                        placeholder="Select a customer…"
-                        searchPlaceholder="Search customers…"
+                      <StaffCustomerPicker
+                        value={field.value ?? null}
+                        selected={customer}
+                        onChange={(c) => {
+                          setCustomer(c);
+                          field.onChange(c?.id ?? "");
+                        }}
                       />
                     </FormControl>
-                    {customers.length === 0 && (
-                      <FormDescription className="text-amber-600 dark:text-amber-400">
-                        No approved customers yet — add &amp; approve one in Selling →
-                        Customers first (a sale needs an approved customer).
-                      </FormDescription>
-                    )}
+                    <FormDescription>
+                      Search by name, phone, email or PAN — or add a new customer.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

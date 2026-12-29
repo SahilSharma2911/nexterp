@@ -157,6 +157,16 @@ export async function dispatchVehicle(
   by?: string | null,
 ) {
   const v = await requireStage(id, "ALLOCATED", "dispatch");
+  // A warranty plan must be attached before the unit leaves for the dealer /
+  // distributor — it's locked in at allocation and carried through to delivery.
+  const veh = await prisma.vehicle.findUnique({
+    where: { id },
+    select: { warrantyPlanId: true },
+  });
+  if (!veh?.warrantyPlanId)
+    throw new Error(
+      "Attach a warranty plan before dispatching this vehicle to the dealer / distributor.",
+    );
   await prisma.$transaction(async (tx) => {
     await tx.vehicle.update({ where: { id }, data: { status: "IN_TRANSIT" } });
     await logEvent(tx, {

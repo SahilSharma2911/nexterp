@@ -6,7 +6,11 @@ export type CustomerSearchResult = {
   id: string;
   customerName: string;
   phone: string | null;
+  email: string | null;
+  pan: string | null;
+  aadhaar: string | null;
   city: string | null;
+  state: string | null;
   dealerName: string | null; // which dealer this customer is linked to (if any)
 };
 
@@ -29,7 +33,17 @@ export async function searchCustomersGlobal(q: string): Promise<CustomerSearchRe
     },
     orderBy: { customerName: "asc" },
     take: 15,
-    select: { id: true, customerName: true, phone: true, city: true, dealerId: true },
+    select: {
+      id: true,
+      customerName: true,
+      phone: true,
+      email: true,
+      pan: true,
+      aadhaar: true,
+      city: true,
+      state: true,
+      dealerId: true,
+    },
   });
   const dealerIds = [...new Set(rows.map((r) => r.dealerId).filter(Boolean))] as string[];
   const dealers = dealerIds.length
@@ -40,7 +54,11 @@ export async function searchCustomersGlobal(q: string): Promise<CustomerSearchRe
     id: r.id,
     customerName: r.customerName,
     phone: r.phone,
+    email: r.email,
+    pan: r.pan,
+    aadhaar: r.aadhaar,
     city: r.city,
+    state: r.state,
     dealerName: r.dealerId ? (dealerMap.get(r.dealerId) ?? null) : null,
   }));
 }
@@ -112,7 +130,16 @@ export async function createPortalCustomer(
       // Dealer-created buyers are usable immediately (no maker-checker on the portal).
       approvalStatus: "APPROVED",
     },
-    select: { id: true, customerName: true, phone: true, city: true },
+    select: {
+      id: true,
+      customerName: true,
+      phone: true,
+      email: true,
+      pan: true,
+      aadhaar: true,
+      city: true,
+      state: true,
+    },
   });
   return { ...c, dealerName: null };
 }

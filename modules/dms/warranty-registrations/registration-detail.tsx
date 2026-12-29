@@ -21,7 +21,6 @@ import { fmtDateTime } from "@/lib/format";
 import type { WarrantyRegistrationDetail } from "./schema";
 import { coverageMeta, coverageLabel, yearsLabel, kmLabel } from "./coverage-meta";
 import { WarrantyTimeline } from "./warranty-timeline";
-import { RegistrationActionBar } from "./registration-action-bar";
 
 const d = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-GB") : "—";
@@ -29,11 +28,26 @@ const d = (iso: string | null) =>
 export function RegistrationDetail({
   r,
   canWrite,
+  basePath = "/dms/warranties",
+  certHref: certHrefProp,
+  vehicleHref,
+  registerHref = "/dms/warranties/register",
+  showTermsLink = true,
 }: {
   r: WarrantyRegistrationDetail;
   canWrite: boolean;
+  /** Base route for breadcrumbs / links (staff `/dms/warranties` vs dealer `/portal/warranties`). */
+  basePath?: string;
+  /** Certificate route. Defaults to the staff registration certificate page. */
+  certHref?: string;
+  /** "Edit" target on the customer card. Omit/null to hide the Edit affordance (dealers can't edit). */
+  vehicleHref?: string | null;
+  /** "Register Warranty" header button target. Null to hide it (dealers don't register from here). */
+  registerHref?: string | null;
+  /** Show the "View Warranty Terms & Conditions" link under the coverage table. Hidden for dealers. */
+  showTermsLink?: boolean;
 }) {
-  const certHref = `/dms/warranties/registrations/${r.id}/certificate`;
+  const certHref = certHrefProp ?? `/dms/warranties/registrations/${r.id}/certificate`;
   const active = r.coverages.filter((c) => c.status === "ACTIVE");
   const cancelled = r.status === "VOID";
 
@@ -89,7 +103,7 @@ export function RegistrationDetail({
       {/* Breadcrumb + title */}
       <div>
         <p className="text-xs text-muted-foreground">
-          <Link href="/dms/warranties" className="hover:underline">
+          <Link href={basePath} className="hover:underline">
             Warranties
           </Link>{" "}
           <ArrowRight className="inline size-3" /> Warranty Certificate (EV)
@@ -110,9 +124,9 @@ export function RegistrationDetail({
                 <FileText className="size-4" /> Print Certificate
               </Link>
             </Button>
-            {canWrite && (
+            {canWrite && registerHref && (
               <Button asChild>
-                <Link href="/dms/warranties/register">
+                <Link href={registerHref}>
                   <ShieldPlus className="size-4" /> Register Warranty
                 </Link>
               </Button>
@@ -283,11 +297,13 @@ export function RegistrationDetail({
                 </tbody>
               </table>
             </div>
-            <div className="p-3">
-              <Button variant="outline" size="sm" className="w-full" asChild>
-                <Link href={certHref}>View Warranty Terms &amp; Conditions</Link>
-              </Button>
-            </div>
+            {showTermsLink && (
+              <div className="p-3">
+                <Button variant="outline" size="sm" className="w-full" asChild>
+                  <Link href={certHref}>View Warranty Terms &amp; Conditions</Link>
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -305,11 +321,13 @@ export function RegistrationDetail({
           <CardContent className="p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold">Customer &amp; Vehicle Information</h2>
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/dms/vehicles/${r.vehicle.id}`}>
-                  <Edit className="size-3.5" /> Edit
-                </Link>
-              </Button>
+              {vehicleHref && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={vehicleHref}>
+                    <Edit className="size-3.5" /> Edit
+                  </Link>
+                </Button>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
               <BannerField label="Customer Name" value={r.customerName ?? r.vehicle.customerName} />
@@ -371,18 +389,6 @@ export function RegistrationDetail({
         </Card>
       </div>
 
-      {/* Action bar */}
-      <Card>
-        <CardContent className="p-4">
-          <RegistrationActionBar
-            id={r.id}
-            coverages={r.coverages.map((c) => ({ id: c.id, label: coverageMeta(c.component).name }))}
-            certHref={certHref}
-            cancelled={cancelled}
-            canWrite={canWrite}
-          />
-        </CardContent>
-      </Card>
     </div>
   );
 }

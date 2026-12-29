@@ -5,15 +5,15 @@ import { approverLabelForArea } from "@/lib/services/rbac";
 export const metadata = { title: "New Allocation · Seeka Motor" };
 export const dynamic = "force-dynamic";
 
-// One module for every stock-outflow: sell to a dealer, sell to a customer,
-// issue under warranty, or take a dealer return.
+// Stock-outflow sale: sell to a dealer, sell to a customer, or issue under
+// warranty. Dealer returns are handled in the Returns & replacements flow.
 export default async function NewAllocationPage() {
   const approverLabel = await approverLabelForArea("stock");
   return (
     <>
       <PageHeader
         title="New Allocation / Sale"
-        subtitle="Sell to a dealer, sell to a customer, issue under warranty, or take a return — all in one place"
+        subtitle="Sell to a dealer, sell to a customer, or issue under warranty"
       />
       <AllocationTradeForm approverLabel={approverLabel} />
     </>

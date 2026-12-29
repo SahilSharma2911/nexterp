@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { getSession } from "@/lib/auth";
 import { sessionCanWrite } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
 import { automatedEligibilityReport } from "@/lib/services/eligibility-report";
 import { EligibilityReport } from "@/modules/dms/warranties/eligibility-report";
 import { EligibilityVehiclePicker } from "@/modules/dms/eligibility/eligibility-vehicle-picker";
@@ -34,5 +35,18 @@ export default async function EligibilityPage(props: {
     );
   }
 
-  return <EligibilityReport r={report} canWrite={canWrite} />;
+  // Link to the actual warranty registration for this vehicle, if one exists.
+  const reg = await prisma.warrantyRegistration.findFirst({
+    where: { vehicleId: report.vehicle.id, status: "ACTIVE" },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+
+  return (
+    <EligibilityReport
+      r={report}
+      canWrite={canWrite}
+      registrationHref={reg ? `/dms/warranties/registrations/${reg.id}` : undefined}
+    />
+  );
 }

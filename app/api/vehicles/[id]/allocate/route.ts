@@ -13,6 +13,11 @@ export async function POST(
   try {
     const { id } = await params;
     const values = allocateSchema.parse(await req.json());
+    // A warranty plan is mandatory on a manual allocation — it's Seeka's call,
+    // locked in here and carried through to delivery. (Bulk FIFO allocation uses
+    // the factory-default coverage path and goes through a different service.)
+    if (!values.warrantyPlanId)
+      return NextResponse.json({ message: "Select a warranty plan" }, { status: 400 });
     const session = await getSession();
     await allocateVehicle(id, values, session?.name);
     return NextResponse.json({ ok: true });

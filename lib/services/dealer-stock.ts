@@ -326,6 +326,31 @@ export type DealerVehicleDetail = {
   insuranceValidTill: string | null;
   warrantyPlanId: string | null;
   warrantyPlanName: string | null;
+  // The attached plan's intended coverage (shown before delivery).
+  warranty: {
+    planName: string;
+    description: string | null;
+    coverages: {
+      component: string;
+      months: number;
+      kmLimit: number | null;
+      soHThreshold: number | null;
+      transferable: boolean;
+    }[];
+  } | null;
+  // The issued certificate + real coverage (shown once delivered/registered).
+  warrantyRegistration: {
+    id: string;
+    certNo: string;
+    deliveryDate: string;
+    coverages: {
+      component: string;
+      startDate: string;
+      months: number;
+      kmLimit: number | null;
+      soHThreshold: number | null;
+    }[];
+  } | null;
   // Retail / selling price shown in the header (never internal cost).
   sellingRate: number;
   // Delivery (set once the dealer delivers it to a customer via the portal).
@@ -391,11 +416,42 @@ export async function getDealerVehicleDetail(
       dealer: { select: { name: true } },
       item: { select: { rtoRequired: true } },
       warrantyPlanId: true,
-      warrantyPlan: { select: { name: true } },
+      warrantyPlan: {
+        select: {
+          name: true,
+          description: true,
+          coverages: {
+            select: {
+              component: true,
+              months: true,
+              kmLimit: true,
+              soHThreshold: true,
+              transferable: true,
+            },
+          },
+        },
+      },
       events: { orderBy: { at: "desc" }, select: { id: true, stage: true, note: true, at: true, byUser: true } },
     },
   });
   if (!v) return null;
+
+  // Once delivered, the vehicle has an issued warranty certificate with real
+  // coverage (start dates + expiry). Before that, we show the plan's intended
+  // coverage instead.
+  const reg = await prisma.warrantyRegistration.findFirst({
+    where: { vehicleId, status: "ACTIVE" },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      certNo: true,
+      deliveryDate: true,
+      coverages: {
+        select: { component: true, startDate: true, months: true, kmLimit: true, soHThreshold: true },
+      },
+    },
+  });
+
   return {
     id: v.id,
     vin: v.vin,
@@ -424,6 +480,33 @@ export async function getDealerVehicleDetail(
     insuranceValidTill: v.insuranceValidTill ? v.insuranceValidTill.toISOString() : null,
     warrantyPlanId: v.warrantyPlanId,
     warrantyPlanName: v.warrantyPlan?.name ?? null,
+    warranty: v.warrantyPlan
+      ? {
+          planName: v.warrantyPlan.name,
+          description: v.warrantyPlan.description,
+          coverages: v.warrantyPlan.coverages.map((c) => ({
+            component: c.component,
+            months: c.months,
+            kmLimit: c.kmLimit,
+            soHThreshold: c.soHThreshold,
+            transferable: c.transferable,
+          })),
+        }
+      : null,
+    warrantyRegistration: reg
+      ? {
+          id: reg.id,
+          certNo: reg.certNo,
+          deliveryDate: reg.deliveryDate.toISOString(),
+          coverages: reg.coverages.map((c) => ({
+            component: c.component,
+            startDate: c.startDate.toISOString(),
+            months: c.months,
+            kmLimit: c.kmLimit,
+            soHThreshold: c.soHThreshold,
+          })),
+        }
+      : null,
     // Retail / selling price (shown to the dealer) — never the internal cost.
     sellingRate: Number(v.sellingRate ?? 0),
     customerName: v.customerName,
@@ -836,7 +919,7 @@ export type DealerStockMovement = {
 function dealerMovementLabel(voucherType: string, inbound: boolean): string {
   const vt = voucherType.toLowerCase();
   if (inbound) return "Stock received";
-  if (vt.includes("delivery") || vt.includes("vehicle") || vt.includes("invoice"))
+  if (vt.includes("delivery") || vt.includes("vehicle") || vt.includes("invoice") || vt.includes("sale"))
     return "Sold / delivered";
   if (vt.includes("return")) return "Returned";
   if (vt.includes("transfer")) return "Returned to Seeka";

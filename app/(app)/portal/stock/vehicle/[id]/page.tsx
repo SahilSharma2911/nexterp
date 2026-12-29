@@ -2,6 +2,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ArrowRight,
   Car,
   Cpu,
   BatteryCharging,
@@ -50,6 +51,26 @@ const STAGE_ICON: Record<string, LucideIcon> = {
 // Date-only (no time) for mfg / validity dates.
 const fmtDate = (v: string) =>
   new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+
+// Warranty coverage display helpers.
+const WARRANTY_COMPONENT: Record<string, string> = {
+  VEHICLE: "Bumper-to-bumper",
+  POWERTRAIN: "Powertrain",
+  BATTERY: "Battery",
+  MOTOR: "Motor",
+  CONTROLLER: "Controller",
+  CHARGER: "On-board charger",
+  CORROSION: "Corrosion",
+};
+const warrantyComponentLabel = (c: string) => WARRANTY_COMPONENT[c] ?? c;
+const fmtMonths = (m: number) => (m % 12 === 0 ? `${m / 12} yr` : `${m} mo`);
+// Expiry = start + N months, as a date-only string.
+const expiryOf = (startIso: string, months: number) => {
+  const d = new Date(startIso);
+  d.setMonth(d.getMonth() + months);
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+};
+const kmLabel = (km: number | null) => (km ? `${km.toLocaleString("en-IN")} km` : "Unlimited km");
 
 export const metadata = { title: "Vehicle · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -101,11 +122,12 @@ function viaIndex(status: string, pastDistributor: boolean): number {
   }
 }
 
+// Spec-sheet row: label on the left, value on the right.
 function Attr({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div>
-      <p className="text-[11px] tracking-wide text-muted-foreground uppercase">{label}</p>
-      <p className="mt-0.5 font-medium">{value || "—"}</p>
+    <div className="flex items-start justify-between gap-4 py-2">
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="text-right font-medium">{value || "—"}</span>
     </div>
   );
 }
@@ -126,9 +148,7 @@ function InfoCard({
           <Icon className="size-4 text-muted-foreground" /> {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
-        {children}
-      </CardContent>
+      <CardContent className="divide-y py-0 text-sm">{children}</CardContent>
     </Card>
   );
 }
@@ -316,8 +336,8 @@ export default async function PortalVehicleDetailPage({
                 )}
               </div>
 
-              {/* Info cards */}
-              <div className="space-y-4">
+              {/* Spec cards — tiled dashboard grid, not a stacked column. */}
+              <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <InfoCard icon={Car} title="Identity">
                   <Attr label="VIN" value={<span className="font-mono text-xs">{v.vin}</span>} />
                   <Attr label="Chassis no." value={v.chassisNo} />
@@ -356,17 +376,101 @@ export default async function PortalVehicleDetailPage({
                   </InfoCard>
                 )}
 
-                <InfoCard icon={ShieldCheck} title="Insurance & warranty">
+                <InfoCard icon={ShieldCheck} title="Insurance">
                   <Attr label="Insurer" value={v.insurer} />
                   <Attr label="Policy no." value={v.insurancePolicyNo} />
                   <Attr
                     label="Valid till"
                     value={v.insuranceValidTill ? fmtDate(v.insuranceValidTill) : null}
                   />
-                  <Attr label="Warranty plan" value={v.warrantyPlanName} />
                 </InfoCard>
               </div>
             </div>
+
+            {/* Warranty — the issued certificate once delivered, otherwise the
+                plan's intended coverage. */}
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+                  <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  Warranty
+                  {v.warrantyRegistration ? (
+                    <Badge
+                      variant="secondary"
+                      className="bg-emerald-500/15 font-mono text-[11px] text-emerald-600 dark:text-emerald-400"
+                    >
+                      Registered · {v.warrantyRegistration.certNo}
+                    </Badge>
+                  ) : v.warranty ? (
+                    <span className="font-normal text-muted-foreground">
+                      · {v.warranty.planName}
+                      <span className="ml-1 text-xs">(activates on delivery)</span>
+                    </span>
+                  ) : null}
+                </CardTitle>
+                {v.warrantyRegistration && (
+                  <Link
+                    href={`/portal/warranties/${v.warrantyRegistration.id}`}
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    View certificate <ArrowRight className="size-3.5" />
+                  </Link>
+                )}
+              </CardHeader>
+              <CardContent>
+                {v.warrantyRegistration ? (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      Registered on {fmtDate(v.warrantyRegistration.deliveryDate)}.
+                    </p>
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {v.warrantyRegistration.coverages.map((c, i) => (
+                        <div key={i} className="rounded-xl border bg-gradient-to-b from-emerald-500/5 to-transparent p-3">
+                          <p className="text-sm font-medium">{warrantyComponentLabel(c.component)}</p>
+                          <p className="mt-1 text-xl font-bold tabular-nums">{fmtMonths(c.months)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {kmLabel(c.kmLimit)}
+                            {c.soHThreshold != null ? ` · SoH ≥ ${c.soHThreshold}%` : ""}
+                          </p>
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            Covered till {expiryOf(c.startDate, c.months)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : v.warranty && v.warranty.coverages.length > 0 ? (
+                  <div className="space-y-3">
+                    {v.warranty.description && (
+                      <p className="text-sm text-muted-foreground">{v.warranty.description}</p>
+                    )}
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {v.warranty.coverages.map((c, i) => (
+                        <div key={i} className="rounded-xl border bg-gradient-to-b from-muted/40 to-transparent p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-medium">{warrantyComponentLabel(c.component)}</p>
+                            {c.transferable && (
+                              <Badge variant="secondary" className="text-[10px]">Transferable</Badge>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xl font-bold tabular-nums">{fmtMonths(c.months)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {kmLabel(c.kmLimit)}
+                            {c.soHThreshold != null ? ` · SoH ≥ ${c.soHThreshold}%` : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {v.warrantyPlanName
+                      ? `${v.warrantyPlanName} — coverage details not set.`
+                      : "Standard OEM coverage applies — set by Seeka at allocation."}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
 
             {/* Activity timeline */}
             <Card>

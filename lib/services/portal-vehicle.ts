@@ -7,10 +7,7 @@ import {
   dispatchVehicle,
 } from "@/lib/services/vehicle-lifecycle";
 import { allocateVehicleToChildDealer } from "@/lib/services/distributor-allocation";
-import {
-  type DeliverInput,
-  type PdiV2Values,
-} from "@/modules/dms/vehicles/lifecycle-schema";
+import { type PdiV2Values } from "@/modules/dms/vehicles/lifecycle-schema";
 
 // Tenant boundary: a portal action may only touch a vehicle currently assigned
 // to the caller's own dealer / distributor. Returns a label for messages.
@@ -304,20 +301,25 @@ export async function portalGetPdiDraft(
 export async function portalDeliverVehicle(
   dealerId: string,
   vehicleId: string,
-  values: DeliverInput,
+  values: { customerId?: string | null; customerName: string },
   by?: string | null,
 ) {
   const { label, dealerName } = await assertOwned(dealerId, vehicleId);
-  // Accessories are fitted/attached before the vehicle ships, so the dealer no
-  // longer picks them at delivery — carry over whatever is already on the unit
-  // so it's still billed + stock-issued at the sale.
+  // Accessories are fitted before the vehicle ships, and the warranty plan is
+  // locked in by Seeka at allocation — so the dealer only records the buyer.
+  // Both carry over: accessories from what's on the unit, the plan from the
+  // vehicle (deliverVehicle keeps it when warrantyPlanId is omitted).
   const fitted = await prisma.vehicleAccessory.findMany({
     where: { vehicleId },
     select: { itemId: true, qty: true, rate: true },
   });
   await deliverVehicle(
     vehicleId,
-    { ...values, accessories: fitted.map((a) => ({ itemId: a.itemId, qty: a.qty, rate: Number(a.rate) })) },
+    {
+      customerId: values.customerId ?? null,
+      customerName: values.customerName,
+      accessories: fitted.map((a) => ({ itemId: a.itemId, qty: a.qty, rate: Number(a.rate) })),
+    },
     by,
   );
   await notifyStock(
@@ -327,21 +329,6 @@ export async function portalDeliverVehicle(
   );
 }
 
-// ── Options for the portal deliver page ───────────────────────────────────────
-// Just warranty plans now — the customer is found via global search, and
-// accessories carry over from what was fitted before shipping.
-export type PortalDeliverOptions = {
-  warrantyPlans: { id: string; name: string; code: string }[];
-};
-
-export async function portalDeliverOptions(): Promise<PortalDeliverOptions> {
-  const plans = await prisma.warrantyPlan.findMany({
-    where: { active: true },
-    orderBy: { code: "asc" },
-    select: { id: true, name: true, code: true },
-  });
-  return { warrantyPlans: plans };
-}
 
 // ── Full PDI view for the portal's read-only PDI dashboard ────────────────────
 // Returns the latest inspection — the in-progress draft if one is open, else the

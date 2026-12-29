@@ -51,9 +51,10 @@ export async function fetchPreview() {
   return data;
 }
 
-export async function commitAllocation() {
+export async function commitAllocation(warrantyPlanId: string) {
   const { data } = await api.post<{ allocated: number; requests: number }>(
     "/allocation/commit",
+    { warrantyPlanId },
   );
   return data;
 }

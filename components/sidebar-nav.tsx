@@ -141,7 +141,9 @@ const NAV: NavGroup[] = [
       { href: "/portal", label: "Overview", icon: Building2 },
       { href: "/portal/shop", label: "Shop", icon: ShoppingBag },
       { href: "/portal/stock", label: "My Stock", icon: Boxes },
+      { href: "/portal/account", label: "Account", icon: Wallet },
       { href: "/portal/customers", label: "My Customers", icon: Users },
+      { href: "/portal/warranties", label: "Warranties", icon: ShieldCheck },
       { href: "/portal/network", label: "My Network", icon: Store },
       { href: "/portal/requests", label: "My Requests", icon: ClipboardList },
     ],
@@ -276,6 +278,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/dms/vehicles", label: "Vehicles", icon: Car, feature: "dms:catalog" },
       { href: "/dms/dealers", label: "Dealers & distributors", icon: Building2, feature: "dms:catalog" },
+      { href: "/dms/customers", label: "Customers", icon: Users, feature: "dms:catalog" },
       { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle, feature: "dms:catalog" },
       { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes, feature: "dms:stock" },
       { href: "/dms/allocation", label: "FIFO Allocation", icon: Workflow, feature: "dms:stock" },

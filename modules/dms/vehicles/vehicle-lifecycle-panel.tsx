@@ -569,16 +569,12 @@ export function VehicleLifecyclePanel({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Warranty plan (optional)</Label>
-              <Select
-                value={warrantyPlanId || "none"}
-                onValueChange={(v) => setWarrantyPlanId(v === "none" ? "" : v)}
-              >
+              <Label>Warranty plan</Label>
+              <Select value={warrantyPlanId || undefined} onValueChange={setWarrantyPlanId}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="No plan yet" />
+                  <SelectValue placeholder="Select a warranty plan…" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No plan yet</SelectItem>
                   {planOptions.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name} · {p.code}
@@ -587,8 +583,8 @@ export function VehicleLifecyclePanel({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Optional here — you can pre-attach the intended plan now, but
-                it's confirmed (and required) at delivery.
+                Required — the plan is locked in here and carried through to the
+                customer at delivery (the dealer doesn&apos;t choose it).
               </p>
             </div>
             <NoteField value={note} onChange={setNote} />
@@ -598,10 +594,10 @@ export function VehicleLifecyclePanel({
               Cancel
             </Button>
             <Button
-              disabled={busy || !dealerId}
+              disabled={busy || !dealerId || !warrantyPlanId}
               onClick={() =>
                 allocate.mutate(
-                  { dealerId, warrantyPlanId: warrantyPlanId || null, note: note || undefined },
+                  { dealerId, warrantyPlanId, note: note || undefined },
                   { onSuccess: close },
                 )
               }
