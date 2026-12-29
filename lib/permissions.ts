@@ -321,7 +321,7 @@ export function isReceiptPath(path: string): boolean {
 
 export function isApprovalPath(path: string): boolean {
   return (
-    /^\/api\/(purchase-orders|sales-orders|customers|suppliers|boms)\/[^/]+\/(approve|reject)$/.test(
+    /^\/api\/(purchase-orders|sales-orders|customers|suppliers|boms|item-requests)\/[^/]+\/(approve|reject)$/.test(
       path,
     ) || /^\/api\/delivery-notes\/[^/]+\/dispatch$/.test(path)
   );

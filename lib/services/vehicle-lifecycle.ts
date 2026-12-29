@@ -86,6 +86,14 @@ export async function allocateVehicle(
   by?: string | null,
 ) {
   await requireStage(id, "IN_STOCK", "allocate");
+  // Only an active dealership can be sent stock (the picker hides the rest).
+  const dealer = await prisma.dealer.findUnique({
+    where: { id: values.dealerId },
+    select: { disabled: true },
+  });
+  if (!dealer) throw new Error("Dealer not found");
+  if (dealer.disabled)
+    throw new Error("This dealer isn't active yet — approve and activate it first.");
   await prisma.$transaction(async (tx) => {
     await tx.vehicle.update({
       where: { id },
