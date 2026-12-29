@@ -94,6 +94,11 @@ describe("FIFO allocation engine", () => {
       bufferStock: 0,
       maxPerDealer: null,
       maxAgeDays: null,
+      rulePriority: ["REGION", "TIER", "VARIANT", "COLOR"],
+      colorPriority: [],
+      tierPriority: ["PLATINUM", "GOLD", "SILVER", "STANDARD"],
+      regionPriority: [],
+      variantPriority: [],
     });
     await createAllocationRequest({
       dealerId: dealer.id,

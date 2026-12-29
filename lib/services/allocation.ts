@@ -1,12 +1,16 @@
 import { prisma } from "@/lib/prisma";
 import { allocateVehicle } from "@/lib/services/vehicle-lifecycle";
-import type {
-  AllocationActivityItem,
-  AllocationPlan,
-  AllocationRequestFormValues,
-  AllocationRequestRow,
-  AllocationRule,
-  AllocationRuleFormValues,
+import {
+  RULE_DIMENSIONS,
+  DEALER_TIERS,
+  type AllocationActivityItem,
+  type AllocationPlan,
+  type AllocationRequestFormValues,
+  type AllocationRequestRow,
+  type AllocationRule,
+  type AllocationRuleFormValues,
+  type RuleDimension,
+  type DealerTier,
 } from "@/modules/dms/allocation/schema";
 
 const ageDays = (d: Date) => Math.floor((Date.now() - d.getTime()) / 86_400_000);
@@ -18,14 +22,30 @@ async function ruleRow() {
   return r ?? (await prisma.allocationRule.create({ data: {} }));
 }
 
-function toRule(r: {
-  strategy: string;
+const splitList = (s: string | null | undefined) =>
+  s ? s.split(",").map((x) => x.trim()).filter(Boolean) : [];
+
+type RuleRow = Awaited<ReturnType<typeof ruleRow>>;
+
+// Engine-shaped rule (ordered chains as arrays) — used by the planner.
+type EngineRule = {
+  strategy: AllocationRule["strategy"];
   matchVariant: boolean;
   allowPartial: boolean;
   bufferStock: number;
   maxPerDealer: number | null;
   maxAgeDays: number | null;
-}): AllocationRule {
+  rulePriority: RuleDimension[];
+  colorPriority: string[];
+  tierPriority: string[];
+  regionPriority: string[];
+  variantPriority: string[];
+};
+
+function parseRule(r: RuleRow): EngineRule {
+  const dims = splitList(r.rulePriority).filter((d): d is RuleDimension =>
+    (RULE_DIMENSIONS as readonly string[]).includes(d),
+  );
   return {
     strategy: (["PRIORITY_FIFO", "FIFO", "LIFO"].includes(r.strategy)
       ? r.strategy
@@ -35,18 +55,59 @@ function toRule(r: {
     bufferStock: r.bufferStock,
     maxPerDealer: r.maxPerDealer,
     maxAgeDays: r.maxAgeDays,
+    rulePriority: dims.length ? dims : [...RULE_DIMENSIONS],
+    colorPriority: splitList(r.colorPriority),
+    tierPriority: splitList(r.tierPriority),
+    regionPriority: splitList(r.regionPriority),
+    variantPriority: splitList(r.variantPriority),
   };
 }
 
 export async function getAllocationRule(): Promise<AllocationRule> {
-  return toRule(await ruleRow());
+  const e = parseRule(await ruleRow());
+  // Option lists for the editor: active regions + colours/variants on current stock.
+  const [regions, stock] = await Promise.all([
+    prisma.region.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    prisma.vehicle.findMany({
+      where: { status: { in: ["IN_STOCK", "ALLOCATED"] } },
+      select: { color: true, variant: true },
+    }),
+  ]);
+  const colorOptions = [
+    ...new Set(stock.map((s) => s.color?.trim()).filter((x): x is string => !!x)),
+  ].sort();
+  const variantOptions = [
+    ...new Set(stock.map((s) => s.variant?.trim()).filter((x): x is string => !!x)),
+  ].sort();
+  return {
+    strategy: e.strategy,
+    matchVariant: e.matchVariant,
+    allowPartial: e.allowPartial,
+    bufferStock: e.bufferStock,
+    maxPerDealer: e.maxPerDealer,
+    maxAgeDays: e.maxAgeDays,
+    rulePriority: e.rulePriority,
+    colorPriority: e.colorPriority,
+    tierPriority: e.tierPriority.filter((t): t is DealerTier =>
+      (DEALER_TIERS as readonly string[]).includes(t),
+    ),
+    regionPriority: e.regionPriority,
+    variantPriority: e.variantPriority,
+    regionOptions: regions,
+    variantOptions,
+    colorOptions,
+  };
 }
 
 export async function updateAllocationRule(
   v: AllocationRuleFormValues,
 ): Promise<AllocationRule> {
   const existing = await ruleRow();
-  const r = await prisma.allocationRule.update({
+  await prisma.allocationRule.update({
     where: { id: existing.id },
     data: {
       strategy: v.strategy,
@@ -55,12 +116,17 @@ export async function updateAllocationRule(
       bufferStock: v.bufferStock,
       maxPerDealer: v.maxPerDealer ?? null,
       maxAgeDays: v.maxAgeDays ?? null,
+      rulePriority: v.rulePriority.join(","),
+      colorPriority: v.colorPriority.join(","),
+      tierPriority: v.tierPriority.join(","),
+      regionPriority: v.regionPriority.join(","),
+      variantPriority: v.variantPriority.join(","),
       // keep legacy flags consistent with the chosen strategy
       oldestFirst: v.strategy !== "LIFO",
       matchModel: true,
     },
   });
-  return toRule(r);
+  return getAllocationRule();
 }
 
 // ---- Requests (dealer demand) ----
@@ -213,24 +279,55 @@ export async function deleteAllocationRequest(id: string): Promise<void> {
 // Match in-stock vehicles to open requests following the rules. Pure read —
 // returns a plan to preview before committing.
 export async function previewAllocation(): Promise<AllocationPlan> {
-  const rule = toRule(await ruleRow());
+  const rule = parseRule(await ruleRow());
 
-  // Request order: PRIORITY_FIFO honours priority then age; FIFO/LIFO go by age.
-  const requestOrder =
-    rule.strategy === "PRIORITY_FIFO"
-      ? [{ priority: "asc" as const }, { createdAt: "asc" as const }]
-      : [{ createdAt: "asc" as const }];
   const requests = await prisma.allocationRequest.findMany({
     where: { status: { in: ["PENDING", "PARTIAL"] } },
-    orderBy: requestOrder,
-    include: { dealer: { select: { name: true } } },
+    include: { dealer: { select: { name: true, regionId: true, tier: true } } },
   });
 
-  // Stock order: LIFO = newest first, otherwise oldest first.
   const stock = await prisma.vehicle.findMany({
     where: { status: "IN_STOCK" },
-    orderBy: { createdAt: rule.strategy === "LIFO" ? "desc" : "asc" },
-    select: { id: true, vin: true, model: true, variant: true, createdAt: true },
+    select: {
+      id: true, vin: true, model: true, variant: true, color: true, createdAt: true,
+    },
+  });
+
+  // Earlier in a priority list = higher priority; an unlisted value ranks last.
+  const rankOf = (value: string | null | undefined, list: string[]) => {
+    const i = list.indexOf((value ?? "").trim());
+    return i === -1 ? list.length + 1 : i;
+  };
+
+  // Stock pick order follows the VARIANT/COLOR chain dims, then age (FIFO/LIFO).
+  const stockDims = rule.rulePriority.filter((d) => d === "VARIANT" || d === "COLOR");
+  stock.sort((a, b) => {
+    for (const d of stockDims) {
+      const list = d === "VARIANT" ? rule.variantPriority : rule.colorPriority;
+      const diff =
+        rankOf(d === "VARIANT" ? a.variant : a.color, list) -
+        rankOf(d === "VARIANT" ? b.variant : b.color, list);
+      if (diff) return diff;
+    }
+    const at = a.createdAt.getTime();
+    const bt = b.createdAt.getTime();
+    return rule.strategy === "LIFO" ? bt - at : at - bt;
+  });
+
+  // Request order: priority first (PRIORITY_FIFO), then the REGION/TIER chain
+  // dims (which dealer wins a scarce unit), then oldest request first.
+  const reqDims = rule.rulePriority.filter((d) => d === "REGION" || d === "TIER");
+  requests.sort((a, b) => {
+    if (rule.strategy === "PRIORITY_FIFO" && a.priority !== b.priority)
+      return a.priority - b.priority;
+    for (const d of reqDims) {
+      const list = d === "REGION" ? rule.regionPriority : rule.tierPriority;
+      const diff =
+        rankOf(d === "REGION" ? a.dealer.regionId : a.dealer.tier, list) -
+        rankOf(d === "REGION" ? b.dealer.regionId : b.dealer.tier, list);
+      if (diff) return diff;
+    }
+    return a.createdAt.getTime() - b.createdAt.getTime();
   });
 
   // Safety stock: keep `bufferStock` units of each model unallocated.

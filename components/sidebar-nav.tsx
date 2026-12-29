@@ -277,6 +277,7 @@ const NAV: NavGroup[] = [
       { href: "/dms/dealers", label: "Dealers & distributors", icon: Building2, feature: "dms:catalog" },
       { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle, feature: "dms:catalog" },
       { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes, feature: "dms:stock" },
+      { href: "/dms/allocation", label: "FIFO Allocation", icon: Workflow, feature: "dms:stock" },
     ],
   },
   {

@@ -5,8 +5,8 @@ import Link from "next/link";
 import {
   Activity,
   Factory,
-  Settings2,
-  Sparkles,
+  Workflow,
+  Zap,
   Trash2,
   X,
 } from "lucide-react";
@@ -32,18 +32,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
 import { FifoAgingCard } from "@/modules/dms/vehicles/fifo-aging-card";
+import { FifoRulesCard } from "./fifo-rules";
 import {
   ALLOCATION_STATUS_LABELS,
-  ALLOCATION_STRATEGIES,
   PRIORITY_LABELS,
-  STRATEGY_INFO,
-  type AllocationRule,
   type AllocationStatus,
-  type AllocationStrategy,
 } from "./schema";
 import {
   useAllocationActivity,
@@ -64,35 +62,6 @@ const statusStyle: Record<AllocationStatus, string> = {
   CANCELLED: "bg-muted text-muted-foreground",
 };
 
-function RuleToggle({
-  checked,
-  disabled,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  hint: string;
-}) {
-  return (
-    <label className="flex items-start gap-2.5">
-      <Checkbox
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={(v) => onChange(!!v)}
-        className="mt-0.5"
-      />
-      <span>
-        <span className="text-sm font-medium">{label}</span>
-        <span className="block text-xs text-muted-foreground">{hint}</span>
-      </span>
-    </label>
-  );
-}
-
 export function AllocationWorkspace() {
   const canWrite = useCanWrite("dms");
   const commit = useCommitAllocation();
@@ -100,21 +69,21 @@ export function AllocationWorkspace() {
 
   return (
     <div className="space-y-4">
-      {/* Hero — what the engine does + the one action */}
-      <div className="flex flex-col gap-3 overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-5 sm:flex-row sm:items-center">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-          <Sparkles className="size-6" />
+      {/* Auto-allocate — what the engine does + the one action */}
+      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+          <Workflow className="size-5" />
         </span>
         <div className="flex-1">
-          <h2 className="text-base font-bold tracking-tight">Auto-allocate</h2>
+          <h2 className="text-sm font-semibold tracking-tight">Auto-allocate</h2>
           <p className="text-sm text-muted-foreground">
-            Matches in-stock vehicles to open dealer demand using your policy, then shows a
+            Match in-stock vehicles to open dealer demand by your FIFO rules —
             preview before anything is committed.
           </p>
         </div>
         {canWrite && (
           <Button className="shrink-0" onClick={() => setPreviewOpen(true)}>
-            <Sparkles className="size-4" />
+            <Zap className="size-4" />
             Run auto-allocate
           </Button>
         )}
@@ -126,7 +95,7 @@ export function AllocationWorkspace() {
           <FifoAgingCard showAllocationLink={false} />
           <ActivityCard />
         </div>
-        <RulesCard canWrite={canWrite} />
+        <FifoRulesCard canWrite={canWrite} />
       </div>
 
       {canWrite && (
@@ -147,11 +116,41 @@ export function AllocationWorkspace() {
   );
 }
 
+type ReqAction = "cancel" | "delete" | "sendprod";
+
 function RequestsCard({ canWrite }: { canWrite: boolean }) {
   const { data, isLoading } = useAllocationRequests();
   const cancel = useCancelRequest();
   const del = useDeleteRequest();
   const sendProd = useSendToProduction();
+  const [confirm, setConfirm] = useState<{ id: string; name: string; action: ReqAction } | null>(null);
+
+  const CONFIRM_META: Record<
+    ReqAction,
+    { title: string; description: string; label: string; destructive: boolean; run: (id: string) => Promise<unknown> }
+  > = {
+    cancel: {
+      title: "Cancel this request?",
+      description: "The dealer's demand will be marked cancelled. Nothing allocated so far is affected.",
+      label: "Cancel request",
+      destructive: true,
+      run: (id) => cancel.mutateAsync(id),
+    },
+    delete: {
+      title: "Delete this request?",
+      description: "This permanently removes the request. This can't be undone.",
+      label: "Delete request",
+      destructive: true,
+      run: (id) => del.mutateAsync(id),
+    },
+    sendprod: {
+      title: "Send shortfall to Production?",
+      description: "Raises a build request with the production team for the units this request is short.",
+      label: "Send to Production",
+      destructive: false,
+      run: (id) => sendProd.mutateAsync(id),
+    },
+  };
 
   return (
     <Card>
@@ -243,8 +242,9 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
                                 size="icon"
                                 className="size-7"
                                 title="Send shortfall to Production"
-                                disabled={sendProd.isPending}
-                                onClick={() => sendProd.mutate(r.id)}
+                                onClick={() =>
+                                  setConfirm({ id: r.id, name: r.name, action: "sendprod" })
+                                }
                               >
                                 <Factory className="size-3.5" />
                               </Button>
@@ -255,8 +255,9 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
                               size="icon"
                               className="size-7"
                               title="Cancel request"
-                              disabled={cancel.isPending}
-                              onClick={() => cancel.mutate(r.id)}
+                              onClick={() =>
+                                setConfirm({ id: r.id, name: r.name, action: "cancel" })
+                              }
                             >
                               <X className="size-3.5" />
                             </Button>
@@ -266,8 +267,9 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
                               size="icon"
                               className="size-7"
                               title="Delete request"
-                              disabled={del.isPending}
-                              onClick={() => del.mutate(r.id)}
+                              onClick={() =>
+                                setConfirm({ id: r.id, name: r.name, action: "delete" })
+                              }
                             >
                               <Trash2 className="size-3.5" />
                             </Button>
@@ -282,169 +284,28 @@ function RequestsCard({ canWrite }: { canWrite: boolean }) {
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={
+          confirm ? (
+            <span>
+              {CONFIRM_META[confirm.action].title}{" "}
+              <span className="font-mono text-sm text-muted-foreground">{confirm.name}</span>
+            </span>
+          ) : (
+            ""
+          )
+        }
+        description={confirm ? CONFIRM_META[confirm.action].description : ""}
+        confirmLabel={confirm ? CONFIRM_META[confirm.action].label : "Confirm"}
+        destructive={confirm ? CONFIRM_META[confirm.action].destructive : true}
+        onConfirm={async () => {
+          if (confirm) await CONFIRM_META[confirm.action].run(confirm.id);
+        }}
+      />
     </Card>
-  );
-}
-
-function RulesCard({ canWrite }: { canWrite: boolean }) {
-  const { data, isLoading } = useAllocationRule();
-  return (
-    <Card className="h-fit">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Settings2 className="size-4 text-muted-foreground" />
-          Allocation policy
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isLoading || !data ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-10 w-full" />
-          ))
-        ) : (
-          <RulesForm initial={data} canWrite={canWrite} />
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function NumberRule({
-  label,
-  hint,
-  value,
-  placeholder,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  hint: string;
-  value: string;
-  placeholder?: string;
-  disabled: boolean;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-sm font-medium">{label}</Label>
-      <Input
-        type="number"
-        min="0"
-        placeholder={placeholder}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <p className="text-xs text-muted-foreground">{hint}</p>
-    </div>
-  );
-}
-
-function RulesForm({
-  initial,
-  canWrite,
-}: {
-  initial: AllocationRule;
-  canWrite: boolean;
-}) {
-  const update = useUpdateRule();
-  const [form, setForm] = useState({
-    strategy: initial.strategy as AllocationStrategy,
-    matchVariant: initial.matchVariant,
-    allowPartial: initial.allowPartial,
-    bufferStock: String(initial.bufferStock),
-    maxPerDealer: initial.maxPerDealer != null ? String(initial.maxPerDealer) : "",
-    maxAgeDays: initial.maxAgeDays != null ? String(initial.maxAgeDays) : "",
-  });
-
-  return (
-    <div className="space-y-4">
-      {/* Strategy */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">Allocation strategy</Label>
-        <Select
-          value={form.strategy}
-          disabled={!canWrite}
-          onValueChange={(v) => setForm((s) => ({ ...s, strategy: v as AllocationStrategy }))}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ALLOCATION_STRATEGIES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {STRATEGY_INFO[s].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground">{STRATEGY_INFO[form.strategy].desc}</p>
-      </div>
-
-      <div className="h-px bg-border" />
-
-      <RuleToggle
-        checked={form.matchVariant}
-        disabled={!canWrite}
-        onChange={(v) => setForm((s) => ({ ...s, matchVariant: v }))}
-        label="Match variant too"
-        hint="Model always matches; turn this on to also require the same variant (colour / trim)."
-      />
-      <RuleToggle
-        checked={form.allowPartial}
-        disabled={!canWrite}
-        onChange={(v) => setForm((s) => ({ ...s, allowPartial: v }))}
-        label="Allow partial fulfilment"
-        hint="Part-fill a request when stock is short. Off = a request is skipped unless it can be filled in full."
-      />
-
-      <div className="h-px bg-border" />
-
-      <NumberRule
-        label="Safety stock (per model)"
-        hint="Keep this many units of each model unallocated as a buffer. 0 = allocate everything."
-        value={form.bufferStock}
-        placeholder="0"
-        disabled={!canWrite}
-        onChange={(v) => setForm((s) => ({ ...s, bufferStock: v }))}
-      />
-      <NumberRule
-        label="Max per dealer · per run"
-        hint="Cap how many units one dealer can receive in a single auto-allocate. Blank = no cap."
-        value={form.maxPerDealer}
-        placeholder="No cap"
-        disabled={!canWrite}
-        onChange={(v) => setForm((s) => ({ ...s, maxPerDealer: v }))}
-      />
-      <NumberRule
-        label="Aging flag (days)"
-        hint="Highlight stock sitting longer than this as aging."
-        value={form.maxAgeDays}
-        placeholder="e.g. 60"
-        disabled={!canWrite}
-        onChange={(v) => setForm((s) => ({ ...s, maxAgeDays: v }))}
-      />
-
-      {canWrite && (
-        <Button
-          size="sm"
-          className="w-full"
-          disabled={update.isPending}
-          onClick={() =>
-            update.mutate({
-              strategy: form.strategy,
-              matchVariant: form.matchVariant,
-              allowPartial: form.allowPartial,
-              bufferStock: form.bufferStock ? Number(form.bufferStock) : 0,
-              maxPerDealer: form.maxPerDealer ? Number(form.maxPerDealer) : null,
-              maxAgeDays: form.maxAgeDays ? Number(form.maxAgeDays) : null,
-            })
-          }
-        >
-          {update.isPending ? "Saving…" : "Save policy"}
-        </Button>
-      )}
-    </div>
   );
 }
 
@@ -516,7 +377,7 @@ function PreviewDialog({
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" />
+            <Zap className="size-4 text-primary" />
             Auto-allocate preview
           </DialogTitle>
           <DialogDescription>

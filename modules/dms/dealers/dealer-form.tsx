@@ -130,6 +130,7 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
         leadCapacity: existing.leadCapacity != null ? String(existing.leadCapacity) : "",
         authorizedModels: existing.authorizedModels ?? "",
         routingPriority: String(existing.routingPriority ?? 0),
+        tier: (existing.tier ?? "STANDARD") as DealerFormValues["tier"],
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -408,6 +409,27 @@ export function DealerForm({ dealerId }: { dealerId?: string }) {
                     <SelectContent>
                       <SelectItem value="none">No region</SelectItem>
                       {regions.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="tier"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Dealer tier</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl>
+                      <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="PLATINUM">Platinum</SelectItem>
+                      <SelectItem value="GOLD">Gold</SelectItem>
+                      <SelectItem value="SILVER">Silver</SelectItem>
+                      <SelectItem value="STANDARD">Standard</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />

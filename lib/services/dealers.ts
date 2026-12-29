@@ -74,6 +74,7 @@ function toItem(r: Row): Dealer {
     leadCapacity: r.leadCapacity,
     authorizedModels: r.authorizedModels,
     routingPriority: r.routingPriority,
+    tier: r.tier,
     vehicleCount: r._count.vehicles,
   };
 }
@@ -103,6 +104,7 @@ function toData(v: DealerFormValues) {
     leadCapacity: v.leadCapacity ? Number(v.leadCapacity) : null,
     authorizedModels: v.authorizedModels?.trim() || null,
     routingPriority: v.routingPriority ? Number(v.routingPriority) : 0,
+    tier: v.tier,
   };
 }
 
@@ -425,6 +427,7 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
     leadCapacity: d.leadCapacity,
     authorizedModels: d.authorizedModels,
     routingPriority: d.routingPriority,
+    tier: d.tier,
     vehicleCount: d.vehicles.length,
     createdAt: d.createdAt.toISOString(),
     childDealers: d.childDealers.map((c) => ({

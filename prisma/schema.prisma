@@ -1616,14 +1616,19 @@ model PaymentEntry {
 model Vehicle {
   id               String        @id @default(uuid()) @db.Uuid
   vin              String        @unique // chassis / VIN
+  chassisNo        String? // chassis number, when recorded distinctly from the VIN
+  keyNo            String? // key / fob number
   itemId           String?       @db.Uuid // catalog Item (model) this vehicle is a unit of — links DMS to stock
   stockPosted      Boolean       @default(false) // true while this unit is counted in the item's stock balance
   model            String
   variant          String?
   color            String?
   motorSerial      String?
-  batterySerial    String?
   controllerSerial String?
+  inverterSerial   String? // inverter / converter serial
+  batterySerial    String?
+  bmsSerial        String? // battery management system serial
+  chargerSerial    String? // supplied charger serial
   batterySoH       Float? // battery State of Health, %
   status           VehicleStatus @default(IN_STOCK)
   mfgDate          DateTime?
@@ -2135,6 +2140,8 @@ model Dealer {
   leadCapacity       Int? // max open leads at a time; null = unlimited
   authorizedModels   String?
   routingPriority    Int                    @default(0)
+  // Dealer grade used by the FIFO allocation tie-break (Platinum > Gold > …).
+  tier               String                 @default("STANDARD") // PLATINUM | GOLD | SILVER | STANDARD
   // Dealer lifecycle (PRD §4.2): DRAFT → SUBMITTED → UNDER_REVIEW → APPROVED →
   // ACTIVE → SUSPENDED / INACTIVE → TERMINATED. Only ACTIVE dealers are
   // enabled (routing, portal login); `disabled` mirrors it.
@@ -2758,6 +2765,15 @@ model AllocationRule {
   allowPartial Boolean  @default(true) // part-fill a request when stock is short
   bufferStock  Int      @default(0) // keep this many units of each model unallocated
   maxPerDealer Int? // cap units given to one dealer per auto-run
+  // Tie-break priority chain. rulePriority is the ordered list of dimensions
+  // (e.g. "REGION,TIER,VARIANT,COLOR"); the *Priority fields are the preferred
+  // order within each dimension (comma-separated). Region is ordered by Region
+  // id; variant/color by free-text value; tier by the tier keys.
+  rulePriority    String @default("REGION,TIER,VARIANT,COLOR")
+  colorPriority   String @default("White,Silver,Grey,Black,Red,Blue")
+  tierPriority    String @default("PLATINUM,GOLD,SILVER,STANDARD")
+  regionPriority  String @default("") // ordered Region ids; empty = no region tie-break
+  variantPriority String @default("") // ordered variant names; empty = no variant tie-break
   singleton    Boolean  @unique @default(true) // enforce one row
   updatedAt    DateTime @updatedAt
 }

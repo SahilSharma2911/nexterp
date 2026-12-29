@@ -36,6 +36,8 @@ export const dealerFormSchema = z.object({
   leadCapacity: z.string().trim().regex(/^\d*$/, "Whole number").optional(),
   authorizedModels: z.string().trim().optional(),
   routingPriority: z.string().trim().regex(/^-?\d*$/, "Whole number").optional(),
+  // Grade used by the FIFO allocation tie-break.
+  tier: z.enum(["PLATINUM", "GOLD", "SILVER", "STANDARD"]),
 });
 
 export type DealerFormValues = z.infer<typeof dealerFormSchema>;
@@ -63,6 +65,7 @@ export const emptyDealer: DealerFormValues = {
   leadCapacity: "",
   authorizedModels: "",
   routingPriority: "0",
+  tier: "STANDARD",
 };
 
 export type Dealer = {
@@ -90,6 +93,7 @@ export type Dealer = {
   leadCapacity: number | null;
   authorizedModels: string | null;
   routingPriority: number;
+  tier: string;
   vehicleCount: number;
   loginEmail?: string | null; // portal login attached to this dealer (if any)
   loginId?: string | null;

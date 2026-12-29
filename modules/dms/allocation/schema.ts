@@ -64,6 +64,25 @@ export const STRATEGY_INFO: Record<
   },
 };
 
+// The tie-break dimensions, in a configurable chain order.
+export const RULE_DIMENSIONS = ["REGION", "TIER", "VARIANT", "COLOR"] as const;
+export type RuleDimension = (typeof RULE_DIMENSIONS)[number];
+export const RULE_DIMENSION_LABELS: Record<RuleDimension, string> = {
+  REGION: "Region",
+  TIER: "Dealer tier",
+  VARIANT: "Variant",
+  COLOR: "Color",
+};
+
+export const DEALER_TIERS = ["PLATINUM", "GOLD", "SILVER", "STANDARD"] as const;
+export type DealerTier = (typeof DEALER_TIERS)[number];
+export const DEALER_TIER_LABELS: Record<DealerTier, string> = {
+  PLATINUM: "Platinum",
+  GOLD: "Gold",
+  SILVER: "Silver",
+  STANDARD: "Standard",
+};
+
 export const allocationRuleFormSchema = z.object({
   strategy: z.enum(ALLOCATION_STRATEGIES),
   matchVariant: z.boolean(),
@@ -71,6 +90,12 @@ export const allocationRuleFormSchema = z.object({
   bufferStock: z.number().int().min(0),
   maxPerDealer: z.number().int().min(1).optional().nullable(),
   maxAgeDays: z.number().int().min(0).optional().nullable(),
+  // Ordered priority chains. Each is an ordered list; earlier = higher priority.
+  rulePriority: z.array(z.enum(RULE_DIMENSIONS)),
+  colorPriority: z.array(z.string()),
+  tierPriority: z.array(z.enum(DEALER_TIERS)),
+  regionPriority: z.array(z.string()), // region ids
+  variantPriority: z.array(z.string()),
 });
 export type AllocationRuleFormValues = z.infer<typeof allocationRuleFormSchema>;
 
@@ -100,6 +125,15 @@ export type AllocationRule = {
   bufferStock: number;
   maxPerDealer: number | null;
   maxAgeDays: number | null;
+  rulePriority: RuleDimension[];
+  colorPriority: string[];
+  tierPriority: DealerTier[];
+  regionPriority: string[]; // region ids
+  variantPriority: string[];
+  // Resolved option lists for the editor (names for region ids, known values).
+  regionOptions: { id: string; name: string }[];
+  variantOptions: string[]; // variants seen on current stock
+  colorOptions: string[]; // colours seen on current stock
 };
 
 export type PlanVehicle = {
