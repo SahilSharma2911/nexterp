@@ -35,15 +35,13 @@ export default async function PortalNewRequestPage({
   if (!session?.dealerId) redirect("/portal");
 
   const { item: preselectId } = await searchParams;
-  const [products, spares, accessories, positions] = await Promise.all([
-    listItems(LIST, { operationalType: "FINISHED_GOOD" }),
+  const [spares, accessories, positions] = await Promise.all([
     listItems(LIST, { group: SPARE_PART_GROUP }),
     listItems(LIST, { group: ACCESSORY_GROUP }),
     getDealerItemPositions(session.dealerId),
   ]);
 
   const catalog: PortalCatalog = {
-    product: products.rows.map(toOpt),
     spare: spares.rows.map(toOpt),
     accessory: accessories.rows.map(toOpt),
   };

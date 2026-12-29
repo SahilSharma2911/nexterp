@@ -21,8 +21,8 @@ type StockItem = {
 };
 type Dealer = { id: string; name: string; warehouseId: string | null };
 
-// Allocate with a dealer PICKER (used from /portal/requests, where no dealer is
-// pre-selected). The per-dealer variant lives in distributor-allocate-form.
+// Allocate with a dealer PICKER — the single distributor→dealer allocation
+// entry, reached from /portal/requests → "To my dealers" → Allocate.
 export function DistributorAllocatePicker({
   dealers,
   ownStock,

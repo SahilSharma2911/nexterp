@@ -40,23 +40,36 @@ export type DistributorChild = {
 export type DistributorParent = {
   id: string;
   name: string;
-  city: string | null;
+  profile: PartyProfile;
+};
+export type PartyProfile = {
+  code: string;
+  legalName: string | null;
+  gstin: string | null;
   contactPerson: string | null;
   phone: string | null;
   email: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
 };
 export type DistributorInfo = {
   id: string;
   name: string;
   isDistributor: boolean;
   warehouseId: string | null;
+  // The logged-in party's own profile (address, GST, contacts).
+  profile: PartyProfile;
   // The distributor this party is a sub-dealer of (null for distributors and
   // independent dealers).
   parent: DistributorParent | null;
 };
 
-// The logged-in portal party: whether it's a distributor, its own store, and —
-// if it's a sub-dealer — who its distributor is.
+// The logged-in portal party: whether it's a distributor, its own store, its
+// own profile, and — if it's a sub-dealer — who its distributor is.
 export async function getDistributorInfo(
   dealerId: string,
 ): Promise<DistributorInfo | null> {
@@ -65,27 +78,81 @@ export async function getDistributorInfo(
     select: {
       id: true,
       name: true,
+      code: true,
       partyType: true,
+      legalName: true,
+      gstin: true,
+      contactPerson: true,
+      phone: true,
+      email: true,
+      addressLine1: true,
+      addressLine2: true,
+      city: true,
+      state: true,
+      postalCode: true,
+      country: true,
       warehouses: { select: { id: true }, take: 1, orderBy: { warehouseName: "asc" } },
       parentDistributor: {
         select: {
           id: true,
           name: true,
-          city: true,
+          code: true,
+          legalName: true,
+          gstin: true,
           contactPerson: true,
           phone: true,
           email: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+          country: true,
         },
       },
     },
   });
   if (!d) return null;
+  const toProfile = (x: {
+    code: string;
+    legalName: string | null;
+    gstin: string | null;
+    contactPerson: string | null;
+    phone: string | null;
+    email: string | null;
+    addressLine1: string | null;
+    addressLine2: string | null;
+    city: string | null;
+    state: string | null;
+    postalCode: string | null;
+    country: string | null;
+  }): PartyProfile => ({
+    code: x.code,
+    legalName: x.legalName,
+    gstin: x.gstin,
+    contactPerson: x.contactPerson,
+    phone: x.phone,
+    email: x.email,
+    addressLine1: x.addressLine1,
+    addressLine2: x.addressLine2,
+    city: x.city,
+    state: x.state,
+    postalCode: x.postalCode,
+    country: x.country,
+  });
   return {
     id: d.id,
     name: d.name,
     isDistributor: d.partyType === "DISTRIBUTOR",
     warehouseId: d.warehouses[0]?.id ?? null,
-    parent: d.parentDistributor ?? null,
+    profile: toProfile(d),
+    parent: d.parentDistributor
+      ? {
+          id: d.parentDistributor.id,
+          name: d.parentDistributor.name,
+          profile: toProfile(d.parentDistributor),
+        }
+      : null,
   };
 }
 
@@ -308,8 +375,14 @@ export type ChildDealerDetail = {
   id: string;
   code: string;
   name: string;
+  legalName: string | null;
   city: string | null;
   state: string | null;
+  country: string | null;
+  postalCode: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  gstin: string | null;
   contactPerson: string | null;
   phone: string | null;
   email: string | null;
@@ -338,8 +411,14 @@ export async function getChildDealerDetail(
       id: true,
       code: true,
       name: true,
+      legalName: true,
       city: true,
       state: true,
+      country: true,
+      postalCode: true,
+      addressLine1: true,
+      addressLine2: true,
+      gstin: true,
       contactPerson: true,
       phone: true,
       email: true,

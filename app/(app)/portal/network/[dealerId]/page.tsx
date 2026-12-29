@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Store, Phone, Mail, User } from "lucide-react";
+import { ArrowLeft, Store } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import {
   getDistributorInfo,
@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { PartyProfileCard } from "@/modules/portal/party-profile-card";
 import { fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Dealer · Seeka Motor" };
@@ -29,12 +30,6 @@ export default async function ChildDealerDetailPage({
   const { dealerId } = await params;
   const d = await getChildDealerDetail(info.id, dealerId);
   if (!d) notFound();
-
-  const contacts = [
-    d.contactPerson && { icon: User, text: d.contactPerson },
-    d.phone && { icon: Phone, text: d.phone },
-    d.email && { icon: Mail, text: d.email },
-  ].filter(Boolean) as { icon: typeof User; text: string }[];
 
   const stats: StatItem[] = [
     { label: "Stock lines", value: d.stock.length, color: "blue" },
@@ -63,17 +58,25 @@ export default async function ChildDealerDetailPage({
       />
 
       <div className="space-y-5">
-        {contacts.length > 0 && (
-          <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border bg-card px-4 py-3 text-sm">
-            {contacts.map((c, i) => (
-              <span key={i} className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <c.icon className="size-4" /> {c.text}
-              </span>
-            ))}
-          </div>
-        )}
+        <StatCards items={stats} count={3} />
 
-        <StatCards items={stats} count={4} />
+        <PartyProfileCard
+          title="Dealer profile"
+          profile={{
+            code: d.code,
+            legalName: d.legalName,
+            gstin: d.gstin,
+            contactPerson: d.contactPerson,
+            phone: d.phone,
+            email: d.email,
+            addressLine1: d.addressLine1,
+            addressLine2: d.addressLine2,
+            city: d.city,
+            state: d.state,
+            postalCode: d.postalCode,
+            country: d.country,
+          }}
+        />
 
         {/* Open requests from this dealer */}
         <Card>

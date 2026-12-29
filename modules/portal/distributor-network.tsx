@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Store, PackagePlus, Warehouse } from "lucide-react";
+import { Store, Warehouse } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -272,27 +272,9 @@ export function DistributorNetwork({
                 <div className="text-xs text-muted-foreground">
                   {d.itemsHeld} item{d.itemsHeld === 1 ? "" : "s"} in their stock
                 </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" className="flex-1" asChild>
-                    <Link href={`/portal/network/${d.id}`}>View</Link>
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="flex-1"
-                    disabled={noStock || !d.warehouseId}
-                    asChild={!noStock && !!d.warehouseId}
-                  >
-                    {noStock || !d.warehouseId ? (
-                      <span>
-                        <PackagePlus className="size-4" /> Allocate
-                      </span>
-                    ) : (
-                      <Link href={`/portal/network/${d.id}/allocate`}>
-                        <PackagePlus className="size-4" /> Allocate
-                      </Link>
-                    )}
-                  </Button>
-                </div>
+                <Button size="sm" variant="outline" className="w-full" asChild>
+                  <Link href={`/portal/network/${d.id}`}>View</Link>
+                </Button>
               </CardContent>
             </Card>
           ))

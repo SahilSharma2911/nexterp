@@ -11,6 +11,7 @@ import {
   distributorVehicles,
 } from "@/lib/services/distributor-allocation";
 import { DistributorNetwork } from "@/modules/portal/distributor-network";
+import { PartyProfileCard } from "@/modules/portal/party-profile-card";
 
 export const metadata = { title: "My Dealers · Seeka Motor" };
 export const dynamic = "force-dynamic";
@@ -26,35 +27,27 @@ export default async function PortalNetworkPage() {
   // distributor), not sibling dealers.
   if (!info.isDistributor && info.parent) {
     const p = info.parent;
-    const contact = [p.contactPerson, p.phone, p.email].filter(Boolean).join(" · ");
     return (
       <>
         <PageHeader
           title="My Distributor"
           subtitle="The distributor who supplies your dealership"
         />
-        <Card className="max-w-xl">
-          <CardContent className="space-y-3 p-5">
-            <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Building2 className="size-5" />
-              </span>
-              <div>
-                <div className="text-base font-semibold">{p.name}</div>
-                {p.city && (
-                  <div className="text-sm text-muted-foreground">{p.city}</div>
-                )}
-              </div>
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Building2 className="size-5" />
+            </span>
+            <div>
+              <div className="text-base font-semibold">{p.name}</div>
+              <p className="text-xs text-muted-foreground">
+                Supplies your stock &amp; vehicles — raise a request on{" "}
+                <strong>My Requests</strong> and they&apos;ll fulfil it.
+              </p>
             </div>
-            {contact && (
-              <p className="text-sm text-muted-foreground">{contact}</p>
-            )}
-            <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-              Stock and vehicles are supplied to you by {p.name}. Raise a request
-              on <strong>My Requests</strong> and they&apos;ll fulfil it.
-            </p>
-          </CardContent>
-        </Card>
+          </div>
+          <PartyProfileCard title="Distributor details" profile={p.profile} />
+        </div>
       </>
     );
   }
@@ -99,6 +92,9 @@ export default async function PortalNetworkPage() {
         title="My Dealers"
         subtitle="Your dealers and the stock you allocate to them from your distribution store"
       />
+      <div className="mb-5">
+        <PartyProfileCard title="My profile" profile={info.profile} />
+      </div>
       <DistributorNetwork
         dealers={dealers}
         ownStock={ownStock}

@@ -23,8 +23,9 @@ export type PortalItemOpt = {
   imageUrl: string | null;
 };
 
+// Dealers request only spare parts & accessories — finished vehicles come via
+// allocation, not a dealer request.
 export type PortalCatalog = {
-  product: PortalItemOpt[];
   spare: PortalItemOpt[];
   accessory: PortalItemOpt[];
 };
@@ -42,13 +43,6 @@ const CATS: {
   blurb: string;
   noun: string;
 }[] = [
-  {
-    key: "product",
-    label: "Finished Products",
-    icon: Car,
-    blurb: "Complete, ready-to-sell EVs for your showroom.",
-    noun: "vehicle",
-  },
   {
     key: "spare",
     label: "Spare Parts",
@@ -84,14 +78,10 @@ export function PortalRequestForm({
     return null;
   }, [catalog, preselectId]);
 
-  const [tab, setTab] = useState<CatKey>(preselectCat ?? "product");
-  // Separate line-sets per catalogue so parts, accessories and vehicles never
-  // get mixed up in one picker.
+  const [tab, setTab] = useState<CatKey>(preselectCat ?? "spare");
+  // Separate line-sets per catalogue so parts and accessories never get mixed up
+  // in one picker.
   const [linesByCat, setLinesByCat] = useState<Record<CatKey, Line[]>>(() => ({
-    product:
-      preselectCat === "product"
-        ? [{ itemId: preselectId!, qty: "" }]
-        : [{ itemId: "", qty: "" }],
     spare:
       preselectCat === "spare"
         ? [{ itemId: preselectId!, qty: "" }]
