@@ -1,8 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
+import { getActivePdiChecklist } from "@/lib/services/pdi-checklist";
 import {
-  PDI_TEMPLATE,
   SIGNOFF_ROLES,
   SIGNOFF_ROLE_LABELS,
   type CreatePdiValues,
@@ -237,12 +237,15 @@ export async function createPdi(values: CreatePdiValues, by?: string | null) {
   });
   if (!vehicle) throw new Error("Vehicle not found");
 
+  // Seed the inspection from the admin-managed template (falls back to the
+  // built-in standard list when head office hasn't customised it yet).
+  const template = await getActivePdiChecklist();
   return prisma.$transaction(async (tx) => {
     const name = await generatePdiName(tx);
-    const itemsData = PDI_TEMPLATE.flatMap((g, gi) =>
-      g.items.map((label, ii) => ({
+    const itemsData = template.flatMap((g, gi) =>
+      g.items.map((it, ii) => ({
         category: g.category,
-        label,
+        label: it.label,
         sortOrder: gi * 100 + ii,
       })),
     );

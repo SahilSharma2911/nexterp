@@ -141,6 +141,7 @@ const NAV: NavGroup[] = [
       { href: "/portal", label: "Overview", icon: Building2 },
       { href: "/portal/shop", label: "Shop", icon: ShoppingBag },
       { href: "/portal/stock", label: "My Stock", icon: Boxes },
+      { href: "/portal/customers", label: "My Customers", icon: Users },
       { href: "/portal/network", label: "My Network", icon: Store },
       { href: "/portal/requests", label: "My Requests", icon: ClipboardList },
     ],
@@ -316,6 +317,7 @@ const NAV: NavGroup[] = [
       { href: "/settings/users", label: "Users", icon: UserCog },
       { href: "/settings/departments", label: "Departments", icon: Users },
       { href: "/settings/roles", label: "Role Access", icon: ShieldCheck },
+      { href: "/settings/pdi-checklist", label: "PDI Checklist", icon: ClipboardCheck },
     ],
   },
 ];

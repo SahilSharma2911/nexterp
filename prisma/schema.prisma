@@ -983,12 +983,15 @@ model StockEntryDetail {
 model Customer {
   id             String              @id @default(uuid()) @db.Uuid
   code           String? // CUST-##### (uniqueness enforced in the service)
-  customerName   String              @unique
+  // Not unique: real buyers share names (two different "Rahul Sharma"s). A
+  // person is identified by email / phone / ID, deduped in the service.
+  customerName   String
   customerGroup  String? // legacy free-text group (kept)
   classification String? // Dealer, Distributor, Fleet, Institutional
   territory      String?
   gstin          String?
   pan            String?
+  aadhaar        String? // KYC for vehicle sale / registration
   currency       String?             @default("INR")
   contactPerson  String?
   phone          String?
@@ -1860,6 +1863,23 @@ model PdiSignoff {
 
   @@unique([pdiId, role])
   @@index([pdiId])
+}
+
+// Admin-managed PDI checklist template — head office defines the lines every
+// inspection (staff + dealer portal) runs. Grouped by a free-text category so
+// new areas can be added without a code change. A fresh PDI copies the active
+// rows into its own PdiItem list, so editing the template never alters a PDI
+// already recorded.
+model PdiChecklistItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  category  String
+  label     String
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
 }
 
 // One entry in a PDI's own activity timeline.

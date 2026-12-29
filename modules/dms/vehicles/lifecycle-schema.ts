@@ -131,7 +131,9 @@ export const pdiSchema = z.object({
 
 // Richer PDI (v2) — categorised items with pass/fail/NA, photos, and punch items.
 export const pdiItemV2Schema = z.object({
-  category: z.enum(PDI_CATEGORIES),
+  // Free-text: the checklist (and its categories) is admin-managed, so this is
+  // no longer limited to the built-in PDI_CATEGORIES.
+  category: z.string().trim().min(1),
   label: z.string().min(1),
   status: z.enum(PDI_ITEM_STATUSES),
   note: z.string().trim().optional(),

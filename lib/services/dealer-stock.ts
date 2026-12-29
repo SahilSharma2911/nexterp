@@ -326,6 +326,11 @@ export type DealerVehicleDetail = {
   insuranceValidTill: string | null;
   warrantyPlanId: string | null;
   warrantyPlanName: string | null;
+  // Retail / selling price shown in the header (never internal cost).
+  sellingRate: number;
+  // Delivery (set once the dealer delivers it to a customer via the portal).
+  customerName: string | null;
+  deliveredAt: string | null;
   // True only when the viewer is the vehicle's *current* holder (can act on it).
   // False when a distributor is merely tracking a unit now at one of its dealers.
   isHolder: boolean;
@@ -379,6 +384,9 @@ export async function getDealerVehicleDetail(
       insurer: true,
       insurancePolicyNo: true,
       insuranceValidTill: true,
+      sellingRate: true,
+      customerName: true,
+      deliveredAt: true,
       dealerId: true,
       dealer: { select: { name: true } },
       item: { select: { rtoRequired: true } },
@@ -416,6 +424,10 @@ export async function getDealerVehicleDetail(
     insuranceValidTill: v.insuranceValidTill ? v.insuranceValidTill.toISOString() : null,
     warrantyPlanId: v.warrantyPlanId,
     warrantyPlanName: v.warrantyPlan?.name ?? null,
+    // Retail / selling price (shown to the dealer) — never the internal cost.
+    sellingRate: Number(v.sellingRate ?? 0),
+    customerName: v.customerName,
+    deliveredAt: v.deliveredAt ? v.deliveredAt.toISOString() : null,
     isHolder: v.dealerId === dealerId,
     holderName: v.dealer?.name ?? null,
     viaDistributor:

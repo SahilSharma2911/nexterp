@@ -10,7 +10,7 @@ export async function upsertCustomer(input: { id?: string; customerName: string;
   let id = input.id;
   if (id) await prisma.customer.update({ where: { id }, data });
   else {
-    const dupe = await prisma.customer.findUnique({ where: { customerName: data.customerName } });
+    const dupe = await prisma.customer.findFirst({ where: { customerName: data.customerName } });
     if (dupe) throw new Error(`Customer "${data.customerName}" already exists`);
     id = (await prisma.customer.create({ data })).id;
   }

@@ -19,11 +19,14 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getDealerVehicleDetail } from "@/lib/services/dealer-stock";
+import { portalGetVehiclePdi, portalGetPdiDraft } from "@/lib/services/portal-vehicle";
 import { getDistributorInfo, distributorChildDealers } from "@/lib/services/distributor-allocation";
 import { PortalVehicleActions } from "@/modules/portal/portal-vehicle-actions";
-import { PageHeader } from "@/components/page-header";
+import { PortalVehicleTabs } from "@/modules/portal/portal-vehicle-tabs";
+import { PortalPdiDashboard } from "@/modules/portal/portal-pdi-dashboard";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { fmtMoney } from "@/lib/format";
 import {
   VEHICLE_STATUS_LABELS,
   VEHICLE_STATUS_COLORS,
@@ -141,6 +144,8 @@ export default async function PortalVehicleDetailPage({
   const { id } = await params;
   const v = await getDealerVehicleDetail(session.dealerId, id);
   if (!v) notFound();
+  const pdi = await portalGetVehiclePdi(session.dealerId, id);
+  const pdiDraft = await portalGetPdiDraft(session.dealerId, id);
 
   // A distributor can allocate an at-distributor unit to one of its dealers.
   const info = await getDistributorInfo(session.dealerId);
@@ -157,6 +162,25 @@ export default async function PortalVehicleDetailPage({
     ? viaIndex(v.status, v.pastDistributor)
     : directIndex(v.status);
 
+  // Only the holder can act. The single relevant action lives in its own tab:
+  // Run PDI → PDI tab, Deliver → Handover tab, everything else (receive /
+  // allocate-on) → Overview. Open the page on whichever tab holds the next step.
+  const actionTab =
+    v.isHolder && v.status === "AT_DEALER"
+      ? "pdi"
+      : v.isHolder && v.status === "PDI_DONE"
+        ? "handover"
+        : "overview";
+  const actions = v.isHolder ? (
+    <PortalVehicleActions
+      vehicleId={v.id}
+      status={v.status}
+      isDistributor={isDistributor}
+      childDealers={childDealers}
+      pdiDraft={pdiDraft}
+    />
+  ) : null;
+
   return (
     <>
       <div className="mb-1">
@@ -167,11 +191,20 @@ export default async function PortalVehicleDetailPage({
           <ArrowLeft className="size-4" /> My Stock
         </Link>
       </div>
-      <PageHeader
-        title={`${v.model}${v.variant ? ` · ${v.variant}` : ""}`}
-        subtitle={v.vin}
-        actions={
-          <div className="flex items-center gap-2">
+      {/* Header bar — image + identity + metrics, like the staff vehicle page,
+          and it stays above the tabs so the page never looks empty. */}
+      <Card className="mb-4">
+        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="relative flex h-28 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-gradient-to-br from-muted/60 to-muted/20 sm:h-20 sm:w-32">
+            {v.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={v.imageUrl} alt={v.model} className="size-full object-cover" />
+            ) : (
+              <Car className="size-10 text-muted-foreground/25" />
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
             <Badge
               variant="secondary"
               style={{ backgroundColor: `${color}22`, color }}
@@ -179,20 +212,40 @@ export default async function PortalVehicleDetailPage({
             >
               {v.held ? statusLabel : `Incoming · ${statusLabel}`}
             </Badge>
-            {/* Only the vehicle's current holder can act on it. A distributor
-                tracking a unit now at one of its dealers sees no actions. */}
-            {v.isHolder && (
-              <PortalVehicleActions
-                vehicleId={v.id}
-                status={v.status}
-                isDistributor={isDistributor}
-                childDealers={childDealers}
-                warrantyPlanId={v.warrantyPlanId}
-              />
-            )}
+            <h1 className="mt-1.5 truncate font-mono text-xl font-semibold tracking-tight">
+              {v.vin}
+            </h1>
+            <p className="truncate text-sm text-muted-foreground">
+              {`${v.model}${v.variant ? ` · ${v.variant}` : ""}`}
+            </p>
           </div>
-        }
-      />
+
+          <div className="flex gap-6 sm:border-l sm:pl-6">
+            <div>
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                SoH
+              </p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums">
+                {v.batterySoH != null ? `${v.batterySoH}%` : "—"}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Selling
+              </p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums">
+                {fmtMoney(v.sellingRate)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                Stage
+              </p>
+              <p className="mt-0.5 text-base font-semibold">{statusLabel}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Read-only tracking notice when the viewer isn't the holder. */}
       {!v.isHolder && (
@@ -202,148 +255,192 @@ export default async function PortalVehicleDetailPage({
         </div>
       )}
 
-      <div className="space-y-5">
-        {/* Lifecycle tracker */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Where it is in its journey</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex min-w-0 items-start overflow-x-auto">
-              {steps.map((s, i) => {
-                const done = i < curIdx;
-                const current = i === curIdx;
-                const Icon = done ? Check : s.icon;
-                return (
-                  <div key={s.label} className="flex min-w-[64px] flex-1 flex-col items-center">
-                    <div className="flex w-full items-center">
-                      <span
-                        className={`h-0.5 flex-1 rounded-full ${i === 0 ? "opacity-0" : i <= curIdx ? "bg-primary" : "bg-border"}`}
-                      />
-                      <span
-                        className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 ${
-                          done
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : current
-                              ? "border-primary bg-primary/10 text-primary ring-4 ring-primary/15"
-                              : "border-border bg-background text-muted-foreground"
-                        }`}
-                      >
-                        <Icon className="size-[18px]" />
-                      </span>
-                      <span
-                        className={`h-0.5 flex-1 rounded-full ${i === steps.length - 1 ? "opacity-0" : i < curIdx ? "bg-primary" : "bg-border"}`}
-                      />
-                    </div>
-                    <span
-                      className={`mt-2 text-center text-[11px] leading-tight ${current ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}
-                    >
-                      {s.label}
+      <PortalVehicleTabs
+        defaultTab={actionTab}
+        action={actions}
+        overview={
+          <>
+            {/* Lifecycle tracker */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Where it is in its journey</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex min-w-0 items-start overflow-x-auto">
+                  {steps.map((s, i) => {
+                    const done = i < curIdx;
+                    const current = i === curIdx;
+                    const Icon = done ? Check : s.icon;
+                    return (
+                      <div key={i} className="flex min-w-[64px] flex-1 flex-col items-center">
+                        <div className="flex w-full items-center">
+                          <span
+                            className={`h-0.5 flex-1 rounded-full ${i === 0 ? "opacity-0" : i <= curIdx ? "bg-primary" : "bg-border"}`}
+                          />
+                          <span
+                            className={`flex size-9 shrink-0 items-center justify-center rounded-full border-2 ${
+                              done
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : current
+                                  ? "border-primary bg-primary/10 text-primary ring-4 ring-primary/15"
+                                  : "border-border bg-background text-muted-foreground"
+                            }`}
+                          >
+                            <Icon className="size-[18px]" />
+                          </span>
+                          <span
+                            className={`h-0.5 flex-1 rounded-full ${i === steps.length - 1 ? "opacity-0" : i < curIdx ? "bg-primary" : "bg-border"}`}
+                          />
+                        </div>
+                        <span
+                          className={`mt-2 text-center text-[11px] leading-tight ${current ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}
+                        >
+                          {s.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="space-y-4">
+              {/* Quick badges (image now lives in the header bar above). */}
+              <div className="flex flex-wrap gap-2">
+                {v.color && <Badge variant="secondary">{v.color}</Badge>}
+                <Badge variant="outline">
+                  {v.rtoRequired ? "RTO registration" : "Non-RTO"}
+                </Badge>
+                {v.batterySoH != null && (
+                  <Badge variant="outline">Battery {v.batterySoH}%</Badge>
+                )}
+              </div>
+
+              {/* Info cards */}
+              <div className="space-y-4">
+                <InfoCard icon={Car} title="Identity">
+                  <Attr label="VIN" value={<span className="font-mono text-xs">{v.vin}</span>} />
+                  <Attr label="Chassis no." value={v.chassisNo} />
+                  <Attr label="Key no." value={v.keyNo} />
+                  <Attr label="Model" value={v.model} />
+                  <Attr label="Variant" value={v.variant} />
+                  <Attr label="Colour" value={v.color} />
+                  <Attr label="Mfg date" value={v.mfgDate ? fmtDate(v.mfgDate) : null} />
+                </InfoCard>
+
+                <InfoCard icon={Cpu} title="EV powertrain">
+                  <Attr label="Motor serial" value={v.motorSerial} />
+                  <Attr label="Controller serial" value={v.controllerSerial} />
+                  <Attr label="Inverter serial" value={v.inverterSerial} />
+                  <Attr label="Battery serial" value={v.batterySerial} />
+                  <Attr label="BMS serial" value={v.bmsSerial} />
+                  <Attr label="Charger serial" value={v.chargerSerial} />
+                  <Attr
+                    label="Battery health"
+                    value={v.batterySoH != null ? `${v.batterySoH}%` : null}
+                  />
+                </InfoCard>
+
+                {v.rtoRequired && (
+                  <InfoCard icon={FileText} title="RTO registration">
+                    <Attr
+                      label="Status"
+                      value={
+                        REGISTRATION_STATUS_LABELS[
+                          v.registrationStatus as RegistrationStatus
+                        ] ?? v.registrationStatus
+                      }
+                    />
+                    <Attr label="Registration no." value={v.registrationNo} />
+                    <Attr label="RTO office" value={v.rtoOffice} />
+                  </InfoCard>
+                )}
+
+                <InfoCard icon={ShieldCheck} title="Insurance & warranty">
+                  <Attr label="Insurer" value={v.insurer} />
+                  <Attr label="Policy no." value={v.insurancePolicyNo} />
+                  <Attr
+                    label="Valid till"
+                    value={v.insuranceValidTill ? fmtDate(v.insuranceValidTill) : null}
+                  />
+                  <Attr label="Warranty plan" value={v.warrantyPlanName} />
+                </InfoCard>
+              </div>
+            </div>
+
+            {/* Activity timeline */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <BatteryCharging className="size-4 text-muted-foreground" /> Activity
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ActivityTimeline
+                  emptyMessage="No movements recorded yet."
+                  items={v.timeline.map((e) => ({
+                    id: e.id,
+                    title: VEHICLE_STATUS_LABELS[e.stage as VehicleStatus] ?? e.stage,
+                    at: e.at,
+                    meta: e.byUser,
+                    note: e.note,
+                    color: VEHICLE_STATUS_COLORS[e.stage as VehicleStatus],
+                    icon: STAGE_ICON[e.stage],
+                  }))}
+                />
+              </CardContent>
+            </Card>
+          </>
+        }
+        pdi={
+          pdi ? (
+            <PortalPdiDashboard pdi={pdi} />
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                {v.status === "AT_DEALER"
+                  ? "No inspection yet — use Run PDI to start the pre-delivery inspection."
+                  : v.held
+                    ? "No PDI recorded for this vehicle."
+                    : "The pre-delivery inspection happens once the vehicle arrives at your showroom."}
+              </CardContent>
+            </Card>
+          )
+        }
+        handover={
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <PackageCheck className="size-4 text-muted-foreground" /> Customer delivery
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {v.status === "DELIVERED" ? (
+                  <div className="flex items-center gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">
+                    <PackageCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
+                    <span>
+                      Delivered to{" "}
+                      <span className="font-medium">{v.customerName ?? "the customer"}</span>
+                      {v.deliveredAt ? ` on ${fmtDate(v.deliveredAt)}` : ""}.
                     </span>
                   </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
-          {/* Image */}
-          <div className="space-y-3">
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 to-muted/20">
-              {v.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={v.imageUrl} alt={v.model} className="size-full object-cover" />
-              ) : (
-                <Car className="size-20 text-muted-foreground/25" />
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {v.color && <Badge variant="secondary">{v.color}</Badge>}
-              <Badge variant="outline">
-                {v.rtoRequired ? "RTO registration" : "Non-RTO"}
-              </Badge>
-              {v.batterySoH != null && (
-                <Badge variant="outline">Battery {v.batterySoH}%</Badge>
-              )}
-            </div>
+                ) : v.status === "PDI_DONE" ? (
+                  <p className="text-sm text-muted-foreground">
+                    PDI passed — the vehicle is ready for customer handover. Use{" "}
+                    <span className="font-medium text-foreground">Deliver</span> to complete the
+                    sale.
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Handover opens once the vehicle passes its pre-delivery inspection.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
           </div>
-
-          {/* Info cards */}
-          <div className="space-y-4">
-            <InfoCard icon={Car} title="Identity">
-              <Attr label="VIN" value={<span className="font-mono text-xs">{v.vin}</span>} />
-              <Attr label="Chassis no." value={v.chassisNo} />
-              <Attr label="Key no." value={v.keyNo} />
-              <Attr label="Model" value={v.model} />
-              <Attr label="Variant" value={v.variant} />
-              <Attr label="Colour" value={v.color} />
-              <Attr label="Mfg date" value={v.mfgDate ? fmtDate(v.mfgDate) : null} />
-            </InfoCard>
-
-            <InfoCard icon={Cpu} title="EV powertrain">
-              <Attr label="Motor serial" value={v.motorSerial} />
-              <Attr label="Controller serial" value={v.controllerSerial} />
-              <Attr label="Inverter serial" value={v.inverterSerial} />
-              <Attr label="Battery serial" value={v.batterySerial} />
-              <Attr label="BMS serial" value={v.bmsSerial} />
-              <Attr label="Charger serial" value={v.chargerSerial} />
-              <Attr
-                label="Battery health"
-                value={v.batterySoH != null ? `${v.batterySoH}%` : null}
-              />
-            </InfoCard>
-
-            {v.rtoRequired && (
-              <InfoCard icon={FileText} title="RTO registration">
-                <Attr
-                  label="Status"
-                  value={
-                    REGISTRATION_STATUS_LABELS[
-                      v.registrationStatus as RegistrationStatus
-                    ] ?? v.registrationStatus
-                  }
-                />
-                <Attr label="Registration no." value={v.registrationNo} />
-                <Attr label="RTO office" value={v.rtoOffice} />
-              </InfoCard>
-            )}
-
-            <InfoCard icon={ShieldCheck} title="Insurance & warranty">
-              <Attr label="Insurer" value={v.insurer} />
-              <Attr label="Policy no." value={v.insurancePolicyNo} />
-              <Attr
-                label="Valid till"
-                value={v.insuranceValidTill ? fmtDate(v.insuranceValidTill) : null}
-              />
-              <Attr label="Warranty plan" value={v.warrantyPlanName} />
-            </InfoCard>
-          </div>
-        </div>
-
-        {/* Activity timeline */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <BatteryCharging className="size-4 text-muted-foreground" /> Activity
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ActivityTimeline
-              emptyMessage="No movements recorded yet."
-              items={v.timeline.map((e) => ({
-                id: e.id,
-                title: VEHICLE_STATUS_LABELS[e.stage as VehicleStatus] ?? e.stage,
-                at: e.at,
-                meta: e.byUser,
-                note: e.note,
-                color: VEHICLE_STATUS_COLORS[e.stage as VehicleStatus],
-                icon: STAGE_ICON[e.stage],
-              }))}
-            />
-          </CardContent>
-        </Card>
-      </div>
+        }
+      />
     </>
   );
 }

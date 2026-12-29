@@ -5,6 +5,7 @@ import { BadgeCheck, CircleUserRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
@@ -22,6 +23,9 @@ function SignoffTile({
 }) {
   const set = useSetPdiSignoff(pdiId);
   const [name, setName] = useState(row.name ?? "");
+  const [confirmSign, setConfirmSign] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const roleLabel = SIGNOFF_ROLE_LABELS[row.role];
 
   return (
     <div
@@ -69,7 +73,7 @@ function SignoffTile({
               variant="outline"
               className="h-7 text-xs"
               disabled={set.isPending}
-              onClick={() => set.mutate({ role: row.role, signed: false })}
+              onClick={() => setConfirmRevoke(true)}
             >
               Revoke
             </Button>
@@ -85,13 +89,7 @@ function SignoffTile({
                 size="sm"
                 className="h-7 text-xs"
                 disabled={set.isPending}
-                onClick={() =>
-                  set.mutate({
-                    role: row.role,
-                    signed: true,
-                    name: name || null,
-                  })
-                }
+                onClick={() => setConfirmSign(true)}
               >
                 Sign
               </Button>
@@ -99,6 +97,33 @@ function SignoffTile({
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmSign}
+        onOpenChange={setConfirmSign}
+        title={<>Sign off as {roleLabel}?</>}
+        description={
+          <>
+            This records {name.trim() ? <strong>{name.trim()}</strong> : "your"} formal
+            approval of this inspection as <strong>{roleLabel}</strong>, with a timestamp.
+            It counts toward completing the PDI.
+          </>
+        }
+        confirmLabel="Sign off"
+        onConfirm={async () => {
+          await set.mutateAsync({ role: row.role, signed: true, name: name || null });
+        }}
+      />
+      <ConfirmDialog
+        open={confirmRevoke}
+        onOpenChange={setConfirmRevoke}
+        title={<>Revoke {roleLabel} sign-off?</>}
+        description="This removes the recorded approval and reopens the inspection for this role."
+        confirmLabel="Revoke"
+        onConfirm={async () => {
+          await set.mutateAsync({ role: row.role, signed: false });
+        }}
+      />
     </div>
   );
 }

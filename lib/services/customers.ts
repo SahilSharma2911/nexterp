@@ -186,7 +186,7 @@ export async function createCustomer(
   by?: string | null,
 ): Promise<CustomerDetail> {
   const name = values.customerName.trim();
-  const dupe = await prisma.customer.findUnique({
+  const dupe = await prisma.customer.findFirst({
     where: { customerName: name },
   });
   if (dupe) throw new Error(`Customer "${name}" already exists`);
@@ -206,7 +206,7 @@ export async function updateCustomer(
   if (!existing) throw new Error("Customer not found");
   const name = values.customerName.trim();
   if (name !== existing.customerName) {
-    const dupe = await prisma.customer.findUnique({
+    const dupe = await prisma.customer.findFirst({
       where: { customerName: name },
     });
     if (dupe) throw new Error(`Customer "${name}" already exists`);
