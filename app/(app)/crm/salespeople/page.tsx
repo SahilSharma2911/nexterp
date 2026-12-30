@@ -1,14 +1,14 @@
 import { PageHeader } from "@/components/page-header";
-import { SalespeopleView } from "@/modules/crm/salespeople/salespeople-view";
+import { SalespeoplePage } from "@/modules/crm/salespeople/salespeople-page";
 
 export const metadata = { title: "Salespeople · Seeka CRM" };
 export const dynamic = "force-dynamic";
 
-export default function SalespeoplePage() {
+export default function Salespeople() {
   return (
     <>
-      <PageHeader title="Salespeople" subtitle="Every sales executive across the network and how they're doing — open one for the full picture" />
-      <SalespeopleView />
+      <PageHeader title="Salespeople" subtitle="Seeka's sales managers and every dealership's sales team — open anyone for the full picture" />
+      <SalespeoplePage />
     </>
   );
 }
