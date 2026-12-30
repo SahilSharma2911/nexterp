@@ -697,11 +697,20 @@ export async function updateLead(
   for (const k of ["budgetRange", "intendedUsage", "decisionMaker", "objections", "purchaseTimeline"] as const)
     if (v[k] !== undefined) data[k] = v[k]?.trim() || null;
   if (v.financeRequired !== undefined) data.financeRequired = v.financeRequired;
+  const prevTemp = v.temperature !== undefined
+    ? (await prisma.lead.findUnique({ where: { id }, select: { temperature: true } }))?.temperature ?? null
+    : null;
   const updated = await prisma.lead.update({ where: { id }, data, select: { name: true } });
   if (data.status)
     await recordAudit(prisma, {
       entity: "Lead", entityId: id, entityLabel: updated.name, action: "STATUS_CHANGED",
       actor: s.userName, reason: v.lostReason ?? null, detail: { from: lead.status, to: v.status },
+    });
+  // Temperature changes show on the lead's history too.
+  if (v.temperature !== undefined && (v.temperature || null) !== prevTemp)
+    await recordAudit(prisma, {
+      entity: "Lead", entityId: id, entityLabel: updated.name, action: "TEMPERATURE_CHANGED",
+      actor: s.userName, detail: { from: prevTemp, to: v.temperature || null },
     });
 }
 

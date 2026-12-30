@@ -40,7 +40,11 @@ async function bumpLead(leadId: string | null | undefined, target: string) {
   if (!leadId) return;
   const l = await prisma.lead.findUnique({ where: { id: leadId }, select: { status: true } });
   const next = l ? advanceLead(l.status, target) : null;
-  if (next) await prisma.lead.update({ where: { id: leadId }, data: { status: next as never } });
+  if (next) {
+    await prisma.lead.update({ where: { id: leadId }, data: { status: next as never } });
+    // Kept on the lead's history like a manual status change.
+    await recordAudit(prisma, { entity: "Lead", entityId: leadId, action: "STATUS_CHANGED", actor: "System", reason: "Moved automatically", detail: { from: l!.status, to: next } });
+  }
 }
 
 /** Lead → its customer + dealer; a dealer user without a lead files under their dealer. */
@@ -293,7 +297,12 @@ export async function completeBookingsForVehicle(vehicleId: string) {
       data: { status: "COMPLETED" },
     });
     if (!claim.count) continue;
-    if (b.leadId) await prisma.lead.updateMany({ where: { id: b.leadId, status: { not: "CONVERTED" } }, data: { status: "CONVERTED" } });
+    if (b.leadId) {
+      const was = await prisma.lead.findUnique({ where: { id: b.leadId }, select: { status: true } });
+      const conv = await prisma.lead.updateMany({ where: { id: b.leadId, status: { not: "CONVERTED" } }, data: { status: "CONVERTED" } });
+      if (conv.count)
+        await recordAudit(prisma, { entity: "Lead", entityId: b.leadId, action: "STATUS_CHANGED", actor: "System", reason: "Vehicle delivered", detail: { from: was?.status ?? null, to: "CONVERTED" } });
+    }
     await recordAudit(prisma, { entity: "Booking", entityId: b.id, entityLabel: b.name, action: "COMPLETED", actor: "System", reason: "Vehicle delivered" });
     await notify({ event: "DeliveryCompleted", entityType: "Booking", entityId: b.id, dealerId: b.dealerId, central: true, severity: "SUCCESS", message: `${b.name} delivered — lead converted` });
     await notifyCustomer("DELIVERY_COMPLETED", {

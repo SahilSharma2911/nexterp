@@ -5,12 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Activity, Building2, Check, Flame, Gauge, LifeBuoy, Route, Trash2, UserCheck, X } from "lucide-react";
+import { Activity, Building2, Check, Flame, Gauge, LifeBuoy, Trash2, UserCheck, X } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
 import { LeadSalesPanel } from "@/modules/crm/sales/lead-sales";
 import { LeadCommunications } from "@/modules/crm/engagement/lead-communications";
+import { LeadHistory } from "./lead-history";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,11 +55,6 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-// History tab labels: dealer routing and hand-overs to a salesperson.
-const ASSIGN_TYPE_LABEL: Record<string, string> = {
-  AUTO: "Auto-routed", MANUAL: "Manual", REASSIGN: "Reassigned", UNASSIGNED: "Unassigned",
-  SALESPERSON: "Salesperson · manual", SALESPERSON_AUTO: "Salesperson · auto",
-};
 
 // What each temperature means, shown in the picker.
 const TEMP_HINT: Record<string, string> = { HOT: "buying within 7 days", WARM: "within 30 days", COLD: "exploring" };
@@ -459,39 +455,8 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
             </TabsContent>
 
             <TabsContent value="assignments" className="pt-2">
-              {lead.assignments.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">No assignments yet.</p>
-              ) : (
-                <ol className="space-y-6">
-                  {lead.assignments.map((a, i) => (
-                    <li key={a.id} className="relative flex items-center gap-4">
-                      {i < lead.assignments.length - 1 && <span className="absolute top-11 left-[22px] h-6 w-px bg-border" aria-hidden />}
-                      {a.type.startsWith("SALESPERSON") ? (
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600 ring-4 ring-amber-50/60">
-                          <UserCheck className="size-[18px]" />
-                        </span>
-                      ) : (
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 ring-4 ring-indigo-50/60">
-                          <Route className="size-[18px]" />
-                        </span>
-                      )}
-                      <span className="hidden w-24 shrink-0 rounded-md border bg-card px-2 py-1.5 text-center text-[11px] text-muted-foreground tabular-nums sm:block">
-                        {fmtDateTime(a.at).split(",")[0]}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                          {a.from ? `${a.from} → ` : ""}{a.to ?? "Unassigned queue"}
-                          <Badge variant="outline" className="text-[11px] font-normal">{ASSIGN_TYPE_LABEL[a.type] ?? a.type}</Badge>
-                          {a.response && <Badge variant="outline" className="text-[11px] font-normal">{ACCEPTANCE_LABELS[a.response] ?? a.response}</Badge>}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {[a.reason, a.responseNote ? `“${a.responseNote}”` : null, a.by].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              {/* Everything that happened on the lead: calls, messages, follow-ups, test drives, sales, routing, changes. */}
+              <LeadHistory leadId={lead.id} />
             </TabsContent>
           </Tabs>
         </div>

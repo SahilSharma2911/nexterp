@@ -26,6 +26,7 @@ import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/compla
 import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
 import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
+import { CustomerBookingsPipeline } from "./customer-bookings-pipeline";
 import { VehicleThumb } from "@/components/vehicle-art";
 import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
@@ -83,6 +84,8 @@ export function Customer360View({ customerId }: { customerId: string }) {
     { label: "Total spent", value: fmtMoneyShort(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
   ];
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
+
+  const hasOpenBooking = d.bookings.some((b) => !["CANCELLED", "COMPLETED"].includes(b.status));
 
   const consentToggle = (
     <button
@@ -197,8 +200,10 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <Field label="Service spend" value={fmtMoney(d.summary.serviceSpend)} />
             </div>
           </section>
-          <Tabs defaultValue="activity">
+          {/* An open booking's steps come first — staff can complete them right here. */}
+          <Tabs defaultValue={hasOpenBooking ? "booking" : "activity"}>
             <TabsList className="w-full justify-start">
+              {hasOpenBooking && <TabsTrigger value="booking">Booking</TabsTrigger>}
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="leads">Inquiries ({d.leads.length})</TabsTrigger>
               <TabsTrigger value="testdrives">Test drives</TabsTrigger>
@@ -210,6 +215,11 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <TabsTrigger value="docs">Documents</TabsTrigger>
             </TabsList>
 
+            {hasOpenBooking && (
+              <TabsContent value="booking" className="pt-2">
+                <CustomerBookingsPipeline bookings={d.bookings} />
+              </TabsContent>
+            )}
             <TabsContent value="activity" className="pt-2">
               <h3 className="mb-5 text-base font-semibold">Activity log</h3>
               <ActivityLog items={d.timeline} />
