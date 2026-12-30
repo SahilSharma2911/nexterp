@@ -44,13 +44,16 @@ export async function listSalesManagers(s: CrmScope, period = thisMonth()) {
   for (const u of users) {
     const perf = await dealerPerformance(await scopeOf(u), period);
     const t = totals(perf.dealers);
+    // Achievement compares like with like: only dealers that have a target.
+    const onTarget = totals(perf.dealers.filter((r) => r.target)).actual;
     const tasks = await taskCounts(u.id, perf.dealers);
     rows.push({
       id: u.id, name: u.name, email: u.email, active: !u.disabled,
       dealers: perf.dealers.length,
       ...t.actual,
       bookingTarget: t.target.bookings,
-      achievement: pct(t.actual.bookings, t.target.bookings),
+      bookingsOnTarget: onTarget.bookings,
+      achievement: pct(onTarget.bookings, t.target.bookings),
       noTarget: perf.dealers.filter((r) => r.progress.status === "NO_TARGET").length,
       behind: perf.dealers.filter((r) => r.progress.status === "BEHIND" || r.progress.status === "MISSED").length,
       openTasks: tasks,
@@ -91,6 +94,7 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
   ]);
   const meta = new Map(info.map((d) => [d.id, d]));
   const t = totals(perf.dealers);
+  const onTarget = totals(perf.dealers.filter((r) => r.target)).actual;
   const dealers = perf.dealers.map((r) => ({
     id: r.dealerId, name: r.dealer, code: meta.get(r.dealerId)?.code ?? "", city: meta.get(r.dealerId)?.city ?? null, state: meta.get(r.dealerId)?.state ?? null,
     leads: r.leads, testDrives: r.testDrivesCompleted, bookings: r.bookings, deliveries: r.deliveries, open: r.open,
@@ -125,7 +129,9 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
     totals: {
       dealers: dealers.length, ...t.actual,
       target: t.target,
-      achievement: pct(t.actual.bookings, t.target.bookings),
+      /** Actuals of the dealers that have a target — compare these with `target`. */
+      onTarget,
+      achievement: pct(onTarget.bookings, t.target.bookings),
       behind: dealers.filter((d) => d.progress.status === "BEHIND" || d.progress.status === "MISSED").length,
       noTarget: dealers.filter((d) => d.progress.status === "NO_TARGET").length,
     },

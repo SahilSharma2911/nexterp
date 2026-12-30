@@ -12,7 +12,7 @@ import { InitialsAvatar, ListSkeleton } from "@/modules/crm/ui";
 type Row = {
   id: string; name: string; email: string; active: boolean; dealers: number;
   leads: number; testDrives: number; bookings: number; deliveries: number;
-  bookingTarget: number; achievement: number | null; noTarget: number; behind: number; openTasks: number;
+  bookingTarget: number; bookingsOnTarget: number; achievement: number | null; noTarget: number; behind: number; openTasks: number;
 };
 
 const thisMonth = () => {
@@ -78,7 +78,7 @@ export function ManagersView() {
                     {r.bookingTarget ? (
                       <span className="flex items-center gap-2">
                         <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(r.achievement ?? 0, 100)}%` }} /></span>
-                        <span className="tabular-nums">{r.bookings} / {r.bookingTarget}</span>
+                        <span className="tabular-nums">{r.bookingsOnTarget} / {r.bookingTarget}</span>
                       </span>
                     ) : <span className="text-muted-foreground">{r.dealers ? "No targets set" : "—"}</span>}
                   </td>
