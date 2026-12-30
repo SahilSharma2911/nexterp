@@ -118,42 +118,48 @@ function Actions({ saving, onCancel, onSave, label = "Save" }: { saving: boolean
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
 // ── KYC ─────────────────────────────────────────────────────────────────────
+// The dealership uploads the buyer's documents it has already verified and marks
+// the KYC complete — no one else verifies. A completed KYC locks its documents;
+// the owner / manager or Seeka can reopen it with a reason.
 function KycSection({ d, onChange }: Props) {
   const p = d.pipeline;
   const { saving, save } = useSave(d.booking.id, onChange);
   const [editing, setEditing] = useState(false);
   const [f, setF] = useState({ idType: p.kycIdType ?? "AADHAAR", idNumber: "" });
-  const [reject, setReject] = useState("");
-  const hasIdDoc = d.documents.some((x) => x.type === "KYC_ID");
-  const canSubmit = d.editable && (p.kycStatus === "PENDING" || p.kycStatus === "REJECTED");
+  const [reopen, setReopen] = useState("");
+  const has = (t: string) => d.documents.some((x) => x.type === t);
+  const done = p.kycStatus === "VERIFIED";
+  const missing = [!has("KYC_ID") && "ID proof", !has("KYC_ADDRESS") && "address proof"].filter(Boolean) as string[];
 
   return (
     <Section
       title="Buyer KYC"
-      badge={<StatusBadge code={p.kycStatus} label={KYC_LABELS[p.kycStatus]} />}
-      editable={canSubmit}
+      badge={<StatusBadge code={done ? "VERIFIED" : "PENDING"} label={KYC_LABELS[p.kycStatus]} />}
+      editable={d.editable && !done}
       editing={editing}
       setEditing={setEditing}
       view={
         <div className="space-y-3">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="ID" value={p.kycIdType ? `${KYC_ID_LABELS[p.kycIdType]} · ${p.kycIdMasked ?? ""}` : "Not captured"} />
-            <Field label="Verified by" value={p.kycVerifiedBy ? `${p.kycVerifiedBy} · ${fmtDateTime(p.kycVerifiedAt)}` : "—"} />
+            <Field label="Completed by" value={done && p.kycVerifiedBy ? `${p.kycVerifiedBy} · ${fmtDateTime(p.kycVerifiedAt)}` : "—"} />
             {p.kycRemarks && <div className="sm:col-span-2"><Field label="Remarks" value={p.kycRemarks} /></div>}
           </div>
-          {!hasIdDoc && p.kycStatus !== "VERIFIED" && (
-            <p className="text-xs text-muted-foreground">Upload the ID proof under Documents, then submit KYC for verification.</p>
-          )}
-          {p.kycStatus === "SUBMITTED" && d.editable && d.canVerifyKyc && (
+          <ul className="space-y-1 text-xs">
+            {([["KYC_ID", "ID proof", true], ["KYC_ADDRESS", "Address proof", true], ["PHOTO", "Photograph", false]] as const).map(([t, label, req]) => (
+              <li key={t} className="flex items-center gap-2">
+                <span className={has(t) ? "text-emerald-600" : req ? "text-rose-600" : "text-muted-foreground"}>{has(t) ? "✓" : "•"}</span>
+                {label}{req ? "" : " (optional)"} — {has(t) ? "uploaded" : "upload under Documents below"}
+              </li>
+            ))}
+          </ul>
+          {done && d.editable && d.canVerifyKyc && (
             <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-              <Button size="sm" disabled={saving} onClick={() => save({ section: "kyc", kycStatus: "VERIFIED" }, "KYC verified")}>Verify KYC</Button>
-              <Input className="h-8 max-w-xs" placeholder="Reason, if rejecting" value={reject} onChange={(e) => setReject(e.target.value)} />
-              <Button size="sm" variant="outline" disabled={saving || !reject.trim()} onClick={() => save({ section: "kyc", kycStatus: "REJECTED", remarks: reject }, "KYC rejected")}>Reject</Button>
+              <Input className="h-8 max-w-xs" placeholder="Reason to reopen (to change a document)" value={reopen} onChange={(e) => setReopen(e.target.value)} />
+              <Button size="sm" variant="outline" disabled={saving || !reopen.trim()} onClick={() => save({ section: "kyc", kycStatus: "PENDING", remarks: reopen }, "KYC reopened")}>Reopen KYC</Button>
             </div>
           )}
-          {p.kycStatus === "SUBMITTED" && !d.canVerifyKyc && (
-            <p className="text-xs text-muted-foreground">Waiting for the dealer owner / manager to verify.</p>
-          )}
+          {done && <p className="text-xs text-muted-foreground">KYC documents are locked while the KYC is complete.</p>}
         </div>
       }
       form={
@@ -164,13 +170,16 @@ function KycSection({ d, onChange }: Props) {
               <Input id="kyc-no" value={f.idNumber} placeholder={p.kycIdMasked ?? "Full number"} onChange={(e) => setF({ ...f, idNumber: e.target.value })} />
             </F>
           </FormRow>
-          <p className="mt-2 text-xs text-muted-foreground">Only the last 4 digits are stored. Attach the ID proof under Documents before submitting.</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Only the last 4 digits are stored. Upload the verified ID proof and address proof under Documents, then mark complete.
+            {missing.length > 0 && <span className="text-rose-600"> Still missing: {missing.join(", ")}.</span>}
+          </p>
           <Actions
             saving={saving}
             onCancel={() => setEditing(false)}
-            label="Submit for verification"
+            label="Mark KYC complete"
             onSave={async () => {
-              if (await save({ section: "kyc", kycStatus: "SUBMITTED", idType: f.idType, idNumber: f.idNumber || null }, "KYC submitted")) setEditing(false);
+              if (await save({ section: "kyc", kycStatus: "VERIFIED", idType: f.idType, idNumber: f.idNumber || null }, "KYC complete")) setEditing(false);
             }}
           />
         </>
@@ -349,6 +358,7 @@ function RegistrationSection({ d, onChange }: Props) {
 }
 
 // ── EV subsidy ──────────────────────────────────────────────────────────────
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- hidden for now, kept for a later phase
 function SubsidySection({ d, onChange }: Props) {
   const p = d.pipeline;
   const { saving, save } = useSave(d.booking.id, onChange);
@@ -469,7 +479,7 @@ function DocumentsSection({ d, onChange }: Props) {
         {d.editable && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-48"><Pick value={type} onChange={setType} options={BOOKING_DOC_TYPES} labels={BOOKING_DOC_LABELS} /></div>
-            <FileAttach value={url} onChange={setUrl} />
+            <FileAttach value={url} onChange={setUrl} label="Attach file" />
             <Button size="sm" disabled={!url || busy} onClick={add}>Add</Button>
           </div>
         )}
@@ -515,7 +525,7 @@ export function PipelineSections(props: Props) {
       <FinanceSection {...props} />
       <InsuranceSection {...props} />
       <RegistrationSection {...props} />
-      <SubsidySection {...props} />
+      {/* EV subsidy hidden (client's call) — SubsidySection stays built for a later phase. */}
       <HandoverSection {...props} />
       <div className="lg:col-span-2"><DocumentsSection {...props} /></div>
     </div>

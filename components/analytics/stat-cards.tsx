@@ -67,22 +67,26 @@ function StatBody({ item, index }: { item: StatItem; index: number }) {
       {Icon && (
         <span
           className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset",
+            "flex size-11 shrink-0 items-center justify-center rounded-full ring-1 ring-inset",
             CHIP[chipColor(item, index)],
           )}
         >
-          <Icon className="size-[18px]" />
+          <Icon className="size-5" />
         </span>
       )}
       <div className="min-w-0 space-y-0.5">
-        <p className="truncate text-xs font-medium text-muted-foreground">
+        <p className="truncate text-[13px] font-semibold text-foreground/80">
           {item.label}
         </p>
         <p
           className={cn(
             // Never clip a KPI figure — a cut-off "₹10,33,99…" is useless. Let
             // long values wrap in full instead of truncating.
-            "text-[22px] leading-tight font-bold tabular-nums break-words",
+            "leading-tight font-bold tabular-nums break-words",
+            // Names (dealer, salesperson) sit smaller than figures so they fit.
+            typeof item.value === "string" && item.value.length > 12 && !/^[₹\d]/.test(item.value)
+              ? "text-[16px]"
+              : "text-[22px]",
             valueClass(item.tone),
           )}
           title={typeof item.value === "string" ? item.value : undefined}

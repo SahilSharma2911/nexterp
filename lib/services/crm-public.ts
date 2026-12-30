@@ -3,34 +3,57 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
 import { requireCentral } from "@/lib/crm-scope";
-import type { CrmScope } from "@/lib/crm-access";
+import { canApproveDiscount, type CrmScope } from "@/lib/crm-access";
 
 // Keys for the public lead-capture API (website forms, ad platforms). The
 // plain key is shown once; only its SHA-256 hash is stored.
 
 const hash = (key: string) => createHash("sha256").update(key).digest("hex");
 
-export async function createApiKey(s: CrmScope, v: { name: string; source: string }) {
+/** Central, or a dealership's owner / manager (keys for their own website). */
+function requireKeyManager(s: CrmScope) {
+  if (s.level === "central") return;
+  if (s.level === "dealer" && canApproveDiscount(s) && s.dealerId) return;
   requireCentral(s);
+}
+/** Keys this user may see: central all; a dealership only its own. */
+const keyWhere = (s: CrmScope) => (s.level === "central" ? {} : { dealerId: s.dealerId ?? "__none__" });
+
+export async function createApiKey(s: CrmScope, v: { name: string; source: string; dealerId?: string | null }) {
+  requireKeyManager(s);
+  // A dealership's key is always its own; central picks (empty = Seeka central).
+  let dealerId = s.level === "central" ? v.dealerId || null : s.dealerId;
+  if (dealerId && s.level === "central") {
+    const d = await prisma.dealer.findUnique({ where: { id: dealerId }, select: { id: true } });
+    if (!d) throw new HttpError(422, "That dealership doesn't exist.");
+    dealerId = d.id;
+  }
   const key = `sk_crm_${randomBytes(24).toString("base64url")}`;
   const row = await prisma.crmApiKey.create({
-    data: { name: v.name.trim(), source: v.source.trim(), prefix: key.slice(0, 12), keyHash: hash(key) },
+    data: { name: v.name.trim(), source: v.source.trim(), prefix: key.slice(0, 12), keyHash: hash(key), dealerId },
   });
-  await recordAudit(prisma, { entity: "CrmApiKey", entityId: row.id, entityLabel: row.name, action: "CREATED", actor: s.userName });
+  await recordAudit(prisma, { entity: "CrmApiKey", entityId: row.id, entityLabel: row.name, action: "CREATED", actor: s.userName, detail: { dealerId } });
   return { id: row.id, name: row.name, key };
 }
 
 export async function listApiKeys(s: CrmScope) {
-  requireCentral(s);
-  const rows = await prisma.crmApiKey.findMany({ orderBy: { createdAt: "desc" } });
+  requireKeyManager(s);
+  const rows = await prisma.crmApiKey.findMany({ where: keyWhere(s), orderBy: { createdAt: "desc" } });
+  const dealers = await prisma.dealer.findMany({
+    where: { id: { in: rows.map((r) => r.dealerId).filter(Boolean) as string[] } }, select: { id: true, name: true },
+  });
+  const dn = new Map(dealers.map((d) => [d.id, d.name]));
   return rows.map((r) => ({
     id: r.id, name: r.name, prefix: r.prefix, source: r.source, active: r.active,
+    dealerId: r.dealerId, owner: r.dealerId ? dn.get(r.dealerId) ?? "—" : "Seeka (central)",
     lastUsedAt: r.lastUsedAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString(),
   }));
 }
 
 export async function revokeApiKey(s: CrmScope, id: string) {
-  requireCentral(s);
+  requireKeyManager(s);
+  const row = await prisma.crmApiKey.findFirst({ where: { id, ...keyWhere(s) }, select: { id: true } });
+  if (!row) throw new HttpError(404, "Key not found");
   await prisma.crmApiKey.update({ where: { id }, data: { active: false } });
   await recordAudit(prisma, { entity: "CrmApiKey", entityId: id, action: "REVOKED", actor: s.userName });
 }

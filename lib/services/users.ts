@@ -67,10 +67,9 @@ function resolveCrm(
     throw new Error("Dealership CRM roles (owner / manager / sales) need a Dealer Portal login");
   if (!DEALER_CRM_ROLES.has(crmRole) && role === "DEALER")
     throw new Error("A Dealer Portal login can only hold a dealership CRM role");
-  if (crmRole === "REGIONAL_MANAGER") {
-    if (!regionId) throw new Error("Pick the region this manager looks after");
-    return { crmRole, regionId };
-  }
+  // A Seeka sales manager looks after a region, or just the dealers central
+  // puts them on (Dealer Performance → Sales manager) — the region is optional.
+  if (crmRole === "REGIONAL_MANAGER") return { crmRole, regionId };
   return { crmRole, regionId: null };
 }
 

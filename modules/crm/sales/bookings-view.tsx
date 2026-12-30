@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { BOOKING_STATUSES, BK_STATUS_LABELS } from "./schema";
 import type { PipelineSummary } from "@/modules/crm/fulfilment/schema";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { VehicleThumb } from "@/components/vehicle-art";
-import { InitialsAvatar, StagePipeline, RowActions } from "@/modules/crm/ui";
+import { InitialsAvatar, StagePipeline, RowActions, openRow } from "@/modules/crm/ui";
 
 const STAGE_TONE: Record<string, string> = {
   done: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -26,6 +27,7 @@ const STAGE_TONE: Record<string, string> = {
 };
 
 export function BookingsView() {
+  const router = useRouter();
   const [status, setStatus] = useState("all");
   const [d, setD] = useState<PipelineSummary | null>(null);
   useEffect(() => {
@@ -59,17 +61,8 @@ export function BookingsView() {
         <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} /></CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">EV subsidy / incentive</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <Row label="Eligible bookings" value={d.subsidy.eligible} />
-            <Row label="Approved amount" value={fmtMoney(d.subsidy.approvedAmount)} />
-            <Row label="Pending verification" value={d.subsidy.pending} />
-            <Row label="Disbursed amount" value={fmtMoney(d.subsidy.disbursedAmount)} />
-            <Row label="Avg. subsidy per booking" value={fmtMoney(d.subsidy.avgPerBooking)} />
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* EV subsidy / incentive card removed (client's call) — subsidies are out of scope for now. */}
         <Card>
           <CardHeader><CardTitle className="text-sm">Recent bookings</CardTitle></CardHeader>
           <CardContent className="p-0">
@@ -109,7 +102,7 @@ export function BookingsView() {
         </Select>
       </div>
       <Card>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {d.rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               No bookings yet.{" "}
@@ -133,7 +126,11 @@ export function BookingsView() {
               </thead>
               <tbody>
                 {d.rows.map((b) => (
-                  <tr key={b.id} className="border-b last:border-0">
+                  <tr
+                    key={b.id}
+                    onClick={openRow(router.push, `/crm/bookings/${b.id}`)}
+                    className="cursor-pointer border-b transition-colors last:border-0 hover:bg-accent"
+                  >
                     <td className="p-3">
                       <Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>
                     </td>
@@ -162,11 +159,3 @@ export function BookingsView() {
   );
 }
 
-function Row({ label, value, dot }: { label: string; value: React.ReactNode; dot?: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="flex items-center gap-2 text-muted-foreground">{dot && <span className={`size-2 rounded-full ${dot}`} />}{label}</span>
-      <span className="font-medium tabular-nums">{value}</span>
-    </div>
-  );
-}

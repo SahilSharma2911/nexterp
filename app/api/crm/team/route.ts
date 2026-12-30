@@ -7,11 +7,13 @@ import { inviteUser, listTeam } from "@/lib/services/user-invites";
 
 export const dynamic = "force-dynamic";
 
-// Dealer logins: central sees every dealership's, a dealer owner / manager their own.
+// Dealer logins (central sees every dealership's, a dealer owner / manager their
+// own) and, for central, Seeka sales managers.
 const body = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email("Enter a valid email address").max(200),
-  dealerId: z.string().uuid("Pick a dealership"),
+  /** Not needed for a Seeka sales manager (they aren't part of a dealership). */
+  dealerId: z.string().uuid("Pick a dealership").optional().nullable().or(z.literal("")),
   crmRole: z.string().min(1),
 });
 

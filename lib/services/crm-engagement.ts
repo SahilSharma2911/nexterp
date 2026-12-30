@@ -1,5 +1,6 @@
 import type { Prisma, ActivityType, TestDriveStatus, FollowUpStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { recordAudit } from "@/lib/services/audit-log";
 import { HttpError } from "@/lib/api-server";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
 import { complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
@@ -20,7 +21,11 @@ async function bumpLead(leadId: string | null | undefined, target: string) {
   if (!leadId) return;
   const l = await prisma.lead.findUnique({ where: { id: leadId }, select: { status: true } });
   const next = l ? advanceLead(l.status, target) : null;
-  if (next) await prisma.lead.update({ where: { id: leadId }, data: { status: next as never } });
+  if (next) {
+    await prisma.lead.update({ where: { id: leadId }, data: { status: next as never } });
+    // Kept on the lead's history like a manual status change.
+    await recordAudit(prisma, { entity: "Lead", entityId: leadId, action: "STATUS_CHANGED", actor: "System", reason: "Moved automatically", detail: { from: l!.status, to: next } });
+  }
 }
 
 /** A record created against a lead belongs to the lead's customer + dealer. */
@@ -113,11 +118,14 @@ export async function updateFollowUp(
   }
   if (v.action === "cancel") {
     await prisma.followUp.update({ where: { id }, data: { status: "CANCELLED" as FollowUpStatus } });
+    // Recorded so the lead's history shows who cancelled it and when.
+    await recordAudit(prisma, { entity: "FollowUp", entityId: id, action: "CANCELLED", actor: s.userName });
     return;
   }
   const at = v.scheduledAt ? new Date(v.scheduledAt) : null;
   if (!at || Number.isNaN(at.getTime())) throw new HttpError(422, "Pick the new date and time.");
   await prisma.followUp.update({ where: { id }, data: { scheduledAt: at, escalatedAt: null } });
+  await recordAudit(prisma, { entity: "FollowUp", entityId: id, action: "RESCHEDULED", actor: s.userName, detail: { to: at.toISOString() } });
 }
 
 export async function listFollowUps(s: CrmScope, filter: { scope?: string; mine?: boolean } = {}): Promise<FollowUpRow[]> {
@@ -301,7 +309,12 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
       select: { id: true, name: true, subject: true, category: true, priority: true, status: true, dueAt: true, createdAt: true, dealer: { select: { name: true } } },
     }),
     prisma.communicationLog.findMany({
-      where: { customerId }, orderBy: { createdAt: "desc" }, take: 50,
+      // A dealership sees only messages about its own leads / bookings — never another dealer's or central's.
+      where: {
+        customerId,
+        ...(s.dealerIds === null ? {} : { OR: [{ leadId: { in: leads.map((l) => l.id) } }, { bookingId: { in: bks.map((b) => b.id) } }] }),
+      },
+      orderBy: { createdAt: "desc" }, take: 50,
       select: { id: true, channel: true, body: true, status: true, template: true, sentBy: true, createdAt: true },
     }),
     prisma.bookingDocument.findMany({

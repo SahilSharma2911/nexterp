@@ -14,6 +14,8 @@ import { CRM_ROLE_LABELS, canApproveDiscount, type CrmScope } from "@/lib/crm-ac
 
 export const INVITE_DAYS = 7;
 const DEALER_ROLES = ["DEALER_OWNER", "DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"] as const;
+/** Seeka-side role central can create here: looks after the dealers it's put on. */
+const SEEKA_MANAGER = "REGIONAL_MANAGER";
 /** Roles a dealer owner / manager may hand out inside their own dealership. */
 const STAFF_ROLES = ["DEALER_MANAGER", "SALES_MANAGER", "SALES_EXECUTIVE"];
 
@@ -40,7 +42,9 @@ export type TeamMember = {
 export async function listTeam(s: CrmScope): Promise<{ members: TeamMember[]; dealers: { id: string; name: string }[]; roles: { value: string; label: string }[] }> {
   if (!(s.level === "central" || (s.level === "dealer" && canApproveDiscount(s))))
     throw new HttpError(403, "Only the central team or a dealer owner / manager can manage logins.");
-  const where = s.level === "central" ? { role: "DEALER" as const } : { role: "DEALER" as const, dealerId: s.dealerId };
+  const where = s.level === "central"
+    ? { OR: [{ role: "DEALER" as const }, { crmRole: SEEKA_MANAGER }] }
+    : { role: "DEALER" as const, dealerId: s.dealerId };
   const users = await prisma.user.findMany({
     where, orderBy: [{ dealer: { name: "asc" } }, { name: "asc" }], take: 2000,
     select: {
@@ -64,7 +68,7 @@ export async function listTeam(s: CrmScope): Promise<{ members: TeamMember[]; de
   const dealers = s.level === "central"
     ? await prisma.dealer.findMany({ where: { disabled: false }, orderBy: { name: "asc" }, select: { id: true, name: true } })
     : s.dealerId ? await prisma.dealer.findMany({ where: { id: s.dealerId }, select: { id: true, name: true } }) : [];
-  const allowed = s.level === "central" ? [...DEALER_ROLES] : STAFF_ROLES;
+  const allowed = s.level === "central" ? [...DEALER_ROLES, SEEKA_MANAGER] : STAFF_ROLES;
   return { members, dealers, roles: allowed.map((r) => ({ value: r, label: CRM_ROLE_LABELS[r as keyof typeof CRM_ROLE_LABELS] })) };
 }
 
@@ -106,22 +110,32 @@ ${s.userName} has set up a Seeka CRM login for you${dealer ? ` at ${dealer}` : "
 
 export async function inviteUser(
   s: CrmScope,
-  v: { name: string; email: string; dealerId: string; crmRole: string },
+  v: { name: string; email: string; dealerId?: string | null; crmRole: string },
   origin: string,
 ) {
-  assertCanManage(s, v.dealerId, v.crmRole);
-  if (!(DEALER_ROLES as readonly string[]).includes(v.crmRole)) throw new HttpError(422, "Pick a role.");
+  const seekaManager = v.crmRole === SEEKA_MANAGER;
+  if (seekaManager) {
+    // A Seeka staff login, not a dealership's — central only.
+    if (s.level !== "central") throw new HttpError(403, "Only the central team can add a Seeka sales manager.");
+  } else {
+    if (!v.dealerId) throw new HttpError(422, "Pick a dealership.");
+    assertCanManage(s, v.dealerId, v.crmRole);
+    if (!(DEALER_ROLES as readonly string[]).includes(v.crmRole)) throw new HttpError(422, "Pick a role.");
+  }
   const email = v.email.trim().toLowerCase();
   if (!EMAIL.test(email)) throw new HttpError(422, "Enter a valid email address.");
   if (v.name.trim().length < 2) throw new HttpError(422, "Enter the person's name.");
-  const dealer = await prisma.dealer.findFirst({ where: { id: v.dealerId, disabled: false }, select: { id: true } });
-  if (!dealer) throw new HttpError(422, "Pick an active dealership.");
+  if (!seekaManager) {
+    const dealer = await prisma.dealer.findFirst({ where: { id: v.dealerId!, disabled: false }, select: { id: true } });
+    if (!dealer) throw new HttpError(422, "Pick an active dealership.");
+  }
   if (await prisma.user.findUnique({ where: { email }, select: { id: true } }))
     throw new HttpError(409, "Someone already has a login with that email.");
   // Unusable random password until they set their own from the link.
   const user = await prisma.user.create({
     data: {
-      name: v.name.trim(), email, role: "DEALER", dealerId: v.dealerId, crmRole: v.crmRole,
+      name: v.name.trim(), email, crmRole: v.crmRole,
+      ...(seekaManager ? { role: "CRM" as const, dealerId: null } : { role: "DEALER" as const, dealerId: v.dealerId! }),
       passwordHash: await hashPassword(randomBytes(32).toString("hex")),
     },
     select: { id: true, name: true, email: true, dealerId: true },
@@ -132,9 +146,14 @@ export async function inviteUser(
 }
 
 export async function resendInvite(s: CrmScope, userId: string, origin: string) {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, dealerId: true, role: true, disabled: true } });
-  if (!u || u.role !== "DEALER" || !u.dealerId) throw new HttpError(404, "Login not found");
-  assertCanManage(s, u.dealerId);
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, dealerId: true, role: true, disabled: true, crmRole: true } });
+  if (u?.crmRole === SEEKA_MANAGER) {
+    if (s.level !== "central") throw new HttpError(404, "Login not found");
+  } else {
+    if (!u || u.role !== "DEALER" || !u.dealerId) throw new HttpError(404, "Login not found");
+    assertCanManage(s, u.dealerId);
+  }
+  if (!u) throw new HttpError(404, "Login not found");
   if (u.disabled) throw new HttpError(409, "Enable the login first.");
   const r = await issueInvite(s, u, origin);
   await recordAudit(prisma, { entity: "User", entityId: u.id, entityLabel: u.email, action: "INVITE_RESENT", actor: s.userName });
@@ -142,9 +161,14 @@ export async function resendInvite(s: CrmScope, userId: string, origin: string) 
 }
 
 export async function setLoginDisabled(s: CrmScope, userId: string, disabled: boolean) {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, dealerId: true, role: true } });
-  if (!u || u.role !== "DEALER" || !u.dealerId) throw new HttpError(404, "Login not found");
-  assertCanManage(s, u.dealerId);
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, dealerId: true, role: true, crmRole: true } });
+  if (u?.crmRole === SEEKA_MANAGER) {
+    if (s.level !== "central") throw new HttpError(404, "Login not found");
+  } else {
+    if (!u || u.role !== "DEALER" || !u.dealerId) throw new HttpError(404, "Login not found");
+    assertCanManage(s, u.dealerId);
+  }
+  if (!u) throw new HttpError(404, "Login not found");
   if (u.id === s.userId) throw new HttpError(409, "You can't disable your own login.");
   await prisma.user.update({ where: { id: userId }, data: { disabled } });
   if (disabled) await prisma.userInvite.updateMany({ where: { userId, usedAt: null }, data: { expiresAt: new Date() } });

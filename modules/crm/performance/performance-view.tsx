@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Users, CheckCircle2, Car, Target, Truck, Flag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +66,6 @@ export function PerformanceView() {
     setTDealer(r.dealerId);
     setTLeads(String(r.target?.leads ?? 0)); setTTd(String(r.target?.testDrives ?? 0));
     setTBk(String(r.target?.bookings ?? 0)); setTDel(String(r.target?.deliveries ?? 0));
-    document.getElementById("set-target")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   useEffect(() => {
@@ -80,7 +79,7 @@ export function PerformanceView() {
         dealerId: tDealer, period, leads: Number(tLeads) || 0, testDrives: Number(tTd) || 0,
         bookings: Number(tBk) || 0, deliveries: Number(tDel) || 0,
       });
-      setData(data); toast.success("Target set");
+      setData(data); setTDealer(""); toast.success("Target saved");
     } catch (e) { toast.error(errMsg(e)); }
   }
 
@@ -141,28 +140,9 @@ export function PerformanceView() {
         </CardContent>
       </Card>
 
-      {data.canSetTargets && (
-        <Card id="set-target">
-          <CardHeader><CardTitle className="text-base">Set a monthly target · {period}</CardTitle></CardHeader>
-          <CardContent>
-            <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.6fr)_repeat(4,minmax(110px,1fr))_auto]">
-              <div className="space-y-2">
-                <Label>Dealer / distributor</Label>
-                <Combobox options={data.dealers.map((d) => ({ value: d.dealerId, label: d.dealer }))} value={tDealer} onChange={setTDealer} placeholder="Pick a dealer…" searchPlaceholder="Search dealers…" />
-              </div>
-              <div className="space-y-2"><Label htmlFor="t-leads">Leads</Label><Input id="t-leads" type="number" min={0} placeholder="0" value={tLeads} onChange={(e) => setTLeads(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="t-td">Test drives</Label><Input id="t-td" type="number" min={0} placeholder="0" value={tTd} onChange={(e) => setTTd(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="t-bk">Bookings</Label><Input id="t-bk" type="number" min={0} placeholder="0" value={tBk} onChange={(e) => setTBk(e.target.value)} /></div>
-              <div className="space-y-2"><Label htmlFor="t-del">Deliveries</Label><Input id="t-del" type="number" min={0} placeholder="0" value={tDel} onChange={(e) => setTDel(e.target.value)} /></div>
-              <Button className="h-9" onClick={saveTarget}>Save target</Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       <Card>
         <CardHeader><CardTitle className="text-sm">Dealer comparison · {period}</CardTitle></CardHeader>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {data.dealers.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No dealers to show for this period.</p>
           ) : (
@@ -170,7 +150,7 @@ export function PerformanceView() {
               <thead>
                 <tr className="border-y text-left text-xs text-muted-foreground">
                   <th className="min-w-44 p-3 font-medium">Dealer</th>
-                  <th className="p-3 font-medium">Sales manager</th>
+                  <th className="p-3 font-medium">Seeka sales manager</th>
                   <th className="min-w-44 p-3 font-medium">Target ({period})</th>
                   <th className="p-3 text-right font-medium">Leads</th>
                   <th className="p-3 text-right font-medium">Test drives</th>
@@ -185,18 +165,22 @@ export function PerformanceView() {
               </thead>
               <tbody>
                 {data.dealers.map((r) => (
-                  <tr key={r.dealerId} className="border-b last:border-0">
+                  <Fragment key={r.dealerId}>
+                  <tr className="border-b last:border-0">
                     <td className="p-3">
                       <span className="font-semibold">{r.dealer}</span>
                       {r.partyType === "DISTRIBUTOR" && <Badge variant="outline" className="ml-2 text-[11px]">Distributor</Badge>}
                     </td>
                     <td className="p-3">
-                      {data.canSetTargets ? (
+                      {data.canAssignManagers ? (
                         <Select value={r.salesManager?.id ?? "none"} onValueChange={(v) => setManager(r.dealerId, v === "none" ? null : v)}>
                           <SelectTrigger className="h-8 w-44" aria-label={`Sales manager for ${r.dealer}`}><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none">Not assigned</SelectItem>
                             {data.salesManagers.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                            {data.salesManagers.length === 0 && (
+                              <p className="px-2 py-1.5 text-xs text-muted-foreground">No Seeka sales managers yet — add one in CRM Settings → Team &amp; logins.</p>
+                            )}
                           </SelectContent>
                         </Select>
                       ) : (r.salesManager?.name ?? <span className="text-muted-foreground">—</span>)}
@@ -204,7 +188,7 @@ export function PerformanceView() {
                     <td className="p-3">
                       {r.progress.status === "NO_TARGET" ? (
                         data.canSetTargets
-                          ? <Button size="sm" variant="outline" className="h-8" onClick={() => editTarget(r)}>Set target</Button>
+                          ? <Button size="sm" variant="outline" className="h-8" onClick={() => (tDealer === r.dealerId ? setTDealer("") : editTarget(r))}>Set target</Button>
                           : <span className="text-muted-foreground">No target</span>
                       ) : (
                         <div className="space-y-1">
@@ -215,7 +199,7 @@ export function PerformanceView() {
                           <div className="h-1.5 rounded-full bg-muted">
                             <div className={cn("h-1.5 rounded-full", BAR_TONE[r.progress.status])} style={{ width: `${Math.min(r.progress.pct ?? 0, 100)}%` }} />
                           </div>
-                          {data.canSetTargets && <button type="button" className="text-xs text-primary hover:underline" onClick={() => editTarget(r)}>Edit target</button>}
+                          {data.canSetTargets && <button type="button" className="text-xs text-primary hover:underline" onClick={() => (tDealer === r.dealerId ? setTDealer("") : editTarget(r))}>Edit target</button>}
                         </div>
                       )}
                     </td>
@@ -235,6 +219,22 @@ export function PerformanceView() {
                     <td className="p-3 text-right tabular-nums">{r.avgResponseHours == null ? "—" : `${r.avgResponseHours}h`}</td>
                     <td className="p-3 text-right tabular-nums">{r.followUpsCompleted} / {r.overdueFollowUps > 0 ? <span className="text-amber-600">{r.overdueFollowUps}</span> : 0}</td>
                   </tr>
+                  {tDealer === r.dealerId && (
+                    <tr className="border-b bg-primary/[0.03]">
+                      <td colSpan={99} className="p-3">
+                        <div className="flex flex-wrap items-end gap-3">
+                          <p className="w-full text-sm font-medium">Target for {r.dealer} · {period}</p>
+                          <div className="space-y-1"><Label htmlFor="t-leads" className="text-xs">Leads</Label><Input id="t-leads" type="number" min={0} className="w-28 bg-card" value={tLeads} onChange={(e) => setTLeads(e.target.value)} /></div>
+                          <div className="space-y-1"><Label htmlFor="t-td" className="text-xs">Test drives</Label><Input id="t-td" type="number" min={0} className="w-28 bg-card" value={tTd} onChange={(e) => setTTd(e.target.value)} /></div>
+                          <div className="space-y-1"><Label htmlFor="t-bk" className="text-xs">Bookings</Label><Input id="t-bk" type="number" min={0} className="w-28 bg-card" value={tBk} onChange={(e) => setTBk(e.target.value)} /></div>
+                          <div className="space-y-1"><Label htmlFor="t-del" className="text-xs">Deliveries</Label><Input id="t-del" type="number" min={0} className="w-28 bg-card" value={tDel} onChange={(e) => setTDel(e.target.value)} /></div>
+                          <Button size="sm" className="h-9" onClick={saveTarget}>Save target</Button>
+                          <Button size="sm" variant="ghost" className="h-9" onClick={() => setTDealer("")}>Cancel</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

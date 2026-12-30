@@ -8,12 +8,13 @@ import { OPEN_BOOKING } from "@/lib/crm-rules";
 import { assertBooking } from "@/lib/crm-scope";
 import { canApproveDiscount, dealerRecordWhere, type CrmScope } from "@/lib/crm-access";
 import {
-  BOOKING_DOC_LABELS, STAGE_ORDER, STAGE_LABELS, currentStage, financeError, insuranceError, kycError,
+  BOOKING_DOC_LABELS, KYC_DOC_TYPES, STAGE_ORDER, STAGE_LABELS, currentStage, financeError, insuranceError, kycError,
   maskId, pipelineStages, readinessGaps, registrationError, subsidyError, type HandoverChecklist, type PipelineInput,
 } from "@/lib/booking-pipeline";
 import type { PipelineSummary, PipelineUpdate } from "@/modules/crm/fulfilment/schema";
 
 /** KYC is verified by someone above the salesperson (same people who approve discounts). */
+/** Who may reopen a completed KYC (dealer owner / manager, Seeka). Completing it is open to anyone on the booking. */
 export const canVerifyKyc = canApproveDiscount;
 
 const fail = (msg: string | null) => { if (msg) throw new HttpError(422, msg); };
@@ -33,7 +34,7 @@ export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate)
     where: { id },
     select: {
       name: true, kycStatus: true, kycIdMasked: true, handoverChecklist: true,
-      documents: { where: { type: "KYC_ID" }, select: { id: true } },
+      documents: { where: { type: { in: ["KYC_ID", "KYC_ADDRESS"] } }, select: { type: true } },
     },
   });
   const data: Prisma.BookingUpdateInput = {};
@@ -43,7 +44,9 @@ export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate)
     case "kyc": {
       fail(kycError(cur.kycStatus, {
         kycStatus: v.kycStatus, idType: v.idType, idNumber: v.idNumber, remarks: v.remarks,
-        hasIdDoc: cur.documents.length > 0, hasMaskedId: !!cur.kycIdMasked,
+        hasIdDoc: cur.documents.some((d) => d.type === "KYC_ID"),
+        hasAddressDoc: cur.documents.some((d) => d.type === "KYC_ADDRESS"),
+        hasMaskedId: !!cur.kycIdMasked,
       }, canVerifyKyc(s)));
       data.kycStatus = v.kycStatus as Prisma.BookingUpdateInput["kycStatus"];
       if (v.idType) data.kycIdType = v.idType;
@@ -51,17 +54,16 @@ export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate)
         try { data.kycIdMasked = maskId(v.idNumber); } catch (e) { throw new HttpError(422, (e as Error).message); }
       }
       if (v.remarks !== undefined) data.kycRemarks = v.remarks?.trim() || null;
-      if (v.kycStatus === "VERIFIED" || v.kycStatus === "REJECTED") {
+      // "Verified by" now records who completed it (the dealer uploads already-verified documents).
+      if (v.kycStatus === "VERIFIED" && cur.kycStatus !== "VERIFIED") {
         data.kycVerifiedBy = s.userName;
         data.kycVerifiedAt = new Date();
+        event = { event: "KycCompleted", message: `${cur.name}: buyer KYC complete`, severity: "SUCCESS" };
       }
-      if (v.kycStatus !== cur.kycStatus) {
-        if (v.kycStatus === "SUBMITTED")
-          event = { event: "KycSubmitted", message: `${cur.name}: buyer KYC submitted — verify it`, severity: "ACTION" };
-        if (v.kycStatus === "REJECTED")
-          event = { event: "KycRejected", message: `${cur.name}: KYC rejected — ${v.remarks?.trim()}`, severity: "WARNING" };
-        if (v.kycStatus === "VERIFIED")
-          event = { event: "KycVerified", message: `${cur.name}: KYC verified`, severity: "SUCCESS" };
+      if (v.kycStatus === "PENDING" && cur.kycStatus === "VERIFIED") {
+        data.kycVerifiedBy = null;
+        data.kycVerifiedAt = null;
+        event = { event: "KycReopened", message: `${cur.name}: KYC reopened — ${v.remarks?.trim()}`, severity: "WARNING" };
       }
       break;
     }
@@ -159,6 +161,10 @@ export async function addBookingDocument(s: CrmScope, id: string, v: { type: str
 
 export async function removeBookingDocument(s: CrmScope, id: string, docId: string) {
   await openBooking(s, id);
+  // A completed KYC's documents are locked — reopen the KYC to change them.
+  const doc = await prisma.bookingDocument.findFirst({ where: { id: docId, bookingId: id }, select: { type: true, booking: { select: { kycStatus: true } } } });
+  if (doc && doc.booking.kycStatus === "VERIFIED" && (KYC_DOC_TYPES as readonly string[]).includes(doc.type))
+    throw new HttpError(409, "KYC is complete, so its documents are locked. Reopen the KYC to change them.");
   const r = await prisma.bookingDocument.deleteMany({ where: { id: docId, bookingId: id } });
   if (r.count === 0) throw new HttpError(404, "Document not found");
   await recordAudit(prisma, { entity: "Booking", entityId: id, action: "DOCUMENT_REMOVED", actor: s.userName, detail: { docId } });

@@ -24,7 +24,7 @@ export type TestDriveDashboard = {
   funnel: { label: string; count: number; pct: number }[];
   /** Test drives per dealer city — today (IST) and over the selected period. */
   byCity: { city: string; today: number; period: number }[];
-  upcoming: { id: string; leadId: string | null; customer: string; model: string; dealer: string | null; at: string; status: string }[];
-  followUps: { id: string; leadId: string; customer: string; type: string | null; at: string; overdue: boolean }[];
-  recentComms: { id: string; customer: string; channel: string; body: string; status: string; at: string; leadId: string | null }[];
+  upcoming: { id: string; leadId: string | null; customerId: string; customer: string; model: string; dealer: string | null; at: string; status: string }[];
+  followUps: { id: string; leadId: string; customerId: string; customer: string; type: string | null; at: string; overdue: boolean }[];
+  recentComms: { id: string; customer: string; channel: string; body: string; status: string; at: string; leadId: string | null; customerId: string | null }[];
 };

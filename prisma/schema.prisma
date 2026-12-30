@@ -2154,6 +2154,8 @@ model Dealer {
   country             String?
   postalCode          String?
   disabled            Boolean   @default(false)
+  /// How an accepted lead reaches a salesperson: MANUAL (owner / manager picks) | AUTO (fewest open leads).
+  leadAssignMode      String    @default("MANUAL")
   // A DEALER belongs under a DISTRIBUTOR (parentDistributor); null = an
   // independent dealer. A DISTRIBUTOR's own parent is always null. Lets a
   // distributor login see/manage its dealers (resolved in lib/crm-access.ts).
@@ -2701,6 +2703,8 @@ model Lead {
   utmMedium        String?
   utmCampaign      String?
   externalRef      String? // idempotency key from the public capture API
+  /// How it came in: MANUAL (typed in by staff) | WEBSITE (lead-capture API key) | META (Facebook / Instagram lead ads)
+  channel          String   @default("MANUAL")
   // Qualification (PRD §10.3)
   budgetRange      String?
   intendedUsage    String?
@@ -2716,6 +2720,7 @@ model Lead {
   dealer      Dealer?          @relation(fields: [dealerId], references: [id])
   salesUser   User?            @relation("LeadSalesperson", fields: [salespersonId], references: [id], onDelete: SetNull)
   assignments LeadAssignment[]
+  salesAssignments LeadSalesAssignment[]
   activities  CrmActivity[]
   followUps   FollowUp[]
   testDrives  TestDrive[]
@@ -2728,6 +2733,7 @@ model Lead {
   @@index([createdAt])
   @@index([salespersonId])
   @@index([externalRef])
+  @@index([origin, channel])
   @@index([dealerId, createdAt]) // dealer-scoped lists & reports
 }
 
@@ -2750,6 +2756,24 @@ model LeadAssignment {
 
   @@index([leadId])
   @@index([toDealerId, at]) // dealer-scoped lists & reports
+}
+
+// Who inside the dealership a lead was handed to, and how (kept apart from
+// LeadAssignment, which is the dealer-routing history the reports read).
+model LeadSalesAssignment {
+  id       String   @id @default(uuid()) @db.Uuid
+  leadId   String   @db.Uuid
+  userId   String?  @db.Uuid // null = cleared
+  userName String?
+  mode     String // MANUAL | AUTO
+  reason   String?
+  by       String
+  at       DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([userId, at])
 }
 
 // A PIN code mapped to a dealer. A PIN may map to several dealers (one primary);
@@ -3752,11 +3776,72 @@ model CrmApiKey {
   prefix      String // first chars, to recognise a key in the list
   keyHash     String    @unique
   source      String    @default("Website") // lead source stamped on captured leads
+  /// Dealership whose own website / ads this key is for (its leads go straight to it); null = Seeka central.
+  dealerId    String?   @db.Uuid
   active      Boolean   @default(true)
   lastUsedAt  DateTime?
   createdAt   DateTime  @default(now())
   windowStart DateTime? // rate limit: start of the current 1-minute window
   windowCount Int       @default(0)
+
+  @@index([dealerId])
+}
+
+// Meta (Facebook / Instagram) Lead Ads. One Meta app for the whole network
+// (set up by the central team) receives the "leadgen" webhook; each connected
+// Facebook page belongs to Seeka central or to one dealership.
+model MetaLeadSettings {
+  id           String   @id @default(uuid()) @db.Uuid
+  scope        String   @unique // "central"
+  appId        String
+  appSecretEnc String // sealed (lib/secret-box.ts) — verifies the webhook signature
+  verifyToken  String // Meta echoes this when the webhook URL is registered
+  updatedBy    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model MetaLeadPage {
+  id             String    @id @default(uuid()) @db.Uuid
+  /// Facebook page id — one page feeds one owner only.
+  pageId         String    @unique
+  pageName       String
+  /// Owning dealership (its leads go straight to it); null = Seeka central (routed by PIN).
+  dealerId       String?   @db.Uuid
+  accessTokenEnc String // page access token, sealed
+  /// Lead forms to take leads from; empty = every form on the page.
+  formIds        String[]  @default([])
+  /// Model to stamp when the form doesn't ask for one.
+  defaultModel   String?
+  active         Boolean   @default(true)
+  lastLeadAt     DateTime?
+  lastError      String?
+  lastErrorAt    DateTime?
+  createdBy      String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([dealerId])
+}
+
+// Every lead Meta tells us about — the idempotency record (a webhook re-sent,
+// or fetched again by "Fetch missed leads", is processed once) and the place
+// a failure waits for retry.
+model MetaLeadEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  leadgenId   String    @unique
+  pageId      String
+  formId      String?
+  adId        String?
+  status      String    @default("RECEIVED") // RECEIVED | CAPTURED | SKIPPED | FAILED
+  reason      String?
+  leadId      String?   @db.Uuid
+  attempts    Int       @default(0)
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([pageId, receivedAt])
+  @@index([status])
 }
 
 // Authorised vehicle price master for quotations (PRD §15.1): quotations take

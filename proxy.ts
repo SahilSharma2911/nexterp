@@ -61,10 +61,11 @@ export async function proxy(req: NextRequest) {
   }
 
   // --- logged in ---
-  // Dealer-portal logins land on /portal; everyone else on the company home.
-  const home = session.role === "DEALER" ? "/portal" : "/";
+  // Dealer-portal logins land on /portal, CRM staff (Seeka central / sales
+  // managers) on the CRM overview, everyone else on the company home.
+  const home = session.role === "DEALER" ? "/portal" : session.role === "CRM" ? "/crm" : "/";
 
-  if (isLogin) {
+  if (isLogin || (pathname === "/" && home !== "/" && session.role === "CRM")) {
     const url = req.nextUrl.clone();
     url.pathname = home;
     url.search = "";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, Home } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const UUID =
@@ -22,6 +22,7 @@ const NAMES: Record<string, string> = {
   "follow-ups": "Follow-ups",
   "test-drives": "Test Drives",
   duplicates: "Duplicates",
+  salespeople: "Salespeople",
 };
 
 function labelFor(segment: string) {
@@ -42,21 +43,10 @@ export function Breadcrumbs({ className }: { className?: string }) {
   return (
     <nav
       aria-label="Breadcrumb"
-      className={cn("flex items-center gap-1.5 text-sm", className)}
+      className={cn("flex items-center gap-2 text-[13px]", className)}
     >
-      <Link
-        href="/"
-        className="flex items-center text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <Home className="size-4" />
-        <span className="sr-only">Dashboard</span>
-      </Link>
-
       {segments.length === 0 && (
-        <>
-          <ChevronRight className="size-3.5 text-muted-foreground/50" />
-          <span className="font-medium text-foreground">Dashboard</span>
-        </>
+        <span className="font-medium text-foreground">Dashboard</span>
       )}
 
       {segments.map((segment, i) => {
@@ -64,8 +54,8 @@ export function Breadcrumbs({ className }: { className?: string }) {
         const isLast = i === segments.length - 1;
         const isSection = i === 0; // e.g. "stock" — has no index page
         return (
-          <span key={href} className="flex items-center gap-1.5">
-            <ChevronRight className="size-3.5 text-muted-foreground/50" />
+          <span key={href} className="flex items-center gap-2">
+            {i > 0 && <ArrowRight className="size-3.5 text-muted-foreground/70" />}
             {isLast || isSection ? (
               <span
                 className={cn(

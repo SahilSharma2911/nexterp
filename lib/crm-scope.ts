@@ -132,9 +132,8 @@ export async function assertFollowUp(s: CrmScope, id: string) {
  */
 export async function managedDealerIds(user: { id: string; crmRole: string | null; regionId: string | null }): Promise<string[]> {
   if (user.crmRole !== "REGIONAL_MANAGER") return [];
-  const ds = await prisma.dealer.findMany({
-    where: { OR: [{ salesManagerId: user.id }, ...(user.regionId ? [{ regionId: user.regionId }] : [])] },
-    select: { id: true },
-  });
+  // Only the dealers Seeka central has put this sales manager on (Dealer
+  // Performance → Sales manager). A region on the login no longer adds dealers.
+  const ds = await prisma.dealer.findMany({ where: { salesManagerId: user.id }, select: { id: true } });
   return ds.map((d) => d.id);
 }

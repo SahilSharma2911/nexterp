@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BellRing, CalendarCheck, Car, MapPin, MessageCircle, Target } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +44,7 @@ const MSG_TONE: Record<string, string> = {
 
 /** Test drive & follow-up dashboard — sits above the test drive list. */
 export function TestDriveDashboardView() {
+  const router = useRouter();
   const [days, setDays] = useState("30");
   const [d, setD] = useState<TestDriveDashboard | null>(null);
   useEffect(() => {
@@ -101,13 +103,19 @@ export function TestDriveDashboardView() {
           <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.upcoming.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-4 py-2">
-                  <DateTile iso={t.at} />
-                  <span className="min-w-0 flex-1">
-                    {t.leadId ? <Link href={`/crm/leads/${t.leadId}`} className="font-medium hover:underline">{t.customer}</Link> : <span className="font-medium">{t.customer}</span>}
-                    <span className="block truncate text-xs text-muted-foreground">{t.model} · {fmtDateTime(t.at).split(", ").pop()}{t.dealer ? ` · ${t.dealer}` : ""}</span>
-                  </span>
-                  <Badge variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
+                <li key={t.id}>
+                  {/* The whole row opens the test drive on its lead (else the customer). */}
+                  <Link
+                    href={t.leadId ? `/crm/leads/${t.leadId}?tab=testdrives` : `/crm/customers/${t.customerId}`}
+                    className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-accent"
+                  >
+                    <DateTile iso={t.at} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{t.customer}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{t.model} · {fmtDateTime(t.at).split(", ").pop()}{t.dealer ? ` · ${t.dealer}` : ""}</span>
+                    </span>
+                    <Badge variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
+                  </Link>
                 </li>
               ))}
               {d.upcoming.length === 0 && <li className="px-4 py-6 text-center text-muted-foreground">Nothing scheduled.</li>}
@@ -120,15 +128,17 @@ export function TestDriveDashboardView() {
           <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="divide-y text-sm">
               {d.followUps.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 px-4 py-2">
-                  <ChannelIcon channel={channelOf(f.type)} />
-                  <span className="min-w-0 flex-1">
-                    <Link href={`/crm/leads/${f.leadId}`} className="font-medium hover:underline">{f.customer}</Link>
-                    <span className="block text-xs text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
-                  </span>
-                  <Badge variant="outline" className={f.overdue ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}>
-                    {f.overdue ? "Overdue" : "Due soon"}
-                  </Badge>
+                <li key={f.id}>
+                  <Link href={`/crm/leads/${f.leadId}?tab=followups`} className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-accent">
+                    <ChannelIcon channel={channelOf(f.type)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{f.customer}</span>
+                      <span className="block text-xs text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
+                    </span>
+                    <Badge variant="outline" className={f.overdue ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-700"}>
+                      {f.overdue ? "Overdue" : "Due soon"}
+                    </Badge>
+                  </Link>
                 </li>
               ))}
               {d.followUps.length === 0 && <li className="px-4 py-3 text-muted-foreground">No follow-ups due.</li>}
@@ -173,15 +183,22 @@ export function TestDriveDashboardView() {
                 </tr>
               </thead>
               <tbody>
-                {d.recentComms.map((m) => (
-                  <tr key={m.id} className="border-b last:border-0">
-                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={m.customer} className="size-7 text-[11px]" />{m.leadId ? <Link href={`/crm/leads/${m.leadId}`} className="hover:underline">{m.customer}</Link> : m.customer}</span></td>
+                {d.recentComms.map((m) => {
+                  const href = m.leadId ? `/crm/leads/${m.leadId}?tab=messages` : m.customerId ? `/crm/customers/${m.customerId}` : null;
+                  return (
+                  <tr
+                    key={m.id}
+                    className={`border-b last:border-0 ${href ? "cursor-pointer transition-colors hover:bg-accent" : ""}`}
+                    onClick={() => href && router.push(href)}
+                  >
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={m.customer} className="size-7 text-[11px]" />{href ? <Link href={href} className="hover:underline" onClick={(e) => e.stopPropagation()}>{m.customer}</Link> : m.customer}</span></td>
                     <td className="p-3"><ChannelIcon channel={m.channel} className="size-7" /></td>
                     <td className="max-w-md p-3"><span className="line-clamp-1">{m.body}</span></td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{fmtDateTime(m.at)}</td>
                     <td className="p-3"><Badge variant="outline" className={MSG_TONE[m.status] ?? ""}>{m.status.toLowerCase()}</Badge></td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}

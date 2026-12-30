@@ -131,7 +131,7 @@ export async function testDriveDashboard(s: CrmScope, f: { days?: number | null 
   const upcoming = await prisma.testDrive.findMany({
     where: { AND: [scope, { status: { in: ["REQUESTED", "SCHEDULED", "CONFIRMED", "RESCHEDULED"] }, scheduledAt: { gte: new Date(Date.now() - 3600_000) } }] },
     orderBy: { scheduledAt: "asc" }, take: 8,
-    select: { id: true, model: true, scheduledAt: true, status: true, leadId: true, customer: { select: { name: true } }, dealer: { select: { name: true } } },
+    select: { id: true, model: true, scheduledAt: true, status: true, leadId: true, customerId: true, customer: { select: { name: true } }, dealer: { select: { name: true } } },
   });
   const soon = new Date(Date.now() + 24 * 3600_000);
   const fuScope = followUpWhere(s) as Prisma.FollowUpWhereInput;
@@ -139,7 +139,7 @@ export async function testDriveDashboard(s: CrmScope, f: { days?: number | null 
     prisma.followUp.findMany({
       where: { AND: [fuScope, { status: "PENDING", scheduledAt: { lte: soon } }] },
       orderBy: { scheduledAt: "asc" }, take: 8,
-      select: { id: true, type: true, scheduledAt: true, leadId: true, customer: { select: { name: true } } },
+      select: { id: true, type: true, scheduledAt: true, leadId: true, customerId: true, customer: { select: { name: true } } },
     }),
     prisma.followUp.count({ where: { AND: [fuScope, { status: "PENDING", scheduledAt: { lte: soon } }] } }),
   ]);
@@ -180,16 +180,16 @@ export async function testDriveDashboard(s: CrmScope, f: { days?: number | null 
     ],
     byCity,
     upcoming: upcoming.map((t) => ({
-      id: t.id, leadId: t.leadId, customer: t.customer.name, model: t.model, dealer: t.dealer?.name ?? null,
+      id: t.id, leadId: t.leadId, customerId: t.customerId, customer: t.customer.name, model: t.model, dealer: t.dealer?.name ?? null,
       at: t.scheduledAt.toISOString(), status: t.status,
     })),
     followUps: dueFollowUps.map((x) => ({
-      id: x.id, leadId: x.leadId, customer: x.customer.name, type: x.type, at: x.scheduledAt.toISOString(),
+      id: x.id, leadId: x.leadId, customerId: x.customerId, customer: x.customer.name, type: x.type, at: x.scheduledAt.toISOString(),
       overdue: x.scheduledAt.getTime() < now,
     })),
     recentComms: recentComms.map((m) => ({
       id: m.id, customer: m.customerId ? names.get(m.customerId) ?? m.recipient : m.recipient, channel: m.channel,
-      body: m.body, status: m.status, at: m.createdAt.toISOString(), leadId: m.leadId,
+      body: m.body, status: m.status, at: m.createdAt.toISOString(), leadId: m.leadId, customerId: m.customerId,
     })),
   };
 }

@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const v = body.parse(await req.json());
     const r = await captureLead(
       { ...v, source: v.source || key.source },
-      { scope: null, createdBy: `API · ${key.name}` },
+      { scope: null, createdBy: `API · ${key.name}`, ownerDealerId: key.dealerId, channel: "WEBSITE" },
     );
     return NextResponse.json(
       { id: r.id, lead: r.name, assignedDealer: r.dealer },

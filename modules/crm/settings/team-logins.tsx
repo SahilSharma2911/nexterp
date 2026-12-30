@@ -76,7 +76,8 @@ export function TeamLogins() {
 
   if (!t) return <Card><CardContent className="py-6 text-sm text-muted-foreground">Loading logins…</CardContent></Card>;
   const rows = t.members.filter((m) => !q || [m.name, m.email, m.dealer ?? ""].some((x) => x.toLowerCase().includes(q.toLowerCase())));
-  const ready = f.name.trim().length >= 2 && /\S+@\S+\.\S+/.test(f.email) && f.dealerId && f.crmRole;
+  const seekaManager = f.crmRole === "REGIONAL_MANAGER";
+  const ready = f.name.trim().length >= 2 && /\S+@\S+\.\S+/.test(f.email) && (f.dealerId || seekaManager) && f.crmRole;
 
   return (
     <div className="space-y-4">
@@ -91,9 +92,12 @@ export function TeamLogins() {
             <div className="space-y-2"><Label htmlFor="tl-email">Email</Label><Input id="tl-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@dealer.com" /></div>
             <div className="space-y-2">
               <Label>Dealership</Label>
-              {t.dealers.length === 1
-                ? <div className="flex h-9 items-center rounded-lg border bg-muted/40 px-3 text-sm font-medium">{t.dealers[0].name}</div>
-                : <Combobox options={t.dealers.map((d) => ({ value: d.id, label: d.name }))} value={f.dealerId} onChange={(v) => setF({ ...f, dealerId: v })} placeholder="Pick a dealer…" searchPlaceholder="Search dealers…" />}
+              {seekaManager
+                // A Seeka sales manager isn't part of a dealership — central puts them on dealers later.
+                ? <div className="flex h-9 items-center rounded-lg border bg-muted/40 px-3 text-sm text-muted-foreground">Seeka (assign dealers in Dealer Performance)</div>
+                : t.dealers.length === 1
+                  ? <div className="flex h-9 items-center rounded-lg border bg-muted/40 px-3 text-sm font-medium">{t.dealers[0].name}</div>
+                  : <Combobox options={t.dealers.map((d) => ({ value: d.id, label: d.name }))} value={f.dealerId} onChange={(v) => setF({ ...f, dealerId: v })} placeholder="Pick a dealer…" searchPlaceholder="Search dealers…" />}
             </div>
             <div className="space-y-2">
               <Label>Role</Label>
@@ -125,7 +129,7 @@ export function TeamLogins() {
           <Input className="max-w-xs" placeholder="Search name, email or dealer…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search logins" />
           <span className="ml-auto text-sm text-muted-foreground">{rows.length} login{rows.length === 1 ? "" : "s"}</span>
         </div>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No dealer logins yet.</p>
           ) : (

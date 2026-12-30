@@ -204,7 +204,7 @@ describe("CRM — record-level access / IDOR (PRD §3.3)", () => {
     expect(c360.leads).toHaveLength(1);
   });
 
-  it("a regional manager sees only dealers in their region", async () => {
+  it("a Seeka sales manager sees only the dealers central put them on (a region adds none)", async () => {
     const north = await prisma.region.create({ data: { code: "N", name: "North" } });
     const dn = await makeDealer("DN", { regionId: north.id });
     const ds = await makeDealer("DS");
@@ -213,8 +213,11 @@ describe("CRM — record-level access / IDOR (PRD §3.3)", () => {
     await captureLead(lead({ pinCode: "110001" }), ctx(null));
     await captureLead(lead({ pinCode: "600001", mobile: "9111111111" }), ctx(null));
     const rm = await makeUser("CRM", { crmRole: "REGIONAL_MANAGER", regionId: north.id });
+    expect((await listLeads(await scopeFor(rm.id), page, {})).rows).toEqual([]); // region alone gives nothing
+    await prisma.dealer.update({ where: { id: dn.id }, data: { salesManagerId: rm.id } });
     const res = await listLeads(await scopeFor(rm.id), page, {});
     expect(res.rows.map((x) => x.dealer)).toEqual([dn.name]);
+    expect(ds).toBeTruthy();
   });
 });
 

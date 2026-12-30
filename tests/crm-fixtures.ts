@@ -81,6 +81,8 @@ export async function network() {
 export const lead = (over: Record<string, unknown> = {}) => ({
   name: "Ravi Kumar",
   mobile: "9876543210",
+  // A unique address per mobile, so the customer is bookable without tripping duplicate-email checks.
+  email: `c${String(over.mobile ?? "9876543210").replace(/\D/g, "")}@example.test`,
   source: "Website",
   pinCode: "411001",
   interestedModel: "City",

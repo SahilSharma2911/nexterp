@@ -1,11 +1,10 @@
 "use client";
 
+import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ActivityTimeline } from "@/components/activity-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,13 +19,14 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { Car, ArrowLeft, Pencil, Wrench, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText } from "lucide-react";
+import { Car, Pencil, Wrench, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText, UserPlus, UserCheck, ClipboardList, PackageCheck, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/complaint-rules";
 import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
-import { InitialsAvatar } from "@/modules/crm/ui";
+import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
+import { CustomerBookingsPipeline } from "./customer-bookings-pipeline";
 import { VehicleThumb } from "@/components/vehicle-art";
 import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
@@ -37,7 +37,7 @@ import { TD_STATUS_LABELS, type Customer360 } from "./schema";
 const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", CALL: "Phone call" };
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
+  return <div><p className="text-[13px] font-semibold">{label}</p><p className="mt-1 text-[13px] text-muted-foreground">{value ?? "—"}</p></div>;
 }
 
 export function Customer360View({ customerId }: { customerId: string }) {
@@ -85,151 +85,165 @@ export function Customer360View({ customerId }: { customerId: string }) {
   ];
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
 
+  const hasOpenBooking = d.bookings.some((b) => !["CANCELLED", "COMPLETED"].includes(b.status));
+
+  const consentToggle = (
+    <button
+      type="button"
+      className="text-xs font-medium text-primary hover:underline"
+      onClick={() =>
+        api
+          .patch<Customer360>(`/crm/customers/${customerId}`, { consent: !d.customer.consent })
+          .then(({ data }) => setD(data))
+          .catch((e) => setError(errMsg(e)))
+      }
+    >
+      {d.customer.consent ? "Withdraw" : "Record consent"}
+    </button>
+  );
+
   return (
     <div className="space-y-4">
-      <Link
-        href="/crm/customers"
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" /> Customers
-      </Link>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-          <div className="flex items-center gap-3">
-            <InitialsAvatar name={d.customer.name} className="size-12 text-sm" />
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                {d.customer.name}
-                <Badge variant="outline" className={d.counts.vehicles > 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-blue-200 bg-blue-50 text-blue-700"}>
-                  {d.counts.vehicles > 0 ? "Customer" : "Prospect"}
-                </Badge>
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">{d.customer.code} · {d.customer.mobile}{d.customer.city ? ` · ${d.customer.city}` : ""}</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Raise ticket</Link>
-            </Button>
-            <Button size="sm" variant="outline" onClick={openEdit}>
-              <Pencil className="size-4" /> Edit
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          <Field label="Mobile" value={d.customer.mobile} />
-          {d.customer.altMobile && <Field label="Alternate mobile" value={d.customer.altMobile} />}
-          <Field label="Email" value={d.customer.email} />
-          <Field label="City / PIN" value={[d.customer.city, d.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
-          <Field label="Acquisition source" value={d.customer.source} />
-          <Field label="Since" value={fmtDateTime(d.customer.createdAt)} />
-          <Field
-            label="Communication consent"
-            value={
-              <span className="flex items-center gap-2">
-                {d.customer.consent ? "Yes — email and WhatsApp updates" : "Not given"}
-                <button
-                  type="button"
-                  className="text-xs font-normal text-primary hover:underline"
-                  onClick={() =>
-                    api
-                      .patch<Customer360>(`/crm/customers/${customerId}`, { consent: !d.customer.consent })
-                      .then(({ data }) => setD(data))
-                      .catch((e) => setError(errMsg(e)))
-                  }
-                >
-                  {d.customer.consent ? "Withdraw" : "Record consent"}
-                </button>
-              </span>
-            }
-          />
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <BackLink fallbackHref="/crm/customers" fallbackLabel="Customers" />
+        <div className="flex gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Raise ticket</Link>
+          </Button>
+          <Button size="sm" variant="outline" onClick={openEdit}>
+            <Pencil className="size-4" /> Edit
+          </Button>
+        </div>
+      </div>
+
+      <MissingDetailsNotice
+        customer={d.customer}
+        action={<Button size="sm" variant="outline" className="bg-card" onClick={openEdit}><Pencil className="size-4" /> Add details</Button>}
+      />
 
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Leads</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            <ul className="divide-y text-sm">
-              {d.leads.map((l) => (
-                <li key={l.id} className="flex items-center justify-between px-4 py-2">
-                  <Link href={`/crm/leads/${l.id}`} className="font-mono text-xs text-primary hover:underline">{l.name}</Link>
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    {l.source} · {l.dealer ?? "Unassigned"}{l.salesperson ? ` · ${l.salesperson}` : ""}
-                    <Badge variant="outline" className="text-[11px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>
-                  </span>
-                </li>
-              ))}
-              {d.leads.length === 0 && <li className="px-4 py-3 text-muted-foreground">No leads.</li>}
-            </ul>
-          </CardContent>
-        </Card>
+      {/* Profile on the left (stays in view); tabs and the activity log on the right. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
+        <div className="space-y-7 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto lg:p-6 [scrollbar-width:thin]">
+          <section>
+            <h2 className="mb-5 text-lg font-semibold">Customer detail</h2>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+              <div className="col-span-2 flex items-center gap-3">
+                <InitialsAvatar name={d.customer.name} className="size-12 text-sm" />
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{d.customer.name}</p>
+                  <p className="text-xs text-muted-foreground">{d.customer.code}</p>
+                </div>
+              </div>
+              <Field label="Mobile number" value={d.customer.mobile} />
+              <Field label="Email" value={<span className="break-all">{d.customer.email ?? "—"}</span>} />
+              {d.customer.altMobile && <Field label="Alternate mobile" value={d.customer.altMobile} />}
+              <Field label="Preferred dealer" value={d.summary.preferredDealer} />
+              <Field
+                label="Customer status"
+                value={
+                  <Badge variant="outline" className={d.counts.vehicles > 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-blue-200 bg-blue-50 text-blue-700"}>
+                    {d.counts.vehicles > 0 ? "Customer" : "Prospect"}
+                  </Badge>
+                }
+              />
+              <Field label="City / PIN" value={[d.customer.city, d.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
+              <Field label="State" value={d.customer.state} />
+              <Field label="Acquisition source" value={d.customer.source} />
+              <Field label="Since" value={date(d.customer.createdAt)} />
+              <Field label="Preferred channel" value={d.customer.preferredChannel ? CHANNEL_LABEL[d.customer.preferredChannel] : "—"} />
+              <Field label="Contact time" value={d.customer.preferredContactTime} />
+              <div className="col-span-2">
+                <Field
+                  label="Communication consent"
+                  value={
+                    <span className="flex flex-wrap items-center gap-2">
+                      {d.customer.consent ? "Yes — email and WhatsApp updates" : "Not given"}
+                      {consentToggle}
+                    </span>
+                  }
+                />
+              </div>
+            </div>
+          </section>
 
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Test drives</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            <ul className="divide-y text-sm">
-              {d.testDrives.map((t) => (
-                <li key={t.id} className="flex items-center justify-between px-4 py-2">
-                  <span>{t.model}<span className="block text-xs text-muted-foreground">{fmtDateTime(t.scheduledAt)}</span></span>
-                  <Badge variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>
-                </li>
-              ))}
-              {d.testDrives.length === 0 && <li className="px-4 py-3 text-muted-foreground">No test drives.</li>}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Vehicles owned</CardTitle></CardHeader>
-          <CardContent className="p-0">
-            <ul className="divide-y text-sm">
+          <section>
+            <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Vehicle details</h2>
+            <div className="space-y-2.5">
               {d.vehicles.map((v) => (
-                <li key={v.vin} className="flex items-center gap-3 px-4 py-2">
-                  <VehicleThumb model={v.model} className="size-12" />
+                <div key={v.vin} className="flex items-center gap-3 rounded-xl border p-3">
+                  <VehicleThumb model={v.model} className="size-14" />
                   <span className="min-w-0 flex-1">
-                    <span className="font-medium">{v.model}</span>
-                    <span className="block font-mono text-xs text-muted-foreground">VIN {v.vin}</span>
+                    <span className="block font-semibold">{v.model}</span>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">VIN {v.vin}</span>
                     <span className="block text-xs text-muted-foreground">{v.deliveredAt ? `Delivered ${date(v.deliveredAt)}` : "Allocated, not delivered"}{v.dealer ? ` · ${v.dealer}` : ""}</span>
                   </span>
                   <Badge variant="outline" className={v.deliveredAt ? "border-emerald-200 bg-emerald-50 text-emerald-700" : ""}>{v.deliveredAt ? "Active" : "On order"}</Badge>
-                </li>
+                </div>
               ))}
-              {d.vehicles.length === 0 && <li className="px-4 py-3 text-muted-foreground">No vehicles yet.</li>}
-            </ul>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Customer summary</CardTitle></CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <Field label="Preferred dealer" value={d.summary.preferredDealer} />
-            <Field label="Preferred channel" value={d.customer.preferredChannel ? CHANNEL_LABEL[d.customer.preferredChannel] : "—"} />
-            <Field label="Preferred contact time" value={d.customer.preferredContactTime} />
-            <Field label="Total interactions" value={d.summary.totalInteractions} />
-            <Field label="Last purchase" value={date(d.summary.lastPurchaseAt)} />
-            <Field label="Last service" value={date(d.summary.lastServiceAt)} />
-            <Field label="Next service due" value={date(d.summary.nextServiceDue)} />
-            <Field label="Vehicle / service value" value={`${fmtMoney(d.summary.purchaseValue)} / ${fmtMoney(d.summary.serviceSpend)}`} />
-          </CardContent>
-        </Card>
-      </div>
+              {d.vehicles.length === 0 && <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">No vehicles yet.</p>}
+            </div>
+          </section>
 
-      <Card>
-        <CardContent className="pt-4">
-          <Tabs defaultValue="service">
-            <TabsList className="flex-wrap">
-              <TabsTrigger value="service">Service history</TabsTrigger>
-              <TabsTrigger value="warranty">Warranty claims</TabsTrigger>
-              <TabsTrigger value="complaints">Support tickets</TabsTrigger>
-              <TabsTrigger value="purchase">Purchase &amp; finance</TabsTrigger>
-              <TabsTrigger value="comms">Communication log</TabsTrigger>
+        </div>
+
+        <div className="min-w-0 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:p-6">
+          <section className="mb-6 rounded-xl border bg-muted/30 p-4">
+            <h2 className="mb-3 text-base font-semibold">Summary</h2>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
+              <Field label="Total interactions" value={d.summary.totalInteractions} />
+              <Field label="Last purchase" value={date(d.summary.lastPurchaseAt)} />
+              <Field label="Last service" value={date(d.summary.lastServiceAt)} />
+              <Field label="Next service due" value={date(d.summary.nextServiceDue)} />
+              <Field label="Vehicle value" value={fmtMoney(d.summary.purchaseValue)} />
+              <Field label="Service spend" value={fmtMoney(d.summary.serviceSpend)} />
+            </div>
+          </section>
+          {/* An open booking's steps come first — staff can complete them right here. */}
+          <Tabs defaultValue={hasOpenBooking ? "booking" : "activity"}>
+            <TabsList className="w-full justify-start">
+              {hasOpenBooking && <TabsTrigger value="booking">Booking</TabsTrigger>}
+              <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="leads">Inquiries ({d.leads.length})</TabsTrigger>
+              <TabsTrigger value="testdrives">Test drives</TabsTrigger>
+              <TabsTrigger value="comms">Messages</TabsTrigger>
+              <TabsTrigger value="purchase">Purchase</TabsTrigger>
+              <TabsTrigger value="service">Service</TabsTrigger>
+              <TabsTrigger value="warranty">Warranty</TabsTrigger>
+              <TabsTrigger value="complaints">Tickets</TabsTrigger>
               <TabsTrigger value="docs">Documents</TabsTrigger>
             </TabsList>
 
+            {hasOpenBooking && (
+              <TabsContent value="booking" className="pt-2">
+                <CustomerBookingsPipeline bookings={d.bookings} />
+              </TabsContent>
+            )}
+            <TabsContent value="activity" className="pt-2">
+              <h3 className="mb-5 text-base font-semibold">Activity log</h3>
+              <ActivityLog items={d.timeline} />
+            </TabsContent>
+            <TabsContent value="leads">
+              <p className="mb-2 text-xs text-muted-foreground">Each inquiry this customer has made — open one to work it.</p>
+              <SimpleTable
+                empty="No inquiries."
+                head={["Lead", "Source", "Dealer · salesperson", "Status"]}
+                rows={d.leads.map((l) => [
+                  <Link key="n" href={`/crm/leads/${l.id}`} className="font-mono text-xs text-primary hover:underline">{l.name}</Link>,
+                  l.source,
+                  `${l.dealer ?? "Unassigned"}${l.salesperson ? ` · ${l.salesperson}` : ""}`,
+                  <Badge key="s" variant="outline" className="text-[11px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>,
+                ])}
+              />
+            </TabsContent>
+            <TabsContent value="testdrives">
+              <SimpleTable
+                empty="No test drives."
+                head={["Model", "Scheduled", "Status"]}
+                rows={d.testDrives.map((t) => [t.model, fmtDateTime(t.scheduledAt), <Badge key="s" variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>])}
+              />
+            </TabsContent>
             <TabsContent value="service">
               <SimpleTable
                 empty="No service visits yet."
@@ -291,22 +305,8 @@ export function Customer360View({ customerId }: { customerId: string }) {
               />
             </TabsContent>
           </Tabs>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Timeline</CardTitle></CardHeader>
-        <CardContent>
-          <ActivityTimeline
-            items={d.timeline.map((e, i) => ({
-              id: String(i),
-              title: e.text,
-              at: e.at,
-              meta: [e.kind, e.by].filter(Boolean).join(" · ") || null,
-            }))}
-          />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -366,6 +366,51 @@ export function Customer360View({ customerId }: { customerId: string }) {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+// Icon + tint per timeline event.
+const KIND_STYLE: Record<string, { icon: React.ElementType; tint: string }> = {
+  Inquiry: { icon: UserPlus, tint: "bg-blue-50 text-blue-600 ring-blue-50/60" },
+  Assignment: { icon: UserCheck, tint: "bg-indigo-50 text-indigo-600 ring-indigo-50/60" },
+  "Test drive": { icon: Car, tint: "bg-violet-50 text-violet-600 ring-violet-50/60" },
+  Quotation: { icon: FileText, tint: "bg-amber-50 text-amber-600 ring-amber-50/60" },
+  Booking: { icon: ClipboardList, tint: "bg-cyan-50 text-cyan-600 ring-cyan-50/60" },
+  Delivery: { icon: PackageCheck, tint: "bg-emerald-50 text-emerald-600 ring-emerald-50/60" },
+  Service: { icon: Wrench, tint: "bg-purple-50 text-purple-600 ring-purple-50/60" },
+  Ticket: { icon: MessageSquareWarning, tint: "bg-orange-50 text-orange-600 ring-orange-50/60" },
+};
+const OTHER_KIND = { icon: Mail, tint: "bg-emerald-50 text-emerald-600 ring-emerald-50/60" };
+
+/** Vertical timeline: tinted icon disc, date chip, then what happened. */
+function ActivityLog({ items }: { items: Customer360["timeline"] }) {
+  if (items.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No activity yet.</p>;
+  return (
+    <ol className="space-y-6">
+      {items.map((e, i) => {
+        const k = KIND_STYLE[e.kind] ?? OTHER_KIND;
+        const Icon = k.icon;
+        return (
+          <li key={i} className="relative flex items-center gap-4">
+            {i < items.length - 1 && <span className="absolute top-11 left-[22px] h-6 w-px bg-border" aria-hidden />}
+            <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ring-4 ${k.tint}`}>
+              <Icon className="size-[18px]" />
+            </span>
+            <span className="hidden w-24 shrink-0 rounded-md border bg-card px-2 py-1.5 text-center text-[11px] text-muted-foreground tabular-nums sm:block">
+              {fmtDateTime(e.at).split(",")[0]}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{e.kind}</span>
+              <span className="block text-xs text-muted-foreground">
+                {e.text}
+                {e.by ? ` · ${e.by}` : ""}
+                <span className="sm:hidden"> · {fmtDateTime(e.at)}</span>
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

@@ -60,7 +60,7 @@ export function QuickSearch({
   }
 
   return (
-    <div className={cn("relative w-full max-w-sm", className)}>
+    <div className={cn("relative w-full max-w-xl", className)}>
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
       <input
         ref={inputRef}
@@ -85,9 +85,9 @@ export function QuickSearch({
             inputRef.current?.blur();
           }
         }}
-        placeholder="Search screens…"
+        placeholder="Search something…"
         aria-label="Search screens"
-        className="h-10 w-full rounded-xl border border-input bg-muted/60 pr-14 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
+        className="h-11 w-full rounded-xl border border-border bg-card pr-14 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus:ring-4 focus:ring-primary/10"
       />
       <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground sm:block">
         Ctrl K

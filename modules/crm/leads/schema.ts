@@ -19,8 +19,11 @@ export type LeadTemperature = (typeof TEMPERATURES)[number];
 
 export const LEAD_SOURCES = [
   "Website", "Google Ads", "Facebook Ads", "Instagram Ads", "WhatsApp",
-  "Walk-in", "Telephone", "Exhibition", "Referral", "Dealer", "Manual", "Other",
+  "Walk-in", "Telephone", "Exhibition", "Referral", "Dealer", "Direct purchase", "Manual", "Other",
 ] as const;
+
+export const LEAD_ORIGIN_LABELS: Record<string, string> = { CENTRAL: "Seeka (central)", DEALER: "Dealership" };
+export const LEAD_CHANNEL_LABELS: Record<string, string> = { MANUAL: "Added manually", WEBSITE: "Website", META: "Meta ads" };
 
 export const LOST_REASONS = [
   "Price too high", "Competitor selected", "Product not suitable",
@@ -54,6 +57,16 @@ export const captureLeadSchema = z.object({
   message: z.string().trim().optional().nullable(),
 });
 export type CaptureLeadValues = z.infer<typeof captureLeadSchema>;
+
+// Typed in by staff: the full contact details are required up front, because the
+// same customer record later carries the booking, delivery and warranty.
+// (Website / ad leads still come in without them — see missingCustomerDetails.)
+export const manualLeadSchema = captureLeadSchema.extend({
+  mobile: z.string().trim().refine((v) => v.replace(/\D/g, "").length >= 10, "Enter a valid 10-digit mobile number"),
+  email: z.string().trim().min(1, "Email is required").email("Enter a valid email"),
+  pinCode: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit PIN code"),
+});
+export type ManualLeadValues = z.infer<typeof manualLeadSchema>;
 
 export const assignSchema = z.object({
   dealerId: z.string().min(1, "Pick a dealer"),
@@ -97,6 +110,10 @@ export type LeadRow = {
   status: LeadStatus; temperature: string | null;
   dealer: string | null; salesperson: string | null; acceptanceStatus: string | null;
   pinCode: string | null; createdAt: string;
+  /** CENTRAL = Seeka brought it in; DEALER = the dealership itself. */
+  origin: string;
+  /** MANUAL | WEBSITE | META */
+  channel: string;
 };
 export type LeadAssignmentRow = {
   id: string; type: string; from: string | null; to: string | null; reason: string | null;

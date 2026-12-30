@@ -1,8 +1,12 @@
 import { PageHeader } from "@/components/page-header";
-import { DealerAnalyticsView } from "@/modules/crm/insights/dealer-view";
+import { DealerAnalyticsPage } from "@/modules/crm/insights/dealer-analytics-page";
 export const metadata = { title: "Dealer Analytics · Seeka CRM" };
 export const dynamic = "force-dynamic";
-export default async function DealerAnalyticsPage({ searchParams }: { searchParams: Promise<{ dealer?: string }> }) {
-  const { dealer } = await searchParams;
-  return (<><PageHeader title="Dealer Analytics" subtitle="One dealership — its funnel, monthly targets, salespeople, bookings and tickets" /><DealerAnalyticsView initialDealer={dealer ?? ""} /></>);
+export default function DealerAnalytics() {
+  return (
+    <>
+      <PageHeader title="Dealer Analytics" subtitle="Every dealership at a glance — open one for its funnel, targets, salespeople, bookings and tickets" />
+      <DealerAnalyticsPage />
+    </>
+  );
 }

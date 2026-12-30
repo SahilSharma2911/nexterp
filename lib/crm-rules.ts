@@ -213,3 +213,16 @@ export function pdiState(status: string | null | undefined): "done" | "blocked" 
   if (status === "CANCELLED") return "na";
   return "pending";
 }
+
+/**
+ * Contact details a customer must have before a booking (they carry through
+ * to delivery and warranty registration). Returns the missing ones, by label.
+ */
+export function missingCustomerDetails(c: { name?: string | null; mobile?: string | null; email?: string | null; pinCode?: string | null }): string[] {
+  const missing: string[] = [];
+  if (!c.name?.trim()) missing.push("name");
+  if (normalizeMobile(c.mobile ?? "").length < 10) missing.push("mobile number");
+  if (!c.email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) missing.push("email");
+  if (!/^\d{6}$/.test(c.pinCode?.trim() ?? "")) missing.push("PIN code");
+  return missing;
+}

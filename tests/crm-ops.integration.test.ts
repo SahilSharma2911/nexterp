@@ -101,7 +101,7 @@ describe("CRM — customer messaging (PRD §12.3–12.4, §19.2)", () => {
 
   it("no consent → skipped; consent but no provider → skipped; everything is logged", async () => {
     const net = await network();
-    const r = await captureLead(lead(), ctx);
+    const r = await captureLead(lead({ email: null }), ctx);
     const cust = (await prisma.lead.findUniqueOrThrow({ where: { id: r.id } })).customerId;
     const s1 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "EMAIL", body: "Hi" });
     expect(s1.status).toBe("SKIPPED");
@@ -130,9 +130,10 @@ describe("CRM — customer messaging (PRD §12.3–12.4, §19.2)", () => {
 describe("CRM — public lead API keys & rate limit (PRD §7.3)", () => {
   beforeEach(resetDb);
 
-  it("keys are central-only, verified by hash, revocable and rate-limited", async () => {
+  it("keys are central / dealer-owner only, verified by hash, revocable and rate-limited", async () => {
     const net = await network();
-    await expect(createApiKey(net.s.ownerA, { name: "Site", source: "Website" })).rejects.toThrow(/central/);
+    // A sales exec can't make keys (a dealer owner can — for their own site; see crm-meta-leads tests).
+    await expect(createApiKey(net.s.execA, { name: "Site", source: "Website" })).rejects.toThrow(/central/);
     const { key } = await createApiKey(net.s.central, { name: "Site", source: "Website" });
     expect((await prisma.crmApiKey.findFirstOrThrow()).keyHash).not.toContain(key); // only the hash is stored
     await expect(verifyApiKey(null)).rejects.toThrow(/Missing/);
@@ -199,7 +200,8 @@ describe("Users — CRM roles (PRD §3.2)", () => {
     const base = { name: "X", password: "", disabled: false };
     await expect(createUser({ ...base, email: "a@t.in", role: "SELLING", crmRole: "SALES_EXECUTIVE" })).rejects.toThrow(/Dealer Portal/);
     await expect(createUser({ ...base, email: "b@t.in", role: "DEALER", dealerId: d.id, crmRole: "REGIONAL_MANAGER" })).rejects.toThrow(/dealership CRM role/);
-    await expect(createUser({ ...base, email: "c@t.in", role: "SELLING", crmRole: "REGIONAL_MANAGER" })).rejects.toThrow(/region/);
+    // A Seeka sales manager needs no region — central puts them on dealers.
+    await expect(createUser({ ...base, email: "c@t.in", role: "SELLING", crmRole: "REGIONAL_MANAGER" })).resolves.toBeTruthy();
     const rm = await createUser({ ...base, email: "d@t.in", role: "SELLING", crmRole: "REGIONAL_MANAGER", regionId: region.id });
     expect(rm.crmRole).toBe("REGIONAL_MANAGER");
     const exec = await createUser({ ...base, email: "e@t.in", role: "DEALER", dealerId: d.id, crmRole: "SALES_EXECUTIVE" });

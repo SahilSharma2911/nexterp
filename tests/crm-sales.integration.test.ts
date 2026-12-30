@@ -250,6 +250,9 @@ describe("CRM — ERP vehicle link, PDI and delivery (PRD §16.5, §17)", () => 
     const { net, bookingId, leadId } = await bookedLead();
     const v = await makeVehicle("VIN-DEL", { model: "City", dealerId: net.dealerA.id, status: "PDI_DONE" });
     await linkBookingVehicle(net.s.ownerA, bookingId, v.id);
+    // Delivery is blocked until the buyer's KYC is complete…
+    await expect(deliverVehicle(v.id, { customerName: "Ravi Kumar" }, "Yard")).rejects.toThrow(/KYC/);
+    await prisma.booking.update({ where: { id: bookingId }, data: { kycStatus: "VERIFIED" } });
     await deliverVehicle(v.id, { customerName: "Ravi Kumar" }, "Yard");
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } })).status).toBe("COMPLETED");
     expect(await status(leadId)).toBe("CONVERTED");

@@ -43,7 +43,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TileSelect } from "@/components/tile-select";
 import { ROLES } from "@/lib/permissions";
-import { api } from "@/lib/axios";
 import { UserAvatar } from "@/components/user-avatar";
 import { useDealerOptions, useDistributorOptions } from "@/modules/dms/dealers/queries";
 import * as dealersApi from "@/modules/dms/dealers/api";
@@ -112,10 +111,6 @@ export function UserForm({ userId }: { userId?: string }) {
     .filter((g) => g.depts.length > 0);
   const selectedDept = departments.find((d) => d.id === departmentId);
   const deptIsCrm = selectedDept?.accessRole === "CRM";
-  const [regions, setRegions] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    api.get<{ id: string; name: string }[]>("/crm/regions").then(({ data }) => setRegions(data)).catch(() => setRegions([]));
-  }, []);
   // Keep the stored role coherent with the chosen account kind / department.
   // (The server re-derives staff roles from the department, so this is for
   // display + the dealer guard.)
@@ -603,24 +598,9 @@ export function UserForm({ userId }: { userId?: string }) {
               />
             )}
             {accountKind === "staff" && deptIsCrm && crmRole === "REGIONAL_MANAGER" && (
-              <FormField
-                control={form.control}
-                name="regionId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Region</FormLabel>
-                    <Select value={field.value || ""} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full"><SelectValue placeholder="Region this manager looks after" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {regions.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+                The Seeka central team picks which dealers this sales manager looks after — in CRM → Dealer Performance → Sales manager.
+              </p>
             )}
             <FormField
               control={form.control}

@@ -114,7 +114,9 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   });
   // Central sees every dealer (to assign managers and set targets); others
   // see the dealers in their scope that had activity or a target.
-  const active = s.level === "central" ? rows : rows.filter((r) => r.leads > 0 || r.testDrives > 0 || r.bookings > 0 || r.target);
+  // Central and a Seeka sales manager see every dealer they look after (so a
+  // first target can be set); others only the ones with activity this month.
+  const active = s.level === "central" || s.level === "region" ? rows : rows.filter((r) => r.leads > 0 || r.testDrives > 0 || r.bookings > 0 || r.target);
   active.sort((a, b) => b.leads - a.leads || a.dealer.localeCompare(b.dealer));
   const salesManagers = s.level === "central"
     ? await prisma.user.findMany({ where: { crmRole: "REGIONAL_MANAGER", disabled: false }, select: { id: true, name: true }, orderBy: { name: "asc" } })
@@ -131,7 +133,8 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   const totConv = sum("converted");
   return {
     period,
-    canSetTargets: s.level === "central",
+    canSetTargets: s.level === "central" || s.level === "region",
+    canAssignManagers: s.level === "central",
     salesManagers,
     targetSummary: {
       withTarget: withTarget.length,
@@ -154,8 +157,13 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   };
 }
 
+/**
+ * Monthly targets are Seeka's goals for a dealer: set by the central team, or
+ * by the Seeka sales manager for the dealers they look after.
+ */
 export async function setTarget(s: CrmScope, v: TargetValues) {
-  requireCentral(s);
+  if (!(s.level === "central" || (s.level === "region" && (s.dealerIds ?? []).includes(v.dealerId))))
+    throw new HttpError(403, "Only the Seeka central team or this dealer's Seeka sales manager can set its target.");
   const d = await prisma.dealer.findUnique({ where: { id: v.dealerId }, select: { name: true } });
   if (!d) throw new HttpError(404, "Dealer not found");
   await prisma.dealerTarget.upsert({
@@ -174,7 +182,7 @@ export async function assignSalesManager(s: CrmScope, dealerId: string, userId: 
   if (userId) {
     const u = await prisma.user.findFirst({ where: { id: userId, disabled: false }, select: { crmRole: true } });
     if (!u || u.crmRole !== "REGIONAL_MANAGER")
-      throw new HttpError(422, "Pick a user with the Sales Manager (Central) CRM role.");
+      throw new HttpError(422, "Pick a Seeka Sales Manager login.");
   }
   if (d.salesManagerId === userId) return;
   await prisma.dealer.update({ where: { id: dealerId }, data: { salesManagerId: userId } });

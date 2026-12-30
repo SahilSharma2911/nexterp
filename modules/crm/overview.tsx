@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle, ArrowRight, BarChart3, Car, CalendarClock, CheckCircle2, ClipboardList, Contact, Flame, MessageSquareWarning, Route, Settings, Truck, UserPlus, Users, Workflow, Inbox, Hourglass, PhoneCall, IdCard, Landmark, PackageCheck, AlarmClock,
 } from "lucide-react";
@@ -14,7 +15,7 @@ import { IndiaNetworkMap } from "@/components/india-network-map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
-import { InitialsAvatar, JourneySteps, StagePipeline, timeAgo } from "./ui";
+import { InitialsAvatar, JourneySteps, StagePipeline, openRow, timeAgo } from "./ui";
 import type { CrmOverview as Overview } from "./overview-schema";
 
 // CRM command centre: read it top to bottom — what needs you now, the key
@@ -51,6 +52,7 @@ function CountPill({ n }: { n: number }) {
 }
 
 export function CrmOverview() {
+  const router = useRouter();
   const [days, setDays] = useState("30");
   const [d, setD] = useState<Overview | null>(null);
   useEffect(() => {
@@ -83,7 +85,7 @@ export function CrmOverview() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {network ? "Your whole dealer network" : d.level === "dealer" ? "Your dealership" : "Your leads and customers"} at a glance.
+          {d.level === "central" ? "Your whole dealer network" : d.level === "region" ? "The dealers you look after" : d.level === "dealer" ? "Your dealership" : "Your leads and customers"} at a glance.
         </p>
         <Select value={days} onValueChange={setDays}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
@@ -180,7 +182,11 @@ export function CrmOverview() {
           <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="h-full divide-y text-sm">
               {d.today.testDrives.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-4 py-2">
+                <li
+                  key={t.id}
+                  onClick={openRow(router.push, t.leadId ? `/crm/leads/${t.leadId}?tab=testdrives` : null)}
+                  className={cn("flex items-center gap-3 px-4 py-2", t.leadId && "cursor-pointer transition-colors hover:bg-accent")}
+                >
                   <InitialsAvatar name={t.customer} className="size-8" />
                   <span className="min-w-0 flex-1">
                     {t.leadId ? <Link href={`/crm/leads/${t.leadId}`} className="font-medium hover:underline">{t.customer}</Link> : <span className="font-medium">{t.customer}</span>}
@@ -202,7 +208,11 @@ export function CrmOverview() {
           <CardContent className="scroll-thin min-h-0 flex-1 overflow-y-auto p-0">
             <ul className="h-full divide-y text-sm">
               {d.today.followUps.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 px-4 py-2">
+                <li
+                  key={f.id}
+                  onClick={openRow(router.push, `/crm/leads/${f.leadId}?tab=followups`)}
+                  className="flex cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-accent"
+                >
                   <InitialsAvatar name={f.customer} className="size-8" />
                   <span className="min-w-0 flex-1">
                     <Link href={`/crm/leads/${f.leadId}`} className="font-medium hover:underline">{f.customer}</Link>

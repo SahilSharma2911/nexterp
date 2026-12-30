@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Copy } from "lucide-react";
+import { Copy, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { CustomersView } from "@/modules/crm/customers/customers-view";
@@ -17,11 +17,16 @@ export default async function CrmCustomersPage() {
         title="Customers"
         subtitle="Everyone in the CRM — open a Customer 360"
         actions={
-          session && session.role !== "DEALER" ? (
-            <Button asChild variant="outline">
-              <Link href="/crm/customers/duplicates"><Copy className="size-4" /> Review duplicates</Link>
+          <>
+            {session && session.role !== "DEALER" && (
+              <Button asChild variant="outline">
+                <Link href="/crm/customers/duplicates"><Copy className="size-4" /> Review duplicates</Link>
+              </Button>
+            )}
+            <Button asChild>
+              <Link href="/crm/customers/new"><UserPlus className="size-4" /> Add customer</Link>
             </Button>
-          ) : undefined
+          </>
         }
       />
       <CustomersView />
