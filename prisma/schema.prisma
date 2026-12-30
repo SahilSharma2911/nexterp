@@ -3734,6 +3734,24 @@ model CrmApiKey {
 // Meta (Facebook / Instagram) Lead Ads. One Meta app for the whole network
 // (set up by the central team) receives the "leadgen" webhook; each connected
 // Facebook page belongs to Seeka central or to one dealership.
+// How Seeka routes a lead when several dealers serve its PIN (CRM Settings → Lead routing).
+model LeadRoutingSettings {
+  id             String   @id @default(uuid()) @db.Uuid
+  scope          String   @unique // "central"
+  /// SCORE = every eligible dealer scored, highest wins · PRIMARY = the PIN's primary dealer first (the old rule).
+  mode           String   @default("SCORE")
+  wCapacity      Int      @default(30)
+  wConversion    Int      @default(25)
+  wSpeed         Int      @default(20)
+  wFairShare     Int      @default(15)
+  wPrimary       Int      @default(10)
+  /// A dealer above this share of a PIN's leads in the last 7 days is passed over while another can take it.
+  fairCapPct     Int      @default(60)
+  updatedBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
 model MetaLeadSettings {
   id           String   @id @default(uuid()) @db.Uuid
   scope        String   @unique // "central"

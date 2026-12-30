@@ -162,6 +162,15 @@ export type RoutingCandidate = {
   openLeads: number;
   leadCapacity: number | null;
   authorizedModels: string | null; // comma list; empty = all models
+  // History the score-based routing reads (absent = no history yet → a neutral score).
+  /** Leads → bookings over the last 90 days, 0–1; null = too few leads to judge. */
+  conversion?: number | null;
+  /** Average hours to accept a routed lead over the last 90 days; null = no history. */
+  avgAcceptHours?: number | null;
+  /** Leads of THIS PIN routed to the dealer in the last 7 days. */
+  recentPinLeads?: number;
+  /** When the dealer was last routed a lead (any PIN) — the tie-break. */
+  lastLeadAt?: Date | null;
 };
 
 export function isAuthorizedFor(c: RoutingCandidate, model: string | null | undefined) {
@@ -199,6 +208,85 @@ export function pickDealer(
       b.routingPriority - a.routingPriority ||
       load(a) - load(b),
   )[0];
+}
+
+// ── Score-based routing ────────────────────────────────────────────────────
+// When several dealers serve a PIN, each eligible dealer is scored out of 100
+// and the highest wins — instead of the primary dealer taking every lead.
+
+export type RoutingWeights = { capacity: number; conversion: number; speed: number; fairShare: number; primary: number };
+export const DEFAULT_ROUTING_WEIGHTS: RoutingWeights = { capacity: 30, conversion: 25, speed: 20, fairShare: 15, primary: 10 };
+export const DEFAULT_FAIR_CAP_PCT = 60;
+/** Conversion at or above this rate earns the full conversion points. */
+const FULL_CONVERSION = 0.3;
+/** Capacity assumed for a dealer with no lead capacity set. */
+const OPEN_CAPACITY = 50;
+/** Below this many leads of a PIN in the window, the fair-share cap doesn't apply. */
+const FAIR_CAP_MIN_LEADS = 5;
+
+export type ScoredDealer = {
+  candidate: RoutingCandidate;
+  score: number;
+  parts: { capacity: number; conversion: number; speed: number; fairShare: number; primary: number };
+  /** Already had more than the cap's share of this PIN's recent leads. */
+  overCap: boolean;
+};
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Every eligible dealer with its score, best first (the first one gets the lead). */
+export function scoreDealers(
+  candidates: RoutingCandidate[],
+  opts: { model?: string | null; exclude?: string[]; weights?: RoutingWeights; fairCapPct?: number } = {},
+): ScoredDealer[] {
+  const w = opts.weights ?? DEFAULT_ROUTING_WEIGHTS;
+  const eligible = candidates.filter(
+    (c) =>
+      !(opts.exclude ?? []).includes(c.dealerId) &&
+      isAuthorizedFor(c, opts.model) &&
+      (c.leadCapacity == null || c.openLeads < c.leadCapacity),
+  );
+  const recent = (c: RoutingCandidate) => c.recentPinLeads ?? 0;
+  const mostRecent = Math.max(0, ...eligible.map(recent));
+  const pinTotal = eligible.reduce((t, c) => t + recent(c), 0);
+  const capPct = opts.fairCapPct ?? DEFAULT_FAIR_CAP_PCT;
+
+  const scored = eligible.map((c): ScoredDealer => {
+    const room = 1 - Math.min(c.openLeads / (c.leadCapacity || OPEN_CAPACITY), 1);
+    // No history → half marks, so a new dealer is neither favoured nor shut out.
+    const conv = c.conversion == null ? 0.5 : Math.min(c.conversion / FULL_CONVERSION, 1);
+    const speed = c.avgAcceptHours == null ? 0.5 : Math.max(0, 1 - c.avgAcceptHours / ACCEPTANCE_SLA_HOURS);
+    const fair = mostRecent ? 1 - recent(c) / mostRecent : 1;
+    const parts = {
+      capacity: round1(w.capacity * room),
+      conversion: round1(w.conversion * conv),
+      speed: round1(w.speed * speed),
+      fairShare: round1(w.fairShare * fair),
+      primary: c.isPrimary ? w.primary : 0,
+    };
+    const score = Math.round(parts.capacity + parts.conversion + parts.speed + parts.fairShare + parts.primary);
+    const overCap = pinTotal >= FAIR_CAP_MIN_LEADS && (recent(c) / pinTotal) * 100 > capPct;
+    return { candidate: c, score, parts, overCap };
+  });
+  const waited = (c: RoutingCandidate) => c.lastLeadAt?.getTime() ?? 0;
+  return scored.sort(
+    (a, b) =>
+      // A dealer over its fair share only gets the lead when no one else can take it.
+      Number(a.overCap) - Number(b.overCap) ||
+      b.score - a.score ||
+      b.candidate.routingPriority - a.candidate.routingPriority ||
+      waited(a.candidate) - waited(b.candidate),
+  );
+}
+
+/** Why the lead went where it did — kept on the assignment, readable by dealers. */
+export function routingReason(ranked: ScoredDealer[]): string {
+  const [win, ...rest] = ranked;
+  if (!win) return "";
+  const p = win.parts;
+  const others = rest.slice(0, 3).map((r) => `${r.candidate.dealer} ${r.score}${r.overCap ? " (over fair share)" : ""}`);
+  return `Scored ${win.score}/100 — capacity ${p.capacity}, conversion ${p.conversion}, speed ${p.speed}, fair share ${p.fairShare}, primary ${p.primary}` +
+    (others.length ? `; next: ${others.join(", ")}` : "; only eligible dealer");
 }
 
 /** Hours a dealer has to accept a routed lead before it times out. */

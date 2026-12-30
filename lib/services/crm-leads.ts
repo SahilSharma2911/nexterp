@@ -22,11 +22,14 @@ import {
   missingCustomerDetails,
   normalizeMobile,
   pickDealer,
+  routingReason,
+  scoreDealers,
   type RoutingCandidate,
 } from "@/lib/crm-rules";
 import { assertLead } from "@/lib/crm-scope";
 import { autoAssignSalesperson, logSalesAssignment } from "@/lib/services/crm-sales-assign";
 import { assertVehicleModel } from "@/lib/services/crm-models";
+import { routingSettings } from "@/lib/services/crm-routing-settings";
 import {
   LOST_REASONS,
   STATUS_LABELS,
@@ -60,6 +63,7 @@ export async function routingCandidates(pinCode: string): Promise<RoutingCandida
     _count: true,
   });
   const openBy = new Map(open.map((o) => [o.dealerId, o._count]));
+  const h = await routingHistory(pinCode.trim(), rows.map((r) => r.dealerId));
   return rows.map((r) => ({
     dealerId: r.dealerId,
     dealer: r.dealer.name,
@@ -68,7 +72,49 @@ export async function routingCandidates(pinCode: string): Promise<RoutingCandida
     openLeads: openBy.get(r.dealerId) ?? 0,
     leadCapacity: r.dealer.leadCapacity,
     authorizedModels: r.dealer.authorizedModels,
+    conversion: h.conversion.get(r.dealerId) ?? null,
+    avgAcceptHours: h.acceptHours.get(r.dealerId) ?? null,
+    recentPinLeads: h.recentPin.get(r.dealerId) ?? 0,
+    lastLeadAt: h.lastLead.get(r.dealerId) ?? null,
   }));
+}
+
+/** Too few leads in the window to judge a dealer's conversion. */
+const MIN_LEADS_FOR_CONVERSION = 5;
+
+/** What score-based routing reads about each dealer: conversion, speed, recent share of this PIN. */
+async function routingHistory(pinCode: string, dealerIds: string[]) {
+  const day = 86_400_000;
+  const since90 = new Date(Date.now() - 90 * day), since7 = new Date(Date.now() - 7 * day);
+  const [leads, bookings, accepted, recent, last] = await Promise.all([
+    prisma.lead.groupBy({ by: ["dealerId"], where: { dealerId: { in: dealerIds }, createdAt: { gte: since90 } }, _count: true }),
+    prisma.booking.groupBy({ by: ["dealerId"], where: { dealerId: { in: dealerIds }, leadId: { not: null }, status: { not: "CANCELLED" }, createdAt: { gte: since90 } }, _count: true }),
+    // Only routed leads: a dealer's own walk-ins are "accepted" the moment they're typed in.
+    prisma.leadAssignment.findMany({
+      where: { toDealerId: { in: dealerIds }, type: { in: ["AUTO", "REASSIGN"] }, response: "ACCEPTED", respondedAt: { not: null }, at: { gte: since90 } },
+      select: { toDealerId: true, at: true, respondedAt: true },
+      take: 5000,
+    }),
+    prisma.leadAssignment.groupBy({
+      by: ["toDealerId"],
+      where: { toDealerId: { in: dealerIds }, type: { in: ["AUTO", "REASSIGN", "MANUAL"] }, at: { gte: since7 }, lead: { customer: { pinCode } } },
+      _count: true,
+    }),
+    prisma.leadAssignment.groupBy({ by: ["toDealerId"], where: { toDealerId: { in: dealerIds } }, _max: { at: true } }),
+  ]);
+  const booked = new Map(bookings.map((b) => [b.dealerId, b._count]));
+  const conversion = new Map<string, number>();
+  for (const l of leads)
+    if (l.dealerId && l._count >= MIN_LEADS_FOR_CONVERSION) conversion.set(l.dealerId, Math.min((booked.get(l.dealerId) ?? 0) / l._count, 1));
+  const hours = new Map<string, number[]>();
+  for (const a of accepted) {
+    if (!a.toDealerId || !a.respondedAt) continue;
+    hours.set(a.toDealerId, [...(hours.get(a.toDealerId) ?? []), (a.respondedAt.getTime() - a.at.getTime()) / 3_600_000]);
+  }
+  const acceptHours = new Map([...hours].map(([id, xs]) => [id, xs.reduce((t, x) => t + x, 0) / xs.length]));
+  const recentPin = new Map(recent.filter((r) => r.toDealerId).map((r) => [r.toDealerId as string, r._count]));
+  const lastLead = new Map(last.filter((r) => r.toDealerId && r._max.at).map((r) => [r.toDealerId as string, r._max.at as Date]));
+  return { conversion, acceptHours, recentPin, lastLead };
 }
 
 /** Route (or re-route) a lead; records the assignment and notifies the dealer. */
@@ -77,11 +123,14 @@ async function routeLead(
   opts: { pin: string; model: string | null; existingDealerId: string | null; exclude: string[]; reason: string; from: string | null },
 ) {
   const candidates = opts.pin ? await routingCandidates(opts.pin) : [];
-  const picked = pickDealer(candidates, {
-    model: opts.model,
-    existingDealerId: opts.existingDealerId,
-    exclude: opts.exclude,
-  });
+  const cfg = await routingSettings();
+  // A returning customer goes back to their dealer; otherwise the configured rule decides.
+  const ranked = cfg.mode === "SCORE" ? scoreDealers(candidates, { model: opts.model, exclude: opts.exclude, weights: cfg.weights, fairCapPct: cfg.fairCapPct }) : [];
+  const returning = opts.existingDealerId ? ranked.find((r) => r.candidate.dealerId === opts.existingDealerId) : undefined;
+  const picked = cfg.mode === "SCORE"
+    ? (returning ?? ranked[0])?.candidate ?? null
+    : pickDealer(candidates, { model: opts.model, existingDealerId: opts.existingDealerId, exclude: opts.exclude });
+  const why = cfg.mode === "SCORE" && picked && !returning && ranked.length > 1 ? ` · ${routingReason(ranked)}` : returning ? " · returning customer" : "";
   const lead = await prisma.lead.update({
     where: { id: leadId },
     data: picked
@@ -95,7 +144,7 @@ async function routeLead(
       fromDealerId: opts.from,
       toDealerId: picked?.dealerId ?? null,
       type: picked ? (opts.from ? "REASSIGN" : "AUTO") : "UNASSIGNED",
-      reason: picked ? opts.reason : `${opts.reason} — no eligible dealer, moved to the unassigned queue`,
+      reason: picked ? `${opts.reason}${why}` : `${opts.reason} — no eligible dealer, moved to the unassigned queue`,
       assignedBy: "System",
     },
   });
