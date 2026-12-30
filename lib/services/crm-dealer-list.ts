@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import type { CrmScope } from "@/lib/crm-access";
+import { bucketer, fillSeries, previousWindow } from "@/lib/crm-series";
 
 // Dealer Analytics — the list of dealerships with their headline numbers, for
 // the central team (every dealer) and regional managers (their area). Clicking
@@ -37,6 +38,18 @@ export async function dealerList(s: CrmScope, f: { days?: number; q?: string; re
   });
   const ids = dealers.map((d) => d.id);
   const inDealers = { dealerId: { in: ids } };
+  // Network trend over the period, and the same totals for the period before it.
+  const prev = previousWindow(from, now);
+  const [trendLeads, trendBooks, prevLeads, prevBooks, prevDelivered] = await Promise.all([
+    prisma.lead.findMany({ where: { ...inDealers, createdAt: { gte: from } }, select: { createdAt: true } }),
+    prisma.booking.findMany({ where: { ...inDealers, status: { not: "CANCELLED" }, createdAt: { gte: from } }, select: { createdAt: true } }),
+    prisma.lead.count({ where: { ...inDealers, createdAt: prev } }),
+    prisma.booking.count({ where: { ...inDealers, status: { not: "CANCELLED" }, createdAt: prev } }),
+    prisma.booking.count({ where: { ...inDealers, status: "COMPLETED", updatedAt: prev } }),
+  ]);
+  const b = bucketer(from, now);
+  const series = fillSeries(b, { leads: trendLeads.map((x) => x.createdAt), bookings: trendBooks.map((x) => x.createdAt) });
+
   const [leads, open, drives, books, delivered, overdue, tickets, people, last] = await Promise.all([
     prisma.lead.groupBy({ by: ["dealerId"], _count: true, where: { ...inDealers, createdAt: { gte: from } } }),
     prisma.lead.groupBy({ by: ["dealerId"], _count: true, where: { ...inDealers, status: { notIn: [...CLOSED_LEADS] } } }),
@@ -84,6 +97,13 @@ export async function dealerList(s: CrmScope, f: { days?: number; q?: string; re
       conversion: totalLeads ? Math.round((sum("bookings") / totalLeads) * 1000) / 10 : 0,
       overdueFollowUps: sum("overdueFollowUps"), openTickets: sum("openTickets"),
     },
+    /** Same totals for the `days` just before this period. */
+    previous: {
+      leads: prevLeads, bookings: prevBooks, delivered: prevDelivered,
+      conversion: prevLeads ? Math.round((prevBooks / prevLeads) * 1000) / 10 : 0,
+    },
+    series,
+    seriesUnit: b.unit,
     rows,
     regions: s.level === "central" ? await prisma.region.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
   };

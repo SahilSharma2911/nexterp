@@ -9,16 +9,6 @@ import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
@@ -42,37 +32,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
   const [d, setD] = useState<BookingFulfilment | null>(null);
   const [vehicleId, setVehicleId] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
   const [confirmLink, setConfirmLink] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [edForm, setEdForm] = useState({ expectedDeliveryAt: "", notes: "" });
-
-  function openEdit() {
-    if (!d) return;
-    setEdForm({
-      expectedDeliveryAt: d.booking.expectedDeliveryAt
-        ? d.booking.expectedDeliveryAt.slice(0, 10)
-        : "",
-      notes: d.booking.notes ?? "",
-    });
-    setEditOpen(true);
-  }
-  async function saveEdit() {
-    setSaving(true);
-    try {
-      await api.patch(`/crm/bookings/${bookingId}`, {
-        expectedDeliveryAt: edForm.expectedDeliveryAt || null,
-        notes: edForm.notes || null,
-      });
-      setEditOpen(false);
-      toast.success("Booking updated");
-      load();
-    } catch (e) {
-      toast.error(errMsg(e, "Update failed"));
-    } finally {
-      setSaving(false);
-    }
-  }
 
   const load = () => {
     api
@@ -118,8 +78,8 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
               </Link>
             </Button>
             {open && (
-              <Button size="sm" variant="outline" onClick={openEdit}>
-                <Pencil className="size-4" /> Edit
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/crm/bookings/${bookingId}/edit`}><Pencil className="size-4" /> Edit</Link>
               </Button>
             )}
           </div>
@@ -164,38 +124,6 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
       </Card>
 
       <PipelineSections d={d} onChange={setD} />
-
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit booking</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="b-eta">Expected delivery</Label>
-              <Input
-                id="b-eta"
-                type="date"
-                value={edForm.expectedDeliveryAt}
-                onChange={(e) => setEdForm((f) => ({ ...f, expectedDeliveryAt: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="b-notes">Notes</Label>
-              <Textarea
-                id="b-notes"
-                rows={3}
-                value={edForm.notes}
-                onChange={(e) => setEdForm((f) => ({ ...f, notes: e.target.value }))}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
-            <Button disabled={saving} onClick={saveEdit}>{saving ? "Saving…" : "Save"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <ConfirmDialog
         open={confirmLink}

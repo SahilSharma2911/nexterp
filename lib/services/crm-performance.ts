@@ -6,6 +6,7 @@ import { requireCentral } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
 import { notify } from "@/lib/services/crm-notifications";
 import { targetProgress } from "@/lib/crm-targets";
+import { bucketer, fillSeries } from "@/lib/crm-series";
 import type { CrmPerformance, DealerPerfRow, TargetValues } from "@/modules/crm/performance/schema";
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -19,6 +20,11 @@ function periodRange(period: string) {
   const start = new Date(Date.UTC(y, m - 1, 1) - 5.5 * 3600_000);
   const end = new Date(Date.UTC(y, m, 1) - 5.5 * 3600_000);
   return { start, end };
+}
+/** The month before a YYYY-MM period. */
+function previousPeriod(period: string) {
+  const [y, m] = period.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
 }
 
 // Dealer performance for one month (PRD §18). Every count uses the same
@@ -34,6 +40,20 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   });
   const ids = dealers.map((d) => d.id);
   const onDealers = { dealerId: { in: ids } };
+
+  // Day-by-day trend for the month, and last month's totals to compare with.
+  const pr = periodRange(previousPeriod(period));
+  const inPrev = { gte: pr.start, lt: pr.end };
+  const extrasQ = Promise.all([
+    prisma.lead.findMany({ where: { ...onDealers, createdAt: inPeriod }, select: { createdAt: true } }),
+    prisma.booking.findMany({ where: { ...onDealers, createdAt: inPeriod, status: { not: "CANCELLED" } }, select: { createdAt: true } }),
+    prisma.booking.findMany({ where: { ...onDealers, status: "COMPLETED", updatedAt: inPeriod }, select: { updatedAt: true } }),
+    prisma.lead.count({ where: { ...onDealers, createdAt: inPrev } }),
+    prisma.lead.count({ where: { ...onDealers, createdAt: inPrev, status: "CONVERTED" } }),
+    prisma.testDrive.count({ where: { ...onDealers, scheduledAt: inPrev } }),
+    prisma.booking.count({ where: { ...onDealers, createdAt: inPrev, status: { not: "CANCELLED" } } }),
+    prisma.booking.count({ where: { ...onDealers, status: "COMPLETED", updatedAt: inPrev } }),
+  ]);
 
   const [leadsByStatus, accepted, rejected, responses, contacted, tdAll, tdDone, quotesShared, bookings, deliveries, fuDone, overdue, targets] =
     await Promise.all([
@@ -131,6 +151,12 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
     return { leads, converted, conversionPct: leads > 0 ? round1((converted / leads) * 100) : 0 };
   };
   const totConv = sum("converted");
+  const [dLeads, dBooked, dDelivered, pLeads, pConv, pTd, pBooked, pDelivered] = await extrasQ;
+  const daily = fillSeries(bucketer(start, end), {
+    leads: dLeads.map((x) => x.createdAt),
+    bookings: dBooked.map((x) => x.createdAt),
+    deliveries: dDelivered.map((x) => x.updatedAt),
+  });
   return {
     period,
     canSetTargets: s.level === "central" || s.level === "region",
@@ -153,6 +179,11 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
       deliveries: sum("deliveries"),
       activeDealers: active.length,
     },
+    previous: {
+      leads: pLeads, converted: pConv, conversionPct: pLeads > 0 ? round1((pConv / pLeads) * 100) : 0,
+      testDrives: pTd, bookings: pBooked, deliveries: pDelivered,
+    },
+    daily,
     dealers: active,
   };
 }

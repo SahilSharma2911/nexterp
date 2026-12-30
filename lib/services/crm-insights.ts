@@ -7,8 +7,9 @@ import { currentStage, pipelineStages, STAGE_LABELS, STAGE_ORDER } from "@/lib/b
 import { pipelineSelect, toPipelineInput } from "@/lib/services/crm-booking-pipeline";
 import { dealerPerformance } from "@/lib/services/crm-performance";
 import { targetProgress } from "@/lib/crm-targets";
+import { bucketer, fillSeries, previousWindow } from "@/lib/crm-series";
 import type {
-  Conv, DealerAnalytics, DealerRank, FunnelStep, InsightFilters, NetworkAnalytics, SalespersonRow, TargetMonth,
+  Conv, DealerAnalytics, DealerRank, FunnelStep, InsightFilters, NetworkAnalytics, SalespersonRow, SeriesPoint, TargetMonth,
 } from "@/modules/crm/insights/schema";
 
 // Two analytics screens over the same CRM data:
@@ -50,6 +51,13 @@ function dateRange(f: InsightFilters) {
   return r.gte || r.lt ? r : null;
 }
 
+/** The picked window as [start, end) — only when a start date is picked; the end defaults to now. */
+function pickedWindow(range: { gte?: Date; lt?: Date } | null) {
+  if (!range?.gte) return null;
+  const end = range.lt && range.lt.getTime() < Date.now() ? range.lt : new Date();
+  return end > range.gte ? { start: range.gte, end } : null;
+}
+
 // ── shared: leads with how far each one got ────────────────────────────────
 
 const ORDER: LeadStatus[] = [
@@ -62,7 +70,7 @@ const reached = (status: string, from: LeadStatus) => {
 };
 
 const leadSelect = {
-  id: true, status: true, acceptanceStatus: true, origin: true, source: true, dealerId: true, salespersonId: true,
+  id: true, status: true, acceptanceStatus: true, createdAt: true, origin: true, source: true, dealerId: true, salespersonId: true,
   customer: { select: { city: true } },
   dealer: { select: { region: { select: { name: true } } } },
   _count: {
@@ -154,6 +162,23 @@ export async function networkAnalytics(s: CrmScope, f: InsightFilters = {}): Pro
 
   const trendFrom = monthStart(lastMonths(6)[0]);
   const leadTrendAnd = leadAnd.filter((w) => !("createdAt" in w));
+  // Trend across the picked dates, and the same numbers for the window just before them.
+  const win = pickedWindow(range);
+  const prev = win ? previousWindow(win.start, win.end) : null;
+  const seriesQ = win
+    ? Promise.all([
+        prisma.booking.findMany({ where: { AND: [...bookAnd, { createdAt: { gte: win.start, lt: win.end } }] }, select: { createdAt: true } }),
+        prisma.booking.findMany({ where: { AND: [...bookAnd, { status: "COMPLETED" }, { updatedAt: { gte: win.start, lt: win.end } }] }, select: { updatedAt: true } }),
+      ])
+    : null;
+  const prevQ = prev
+    ? Promise.all([
+        prisma.lead.count({ where: { AND: [...leadTrendAnd, { createdAt: prev }] } }),
+        prisma.lead.count({ where: { AND: [...leadTrendAnd, { createdAt: prev }, { status: "CONVERTED" }] } }),
+        prisma.booking.count({ where: { AND: [...bookAnd, { createdAt: prev }] } }),
+        prisma.booking.count({ where: { AND: [...bookAnd, { status: "COMPLETED" }, { updatedAt: prev }] } }),
+      ])
+    : null;
 
   const [leads, booked, delivered, openBookings, tickets, rated, assignments, trendLeads, trendBookings, trendDeliveries, regions, opts, perf] =
     await Promise.all([
@@ -261,6 +286,21 @@ export async function networkAnalytics(s: CrmScope, f: InsightFilters = {}): Pro
   const tl = bucket(trendLeads.map((x) => x.createdAt));
   const tb = bucket(trendBookings.map((x) => x.createdAt));
   const td = bucket(trendDeliveries.map((x) => x.updatedAt));
+  const trend = months.map((m) => ({ month: monthLabel(m), leads: tl.get(m) ?? 0, bookings: tb.get(m) ?? 0, deliveries: td.get(m) ?? 0 }));
+
+  let series: SeriesPoint[] = months.map((m, i) => ({ key: m, label: trend[i].month, leads: trend[i].leads, bookings: trend[i].bookings, deliveries: trend[i].deliveries }));
+  let seriesUnit: NetworkAnalytics["seriesUnit"] = "month";
+  if (win && seriesQ) {
+    const [sb, sd] = await seriesQ;
+    const b = bucketer(win.start, win.end);
+    series = fillSeries(b, { leads: leads.map((l) => l.createdAt), bookings: sb.map((x) => x.createdAt), deliveries: sd.map((x) => x.updatedAt) });
+    seriesUnit = b.unit;
+  }
+  let previous: NetworkAnalytics["previous"] = null;
+  if (prevQ) {
+    const [pl, pc, pb, pd] = await prevQ;
+    previous = { leads: pl, converted: pc, conversionPct: pctOf(pc, pl), bookings: pb, deliveries: pd };
+  }
 
   const seeka = leads.filter((l) => l.origin !== "DEALER");
   const own = leads.filter((l) => l.origin === "DEALER");
@@ -284,7 +324,10 @@ export async function networkAnalytics(s: CrmScope, f: InsightFilters = {}): Pro
       dealersOnTarget: withTarget.filter((r) => r.target!.status === "ACHIEVED" || r.target!.status === "ON_TRACK").length,
     },
     funnel: funnelOf(leads),
-    trend: months.map((m) => ({ month: monthLabel(m), leads: tl.get(m) ?? 0, bookings: tb.get(m) ?? 0, deliveries: td.get(m) ?? 0 })),
+    trend,
+    series,
+    seriesUnit,
+    previous,
     dealers: rows,
     byRegion: group((l) => l.dealer?.region?.name ?? (l.dealerId ? "No region" : null)),
     byCity: group((l) => l.customer.city).slice(0, 12),
@@ -330,6 +373,27 @@ export async function dealerAnalytics(s: CrmScope, f: InsightFilters = {}): Prom
 
   const months = lastMonths(6);
   const trendFrom = monthStart(months[0]);
+
+  // Trend across the picked dates (last six months when none), and the same
+  // numbers for the window just before them.
+  const leadNoDate = leadAnd.filter((w) => !("createdAt" in w));
+  const win = pickedWindow(range) ?? { start: trendFrom, end: now };
+  const explicit = !!pickedWindow(range);
+  const prev = explicit ? previousWindow(win.start, win.end) : null;
+  const winR = { gte: win.start, lt: win.end };
+  const seriesQ = Promise.all([
+    explicit ? Promise.resolve(null) : prisma.lead.findMany({ where: { AND: [...leadNoDate, { createdAt: winR }] }, select: { createdAt: true } }),
+    prisma.testDrive.findMany({ where: { dealerId: dealer.id, status: "COMPLETED", scheduledAt: winR, lead: { AND: leadNoDate } }, select: { scheduledAt: true } }),
+    prisma.booking.findMany({ where: { AND: [...bookAnd, { createdAt: winR }] }, select: { createdAt: true } }),
+    prisma.booking.findMany({ where: { AND: [...bookAnd, { status: "COMPLETED" }, { updatedAt: winR }] }, select: { updatedAt: true } }),
+  ]);
+  const prevQ = prev
+    ? Promise.all([
+        prisma.lead.findMany({ where: { AND: [...leadNoDate, { createdAt: prev }] }, select: leadSelect }),
+        prisma.booking.count({ where: { AND: [...bookAnd, { createdAt: prev }] } }),
+        prisma.booking.count({ where: { AND: [...bookAnd, { status: "COMPLETED" }, { updatedAt: prev }] } }),
+      ])
+    : null;
 
   const [leads, followDone, followOverdue, bookingsMade, deliveriesDone, openBookings, tickets, rated, resolved, users, opts, tLeads, tDrives, tBookings, tDeliveries, targets] =
     await Promise.all([
@@ -410,6 +474,21 @@ export async function dealerAnalytics(s: CrmScope, f: InsightFilters = {}): Prom
   const avgRating = ratings.length ? round1(ratings.reduce((a, b) => a + b, 0) / ratings.length) : null;
   const tdDone = leads.filter(testDriven);
   const converted = leads.filter((l) => l.status === "CONVERTED").length;
+
+  const [sLeads, sDrives, sBooked, sDelivered] = await seriesQ;
+  const b = bucketer(win.start, win.end);
+  const series = fillSeries(b, {
+    leads: (sLeads ?? leads).map((l) => l.createdAt),
+    testDrives: sDrives.map((x) => x.scheduledAt),
+    bookings: sBooked.map((x) => x.createdAt),
+    deliveries: sDelivered.map((x) => x.updatedAt),
+  });
+  let previous: DealerAnalytics["previous"] = null;
+  if (prevQ) {
+    const [pl, pb, pd] = await prevQ;
+    const pc = pl.filter((l) => l.status === "CONVERTED").length;
+    previous = { leads: pl.length, converted: pc, conversionPct: pctOf(pc, pl.length), testDrivesDone: pl.filter(testDriven).length, bookings: pb, deliveries: pd };
+  }
   return {
     dealer,
     totals: {
@@ -426,6 +505,9 @@ export async function dealerAnalytics(s: CrmScope, f: InsightFilters = {}): Prom
       avgRating,
     },
     funnel: funnelOf(leads),
+    series,
+    seriesUnit: b.unit,
+    previous,
     targets: targetRows,
     salespeople,
     bySource: bySourceOf(leads),
@@ -446,7 +528,7 @@ function emptyDealer(options: DealerAnalytics["options"]): DealerAnalytics {
   return {
     dealer: null,
     totals: { leads: 0, converted: 0, conversionPct: 0, testDrivesDone: 0, bookings: 0, deliveries: 0, tdToBookingPct: 0, overdueFollowUps: 0, openTickets: 0, ticketsPastSla: 0, avgRating: null },
-    funnel: [], targets: [], salespeople: [], bySource: [], bookingsByStage: [],
+    funnel: [], series: [], seriesUnit: "day", previous: null, targets: [], salespeople: [], bySource: [], bookingsByStage: [],
     tickets: { open: 0, pastSla: 0, waiting: 0, resolved: 0, avgRating: null, byStage: [] },
     options,
   };

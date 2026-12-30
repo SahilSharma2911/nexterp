@@ -5,6 +5,7 @@ import { managedDealerIds } from "@/lib/crm-scope";
 import { dealerPerformance } from "@/lib/services/crm-performance";
 import { ACCEPTANCE_SLA_HOURS } from "@/lib/crm-rules";
 import type { DealerPerfRow } from "@/modules/crm/performance/schema";
+import { lastActivityAt, managerProgress, managerTrend } from "@/lib/services/crm-sales-manager-targets";
 
 // Seeka's own sales managers — each looks after the dealers central puts them
 // on. Central sees all of them; a manager can open their own page. The numbers
@@ -46,7 +47,8 @@ export async function listSalesManagers(s: CrmScope, period = thisMonth()) {
     const t = totals(perf.dealers);
     // Achievement compares like with like: only dealers that have a target.
     const onTarget = totals(perf.dealers.filter((r) => r.target)).actual;
-    const tasks = await taskCounts(u.id, perf.dealers);
+    const ids = perf.dealers.map((d) => d.dealerId);
+    const [tasks, mine, lastActive] = await Promise.all([taskCounts(u.id, perf.dealers), managerProgress(u.id, period, ids), lastActivityAt(u.name)]);
     rows.push({
       id: u.id, name: u.name, email: u.email, active: !u.disabled,
       dealers: perf.dealers.length,
@@ -57,6 +59,10 @@ export async function listSalesManagers(s: CrmScope, period = thisMonth()) {
       noTarget: perf.dealers.filter((r) => r.progress.status === "NO_TARGET").length,
       behind: perf.dealers.filter((r) => r.progress.status === "BEHIND" || r.progress.status === "MISSED").length,
       openTasks: tasks,
+      overdueFollowUps: perf.dealers.reduce((a, r) => a + r.overdueFollowUps, 0),
+      lastActivityAt: lastActive,
+      /** Central's own target for this manager (vs actuals across all their dealers). */
+      managerTarget: mine,
     });
   }
   return { period, rows };
@@ -79,6 +85,7 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
   if (!u) throw new HttpError(404, "Sales manager not found");
   const perf = await dealerPerformance(await scopeOf(u), period);
   const ids = perf.dealers.map((d) => d.dealerId);
+  const [mine, trend, lastActive] = await Promise.all([managerProgress(u.id, period, ids), managerTrend(u.id, period, ids), lastActivityAt(u.name)]);
   const slaCutoff = new Date(Date.now() - ACCEPTANCE_SLA_HOURS * 3600_000);
   const [info, requests, waiting, unassigned] = await Promise.all([
     prisma.dealer.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, city: true, state: true } }),
@@ -125,7 +132,12 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
 
   return {
     period,
-    person: { id: u.id, name: u.name, email: u.email, active: !u.disabled, since: u.createdAt.toISOString() },
+    person: { id: u.id, name: u.name, email: u.email, active: !u.disabled, since: u.createdAt.toISOString(), lastActivityAt: lastActive },
+    /** Central's target for this manager this month, and how far along they are. */
+    managerTarget: mine,
+    /** Last 6 months: manager target vs achieved. */
+    trend,
+    canSetManagerTarget: s.level === "central",
     totals: {
       dealers: dealers.length, ...t.actual,
       target: t.target,

@@ -56,5 +56,9 @@ export type CrmPerformance = {
     seeka: { leads: number; converted: number; conversionPct: number };
     own: { leads: number; converted: number; conversionPct: number };
     leads: number; converted: number; conversionPct: number; bookings: number; testDrives: number; deliveries: number; activeDealers: number };
+  /** The month before, for "vs last month" on the headline numbers. */
+  previous: { leads: number; converted: number; conversionPct: number; testDrives: number; bookings: number; deliveries: number };
+  /** Day by day through the month. */
+  daily: { key: string; label: string; leads: number; bookings: number; deliveries: number }[];
   dealers: DealerPerfRow[];
 };

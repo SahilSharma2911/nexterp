@@ -3,25 +3,13 @@
 import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Car, Pencil, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText, UserPlus, UserCheck, ClipboardList, PackageCheck, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/complaint-rules";
 import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
@@ -34,7 +22,7 @@ import { STATUS_LABELS } from "@/modules/crm/leads/schema";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import { TD_STATUS_LABELS, type Customer360 } from "./schema";
 
-const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", CALL: "Phone call" };
+export const CHANNEL_LABEL: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", CALL: "Phone call" };
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return <div><p className="text-[13px] font-semibold">{label}</p><p className="mt-1 text-[13px] text-muted-foreground">{value ?? "—"}</p></div>;
@@ -43,36 +31,10 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export function Customer360View({ customerId }: { customerId: string }) {
   const [d, setD] = useState<Customer360 | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", altMobile: "", city: "", state: "", pinCode: "", preferredChannel: "", preferredContactTime: "" });
   useEffect(() => {
     api.get<Customer360>(`/crm/customers/${customerId}`).then(({ data }) => setD(data)).catch((e) => setError(errMsg(e, "Customer not found")));
   }, [customerId]);
 
-  function openEdit() {
-    if (!d) return;
-    const c = d.customer;
-    setForm({
-      name: c.name, email: c.email ?? "", altMobile: c.altMobile ?? "",
-      city: c.city ?? "", state: c.state ?? "", pinCode: c.pinCode ?? "",
-      preferredChannel: c.preferredChannel ?? "", preferredContactTime: c.preferredContactTime ?? "",
-    });
-    setEditOpen(true);
-  }
-  async function saveEdit() {
-    setSaving(true);
-    try {
-      const { data } = await api.patch<Customer360>(`/crm/customers/${customerId}`, { ...form, preferredChannel: form.preferredChannel || null });
-      setD(data);
-      setEditOpen(false);
-      toast.success("Customer updated");
-    } catch (e) {
-      toast.error(errMsg(e, "Update failed"));
-    } finally {
-      setSaving(false);
-    }
-  }
   if (error) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{error}</p>;
   if (!d) return <Skeleton className="h-64 w-full" />;
 
@@ -109,15 +71,15 @@ export function Customer360View({ customerId }: { customerId: string }) {
           <Button asChild size="sm" variant="outline">
             <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Raise ticket</Link>
           </Button>
-          <Button size="sm" variant="outline" onClick={openEdit}>
-            <Pencil className="size-4" /> Edit
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/crm/customers/${customerId}/edit`}><Pencil className="size-4" /> Edit</Link>
           </Button>
         </div>
       </div>
 
       <MissingDetailsNotice
         customer={d.customer}
-        action={<Button size="sm" variant="outline" className="bg-card" onClick={openEdit}><Pencil className="size-4" /> Add details</Button>}
+        action={<Button asChild size="sm" variant="outline" className="bg-card"><Link href={`/crm/customers/${customerId}/edit`}><Pencil className="size-4" /> Add details</Link></Button>}
       />
 
       <StatCards items={kpis} count={4} className="lg:grid-cols-4" />
@@ -294,64 +256,6 @@ export function Customer360View({ customerId }: { customerId: string }) {
           </Tabs>
         </div>
       </div>
-
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit customer</DialogTitle>
-            <DialogDescription>
-              Fix the customer&apos;s details. Mobile is the identity key — change
-              it via the duplicates / merge flow, not here.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="c-name">Name</Label>
-              <Input id="c-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-email">Email</Label>
-              <Input id="c-email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-alt">Alternate mobile</Label>
-              <Input id="c-alt" value={form.altMobile} onChange={(e) => setForm((f) => ({ ...f, altMobile: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-city">City</Label>
-              <Input id="c-city" value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-state">State</Label>
-              <Input id="c-state" value={form.state} onChange={(e) => setForm((f) => ({ ...f, state: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-pin">PIN code</Label>
-              <Input id="c-pin" value={form.pinCode} onChange={(e) => setForm((f) => ({ ...f, pinCode: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-pch">Preferred channel</Label>
-              <Select value={form.preferredChannel || "none"} onValueChange={(v) => setForm((f) => ({ ...f, preferredChannel: v === "none" ? "" : v }))}>
-                <SelectTrigger id="c-pch" className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Not set</SelectItem>
-                  {Object.entries(CHANNEL_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="c-pct">Preferred contact time</Label>
-              <Input id="c-pct" placeholder="e.g. 10 AM – 12 PM" value={form.preferredContactTime} onChange={(e) => setForm((f) => ({ ...f, preferredContactTime: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
-            <Button disabled={saving || !form.name.trim()} onClick={saveEdit}>
-              {saving ? "Saving…" : "Save"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

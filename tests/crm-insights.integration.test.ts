@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { captureLead, respondToAssignment, setSalesperson } from "@/lib/services/crm-leads";
 import { createBooking, updateBooking } from "@/lib/services/crm-sales";
 import { createComplaint } from "@/lib/services/crm-complaints";
-import { setTarget } from "@/lib/services/crm-performance";
+import { dealerPerformance, setTarget } from "@/lib/services/crm-performance";
 import { dealerAnalytics, networkAnalytics } from "@/lib/services/crm-insights";
 import { resetDb } from "./helpers";
 import { lead, network } from "./crm-fixtures";
@@ -111,5 +111,59 @@ describe("CRM — dealer analytics (one dealership)", () => {
     const e = await dealerAnalytics(net.s.execA);
     expect(e.salespeople.map((p) => p.id)).toEqual([net.execA.id]);
     expect(e.options.salespeople).toEqual([]);
+  });
+});
+
+describe("CRM analytics — trend over the picked dates and change vs the period before", () => {
+  beforeEach(resetDb);
+  const DAY = 86400_000;
+  const istDate = (msAgo: number) => new Date(Date.now() + 5.5 * 3600_000 - msAgo).toISOString().slice(0, 10);
+
+  it("network: day-by-day series for the last 7 days and totals for the 7 days before", async () => {
+    const { net, l2 } = await seed();
+    const from = istDate(6 * DAY);
+    const n = await networkAnalytics(net.s.central, { from });
+    expect(n.seriesUnit).toBe("day");
+    expect(n.series).toHaveLength(7);
+    expect(n.series.reduce((a, p) => a + p.leads, 0)).toBe(n.totals.leads);
+    expect(n.series.reduce((a, p) => a + p.bookings, 0)).toBe(n.totals.bookings);
+    expect(n.previous).toMatchObject({ leads: 0, bookings: 0 });
+
+    // A lead from nine days ago moves out of this week and into the one before.
+    await prisma.lead.update({ where: { id: l2.id }, data: { createdAt: new Date(Date.now() - 9 * DAY) } });
+    const again = await networkAnalytics(net.s.central, { from });
+    expect(again.totals.leads).toBe(2);
+    expect(again.previous?.leads).toBe(1);
+    // No dates picked: six months, nothing to compare with.
+    const all = await networkAnalytics(net.s.central);
+    expect(all.seriesUnit).toBe("month");
+    expect(all.series).toHaveLength(6);
+    expect(all.previous).toBeNull();
+  });
+
+  it("dealer: own series and previous totals stay inside the dealership", async () => {
+    const { net } = await seed();
+    const d = await dealerAnalytics(net.s.ownerA, { from: istDate(6 * DAY) });
+    expect(d.series.reduce((a, p) => a + p.leads, 0)).toBe(2); // dealer B's lead is not counted
+    expect(d.series.reduce((a, p) => a + (p.testDrives ?? 0), 0)).toBeGreaterThanOrEqual(0);
+    expect(d.previous).toMatchObject({ leads: 0, converted: 0, bookings: 0 });
+    const all = await dealerAnalytics(net.s.ownerA);
+    expect(all.previous).toBeNull();
+    expect(all.series.reduce((a, p) => a + p.leads, 0)).toBe(2);
+  });
+
+  it("dealer performance: day-by-day through the month and last month's totals", async () => {
+    const { net, own } = await seed();
+    const p = await dealerPerformance(net.s.central);
+    expect(p.daily.length).toBeGreaterThanOrEqual(28);
+    expect(p.daily.reduce((a, x) => a + x.leads, 0)).toBe(p.totals.leads);
+    expect(p.previous).toMatchObject({ leads: 0, bookings: 0 });
+
+    // Move a lead to the middle of last month.
+    const [y, m] = p.period.split("-").map(Number);
+    await prisma.lead.update({ where: { id: own.id }, data: { createdAt: new Date(Date.UTC(y, m - 2, 15)) } });
+    expect((await dealerPerformance(net.s.central)).previous.leads).toBe(1);
+    // A dealer owner only sees their own dealership's numbers.
+    expect((await dealerPerformance(net.s.ownerB)).previous.leads).toBe(0);
   });
 });

@@ -42,6 +42,7 @@ model User {
   salesLeads         Lead[]         @relation("LeadSalesperson")
   assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
   managedDealers     Dealer[]       @relation("DealerSalesManager")
+  salesManagerTargets SalesManagerTarget[]
   invites            UserInvite[]
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -2254,6 +2255,27 @@ model DealerTarget {
   dealer Dealer @relation(fields: [dealerId], references: [id], onDelete: Cascade)
 
   @@unique([dealerId, period])
+  @@index([period])
+}
+
+// Monthly target central sets for one of Seeka's own sales managers
+// (crmRole REGIONAL_MANAGER). Achievement = actuals across the dealers that
+// manager looks after for that month. null = no goal for that metric.
+model SalesManagerTarget {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  period       String // "YYYY-MM"
+  leads        Int?
+  bookings     Int?
+  deliveries   Int?
+  bookingValue Decimal? @db.Decimal(18, 2)
+  setBy        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, period])
   @@index([period])
 }
 
