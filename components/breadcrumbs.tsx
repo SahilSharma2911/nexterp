@@ -22,6 +22,7 @@ const NAMES: Record<string, string> = {
   "follow-ups": "Follow-ups",
   "test-drives": "Test Drives",
   duplicates: "Duplicates",
+  salespeople: "Salespeople",
 };
 
 function labelFor(segment: string) {

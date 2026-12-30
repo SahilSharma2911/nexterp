@@ -174,6 +174,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/customers", label: "Customers", icon: Contact },
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/performance", label: "My Performance", icon: BarChart3 },
+      { href: "/crm/salespeople", label: "My Team", icon: UserCog },
       { href: "/crm/dealer-analytics", label: "My Analytics", icon: PieChart },
       { href: "/crm/settings", label: "Settings", icon: SlidersHorizontal },
     ],
@@ -281,6 +282,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/routing", label: "Lead Routing", icon: Route },
       { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3 },
+      { href: "/crm/salespeople", label: "Salespeople", icon: UserCog },
       { href: "/crm/analytics", label: "Network Analytics", icon: PieChart },
       { href: "/crm/dealer-analytics", label: "Dealer Analytics", icon: BarChart3 },
       { href: "/crm/coverage", label: "Network Coverage", icon: Workflow },
@@ -445,7 +447,7 @@ export function SidebarNav({
   const { data: crmMe } = useCrmMe(role === "DEALER");
   const groups = visibleNavGroups(role, nav, features).map((g) =>
     role === "DEALER" && crmMe && !crmMe.canApproveDiscount
-      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics") }
+      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics" && i.href !== "/crm/salespeople") }
       : g,
   );
 
