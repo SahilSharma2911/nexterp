@@ -2,6 +2,7 @@ import { api } from "@/lib/axios";
 import type {
   AllocateValues,
   DeliverValues,
+  DispatchValues,
   PdiValues,
   VehicleAccessoryValues,
   VehicleLifecycle,
@@ -23,8 +24,8 @@ export async function fetchVehicleByVin(code: string) {
 export async function allocate(id: string, values: AllocateValues) {
   await api.post(`/vehicles/${id}/allocate`, values);
 }
-export async function dispatch(id: string, note?: string) {
-  await api.post(`/vehicles/${id}/dispatch`, { note });
+export async function dispatch(id: string, values: DispatchValues) {
+  await api.post(`/vehicles/${id}/dispatch`, values);
 }
 export async function receiveAtDealer(id: string, note?: string) {
   await api.post(`/vehicles/${id}/receive`, { note });

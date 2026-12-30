@@ -1,23 +1,26 @@
 import { PageHeader } from "@/components/page-header";
-import { VehicleForm } from "@/modules/dms/vehicles/vehicle-form";
+import { BulkVehicleForm } from "@/modules/dms/vehicles/bulk-vehicle-form";
 
-export const metadata = { title: "Add Vehicle · Seeka Motor" };
+export const metadata = { title: "Add Vehicles · Seeka Motor" };
 
 export default async function NewVehiclePage(props: {
-  searchParams: Promise<{ itemId?: string }>;
+  // `items` = comma-separated finished-good ids (from the Finished Goods picker);
+  // legacy `itemId` = a single model preselected.
+  searchParams: Promise<{ items?: string; itemId?: string }>;
 }) {
-  const { itemId } = await props.searchParams;
+  const { items, itemId } = await props.searchParams;
+  const presetItemIds = (items ?? itemId ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   return (
     <>
       <PageHeader
-        title={itemId ? "Add Vehicle Unit" : "Add Vehicle"}
-        subtitle={
-          itemId
-            ? "Register a VIN unit of this catalog model"
-            : "Register an EV unit"
-        }
+        title="Add Vehicle Units"
+        subtitle="Register finished-good units in bulk — pick models & quantities; each unit gets an auto VIN"
       />
-      <VehicleForm presetItemId={itemId} />
+      <BulkVehicleForm presetItemIds={presetItemIds} />
     </>
   );
 }

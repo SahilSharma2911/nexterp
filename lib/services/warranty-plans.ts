@@ -151,7 +151,11 @@ export async function getWarrantyPlanDetail(
           select: { claimAmount: true },
         })
       : Promise.resolve([]),
-    prisma.warranty.count({ where: { registrationId: { in: regIds.length ? regIds : ["-"] } } }),
+    // No registrations → no coverages. (Can't pass a bogus "-" to a uuid `in`
+    // filter: Postgres rejects it as invalid uuid syntax.)
+    regIds.length
+      ? prisma.warranty.count({ where: { registrationId: { in: regIds } } })
+      : Promise.resolve(0),
   ]);
 
   const now = new Date();

@@ -1,9 +1,11 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, SquarePen, TriangleAlert } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { getDealerVehicleDetail } from "@/lib/services/dealer-stock";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { PortalDeliverForm } from "@/modules/portal/portal-deliver-form";
 
 export const metadata = { title: "Deliver · Seeka Motor" };
@@ -39,7 +41,27 @@ export default async function PortalDeliverPage({
         title="Deliver to customer"
         subtitle={`${v.vin} · record the buyer and hand over`}
       />
-      <PortalDeliverForm vehicleId={id} backHref={back} />
+      {v.detailsComplete ? (
+        <PortalDeliverForm vehicleId={id} backHref={back} />
+      ) : (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+            <TriangleAlert className="size-8 text-amber-500" />
+            <div>
+              <p className="font-medium">Complete the vehicle details first</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                This unit can&apos;t be delivered until its identity is filled in — serials,
+                battery health, chassis number and colour.
+              </p>
+            </div>
+            <Button asChild>
+              <Link href={`${back}/identity`}>
+                <SquarePen className="size-4" /> Complete details
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }

@@ -181,10 +181,10 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
 
   const dash = <span className="text-muted-foreground">—</span>;
   const subtitle = [v.model, v.variant, v.color].filter(Boolean).join(" · ");
-  // Once the unit is at a dealer, PDI & delivery belong to the dealer (done in
-  // their portal). Staff watch but can't run them — mirror the portal's
-  // holder-guard by making the PDI/Handover tabs view-only.
-  const dealerHeld = v.status === "AT_DEALER" || v.status === "PDI_DONE";
+  // PDI & delivery belong to the dealer (done in their portal) — staff only
+  // create → attach plan → dispatch. So on the staff page the PDI & Handover
+  // tabs are ALWAYS view-only: staff watch what the dealer did, never act.
+  const dealerHeld = true;
 
   return (
     <div className="space-y-4">
@@ -597,25 +597,36 @@ function VehicleHistory({ vehicleId }: { vehicleId: string }) {
       <HistoryPanel
         icon={ShieldCheck}
         title="Warranties"
-        empty={data.warranties.length === 0}
+        empty={data.warranties.length === 0 && data.plannedCoverages.length === 0}
       >
-        {data.warranties.map((w) => (
-          <li
-            key={w.id}
-            className="flex items-center justify-between px-4 py-2.5"
-          >
-            <Link
-              href={`/dms/warranties/${w.id}`}
-              className="text-xs text-primary hover:underline"
-            >
-              {w.component}
-            </Link>
-            <span className="text-xs text-muted-foreground">
-              {w.active ? "Active" : w.status === "VOID" ? "Void" : "Expired"} ·{" "}
-              {fmtDateTime(w.expiryDate)}
-            </span>
-          </li>
-        ))}
+        {data.warranties.length > 0
+          ? data.warranties.map((w) => (
+              <li
+                key={w.id}
+                className="flex items-center justify-between px-4 py-2.5"
+              >
+                <Link
+                  href={`/dms/warranties/${w.id}`}
+                  className="text-xs text-primary hover:underline"
+                >
+                  {w.component}
+                </Link>
+                <span className="text-xs text-muted-foreground">
+                  {w.active ? "Active" : w.status === "VOID" ? "Void" : "Expired"} ·{" "}
+                  {fmtDateTime(w.expiryDate)}
+                </span>
+              </li>
+            ))
+          : // Not registered yet — show the attached plan's intended coverage.
+            data.plannedCoverages.map((c, i) => (
+              <li key={i} className="flex items-center justify-between px-4 py-2.5">
+                <span className="text-xs">{c.component}</span>
+                <span className="text-xs text-muted-foreground">
+                  {c.months} mo{c.kmLimit ? ` / ${Math.round(c.kmLimit / 1000)}k km` : ""} ·
+                  activates at delivery
+                </span>
+              </li>
+            ))}
       </HistoryPanel>
 
       {/* <HistoryPanel

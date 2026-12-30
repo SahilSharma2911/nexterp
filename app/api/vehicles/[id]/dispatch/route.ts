@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
 import { getSession } from "@/lib/auth";
-import { noteSchema } from "@/modules/dms/vehicles/lifecycle-schema";
+import { dispatchSchema } from "@/modules/dms/vehicles/lifecycle-schema";
 import { dispatchVehicle } from "@/lib/services/vehicle-lifecycle";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +12,9 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const { note } = noteSchema.parse(await req.json().catch(() => ({})));
+    const values = dispatchSchema.parse(await req.json().catch(() => ({})));
     const session = await getSession();
-    await dispatchVehicle(id, note, session?.name);
+    await dispatchVehicle(id, values, session?.name);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e);

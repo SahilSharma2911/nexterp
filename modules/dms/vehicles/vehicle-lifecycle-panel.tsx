@@ -220,6 +220,16 @@ export function VehicleLifecyclePanel({
   const [forwardDealerId, setForwardDealerId] = useState("");
   const [warrantyPlanId, setWarrantyPlanId] = useState("");
   const [note, setNote] = useState("");
+  const [dispatchInfo, setDispatchInfo] = useState({
+    transporter: "",
+    dispatchVehicleNo: "",
+    dispatchDocketNo: "",
+    ewayBillNo: "",
+    dispatchDate: "",
+    expectedArrival: "",
+  });
+  const setDi = (k: keyof typeof dispatchInfo) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setDispatchInfo((s) => ({ ...s, [k]: e.target.value }));
   const [inspector, setInspector] = useState("");
   const [items, setItems] = useState(
     PDI_CHECKLIST.map((label) => ({ label, ok: true, note: "" })),
@@ -661,21 +671,63 @@ export function VehicleLifecyclePanel({
         </DialogContent>
       </Dialog>
 
-      {/* ---- Dispatch / Receive (note only) ---- */}
-      <SimpleNoteDialog
-        open={open === "dispatch"}
-        onClose={close}
-        title={
-          data.viaDistributor && !data.pastDistributor
-            ? `Dispatch to ${data.distributorName ?? "distributor"}`
-            : `Dispatch to ${holder}`
-        }
-        action="Dispatch"
-        note={note}
-        setNote={setNote}
-        busy={busy}
-        onConfirm={() => dispatch.mutate(note || undefined, { onSuccess: close })}
-      />
+      {/* ---- Dispatch (logistics info) ---- */}
+      <Dialog open={open === "dispatch"} onOpenChange={(o) => !o && close()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {data.viaDistributor && !data.pastDistributor
+                ? `Dispatch to ${data.distributorName ?? "distributor"}`
+                : `Dispatch to ${holder}`}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="-mt-2 text-xs text-muted-foreground">
+            Record the logistics — the dealer sees this while the unit is in transit.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Transporter / carrier</Label>
+              <Input value={dispatchInfo.transporter} onChange={setDi("transporter")} placeholder="e.g. VRL Logistics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Vehicle / truck no.</Label>
+              <Input value={dispatchInfo.dispatchVehicleNo} onChange={setDi("dispatchVehicleNo")} placeholder="e.g. GJ01AB1234" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">LR / docket no.</Label>
+              <Input value={dispatchInfo.dispatchDocketNo} onChange={setDi("dispatchDocketNo")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">E-way bill no.</Label>
+              <Input value={dispatchInfo.ewayBillNo} onChange={setDi("ewayBillNo")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Dispatch date</Label>
+              <Input type="date" value={dispatchInfo.dispatchDate} onChange={setDi("dispatchDate")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Expected arrival</Label>
+              <Input type="date" value={dispatchInfo.expectedArrival} onChange={setDi("expectedArrival")} />
+            </div>
+          </div>
+          <NoteField value={note} onChange={setNote} />
+          <DialogFooter>
+            <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                dispatch.mutate(
+                  { note: note || undefined, ...dispatchInfo },
+                  { onSuccess: close },
+                )
+              }
+            >
+              Dispatch
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* ---- Receive (note only) ---- */}
       <SimpleNoteDialog
         open={open === "receive"}
         onClose={close}

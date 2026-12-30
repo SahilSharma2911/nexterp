@@ -151,7 +151,7 @@ async function main() {
     supplierName: "Volt Components Pvt Ltd (demo)",
     category: "Battery",
   });
-  await approveSupplier(sup.id, "demo@seeka.test");
+  await approveSupplier(sup.id, "demo@seeka.test", "ADMIN");
   await addSupplierItem(sup.id, {
     itemId: battery.id,
     purchasePrice: 21500,
@@ -183,7 +183,7 @@ async function main() {
     "demo@seeka.test",
   );
   await submitPurchaseOrder(po.id);
-  await approvePurchaseOrder(po.id, "mgr@seeka.test");
+  await approvePurchaseOrder(po.id, "mgr@seeka.test", "ADMIN");
 
   // ---- Save a plan snapshot for 50 units so the Saved Plans page isn't empty ----
   await saveMaterialPlanRun({

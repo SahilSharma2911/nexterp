@@ -117,6 +117,18 @@ export const noteSchema = z.object({
   note: z.string().trim().optional(),
 });
 
+// Dispatch to a dealer / distributor — logistics info captured as the unit ships.
+export const dispatchSchema = z.object({
+  note: z.string().trim().optional(),
+  transporter: z.string().trim().optional(),
+  dispatchVehicleNo: z.string().trim().optional(),
+  dispatchDocketNo: z.string().trim().optional(),
+  ewayBillNo: z.string().trim().optional(),
+  dispatchDate: z.string().trim().optional(), // ISO date (yyyy-mm-dd)
+  expectedArrival: z.string().trim().optional(),
+});
+export type DispatchValues = z.infer<typeof dispatchSchema>;
+
 export const pdiItemSchema = z.object({
   label: z.string().min(1),
   ok: z.boolean(),

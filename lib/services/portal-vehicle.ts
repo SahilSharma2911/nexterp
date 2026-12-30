@@ -7,6 +7,7 @@ import {
   dispatchVehicle,
 } from "@/lib/services/vehicle-lifecycle";
 import { allocateVehicleToChildDealer } from "@/lib/services/distributor-allocation";
+import { vehicleIdentityComplete } from "@/lib/services/dealer-stock";
 import { type PdiV2Values } from "@/modules/dms/vehicles/lifecycle-schema";
 
 // Tenant boundary: a portal action may only touch a vehicle currently assigned
@@ -298,6 +299,81 @@ export async function portalGetPdiDraft(
   };
 }
 
+// The dealer fills in the unit-specific identity that staff don't enter at bulk
+// creation: EV serials, battery SoH, chassis/key, colour and RTO/insurance.
+// Model, price and the warranty plan stay as the catalog / Seeka set them.
+export type PortalVehicleIdentityValues = {
+  color?: string | null;
+  chassisNo?: string | null;
+  keyNo?: string | null;
+  motorSerial?: string | null;
+  controllerSerial?: string | null;
+  inverterSerial?: string | null;
+  batterySerial?: string | null;
+  bmsSerial?: string | null;
+  chargerSerial?: string | null;
+  batterySoH?: number | null;
+  registrationNo?: string | null;
+  registrationStatus?: string | null;
+  rtoOffice?: string | null;
+  registeredAt?: string | null;
+  insurer?: string | null;
+  insurancePolicyNo?: string | null;
+  insuranceValidTill?: string | null;
+};
+
+export async function portalUpdateVehicleIdentity(
+  dealerId: string,
+  vehicleId: string,
+  values: PortalVehicleIdentityValues,
+  by?: string | null,
+) {
+  // Only the holder dealer may edit — assertOwned throws otherwise (a distributor
+  // tracking a child's unit can't, since it isn't the assigned holder).
+  const { label } = await assertOwned(dealerId, vehicleId);
+  const veh = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: { status: true, dealerId: true },
+  });
+  const s = (x?: string | null) => (x?.trim() ? x.trim() : null);
+
+  await prisma.vehicle.update({
+    where: { id: vehicleId },
+    data: {
+      color: s(values.color),
+      chassisNo: s(values.chassisNo),
+      keyNo: s(values.keyNo),
+      motorSerial: s(values.motorSerial),
+      controllerSerial: s(values.controllerSerial),
+      inverterSerial: s(values.inverterSerial),
+      batterySerial: s(values.batterySerial),
+      bmsSerial: s(values.bmsSerial),
+      chargerSerial: s(values.chargerSerial),
+      batterySoH: values.batterySoH ?? null,
+      registrationNo: s(values.registrationNo),
+      ...(values.registrationStatus
+        ? { registrationStatus: values.registrationStatus as never }
+        : {}),
+      rtoOffice: s(values.rtoOffice),
+      registeredAt: values.registeredAt ? new Date(values.registeredAt) : null,
+      insurer: s(values.insurer),
+      insurancePolicyNo: s(values.insurancePolicyNo),
+      insuranceValidTill: values.insuranceValidTill ? new Date(values.insuranceValidTill) : null,
+    },
+  });
+
+  await prisma.vehicleEvent.create({
+    data: {
+      vehicleId,
+      stage: (veh?.status ?? "AT_DEALER") as never,
+      note: "Unit details updated",
+      dealerId: veh?.dealerId ?? dealerId,
+      byUser: by ?? null,
+    },
+  });
+  await notifyStock("Vehicle details updated", `${label} — unit details updated by the dealer.`, vehicleId);
+}
+
 export async function portalDeliverVehicle(
   dealerId: string,
   vehicleId: string,
@@ -305,6 +381,16 @@ export async function portalDeliverVehicle(
   by?: string | null,
 ) {
   const { label, dealerName } = await assertOwned(dealerId, vehicleId);
+  // Can't sell a unit whose identity the dealer hasn't completed (serials,
+  // battery health, chassis, colour) — enforce it server-side.
+  const idn = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: { color: true, chassisNo: true, motorSerial: true, batterySerial: true, batterySoH: true },
+  });
+  if (!idn || !vehicleIdentityComplete(idn))
+    throw new Error(
+      "Complete the vehicle details (serials, battery health, chassis & colour) before delivering it.",
+    );
   // Accessories are fitted before the vehicle ships, and the warranty plan is
   // locked in by Seeka at allocation — so the dealer only records the buyer.
   // Both carry over: accessories from what's on the unit, the plan from the

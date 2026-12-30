@@ -16,6 +16,7 @@ import {
   ClipboardCheck,
   PackageCheck,
   Check,
+  SquarePen,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getSession } from "@/lib/auth";
@@ -26,6 +27,7 @@ import { PortalVehicleActions } from "@/modules/portal/portal-vehicle-actions";
 import { PortalVehicleTabs } from "@/modules/portal/portal-vehicle-tabs";
 import { PortalPdiDashboard } from "@/modules/portal/portal-pdi-dashboard";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtMoney } from "@/lib/format";
 import {
@@ -192,13 +194,21 @@ export default async function PortalVehicleDetailPage({
         ? "handover"
         : "overview";
   const actions = v.isHolder ? (
-    <PortalVehicleActions
-      vehicleId={v.id}
-      status={v.status}
-      isDistributor={isDistributor}
-      childDealers={childDealers}
-      pdiDraft={pdiDraft}
-    />
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild variant={v.detailsComplete ? "outline" : "default"} size="sm">
+        <Link href={`/portal/stock/vehicle/${v.id}/identity`}>
+          <SquarePen className="size-4" />
+          {v.detailsComplete ? "Edit details" : "Complete details"}
+        </Link>
+      </Button>
+      <PortalVehicleActions
+        vehicleId={v.id}
+        status={v.status}
+        isDistributor={isDistributor}
+        childDealers={childDealers}
+        pdiDraft={pdiDraft}
+      />
+    </div>
   ) : null;
 
   return (

@@ -33,6 +33,7 @@ const PDI = [
 ];
 
 async function wipe() {
+  await prisma.allocationRequest.deleteMany();
   await prisma.subsidyClaim.deleteMany();
   await prisma.warrantyClaim.deleteMany();
   await prisma.warranty.deleteMany();
@@ -41,7 +42,9 @@ async function wipe() {
   await prisma.technician.deleteMany();
   await prisma.serviceBay.deleteMany();
   await prisma.vehicle.deleteMany(); // cascades events + inspections + accessories
-  await prisma.dealer.deleteMany();
+  // Don't blanket-delete dealers — newer tables (CRM, item requests, warranty
+  // registrations, dealer sales) reference them and the demo dealers below are
+  // upserted by code, so they stay idempotent without a wipe.
   await prisma.gLEntry.deleteMany({
     where: { voucherType: { in: ["Vehicle Delivery", "Job Card"] } },
   });
@@ -144,7 +147,11 @@ async function main() {
       ["DLR-BLR", "Coastal EV", "Bengaluru", "KA"],
       ["DLR-DEL", "Capital EV Hub", "New Delhi", "DL"],
     ].map(([code, name, city, state]) =>
-      prisma.dealer.create({ data: { code, name, city, state, contactPerson: "Sales Desk" } }),
+      prisma.dealer.upsert({
+        where: { code },
+        update: { name, city, state, contactPerson: "Sales Desk" },
+        create: { code, name, city, state, contactPerson: "Sales Desk" },
+      }),
     ),
   );
 
@@ -188,24 +195,31 @@ async function main() {
 
   const by = "Demo";
   const d = (i: number) => dealers[i % dealers.length].id;
+  // A warranty plan is now mandatory before dispatch — attach a default one.
+  const plan = await prisma.warrantyPlan.upsert({
+    where: { code: "WP-STD" },
+    update: {},
+    create: { code: "WP-STD", name: "Standard OEM Warranty", description: "Default factory warranty" },
+  });
+  const planId = plan.id;
 
   // [0,1,2] stay at warehouse. Advance the rest.
-  await allocateVehicle(vehicles[3].id, { dealerId: d(0) }, by);
-  await allocateVehicle(vehicles[4].id, { dealerId: d(1) }, by);
+  await allocateVehicle(vehicles[3].id, { dealerId: d(0), warrantyPlanId: planId }, by);
+  await allocateVehicle(vehicles[4].id, { dealerId: d(1), warrantyPlanId: planId }, by);
 
   for (const v of [vehicles[5], vehicles[6]]) {
-    await allocateVehicle(v.id, { dealerId: d(1) }, by);
+    await allocateVehicle(v.id, { dealerId: d(1), warrantyPlanId: planId }, by);
     await dispatchVehicle(v.id, "Loaded on carrier", by);
   }
   for (const v of [vehicles[7], vehicles[8]]) {
-    await allocateVehicle(v.id, { dealerId: d(2) }, by);
+    await allocateVehicle(v.id, { dealerId: d(2), warrantyPlanId: planId }, by);
     await dispatchVehicle(v.id, undefined, by);
     await receiveVehicleAtDealer(v.id, "Unloaded at showroom", by);
   }
 
   // One at PDI_DONE.
   const ready = vehicles[9];
-  await allocateVehicle(ready.id, { dealerId: d(0) }, by);
+  await allocateVehicle(ready.id, { dealerId: d(0), warrantyPlanId: planId }, by);
   await dispatchVehicle(ready.id, undefined, by);
   await receiveVehicleAtDealer(ready.id, undefined, by);
   await recordPdi(ready.id, { inspector: "A. Khan", items: PDI }, by);
@@ -215,7 +229,7 @@ async function main() {
   const deliveredIds: string[] = [];
   for (let k = 0; k < 2; k++) {
     const v = vehicles[10 + k];
-    await allocateVehicle(v.id, { dealerId: d(k) }, by);
+    await allocateVehicle(v.id, { dealerId: d(k), warrantyPlanId: planId }, by);
     await dispatchVehicle(v.id, undefined, by);
     await receiveVehicleAtDealer(v.id, undefined, by);
     await recordPdi(v.id, { inspector: "A. Khan", items: PDI }, by);

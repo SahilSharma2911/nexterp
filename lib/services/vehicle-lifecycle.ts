@@ -159,11 +159,24 @@ export async function allocateVehicle(
   });
 }
 
+type DispatchInfo = {
+  note?: string;
+  transporter?: string;
+  dispatchVehicleNo?: string;
+  dispatchDocketNo?: string;
+  ewayBillNo?: string;
+  dispatchDate?: string;
+  expectedArrival?: string;
+};
+
 export async function dispatchVehicle(
   id: string,
-  note: string | undefined,
+  info: DispatchInfo | string | undefined,
   by?: string | null,
 ) {
+  // Backward-compatible: a bare string is treated as the note.
+  const d: DispatchInfo = typeof info === "string" ? { note: info } : (info ?? {});
+  const s = (x?: string) => (x?.trim() ? x.trim() : null);
   const v = await requireStage(id, "ALLOCATED", "dispatch");
   // A warranty plan must be attached before the unit leaves for the dealer /
   // distributor — it's locked in at allocation and carried through to delivery.
@@ -175,8 +188,32 @@ export async function dispatchVehicle(
     throw new Error(
       "Attach a warranty plan before dispatching this vehicle to the dealer / distributor.",
     );
+  // One-line logistics summary so it reads nicely on every timeline.
+  const bits = [
+    s(d.transporter) && `via ${s(d.transporter)}`,
+    s(d.dispatchVehicleNo) && `truck ${s(d.dispatchVehicleNo)}`,
+    s(d.dispatchDocketNo) && `LR ${s(d.dispatchDocketNo)}`,
+    s(d.ewayBillNo) && `e-way ${s(d.ewayBillNo)}`,
+    d.expectedArrival && `ETA ${d.expectedArrival}`,
+  ].filter(Boolean);
+  const note =
+    [s(d.note), bits.length ? `Dispatched ${bits.join(" · ")}` : null]
+      .filter(Boolean)
+      .join(" — ") || undefined;
+
   await prisma.$transaction(async (tx) => {
-    await tx.vehicle.update({ where: { id }, data: { status: "IN_TRANSIT" } });
+    await tx.vehicle.update({
+      where: { id },
+      data: {
+        status: "IN_TRANSIT",
+        transporter: s(d.transporter),
+        dispatchVehicleNo: s(d.dispatchVehicleNo),
+        dispatchDocketNo: s(d.dispatchDocketNo),
+        ewayBillNo: s(d.ewayBillNo),
+        dispatchDate: d.dispatchDate ? new Date(d.dispatchDate) : new Date(),
+        expectedArrival: d.expectedArrival ? new Date(d.expectedArrival) : null,
+      },
+    });
     await logEvent(tx, {
       vehicleId: id,
       stage: "IN_TRANSIT",

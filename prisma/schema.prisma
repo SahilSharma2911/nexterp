@@ -1633,6 +1633,13 @@ model Vehicle {
   bmsSerial        String? // battery management system serial
   chargerSerial    String? // supplied charger serial
   batterySoH       Float? // battery State of Health, %
+  // Dispatch / logistics info, captured when the unit ships to a dealer/distributor.
+  transporter       String? // carrier / transporter name
+  dispatchVehicleNo String? // truck / carrier vehicle number
+  dispatchDocketNo  String? // LR / consignment / docket number
+  ewayBillNo        String? // GST e-way bill number
+  dispatchDate      DateTime?
+  expectedArrival   DateTime?
   status           VehicleStatus @default(IN_STOCK)
   mfgDate          DateTime?
   purchaseRate     Decimal       @default(0) @db.Decimal(18, 2)

@@ -17,36 +17,14 @@ import { seedStandardChart } from "../lib/services/chart-of-accounts";
 const now = new Date();
 
 async function wipe() {
-  // Children → parents. Clears any legacy generic-ERP demo data too.
-  await prisma.gLEntry.deleteMany();
-  await prisma.paymentEntry.deleteMany();
-  await prisma.salesInvoiceItem.deleteMany();
-  await prisma.salesInvoice.deleteMany();
-  await prisma.purchaseInvoiceItem.deleteMany();
-  await prisma.purchaseInvoice.deleteMany();
-  await prisma.deliveryNoteItem.deleteMany();
-  await prisma.deliveryNote.deleteMany();
-  await prisma.salesOrderItem.deleteMany();
-  await prisma.salesOrder.deleteMany();
-  await prisma.purchaseReceiptItem.deleteMany();
-  await prisma.purchaseReceipt.deleteMany();
-  await prisma.purchaseOrderItem.deleteMany();
-  await prisma.purchaseOrder.deleteMany();
-  await prisma.workOrderItem.deleteMany();
-  await prisma.workOrder.deleteMany();
-  await prisma.bomExplosionItem.deleteMany();
-  await prisma.bomItem.deleteMany();
-  await prisma.bom.deleteMany();
-  await prisma.stockReconciliationItem.deleteMany();
-  await prisma.stockReconciliation.deleteMany();
-  await prisma.stockEntryDetail.deleteMany();
-  await prisma.stockEntry.deleteMany();
-  await prisma.stockLedgerEntry.deleteMany();
-  await prisma.bin.deleteMany();
-  await prisma.account.deleteMany();
-  await prisma.item.deleteMany();
-  await prisma.customer.deleteMany();
-  await prisma.supplier.deleteMany();
+  // Clear the transactional + master data this seed rebuilds. TRUNCATE … CASCADE
+  // transitively clears every dependent table (requisitions, BOM, vehicles,
+  // dealer sales, bins, ledger, GL …) so we don't hand-maintain a fragile
+  // child→parent delete order. Users / roles / warehouses / dealers survive —
+  // the DMS & distribution seeds refresh those.
+  await prisma.$executeRawUnsafe(
+    `TRUNCATE TABLE "Account","Item","Customer","Supplier","StockEntry","StockLedgerEntry","Bin" RESTART IDENTITY CASCADE;`,
+  );
 }
 
 async function main() {

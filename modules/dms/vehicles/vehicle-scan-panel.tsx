@@ -55,7 +55,7 @@ export function VehicleScanPanel() {
       id: string;
       mode: "dispatch" | "receive";
     }) => {
-      if (mode === "dispatch") await lc.dispatch(id);
+      if (mode === "dispatch") await lc.dispatch(id, {});
       else await lc.receiveAtDealer(id);
     },
     onSuccess: (_d, { mode }) => {

@@ -356,6 +356,9 @@ export type DealerVehicleDetail = {
   // Delivery (set once the dealer delivers it to a customer via the portal).
   customerName: string | null;
   deliveredAt: string | null;
+  // Whether the dealer has filled the unit's required identity (serials, battery
+  // health, chassis, colour). Must be true before the unit can be delivered.
+  detailsComplete: boolean;
   // True only when the viewer is the vehicle's *current* holder (can act on it).
   // False when a distributor is merely tracking a unit now at one of its dealers.
   isHolder: boolean;
@@ -372,6 +375,24 @@ export type DealerVehicleDetail = {
     byUser: string | null;
   }[];
 };
+
+// The unit identity the dealer must fill before a vehicle can be sold. Model /
+// price / plan come from Seeka; these are per-unit and the dealer's job.
+export function vehicleIdentityComplete(v: {
+  color: string | null;
+  chassisNo: string | null;
+  motorSerial: string | null;
+  batterySerial: string | null;
+  batterySoH: number | null;
+}): boolean {
+  return (
+    !!v.color?.trim() &&
+    !!v.chassisNo?.trim() &&
+    !!v.motorSerial?.trim() &&
+    !!v.batterySerial?.trim() &&
+    v.batterySoH != null
+  );
+}
 
 export async function getDealerVehicleDetail(
   dealerId: string,
@@ -511,6 +532,7 @@ export async function getDealerVehicleDetail(
     sellingRate: Number(v.sellingRate ?? 0),
     customerName: v.customerName,
     deliveredAt: v.deliveredAt ? v.deliveredAt.toISOString() : null,
+    detailsComplete: vehicleIdentityComplete(v),
     isHolder: v.dealerId === dealerId,
     holderName: v.dealer?.name ?? null,
     viaDistributor:

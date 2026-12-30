@@ -15,7 +15,7 @@ import "dotenv/config";
 import { prisma } from "../lib/prisma";
 import { postStockLedger } from "../lib/stock-ledger";
 
-const MAIN_STORE = "44f18f1b-b8f0-443d-b9c7-e0b3e17b3fea"; // Main Store
+let MAIN_STORE = ""; // resolved to a real warehouse in main()
 
 // Target on-hand per component. Controller is intentionally short.
 const TARGETS: Record<string, { qty: number; rate: number }> = {
@@ -25,6 +25,14 @@ const TARGETS: Record<string, { qty: number; rate: number }> = {
 };
 
 async function main() {
+  // Resolve a real stores warehouse (the hardcoded id was author-DB-specific).
+  const wh =
+    (await prisma.warehouse.findFirst({ where: { warehouseName: "Main Store" } })) ??
+    (await prisma.warehouse.findFirst({ where: { warehouseType: "Stores" } })) ??
+    (await prisma.warehouse.findFirst());
+  if (!wh) throw new Error("No warehouse found — run `npm run seed:dms` first.");
+  MAIN_STORE = wh.id;
+
   for (const [itemCode, { qty, rate }] of Object.entries(TARGETS)) {
     const item = await prisma.item.findUnique({ where: { itemCode } });
     if (!item) {

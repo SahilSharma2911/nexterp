@@ -7,6 +7,7 @@ import { COMPONENT_LABELS } from "@/modules/dms/warranties/schema";
 import {
   VEHICLE_STATUSES,
   VEHICLE_STATUS_LABELS,
+  emptyVehicle,
   type Vehicle,
   type VehicleAnalytics,
   type VehicleFormValues,
@@ -346,6 +347,70 @@ export async function createVehicle(
   return toItem(r, wh);
 }
 
+// Bulk-register finished-good units. Staff picks one or more models + a qty;
+// each unit gets an auto VIN and only the catalog details (model, rates, home
+// warehouse) — the dealer fills in the unit-specific identity (serials, battery
+// SoH, RTO) later. Returns the created unit ids so the caller can allocate them.
+export async function bulkCreateVehicles(
+  input: {
+    // Warranty plan is per line (per model) — different models can differ.
+    lines: { itemId: string; qty: number; color?: string | null; warrantyPlanId?: string | null }[];
+  },
+  _by?: string | null,
+): Promise<{ created: number; units: { id: string; vin: string; model: string }[] }> {
+  const lines = input.lines.filter((l) => l.itemId && Math.floor(Number(l.qty)) > 0);
+  if (lines.length === 0) throw new Error("Add at least one model with a quantity.");
+
+  const ids = [...new Set(lines.map((l) => l.itemId))];
+  const items = await prisma.item.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, itemName: true, valuationRate: true, salesRate: true, defaultWarehouseId: true },
+  });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (const l of lines)
+    if (!byId.has(l.itemId)) throw new Error("Pick a valid finished good for every line.");
+
+  const yy = String(new Date().getFullYear()).slice(-2);
+  let seq = await prisma.vehicle.count();
+  const units: { id: string; vin: string; model: string }[] = [];
+
+  for (const l of lines) {
+    const it = byId.get(l.itemId)!;
+    const qty = Math.floor(Number(l.qty));
+    for (let k = 0; k < qty; k++) {
+      // Next free sequential VIN (skip any that already exist).
+      let vin = "";
+      for (;;) {
+        seq++;
+        vin = `MD9EV${yy}A${String(seq).padStart(5, "0")}`;
+        const taken = await prisma.vehicle.findUnique({ where: { vin }, select: { id: true } });
+        if (!taken) break;
+      }
+      const v = await createVehicle({
+        ...emptyVehicle,
+        vin,
+        itemId: it.id,
+        model: it.itemName,
+        color: l.color?.trim() || "",
+        purchaseRate: Number(it.valuationRate) || 0,
+        sellingRate: Number(it.salesRate) || 0,
+        warehouseId: it.defaultWarehouseId ?? "",
+        status: "IN_STOCK",
+      });
+      // Attach this line's warranty plan up front (the delivery auto-register +
+      // the dispatch guard both read it). createVehicle's form shape doesn't
+      // carry it, so set it directly.
+      if (l.warrantyPlanId)
+        await prisma.vehicle.update({
+          where: { id: v.id },
+          data: { warrantyPlanId: l.warrantyPlanId },
+        });
+      units.push({ id: v.id, vin, model: it.itemName });
+    }
+  }
+  return { created: units.length, units };
+}
+
 export async function updateVehicle(
   id: string,
   values: VehicleFormValues,
@@ -392,7 +457,7 @@ export async function updateVehicle(
 
 // A vehicle's full DMS history across modules — service, warranty, subsidy.
 export async function getVehicleRelated(id: string): Promise<VehicleRelated> {
-  const [jobCards, warranties, subsidyClaims] = await Promise.all([
+  const [jobCards, warranties, subsidyClaims, veh] = await Promise.all([
     prisma.jobCard.findMany({
       where: { vehicleId: id },
       orderBy: { serviceDate: "desc" },
@@ -416,7 +481,26 @@ export async function getVehicleRelated(id: string): Promise<VehicleRelated> {
       take: 20,
       include: { scheme: { select: { code: true } } },
     }),
+    prisma.vehicle.findUnique({ where: { id }, select: { warrantyPlanId: true } }),
   ]);
+
+  // Before delivery there's no registration yet — if a plan is attached, show its
+  // intended coverage so the vehicle doesn't read as "no warranty".
+  const plannedCoverages =
+    warranties.length === 0 && veh?.warrantyPlanId
+      ? (
+          await prisma.warrantyPlanCoverage.findMany({
+            where: { planId: veh.warrantyPlanId },
+            orderBy: { component: "asc" },
+            select: { component: true, months: true, kmLimit: true },
+          })
+        ).map((c) => ({
+          component: COMPONENT_LABELS[c.component],
+          months: c.months,
+          kmLimit: c.kmLimit,
+        }))
+      : [];
+
   const now = new Date();
   return {
     jobCards: jobCards.map((j) => ({
@@ -436,6 +520,7 @@ export async function getVehicleRelated(id: string): Promise<VehicleRelated> {
         active: w.status === "ACTIVE" && now <= exp,
       };
     }),
+    plannedCoverages,
     subsidyClaims: subsidyClaims.map((s) => ({
       id: s.id,
       name: s.name,

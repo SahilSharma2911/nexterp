@@ -7,6 +7,7 @@ import { vehicleKeys } from "./queries";
 import type {
   AllocateValues,
   DeliverValues,
+  DispatchValues,
   PdiValues,
   VehicleAccessoryValues,
 } from "./lifecycle-schema";
@@ -42,7 +43,7 @@ function useStageMutation<T>(
 export const useAllocateVehicle = (id: string) =>
   useStageMutation<AllocateValues>(id, (v) => lc.allocate(id, v), "Allocated to dealer");
 export const useDispatchVehicle = (id: string) =>
-  useStageMutation<string | undefined>(id, (note) => lc.dispatch(id, note), "Dispatched");
+  useStageMutation<DispatchValues>(id, (v) => lc.dispatch(id, v), "Dispatched");
 export const useReceiveVehicle = (id: string) =>
   useStageMutation<string | undefined>(id, (note) => lc.receiveAtDealer(id, note), "Received at dealer");
 export const useForwardVehicle = (id: string) =>

@@ -191,6 +191,12 @@ export type VehicleRelated = {
     expiryDate: string;
     active: boolean;
   }[];
+  // The attached plan's coverage, shown before delivery (no registration yet).
+  plannedCoverages: {
+    component: string;
+    months: number;
+    kmLimit: number | null;
+  }[];
   subsidyClaims: {
     id: string;
     name: string;
