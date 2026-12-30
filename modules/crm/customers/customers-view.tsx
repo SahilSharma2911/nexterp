@@ -129,7 +129,7 @@ export function CustomersView() {
             {data && <span className="ml-auto text-sm text-muted-foreground">{data.total} customer{data.total === 1 ? "" : "s"}{data.total > rows.length ? ` · showing ${rows.length}` : ""}</span>}
           </div>
         </div>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {!data ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               {active || f.q ? "No customers match these filters." : <>No customers yet. <Link href="/crm/customers/new" className="text-primary hover:underline">Add one</Link> or capture a lead.</>}

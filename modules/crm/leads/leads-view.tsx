@@ -162,7 +162,7 @@ export function LeadsView() {
           </div>
           {loaded && <span className="ml-auto text-sm text-muted-foreground">{rows.length} lead{rows.length === 1 ? "" : "s"}</span>}
         </div>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {!loaded ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               No leads match.{" "}

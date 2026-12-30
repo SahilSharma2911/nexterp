@@ -142,7 +142,7 @@ export function PerformanceView() {
 
       <Card>
         <CardHeader><CardTitle className="text-sm">Dealer comparison · {period}</CardTitle></CardHeader>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {data.dealers.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No dealers to show for this period.</p>
           ) : (

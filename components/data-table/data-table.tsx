@@ -59,7 +59,7 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
-      <Table>
+      <Table containerClassName="list-scroll">
         <TableHeader className="bg-muted/60 [&_th]:h-11 [&_th]:px-4 [&_th]:text-[12.5px] [&_th]:font-semibold [&_th]:text-foreground/75 [&_th_button]:text-[12.5px] [&_th_button]:font-semibold [&_th_button]:text-foreground/75">
           {table.getHeaderGroups().map((hg) => (
             <TableRow key={hg.id} className="hover:bg-transparent">

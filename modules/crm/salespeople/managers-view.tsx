@@ -39,7 +39,7 @@ export function ManagersView() {
         <Input id="sm-month" type="month" className="w-44" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} />
         <span className="text-xs text-muted-foreground">Put a manager on dealers in Dealer Performance → Seeka sales manager. Add one in CRM Settings → Team &amp; logins.</span>
       </div>
-      <CardContent className="overflow-x-auto p-0">
+      <CardContent className="list-scroll p-0">
         {!rows ? <ListSkeleton /> : rows.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">No Seeka sales managers yet — add one in CRM Settings → Team &amp; logins (role “Seeka Sales Manager”).</p>
         ) : (

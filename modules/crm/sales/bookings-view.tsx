@@ -102,7 +102,7 @@ export function BookingsView() {
         </Select>
       </div>
       <Card>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {d.rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               No bookings yet.{" "}

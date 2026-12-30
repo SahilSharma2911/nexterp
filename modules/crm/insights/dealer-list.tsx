@@ -107,7 +107,7 @@ export function DealerList() {
             <SelectContent>{SORTS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <CardContent className="overflow-x-auto p-0">
+        <CardContent className="list-scroll p-0">
           {!d ? <ListSkeleton /> : d.rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No dealerships match.</p>
           ) : (
