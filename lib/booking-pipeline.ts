@@ -11,7 +11,7 @@ export type StageKey =
 
 export const STAGE_LABELS: Record<StageKey, string> = {
   CONFIRMED: "Booking confirmed",
-  KYC: "KYC verified",
+  KYC: "KYC complete",
   FINANCE: "Finance approved",
   INSURANCE: "Insurance",
   REGISTRATION: "Registration",

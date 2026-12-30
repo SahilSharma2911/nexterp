@@ -162,7 +162,7 @@ describe("CRM — booking to delivery pipeline", () => {
     expect(sum.stages.find((s) => s.key === "KYC")!.count).toBe(0);
     expect(sum.kyc).toEqual({ verified: 0, submitted: 0, rejected: 0, pending: 1 });
     expect(sum.subsidy).toMatchObject({ eligible: 1, approvedAmount: 5000, disbursedAmount: 5000, avgPerBooking: 5000 });
-    expect(sum.rows[0]).toMatchObject({ stage: "KYC verified", stageState: "pending" });
+    expect(sum.rows[0]).toMatchObject({ stage: "KYC complete", stageState: "pending" });
     // the sales exec sees their own booking; status filter narrows rows
     expect((await bookingPipelineSummary(net.s.execA)).rows).toHaveLength(1);
     expect((await bookingPipelineSummary(net.s.central, { status: "CANCELLED" })).rows).toHaveLength(0);
