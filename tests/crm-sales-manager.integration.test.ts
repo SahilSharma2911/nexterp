@@ -54,7 +54,7 @@ describe("CRM — central sales managers & dealer targets", () => {
 
     expect((await scopeFor(sm.id)).dealerIds).toEqual([]);
     await expect(assignSalesManager(net.s.ownerA, net.dealerA.id, sm.id)).rejects.toThrow();
-    await expect(assignSalesManager(net.s.central, net.dealerA.id, net.ownerB.id)).rejects.toThrow(/Sales Manager \(Central\)/);
+    await expect(assignSalesManager(net.s.central, net.dealerA.id, net.ownerB.id)).rejects.toThrow(/Seeka Sales Manager/);
     await assignSalesManager(net.s.central, net.dealerA.id, sm.id);
 
     const s = await scopeFor(sm.id);

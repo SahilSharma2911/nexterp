@@ -19,7 +19,7 @@ export type CrmRole = (typeof CRM_ROLES)[number];
 export const CRM_ROLE_LABELS: Record<CrmRole, string> = {
   CENTRAL_ADMIN: "Central CRM Admin",
   CRM_SUPPORT: "CRM Support Executive",
-  REGIONAL_MANAGER: "Sales Manager (Central)",
+  REGIONAL_MANAGER: "Seeka Sales Manager",
   DEALER_OWNER: "Dealer Owner",
   DEALER_MANAGER: "Dealer Manager",
   SALES_MANAGER: "Dealer Sales Manager",
@@ -122,6 +122,9 @@ export function leadWhere(s: CrmScope): Where {
     return s.dealerId
       ? { dealerId: s.dealerId, salespersonId: s.userId }
       : { dealerId: { in: [] } };
+  // A Seeka sales manager also works the unassigned queue (leads no dealer was
+  // found for) — they route those to their own dealers.
+  if (s.level === "region") return { OR: [{ dealerId: { in: s.dealerIds } }, { dealerId: null }] };
   return { dealerId: { in: s.dealerIds } };
 }
 

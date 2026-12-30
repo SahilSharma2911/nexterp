@@ -45,7 +45,10 @@ export type DealerPerfRow = {
 };
 export type CrmPerformance = {
   period: string;
+  /** Central, or a Seeka sales manager (for the dealers they look after). */
   canSetTargets: boolean;
+  /** Only central decides which Seeka sales manager looks after which dealer. */
+  canAssignManagers: boolean;
   /** Central only: sales managers that can be put on a dealer. */
   salesManagers: { id: string; name: string }[];
   targetSummary: { withTarget: number; achieved: number; onTrack: number; behind: number };

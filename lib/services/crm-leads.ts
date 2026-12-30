@@ -453,8 +453,8 @@ export async function listLeads(
 ): Promise<ListResponse<LeadRow>> {
   await expireStaleAssignments().catch(() => 0);
   const and: Prisma.LeadWhereInput[] = [leadWhere(s) as Prisma.LeadWhereInput];
-  // The unassigned queue belongs to the central team.
-  if (filters.unassigned) and.push(s.level === "central" ? { dealerId: null } : { id: { in: [] } });
+  // The unassigned queue belongs to the central team and the Seeka sales managers.
+  if (filters.unassigned) and.push(s.level === "central" || s.level === "region" ? { dealerId: null } : { id: { in: [] } });
   else if (filters.dealerId) and.push({ dealerId: filters.dealerId });
   if (filters.mine) and.push({ salespersonId: s.userId });
   if (filters.pending) and.push({ acceptanceStatus: "PENDING" });
@@ -830,7 +830,7 @@ export async function leadStats(s: CrmScope): Promise<LeadStats> {
     prisma.lead.groupBy({ by: ["status"], where, _count: true }),
     prisma.lead.groupBy({ by: ["temperature"], where, _count: true }),
     prisma.lead.groupBy({ by: ["source"], where, _count: true }),
-    s.level === "central" ? prisma.lead.count({ where: { dealerId: null, status: { not: "LOST" } } }) : Promise.resolve(0),
+    s.level === "central" || s.level === "region" ? prisma.lead.count({ where: { dealerId: null, status: { not: "LOST" } } }) : Promise.resolve(0),
     prisma.lead.count({ where: { AND: [where, { acceptanceStatus: "PENDING" }] } }),
   ]);
   const total = byStatus.reduce((acc, g) => acc + g._count, 0);

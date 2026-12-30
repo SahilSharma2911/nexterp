@@ -200,7 +200,8 @@ describe("Users — CRM roles (PRD §3.2)", () => {
     const base = { name: "X", password: "", disabled: false };
     await expect(createUser({ ...base, email: "a@t.in", role: "SELLING", crmRole: "SALES_EXECUTIVE" })).rejects.toThrow(/Dealer Portal/);
     await expect(createUser({ ...base, email: "b@t.in", role: "DEALER", dealerId: d.id, crmRole: "REGIONAL_MANAGER" })).rejects.toThrow(/dealership CRM role/);
-    await expect(createUser({ ...base, email: "c@t.in", role: "SELLING", crmRole: "REGIONAL_MANAGER" })).rejects.toThrow(/region/);
+    // A Seeka sales manager needs no region — central puts them on dealers.
+    await expect(createUser({ ...base, email: "c@t.in", role: "SELLING", crmRole: "REGIONAL_MANAGER" })).resolves.toBeTruthy();
     const rm = await createUser({ ...base, email: "d@t.in", role: "SELLING", crmRole: "REGIONAL_MANAGER", regionId: region.id });
     expect(rm.crmRole).toBe("REGIONAL_MANAGER");
     const exec = await createUser({ ...base, email: "e@t.in", role: "DEALER", dealerId: d.id, crmRole: "SALES_EXECUTIVE" });
