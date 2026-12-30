@@ -85,7 +85,7 @@ export function CrmOverview() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {network ? "Your whole dealer network" : d.level === "dealer" ? "Your dealership" : "Your leads and customers"} at a glance.
+          {d.level === "central" ? "Your whole dealer network" : d.level === "region" ? "The dealers you look after" : d.level === "dealer" ? "Your dealership" : "Your leads and customers"} at a glance.
         </p>
         <Select value={days} onValueChange={setDays}>
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>

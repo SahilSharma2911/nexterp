@@ -444,11 +444,15 @@ export function SidebarNav({
   const pathname = usePathname();
   // Dealer staff below owner / manager have nothing to manage in Settings, and
   // dealership analytics is for the owner / manager too.
-  const { data: crmMe } = useCrmMe(role === "DEALER");
+  const { data: crmMe } = useCrmMe(role === "DEALER" || role === "CRM");
+  // A Seeka sales manager doesn't configure the network (coverage, CRM settings are central's).
+  const CENTRAL_ONLY = new Set(["/crm/coverage", "/crm/settings"]);
   const groups = visibleNavGroups(role, nav, features).map((g) =>
     role === "DEALER" && crmMe && !crmMe.canApproveDiscount
       ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics" && i.href !== "/crm/salespeople") }
-      : g,
+      : role === "CRM" && crmMe?.level === "region"
+        ? { ...g, items: g.items.filter((i) => !CENTRAL_ONLY.has(i.href)) }
+        : g,
   );
 
   // Explicit open/closed overrides per section (expanded mode). A section with
