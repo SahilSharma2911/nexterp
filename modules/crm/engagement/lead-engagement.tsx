@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Plus, Check, X, CalendarClock, Phone, Mail, MessageCircle, MapPin, NotebookPen, Store } from "lucide-react";
 import { Label } from "@/components/ui/label";
+import { DateTime12 } from "@/components/date-time-12";
+import { FollowUpsBasic } from "./follow-ups-basic";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
@@ -71,7 +73,7 @@ function TestDriveActions({ td, onDone }: { td: TestDriveRow; onDone: () => void
   if (mode === "RESCHEDULED")
     return (
       <div className="mt-2 flex w-full gap-2">
-        <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+        <DateTime12 value={when} onChange={setWhen} />
         <Button size="sm" disabled={!!whenError(when)} onClick={() => send("RESCHEDULED", { scheduledAt: toIso(when) })}>Move</Button>
         <Button size="sm" variant="ghost" onClick={() => setMode("")}>Back</Button>
       </div>
@@ -116,8 +118,9 @@ export function LeadEngagementPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [leadId]);
   useEffect(() => {
-    api.get<{ model: string; active: boolean }[]>("/crm/prices")
-      .then(({ data }) => setModels([...new Set(data.filter((r) => r.active).map((r) => r.model))].sort()))
+    // Test drives offer the models on Seeka's product list.
+    api.get<{ name: string }[]>("/crm/models")
+      .then(({ data }) => setModels(data.map((m) => m.name)))
       .catch(() => setModels([]));
   }, []);
 
@@ -172,7 +175,7 @@ export function LeadEngagementPanel({
             <Input placeholder="What happened…" value={actSummary} onChange={(e) => setActSummary(e.target.value)} />
           </div>
           <div className="flex gap-2">
-            <Input type="datetime-local" title="Next follow-up (optional)" value={actNext} onChange={(e) => setActNext(e.target.value)} />
+            <DateTime12 value={actNext} onChange={setActNext} />
             <Button size="icon" className="size-9 shrink-0" onClick={logActivity} aria-label="Log activity"><Plus className="size-4" /></Button>
           </div>
           <p className="text-xs text-muted-foreground">Set a date to schedule the next follow-up with it.</p>
@@ -199,11 +202,7 @@ export function LeadEngagementPanel({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`fu-when-${leadId}`}>Date &amp; time</Label>
-              <Input
-                id={`fu-when-${leadId}`} type="datetime-local" value={fuDate}
-                aria-invalid={fuTouched && !!fuErr}
-                onChange={(e) => { setFuDate(e.target.value); setFuTouched(true); }}
-              />
+              <DateTime12 id={`fu-when-${leadId}`} value={fuDate} onChange={(v) => { setFuDate(v); setFuTouched(true); }} />
             </div>
             <Button onClick={scheduleFu} disabled={!!fuErr}><Plus className="size-4" /> Schedule follow-up</Button>
           </div>
@@ -227,7 +226,7 @@ export function LeadEngagementPanel({
                 </div>
                 {moving === f.id && (
                   <div className="mt-1 flex gap-2">
-                    <Input type="datetime-local" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} />
+                    <DateTime12 value={moveTo} onChange={setMoveTo} />
                     <Button size="sm" disabled={!!whenError(moveTo)} onClick={() => updateFu(f.id, { action: "reschedule", scheduledAt: toIso(moveTo) }, "Follow-up moved")}>Move</Button>
                   </div>
                 )}
@@ -271,11 +270,7 @@ export function LeadEngagementPanel({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`td-when-${leadId}`}>Date &amp; time</Label>
-              <Input
-                id={`td-when-${leadId}`} type="datetime-local" value={tdDate}
-                aria-invalid={tdTouched && !!tdDateErr}
-                onChange={(e) => { setTdDate(e.target.value); setTdTouched(true); }}
-              />
+              <DateTime12 id={`td-when-${leadId}`} value={tdDate} onChange={(v) => { setTdDate(v); setTdTouched(true); }} />
               {tdTouched && tdDateErr && <p className="text-xs text-destructive">{tdDateErr}</p>}
             </div>
             <div className="space-y-1.5">
@@ -311,7 +306,8 @@ export function LeadEngagementPanel({
   );
 
   if (section === "activities") return <ActivityTab data={data} actType={actType} setActType={setActType} actSummary={actSummary} setActSummary={setActSummary} actNext={actNext} setActNext={setActNext} onLog={logActivity} />;
-  if (section === "followups") return <div className="space-y-3">{followUps}</div>;
+  // Follow-ups are kept basic (Call / WhatsApp, a note, the call recording when done).
+  if (section === "followups") return <FollowUpsBasic leadId={leadId} customerId={customerId} rows={data.followUps} onChange={load} />;
   if (section === "testdrives") return <div className="space-y-3">{testDrives}</div>;
 
   return (
@@ -364,7 +360,7 @@ function ActivityTab(p: {
         </div>
         <div className="space-y-2">
           <Label>Next follow-up</Label>
-          <Input type="datetime-local" title="Next follow-up (optional)" value={p.actNext} onChange={(e) => p.setActNext(e.target.value)} />
+          <DateTime12 value={p.actNext} onChange={p.setActNext} />
         </div>
         <div className="space-y-2 sm:col-span-2">
           <Label>Summary</Label>

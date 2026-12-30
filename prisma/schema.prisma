@@ -2537,9 +2537,14 @@ model FollowUp {
   scheduledAt DateTime
   status      FollowUpStatus @default(PENDING)
   priority    String         @default("NORMAL")
-  description String?
+  description String? // the note written when scheduling it
   salesperson String?
   completedAt DateTime?
+  /// What happened, written when it is marked done.
+  outcome      String?
+  /// A call recording attached when it is marked done (uploaded file URL).
+  recordingUrl String?
+  completedBy  String?
   createdAt   DateTime       @default(now())
 
   lead     Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)

@@ -91,6 +91,8 @@ export const statusSchema = z
     decisionMaker: z.string().trim().optional().nullable(),
     objections: z.string().trim().optional().nullable(),
     purchaseTimeline: z.string().trim().optional().nullable(),
+    /** Picked from Seeka's product list — can be set or changed whenever the customer decides. */
+    interestedModel: z.string().trim().max(120).optional().nullable(),
   })
   .superRefine((v, ctx) => {
     if (v.status === "LOST" && !v.lostReason)

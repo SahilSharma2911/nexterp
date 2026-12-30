@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
 import { captureLead } from "@/lib/services/crm-leads";
+import { vehicleModels } from "@/lib/services/crm-models";
 import { normalizeMobile } from "@/lib/crm-rules";
 import { headerKey, parseCsv } from "@/lib/csv";
 import type { CrmScope } from "@/lib/crm-access";
@@ -143,6 +144,8 @@ export async function importDirectCustomers(
     ? await prisma.dealer.findMany({ where: { code: { in: [...codes] } }, select: { id: true, code: true } })
     : [];
   const dealerByCode = new Map(dealers.map((d) => [d.code.toUpperCase(), d.id]));
+  // Models must be ones on Seeka's product list; matched without caring about case.
+  const models = new Map((await vehicleModels()).map((m) => [m.name.toLowerCase(), m.name]));
   const existing = await existingByMobile(parsed.flatMap((p) => [p.rec.mobile ?? "", p.rec.altMobile ?? ""]));
   const taken = new Map<string, { code: string; name: string }>();
   for (const c of existing) {
@@ -163,7 +166,9 @@ export async function importDirectCustomers(
     };
     if (candidate.dealerId === "__unknown__") { fail(`No dealership with code “${rec.dealerCode}”.`); continue; }
     if (central && !candidate.dealerId) { fail("Pick a dealership for the file, or fill dealer_code on this row."); continue; }
-    const check = directCustomerSchema.safeParse(candidate);
+    const model = rec.interestedModel?.trim();
+    if (model && !models.has(model.toLowerCase())) { fail(`Model “${model}” isn't on Seeka's product list.`); continue; }
+    const check = directCustomerSchema.safeParse({ ...candidate, interestedModel: model ? models.get(model.toLowerCase()) : null });
     if (!check.success) { fail([...new Set(check.error.issues.map((i) => i.message))].join("; ")); continue; }
     const mobile = normalizeMobile(check.data.mobile);
     const alt = check.data.altMobile ? normalizeMobile(check.data.altMobile) : null;

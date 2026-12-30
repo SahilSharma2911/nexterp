@@ -26,6 +26,7 @@ import {
 } from "@/lib/crm-rules";
 import { assertLead } from "@/lib/crm-scope";
 import { autoAssignSalesperson, logSalesAssignment } from "@/lib/services/crm-sales-assign";
+import { assertVehicleModel } from "@/lib/services/crm-models";
 import {
   LOST_REASONS,
   STATUS_LABELS,
@@ -136,6 +137,8 @@ export async function captureLead(
     channel?: "MANUAL" | "WEBSITE" | "META";
   },
 ): Promise<CaptureResult> {
+  // Staff pick the model from Seeka's product list; website and ad leads keep whatever they sent.
+  if ((ctx.channel ?? "MANUAL") === "MANUAL") v = { ...v, interestedModel: await assertVehicleModel(v.interestedModel) };
   // Same external reference = same inquiry re-sent by the website/ad platform.
   if (v.externalRef) {
     const dup = await prisma.lead.findFirst({
@@ -679,10 +682,18 @@ export async function updateLead(
     decisionMaker?: string | null;
     objections?: string | null;
     purchaseTimeline?: string | null;
+    /** The model the customer wants — picked from Seeka's products (e.g. decided later). */
+    interestedModel?: string | null;
   },
 ): Promise<void> {
   const lead = await assertLead(s, id);
   const data: Prisma.LeadUpdateInput = {};
+  let modelChange: { from: string | null; to: string | null } | null = null;
+  if (v.interestedModel !== undefined) {
+    const to = await assertVehicleModel(v.interestedModel);
+    const from = (await prisma.lead.findUnique({ where: { id }, select: { interestedModel: true } }))?.interestedModel ?? null;
+    if (to !== from) { data.interestedModel = to; modelChange = { from, to }; }
+  }
   if (v.status && v.status !== lead.status) {
     const err = leadStatusError(lead.status, v.status);
     if (err) throw new HttpError(422, err);
@@ -705,6 +716,10 @@ export async function updateLead(
     await recordAudit(prisma, {
       entity: "Lead", entityId: id, entityLabel: updated.name, action: "STATUS_CHANGED",
       actor: s.userName, reason: v.lostReason ?? null, detail: { from: lead.status, to: v.status },
+    });
+  if (modelChange)
+    await recordAudit(prisma, {
+      entity: "Lead", entityId: id, entityLabel: updated.name, action: "MODEL_CHANGED", actor: s.userName, detail: modelChange,
     });
   // Temperature changes show on the lead's history too.
   if (v.temperature !== undefined && (v.temperature || null) !== prevTemp)

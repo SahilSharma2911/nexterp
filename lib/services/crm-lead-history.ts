@@ -37,6 +37,8 @@ export type HistoryItem = {
   /** "SENT" / "FAILED" / "SKIPPED" for messages; "MISSED" for an overdue follow-up. */
   tone?: "SENT" | "FAILED" | "SKIPPED" | "MISSED" | null;
   link?: string | null;
+  /** A call recording attached to a done follow-up — played in place. */
+  recordingUrl?: string | null;
 };
 
 const CHANNEL: Record<string, string> = { EMAIL: "Email", WHATSAPP: "WhatsApp", SMS: "SMS" };
@@ -73,7 +75,7 @@ export async function leadHistory(s: CrmScope, leadId: string): Promise<HistoryI
   const audits = await prisma.auditLog.findMany({
     where: {
       OR: [
-        { entity: "Lead", entityId: leadId, action: { in: ["STATUS_CHANGED", "TEMPERATURE_CHANGED"] } },
+        { entity: "Lead", entityId: leadId, action: { in: ["STATUS_CHANGED", "TEMPERATURE_CHANGED", "MODEL_CHANGED"] } },
         { entity: "FollowUp", entityId: { in: fus.map((f) => f.id) } },
         { entity: "Quotation", entityId: { in: qts.map((q) => q.id) } },
         { entity: "Booking", entityId: { in: bks.map((b) => b.id) } },
@@ -116,9 +118,12 @@ export async function leadHistory(s: CrmScope, leadId: string): Promise<HistoryI
   const now = Date.now();
   for (const f of fus) {
     const what = f.type ?? "Follow-up";
-    push({ id: `fu-${f.id}`, at: f.createdAt, kind: "FOLLOW_UP", title: `${what} scheduled`, detail: `For ${when(f.scheduledAt)}${f.description && f.status !== "COMPLETED" ? ` · ${clip(f.description)}` : ""}`, by: f.salesperson });
+    push({ id: `fu-${f.id}`, at: f.createdAt, kind: "FOLLOW_UP", title: `${what} scheduled`, detail: `For ${when(f.scheduledAt)}${f.description ? ` · ${clip(f.description)}` : ""}`, by: f.salesperson });
     if (f.status === "COMPLETED" && f.completedAt)
-      push({ id: `fu-done-${f.id}`, at: f.completedAt, kind: "FOLLOW_UP", title: `${what} done`, detail: clip(f.description), by: f.salesperson });
+      push({
+        id: `fu-done-${f.id}`, at: f.completedAt, kind: "FOLLOW_UP", title: `${what} done${f.recordingUrl ? " · call recording attached" : ""}`,
+        detail: clip(f.outcome ?? f.description), by: f.completedBy ?? f.salesperson, recordingUrl: f.recordingUrl,
+      });
     if (f.status === "PENDING" && f.scheduledAt.getTime() < now)
       push({ id: `fu-miss-${f.id}`, at: f.scheduledAt, kind: "FOLLOW_UP", title: `${what} missed`, detail: "Not done by the time it was due", by: null, tone: "MISSED" });
   }
@@ -168,6 +173,8 @@ export async function leadHistory(s: CrmScope, leadId: string): Promise<HistoryI
         title: `Status: ${label(STATUS_LABELS, d.from as string)} → ${label(STATUS_LABELS, d.to as string)}`,
         detail: a.reason ? (a.actor === "System" ? a.reason : `Reason: ${a.reason}`) : null, by: a.actor,
       });
+    else if (a.entity === "Lead" && a.action === "MODEL_CHANGED")
+      push({ id: `au-${a.id}`, at: a.createdAt, kind: "STATUS", title: `Model: ${(d.from as string) || "not set"} → ${(d.to as string) || "not set"}`, detail: null, by: a.actor });
     else if (a.entity === "Lead" && a.action === "TEMPERATURE_CHANGED")
       push({ id: `au-${a.id}`, at: a.createdAt, kind: "TEMPERATURE", title: `Temperature: ${label({}, d.from as string) || "not set"} → ${label({}, d.to as string) || "not set"}`, detail: null, by: a.actor });
     else if (a.entity === "FollowUp")

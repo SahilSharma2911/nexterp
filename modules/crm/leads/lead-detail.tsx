@@ -34,6 +34,7 @@ import {
 import { fmtDateTime } from "@/lib/format";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { errMsg, useCrmMe } from "@/modules/crm/use-crm-me";
+import { ModelPicker } from "@/modules/crm/model-picker";
 import {
   ACCEPTANCE_LABELS,
   LEAD_STATUSES,
@@ -96,6 +97,9 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
     if (!lead?.dealerId || !me?.canAssignSalesperson) return;
     api.get<{ id: string; name: string }[]>(`/crm/salespeople?dealer=${lead.dealerId}`).then(({ data }) => setPeople(data)).catch(() => setPeople([]));
   }, [lead?.dealerId, me?.canAssignSalesperson]);
+
+  const [modelEdit, setModelEdit] = useState(false);
+  const [modelPick, setModelPick] = useState("");
 
   async function patch(body: Record<string, unknown>, ok = "Lead updated") {
     try {
@@ -273,7 +277,29 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           </section>
 
           <section>
-            <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Vehicle interest</h2>
+            <div className="mb-4 flex items-center justify-between gap-2 border-b pb-3">
+              <h2 className="text-lg font-semibold">Vehicle interest</h2>
+              {!modelEdit && (
+                <Button size="sm" variant="outline" onClick={() => { setModelPick(lead.interestedModel ?? ""); setModelEdit(true); }}>
+                  {lead.interestedModel ? "Change model" : "Set model"}
+                </Button>
+              )}
+            </div>
+            {modelEdit && (
+              <div className="mb-3 space-y-2 rounded-xl border p-3">
+                <Label>Model the customer wants</Label>
+                <ModelPicker value={modelPick} onChange={setModelPick} />
+                <p className="text-xs text-muted-foreground">Only models on Seeka&apos;s product list (Stock → Products) can be picked. The change is kept in the lead&apos;s history.</p>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    disabled={modelPick === (lead.interestedModel ?? "")}
+                    onClick={async () => { if (await patch({ interestedModel: modelPick || null }, modelPick ? `Model set to ${modelPick}` : "Model cleared")) setModelEdit(false); }}
+                  >Save</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setModelEdit(false)}>Cancel</Button>
+                </div>
+              </div>
+            )}
             {lead.interestedModel ? (
               <div className="flex items-center gap-3 rounded-xl border p-3">
                 <VehicleThumb model={lead.interestedModel} className="size-14" />

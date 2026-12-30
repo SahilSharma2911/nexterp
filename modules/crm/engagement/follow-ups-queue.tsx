@@ -1,5 +1,7 @@
 "use client";
 
+import { DateTime12 } from "@/components/date-time-12";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +12,6 @@ import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Combobox } from "@/components/ui/combobox";
 import {
@@ -196,12 +197,7 @@ export function FollowUpsQueue() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="fu-when">When</Label>
-                <Input
-                  id="fu-when"
-                  type="datetime-local"
-                  value={fuWhen}
-                  onChange={(e) => setFuWhen(e.target.value)}
-                />
+                <DateTime12 id="fu-when" value={fuWhen} onChange={setFuWhen} />
               </div>
               <div className="space-y-2">
                 <Label>Type</Label>

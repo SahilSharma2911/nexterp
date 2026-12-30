@@ -79,6 +79,7 @@ function fuRow(f: FuPayload): FollowUpRow {
     dealer: f.lead.dealer?.name ?? null, owner: f.salesperson,
     type: f.type, scheduledAt: f.scheduledAt.toISOString(), status: f.status,
     priority: f.priority, description: f.description,
+    outcome: f.outcome, recordingUrl: f.recordingUrl, completedBy: f.completedBy, completedAt: f.completedAt?.toISOString() ?? null,
     overdue: f.status === "PENDING" && f.scheduledAt < now(),
     escalated: !!f.escalatedAt && f.status === "PENDING",
   };
@@ -105,14 +106,21 @@ export async function createFollowUp(
 export async function updateFollowUp(
   s: CrmScope,
   id: string,
-  v: { action: "complete" | "reschedule" | "cancel"; scheduledAt?: string | null; outcome?: string | null },
+  v: { action: "complete" | "reschedule" | "cancel"; scheduledAt?: string | null; outcome?: string | null; recordingUrl?: string | null },
 ) {
   const f = await assertFollowUp(s, id);
   if (f.status !== "PENDING") throw new HttpError(409, "This follow-up is already closed.");
   if (v.action === "complete") {
+    // Only our own uploads can be attached as a recording.
+    const rec = v.recordingUrl?.trim() || null;
+    if (rec && !rec.startsWith("/documents/") && !rec.startsWith("https://"))
+      throw new HttpError(422, "Attach the recording with the upload button.");
     await prisma.followUp.update({
       where: { id },
-      data: { status: "COMPLETED" as FollowUpStatus, completedAt: now(), description: v.outcome?.trim() ? `${v.outcome.trim()}` : undefined },
+      data: {
+        status: "COMPLETED" as FollowUpStatus, completedAt: now(), completedBy: s.userName,
+        outcome: v.outcome?.trim() || null, recordingUrl: rec,
+      },
     });
     return;
   }
