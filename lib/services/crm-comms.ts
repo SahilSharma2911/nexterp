@@ -242,6 +242,9 @@ export async function updateCrmCustomer(
   }
   for (const k of ["email", "altMobile", "city", "state", "pinCode", "address", "preferredChannel", "preferredContactTime"] as const)
     if (v[k] !== undefined) data[k] = v[k]?.trim() || null;
+  // Wrong details are worse than none — they'd reach delivery and warranty.
+  if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) throw new HttpError(422, "Enter a valid email.");
+  if (data.pinCode && !/^\d{6}$/.test(data.pinCode)) throw new HttpError(422, "Enter the 6-digit PIN code.");
   if (Object.keys(data).length)
     await prisma.crmCustomer.update({ where: { id }, data });
 }

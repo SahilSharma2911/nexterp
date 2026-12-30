@@ -11,6 +11,7 @@ import {
   OPEN_BOOKING,
   advanceLead,
   bookingStatusError,
+  missingCustomerDetails,
   quoteStatusError,
   quoteTotals,
 } from "@/lib/crm-rules";
@@ -187,6 +188,11 @@ export async function createBooking(
   v: { customerId: string; leadId?: string | null; quotationId?: string | null; model: string; variant?: string | null; amount: number; expectedDeliveryAt?: string | null; notes?: string | null },
 ) {
   const ctx = await context(s, v.leadId, v.customerId);
+  // The booking's customer carries through to delivery and warranty — their contact details must be complete.
+  const cust = await prisma.crmCustomer.findUnique({ where: { id: v.customerId }, select: { name: true, mobile: true, email: true, pinCode: true } });
+  const missing = cust ? missingCustomerDetails(cust) : [];
+  if (missing.length)
+    throw new HttpError(422, `Add the customer's ${missing.join(", ")} before booking (Customer 360 → Edit) — they're needed for delivery and warranty.`);
   let model = v.model.trim();
   let variant = v.variant?.trim() || null;
   if (v.quotationId) {

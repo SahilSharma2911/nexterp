@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { Banknote, BadgeCheck, CheckCircle2, ClipboardCheck, FileText, Gift, IdCard, Mail, MessageCircle, MessageSquare, Phone, ShieldCheck, Wrench, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { missingCustomerDetails } from "@/lib/crm-rules";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -222,5 +223,29 @@ export function ChannelIcon({ channel, className }: { channel: string; className
     <span title={c.label} className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", c.tint, className)}>
       <Icon className="size-4" />
     </span>
+  );
+}
+
+/**
+ * Warning when a customer is missing contact details a booking, delivery and
+ * warranty need (common for website / ad leads). Renders nothing when complete.
+ */
+export function MissingDetailsNotice({
+  customer,
+  action,
+}: {
+  customer: { name?: string | null; mobile?: string | null; email?: string | null; pinCode?: string | null };
+  action?: React.ReactNode;
+}) {
+  const missing = missingCustomerDetails(customer);
+  if (!missing.length) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      <span>
+        <span className="font-semibold">Details incomplete</span> — add the customer&apos;s {missing.join(", ")}. A booking
+        can&apos;t be made without them (they&apos;re needed for delivery and warranty).
+      </span>
+      {action}
+    </div>
   );
 }

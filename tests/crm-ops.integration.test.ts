@@ -101,7 +101,7 @@ describe("CRM — customer messaging (PRD §12.3–12.4, §19.2)", () => {
 
   it("no consent → skipped; consent but no provider → skipped; everything is logged", async () => {
     const net = await network();
-    const r = await captureLead(lead(), ctx);
+    const r = await captureLead(lead({ email: null }), ctx);
     const cust = (await prisma.lead.findUniqueOrThrow({ where: { id: r.id } })).customerId;
     const s1 = await sendManual(net.s.ownerA, { customerId: cust, leadId: r.id, channel: "EMAIL", body: "Hi" });
     expect(s1.status).toBe("SKIPPED");

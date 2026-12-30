@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/complaint-rules";
 import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
-import { InitialsAvatar } from "@/modules/crm/ui";
+import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
 import { VehicleThumb } from "@/components/vehicle-art";
 import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
@@ -117,6 +117,11 @@ export function Customer360View({ customerId }: { customerId: string }) {
           </Button>
         </div>
       </div>
+
+      <MissingDetailsNotice
+        customer={d.customer}
+        action={<Button size="sm" variant="outline" className="bg-card" onClick={openEdit}><Pencil className="size-4" /> Add details</Button>}
+      />
 
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 

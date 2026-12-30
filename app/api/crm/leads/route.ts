@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
 import { getCrmScope } from "@/lib/crm-scope";
 import { parseListParams } from "@/lib/api-list";
-import { captureLeadSchema } from "@/modules/crm/leads/schema";
+import { manualLeadSchema } from "@/modules/crm/leads/schema";
 import { captureLead, listLeads } from "@/lib/services/crm-leads";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const s = await getCrmScope();
-    const values = captureLeadSchema.parse(await req.json());
+    // Staff capture: full contact details required (website / ad leads use the public API).
+    const values = manualLeadSchema.parse(await req.json());
     const row = await captureLead(values, { scope: s, createdBy: s.userName });
     return NextResponse.json(row, { status: 201 });
   } catch (e) {

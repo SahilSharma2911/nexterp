@@ -28,15 +28,15 @@ import {
 import { errMsg } from "@/modules/crm/use-crm-me";
 import {
   LEAD_SOURCES,
-  captureLeadSchema,
-  type CaptureLeadValues,
+  manualLeadSchema,
+  type ManualLeadValues,
 } from "./schema";
 
 export function LeadCaptureForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const form = useForm<CaptureLeadValues>({
-    resolver: zodResolver(captureLeadSchema),
+  const form = useForm<ManualLeadValues>({
+    resolver: zodResolver(manualLeadSchema),
     defaultValues: {
       name: "", mobile: "", altMobile: "", email: "", city: "", state: "", pinCode: "",
       referralName: "", campaign: "", consent: false,
@@ -44,7 +44,7 @@ export function LeadCaptureForm() {
     },
   });
 
-  async function onSubmit(v: CaptureLeadValues) {
+  async function onSubmit(v: ManualLeadValues) {
     setPending(true);
     try {
       const { data } = await api.post<{
@@ -68,17 +68,17 @@ export function LeadCaptureForm() {
           <CardHeader><CardTitle className="text-sm">Customer</CardTitle></CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FormField control={form.control} name="name" render={({ field }) => (
-              <FormItem><FormLabel>Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel>Name *</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="mobile" render={({ field }) => (
-              <FormItem><FormLabel>Mobile</FormLabel><FormControl><Input {...field} /></FormControl>
+              <FormItem><FormLabel>Mobile *</FormLabel><FormControl><Input {...field} /></FormControl>
                 <FormDescription>Used to detect an existing customer.</FormDescription><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="altMobile" render={({ field }) => (
               <FormItem><FormLabel>Alternate mobile</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="email" render={({ field }) => (
-              <FormItem><FormLabel>Email</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel>Email *</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="city" render={({ field }) => (
               <FormItem><FormLabel>City</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
@@ -93,7 +93,7 @@ export function LeadCaptureForm() {
               </FormItem>
             )} />
             <FormField control={form.control} name="pinCode" render={({ field }) => (
-              <FormItem><FormLabel>PIN code</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl>
+              <FormItem><FormLabel>PIN code *</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl>
                 <FormDescription>Drives automatic dealer routing.</FormDescription><FormMessage /></FormItem>
             )} />
           </CardContent>

@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { VehicleThumb } from "@/components/vehicle-art";
-import { InitialsAvatar } from "@/modules/crm/ui";
+import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -219,6 +219,15 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           </Button>
         </div>
       </div>
+
+      <MissingDetailsNotice
+        customer={{ name: lead.customer.name, mobile: lead.customer.mobile, email: lead.customer.email, pinCode: lead.customer.pinCode }}
+        action={
+          <Button asChild size="sm" variant="outline" className="bg-card">
+            <Link href={`/crm/customers/${lead.customer.id}`}>Add details</Link>
+          </Button>
+        }
+      />
 
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
