@@ -184,22 +184,6 @@ export function Customer360View({ customerId }: { customerId: string }) {
           </section>
 
           <section>
-            <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Leads</h2>
-            <ul className="space-y-3 text-sm">
-              {d.leads.map((l) => (
-                <li key={l.id} className="flex items-start justify-between gap-2">
-                  <span className="min-w-0">
-                    <Link href={`/crm/leads/${l.id}`} className="font-mono text-xs text-primary hover:underline">{l.name}</Link>
-                    <span className="block text-xs text-muted-foreground">{l.source} · {l.dealer ?? "Unassigned"}{l.salesperson ? ` · ${l.salesperson}` : ""}</span>
-                  </span>
-                  <Badge variant="outline" className="shrink-0 text-[11px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>
-                </li>
-              ))}
-              {d.leads.length === 0 && <li className="text-muted-foreground">No leads.</li>}
-            </ul>
-          </section>
-
-          <section>
             <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Summary</h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-5">
               <Field label="Total interactions" value={d.summary.totalInteractions} />
@@ -216,6 +200,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
           <Tabs defaultValue="activity">
             <TabsList className="w-full justify-start">
               <TabsTrigger value="activity">Activity log</TabsTrigger>
+              <TabsTrigger value="leads">Inquiries ({d.leads.length})</TabsTrigger>
               <TabsTrigger value="testdrives">Test drives</TabsTrigger>
               <TabsTrigger value="comms">Communication</TabsTrigger>
               <TabsTrigger value="purchase">Purchase &amp; finance</TabsTrigger>
@@ -228,6 +213,19 @@ export function Customer360View({ customerId }: { customerId: string }) {
             <TabsContent value="activity" className="pt-2">
               <h3 className="mb-5 text-base font-semibold">Activity log</h3>
               <ActivityLog items={d.timeline} />
+            </TabsContent>
+            <TabsContent value="leads">
+              <p className="mb-2 text-xs text-muted-foreground">Each inquiry this customer has made — open one to work it.</p>
+              <SimpleTable
+                empty="No inquiries."
+                head={["Lead", "Source", "Dealer · salesperson", "Status"]}
+                rows={d.leads.map((l) => [
+                  <Link key="n" href={`/crm/leads/${l.id}`} className="font-mono text-xs text-primary hover:underline">{l.name}</Link>,
+                  l.source,
+                  `${l.dealer ?? "Unassigned"}${l.salesperson ? ` · ${l.salesperson}` : ""}`,
+                  <Badge key="s" variant="outline" className="text-[11px]">{STATUS_LABELS[l.status as keyof typeof STATUS_LABELS] ?? l.status}</Badge>,
+                ])}
+              />
             </TabsContent>
             <TabsContent value="testdrives">
               <SimpleTable

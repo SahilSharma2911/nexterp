@@ -4,13 +4,18 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Trash2, X, LifeBuoy } from "lucide-react";
+import { Activity, ArrowLeft, Building2, Check, Flame, Gauge, LifeBuoy, Route, Trash2, UserCheck, X } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
 import { LeadSalesPanel } from "@/modules/crm/sales/lead-sales";
 import { LeadCommunications } from "@/modules/crm/engagement/lead-communications";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { VehicleThumb } from "@/components/vehicle-art";
+import { InitialsAvatar } from "@/modules/crm/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,11 +47,15 @@ const MANUAL_STATUSES = LEAD_STATUSES.filter((s) => !["NEW", "ASSIGNED", "ACCEPT
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm font-medium">{value ?? "—"}</p>
+      <p className="text-[13px] font-semibold">{label}</p>
+      <div className="mt-1 text-[13px] text-muted-foreground">{value ?? "—"}</div>
     </div>
   );
 }
+
+// Panels built as cards render flat inside a tab.
+const FLAT =
+  "pt-2 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0";
 
 export function LeadDetailView({ leadId }: { leadId: string }) {
   const router = useRouter();
@@ -133,6 +142,27 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
 
   const awaitingMe = lead.acceptanceStatus === "PENDING" && me?.canRespond && me.level !== "central";
 
+  const kpis: StatItem[] = [
+    { label: "Status", value: STATUS_LABELS[lead.status], icon: Activity, color: "blue", sub: `Since ${fmtDateTime(lead.createdAt).split(",")[0]}` },
+    { label: "Lead score", value: lead.score, icon: Gauge, color: "violet", sub: lead.scoreBand },
+    { label: "Temperature", value: lead.temperature ?? "Not set", icon: Flame, color: lead.temperature === "Hot" ? "rose" : lead.temperature === "Warm" ? "orange" : "teal" },
+    {
+      label: "Dealer", value: lead.dealer ?? "Unassigned", icon: Building2, color: "green",
+      sub: lead.acceptanceStatus ? ACCEPTANCE_LABELS[lead.acceptanceStatus] ?? lead.acceptanceStatus : undefined,
+    },
+    { label: "Salesperson", value: lead.salesperson ?? "Not assigned", icon: UserCheck, color: "amber" },
+  ];
+
+  const salespersonPicker = (
+    <Combobox
+      options={people.map((p) => ({ value: p.id, label: p.name }))}
+      value={lead.salespersonId ?? ""}
+      onChange={(v) => setSalesperson(v || null)}
+      placeholder="Pick a salesperson…"
+      searchPlaceholder="Search team…"
+    />
+  );
+
   return (
     <div className="space-y-4">
       {awaitingMe && (
@@ -159,227 +189,253 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
         </Card>
       )}
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-          <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
-            {lead.name}
-            <Badge variant="outline">{STATUS_LABELS[lead.status]}</Badge>
-            {lead.temperature && <Badge variant="outline">{lead.temperature}</Badge>}
-            {lead.acceptanceStatus && lead.acceptanceStatus !== "ACCEPTED" && (
-              <Badge variant="outline" className="border-amber-300 text-amber-700">{ACCEPTANCE_LABELS[lead.acceptanceStatus] ?? lead.acceptanceStatus}</Badge>
-            )}
-            <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
-              Score {lead.score} · {lead.scoreBand}
-            </Badge>
-          </CardTitle>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">{fmtDateTime(lead.createdAt)}</span>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>
-                <LifeBuoy className="size-4" /> Raise ticket
-              </Link>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 text-destructive"
-              title="Delete this lead (spam / invalid)"
-              onClick={() => setConfirmDel(true)}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          <Field
-            label="Customer"
-            value={
-              <Link href={`/crm/customers/${lead.customer.id}`} className="text-primary hover:underline">
-                {lead.customer.name} ({lead.customer.code})
-              </Link>
-            }
-          />
-          <Field label="Mobile" value={lead.customer.mobile} />
-          <Field label="Email" value={lead.customer.email} />
-          <Field label="City / PIN" value={[lead.customer.city, lead.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
-          <Field label="Source" value={lead.source} />
-          <Field label="Acquisition source" value={lead.customer.source} />
-          {lead.campaign && <Field label="Campaign" value={lead.campaign} />}
-          {lead.referralName && <Field label="Referred by" value={lead.referralName} />}
-          {lead.utm && <Field label="UTM" value={[lead.utm.source, lead.utm.medium, lead.utm.campaign].filter(Boolean).join(" / ")} />}
-          <Field label="Interested model" value={lead.interestedModel} />
-          <Field label="Brought in by" value={lead.origin === "DEALER" ? "Dealership (own walk-in / call)" : "Seeka (website, ads, central team)"} />
-          {lead.accessories.length > 0 && (
-            <div className="sm:col-span-2">
-              <Field
-                label="Accessories / add-ons picked"
-                value={<span className="flex flex-wrap gap-1.5 pt-0.5">{lead.accessories.map((a) => <Badge key={a} variant="outline" className="border-violet-200 bg-violet-50 font-medium text-violet-700">{a}</Badge>)}</span>}
-              />
-            </div>
-          )}
-          <Field label="Priority" value={lead.priority} />
-          <Field label="Dealer" value={lead.dealer ?? "Unassigned"} />
-          <Field label="Salesperson" value={lead.salesperson ?? "Not assigned"} />
-          {lead.message && <div className="sm:col-span-2"><Field label="Message" value={<span className="whitespace-pre-line">{lead.message}</span>} /></div>}
-          {lead.lostReason && <Field label="Lost reason" value={lead.lostReason} />}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Status</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {lead.status === "CONVERTED" ? (
-              <p className="text-sm text-muted-foreground">Converted — the booking was delivered.</p>
-            ) : (
-              <Select
-                value={pendingLost ? "LOST" : MANUAL_STATUSES.includes(lead.status) ? lead.status : undefined}
-                onValueChange={(v) => {
-                  if (v === "LOST") { setPendingLost(true); return; }
-                  setPendingLost(false);
-                  patch({ status: v });
-                }}
-              >
-                <SelectTrigger className="w-full"><SelectValue placeholder={STATUS_LABELS[lead.status]} /></SelectTrigger>
-                <SelectContent>{MANUAL_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
-              </Select>
-            )}
-            {pendingLost && (
-              <>
-                <Select value={lostReason} onValueChange={setLostReason}>
-                  <SelectTrigger className="w-full"><SelectValue placeholder="Why was it lost?" /></SelectTrigger>
-                  <SelectContent>{LOST_REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-                </Select>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={!lostReason}
-                  onClick={async () => { if (await patch({ status: "LOST", lostReason }, "Marked lost")) setPendingLost(false); }}
-                >
-                  Mark lost
-                </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Temperature</CardTitle></CardHeader>
-          <CardContent>
-            <Select value={lead.temperature ?? ""} onValueChange={(v) => patch({ temperature: v })}>
-              <SelectTrigger className="w-full"><SelectValue placeholder="Set temperature" /></SelectTrigger>
-              <SelectContent>{TEMPERATURES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-            </Select>
-            <p className="mt-2 text-xs text-muted-foreground">Hot = buying within 7 days · Warm = within 30 days · Cold = exploring.</p>
-          </CardContent>
-        </Card>
-
-        {me?.canAssignDealer ? (
-          <Card>
-            <CardHeader><CardTitle className="text-sm">{lead.dealer ? "Reassign dealer" : "Assign dealer"}</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              <Combobox
-                options={dealers.filter((d) => d.id !== lead.dealerId).map((d) => ({ value: d.id, label: d.name }))}
-                value={dealerId}
-                onChange={setDealerId}
-                placeholder="Pick a dealer…"
-                searchPlaceholder="Search dealers…"
-              />
-              {lead.dealer && <Input placeholder="Reason for reassigning" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />}
-              <Button size="sm" onClick={assign} disabled={!dealerId || (!!lead.dealer && !assignReason.trim())}>
-                {lead.dealer ? "Reassign" : "Assign"}
-              </Button>
-            </CardContent>
-          </Card>
-        ) : me?.canAssignSalesperson && lead.dealerId ? (
-          <Card>
-            <CardHeader><CardTitle className="text-sm">Salesperson</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              <Combobox
-                options={people.map((p) => ({ value: p.id, label: p.name }))}
-                value={lead.salespersonId ?? ""}
-                onChange={(v) => setSalesperson(v || null)}
-                placeholder="Pick a salesperson…"
-                searchPlaceholder="Search team…"
-              />
-              {people.length === 0 && <p className="text-xs text-muted-foreground">No other logins at this dealership yet.</p>}
-            </CardContent>
-          </Card>
-        ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/crm/leads" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-3.5" /> Leads
+        </Link>
+        <div className="flex items-center gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>
+              <LifeBuoy className="size-4" /> Raise ticket
+            </Link>
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8 text-destructive"
+            title="Delete this lead (spam / invalid)"
+            onClick={() => setConfirmDel(true)}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </div>
       </div>
 
-      {me?.canAssignDealer && me.canAssignSalesperson && lead.dealerId && people.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Salesperson</CardTitle></CardHeader>
-          <CardContent className="max-w-sm">
-            <Combobox
-              options={people.map((p) => ({ value: p.id, label: p.name }))}
-              value={lead.salespersonId ?? ""}
-              onChange={(v) => setSalesperson(v || null)}
-              placeholder="Pick a salesperson…"
-              searchPlaceholder="Search team…"
-            />
-          </CardContent>
-        </Card>
-      )}
+      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Qualification</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {([
-            ["budgetRange", "Budget range"],
-            ["intendedUsage", "Intended usage"],
-            ["decisionMaker", "Purchase decision-maker"],
-            ["objections", "Objections"],
-          ] as const).map(([k, label]) => (
-            <div key={k} className="space-y-1">
-              <p className="text-xs text-muted-foreground">{label}</p>
-              <Input value={qual[k] ?? ""} onChange={(e) => setQual({ ...qual, [k]: e.target.value })} />
-            </div>
-          ))}
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">Finance needed?</p>
-            <Select
-              value={qual.financeRequired == null ? "" : qual.financeRequired ? "yes" : "no"}
-              onValueChange={(v) => setQual({ ...qual, financeRequired: v === "yes" })}
-            >
-              <SelectTrigger className="w-full"><SelectValue placeholder="Not asked" /></SelectTrigger>
-              <SelectContent><SelectItem value="yes">Yes</SelectItem><SelectItem value="no">No</SelectItem></SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-end">
-            <Button size="sm" variant="outline" onClick={() => patch(qual, "Qualification saved")}>Save qualification</Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Assignment history</CardTitle></CardHeader>
-        <CardContent className="p-0">
-          {lead.assignments.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">No assignments yet.</p>
-          ) : (
-            <ul className="divide-y text-sm">
-              {lead.assignments.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-                  <span>
-                    <Badge variant="outline" className="mr-2 text-xs">{a.type}</Badge>
-                    {a.from ? `${a.from} → ` : ""}<span className="font-medium">{a.to ?? "Unassigned queue"}</span>
-                    {a.response && <Badge variant="outline" className="ml-2 text-xs">{ACCEPTANCE_LABELS[a.response] ?? a.response}</Badge>}
-                    {a.reason && <span className="ml-2 text-xs text-muted-foreground">{a.reason}</span>}
-                    {a.responseNote && <span className="ml-2 text-xs text-muted-foreground">· “{a.responseNote}”</span>}
+      {/* Lead and its controls on the left; the work on it in tabs on the right. */}
+      <Card className="gap-0 py-0 lg:grid lg:grid-cols-[minmax(320px,400px)_1fr]">
+        <div className="space-y-7 border-b p-5 lg:border-r lg:border-b-0 lg:p-6">
+          <section>
+            <h2 className="mb-5 text-lg font-semibold">Lead detail</h2>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+              <div className="col-span-2 flex items-center gap-3">
+                <InitialsAvatar name={lead.customer.name} className="size-12 text-sm" />
+                <div className="min-w-0">
+                  <Link href={`/crm/customers/${lead.customer.id}`} className="block truncate font-semibold hover:text-primary hover:underline">
+                    {lead.customer.name}
+                  </Link>
+                  <p className="font-mono text-xs text-muted-foreground">{lead.name}</p>
+                </div>
+              </div>
+              <Field label="Mobile number" value={lead.customer.mobile} />
+              <Field label="Email" value={<span className="break-all">{lead.customer.email ?? "—"}</span>} />
+              <Field
+                label="Lead status"
+                value={
+                  <span className="flex flex-wrap gap-1">
+                    <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">{STATUS_LABELS[lead.status]}</Badge>
+                    {lead.acceptanceStatus && lead.acceptanceStatus !== "ACCEPTED" && (
+                      <Badge variant="outline" className="border-amber-300 text-amber-700">{ACCEPTANCE_LABELS[lead.acceptanceStatus] ?? lead.acceptanceStatus}</Badge>
+                    )}
                   </span>
-                  <span className="text-xs text-muted-foreground">{a.by ? `${a.by} · ` : ""}{fmtDateTime(a.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                }
+              />
+              <Field label="City / PIN" value={[lead.customer.city, lead.customer.pinCode].filter(Boolean).join(" · ") || "—"} />
+              <Field label="Source" value={lead.source} />
+              <Field label="Priority" value={lead.priority} />
+              <Field label="Brought in by" value={lead.origin === "DEALER" ? "Dealership" : "Seeka (central)"} />
+              <Field label="Created" value={fmtDateTime(lead.createdAt)} />
+              {lead.campaign && <Field label="Campaign" value={lead.campaign} />}
+              {lead.referralName && <Field label="Referred by" value={lead.referralName} />}
+              {lead.utm && <Field label="UTM" value={[lead.utm.source, lead.utm.medium, lead.utm.campaign].filter(Boolean).join(" / ")} />}
+              {lead.lostReason && <Field label="Lost reason" value={lead.lostReason} />}
+              {lead.message && <div className="col-span-2"><Field label="Message" value={<span className="whitespace-pre-line">{lead.message}</span>} /></div>}
+            </div>
+          </section>
 
-      <LeadEngagementPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
-      <LeadSalesPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
-      <LeadCommunications leadId={lead.id} customerId={lead.customer.id} />
+          <section>
+            <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Vehicle interest</h2>
+            {lead.interestedModel ? (
+              <div className="flex items-center gap-3 rounded-xl border p-3">
+                <VehicleThumb model={lead.interestedModel} className="size-14" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{lead.interestedModel}</span>
+                  {lead.purchaseTimeline && <span className="block text-xs text-muted-foreground">Buying {lead.purchaseTimeline}</span>}
+                </span>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">No model picked yet.</p>
+            )}
+            {lead.accessories.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {lead.accessories.map((a) => <Badge key={a} variant="outline" className="border-violet-200 bg-violet-50 font-medium text-violet-700">{a}</Badge>)}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-4">
+            <h2 className="border-b pb-3 text-lg font-semibold">Manage lead</h2>
+            <div className="space-y-2">
+              <Label>Status</Label>
+              {lead.status === "CONVERTED" ? (
+                <p className="text-sm text-muted-foreground">Converted — the booking was delivered.</p>
+              ) : (
+                <Select
+                  value={pendingLost ? "LOST" : MANUAL_STATUSES.includes(lead.status) ? lead.status : undefined}
+                  onValueChange={(v) => {
+                    if (v === "LOST") { setPendingLost(true); return; }
+                    setPendingLost(false);
+                    patch({ status: v });
+                  }}
+                >
+                  <SelectTrigger className="w-full"><SelectValue placeholder={STATUS_LABELS[lead.status]} /></SelectTrigger>
+                  <SelectContent>{MANUAL_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
+                </Select>
+              )}
+              {pendingLost && (
+                <>
+                  <Select value={lostReason} onValueChange={setLostReason}>
+                    <SelectTrigger className="w-full"><SelectValue placeholder="Why was it lost?" /></SelectTrigger>
+                    <SelectContent>{LOST_REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={!lostReason}
+                    onClick={async () => { if (await patch({ status: "LOST", lostReason }, "Marked lost")) setPendingLost(false); }}
+                  >
+                    Mark lost
+                  </Button>
+                </>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Temperature</Label>
+              <Select value={lead.temperature ?? ""} onValueChange={(v) => patch({ temperature: v })}>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Set temperature" /></SelectTrigger>
+                <SelectContent>{TEMPERATURES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Hot = buying within 7 days · Warm = within 30 days · Cold = exploring.</p>
+            </div>
+
+            {me?.canAssignDealer && (
+              <div className="space-y-2">
+                <Label>{lead.dealer ? "Reassign dealer" : "Assign dealer"}</Label>
+                <Combobox
+                  options={dealers.filter((d) => d.id !== lead.dealerId).map((d) => ({ value: d.id, label: d.name }))}
+                  value={dealerId}
+                  onChange={setDealerId}
+                  placeholder="Pick a dealer…"
+                  searchPlaceholder="Search dealers…"
+                />
+                {lead.dealer && <Input placeholder="Reason for reassigning" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />}
+                <Button size="sm" onClick={assign} disabled={!dealerId || (!!lead.dealer && !assignReason.trim())}>
+                  {lead.dealer ? "Reassign" : "Assign"}
+                </Button>
+              </div>
+            )}
+
+            {me?.canAssignSalesperson && lead.dealerId && (!me.canAssignDealer || people.length > 0) && (
+              <div className="space-y-2">
+                <Label>Salesperson</Label>
+                {salespersonPicker}
+                {people.length === 0 && <p className="text-xs text-muted-foreground">No other logins at this dealership yet.</p>}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="min-w-0 p-5 lg:p-6">
+          <Tabs defaultValue="activity">
+            <TabsList className="w-full justify-start">
+              <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="followups">Follow-ups</TabsTrigger>
+              <TabsTrigger value="testdrives">Test drive</TabsTrigger>
+              <TabsTrigger value="sales">Quotes &amp; booking</TabsTrigger>
+              <TabsTrigger value="messages">Email</TabsTrigger>
+              <TabsTrigger value="qualification">Qualification</TabsTrigger>
+              <TabsTrigger value="assignments">History</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="activity" className="pt-2">
+              <LeadEngagementPanel section="activities" leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
+            </TabsContent>
+            <TabsContent value="followups" className="pt-2">
+              <LeadEngagementPanel section="followups" leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
+            </TabsContent>
+            <TabsContent value="testdrives" className="pt-2">
+              <LeadEngagementPanel section="testdrives" leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
+            </TabsContent>
+            <TabsContent value="sales" className={FLAT}>
+              <LeadSalesPanel leadId={lead.id} customerId={lead.customer.id} model={lead.interestedModel ?? ""} onChange={load} />
+            </TabsContent>
+            <TabsContent value="messages" className={FLAT}>
+              <LeadCommunications leadId={lead.id} customerId={lead.customer.id} />
+            </TabsContent>
+
+            <TabsContent value="qualification" className="pt-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {([
+                  ["budgetRange", "Budget range"],
+                  ["intendedUsage", "Intended usage"],
+                  ["decisionMaker", "Purchase decision-maker"],
+                  ["objections", "Objections"],
+                ] as const).map(([k, label]) => (
+                  <div key={k} className="space-y-2">
+                    <Label>{label}</Label>
+                    <Input value={qual[k] ?? ""} onChange={(e) => setQual({ ...qual, [k]: e.target.value })} />
+                  </div>
+                ))}
+                <div className="space-y-2">
+                  <Label>Finance needed?</Label>
+                  <Select
+                    value={qual.financeRequired == null ? "" : qual.financeRequired ? "yes" : "no"}
+                    onValueChange={(v) => setQual({ ...qual, financeRequired: v === "yes" })}
+                  >
+                    <SelectTrigger className="w-full"><SelectValue placeholder="Not asked" /></SelectTrigger>
+                    <SelectContent><SelectItem value="yes">Yes</SelectItem><SelectItem value="no">No</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-end">
+                  <Button size="sm" variant="outline" className="border-primary/40 text-primary" onClick={() => patch(qual, "Qualification saved")}>Save qualification</Button>
+                </div>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="assignments" className="pt-2">
+              {lead.assignments.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">No assignments yet.</p>
+              ) : (
+                <ol className="space-y-6">
+                  {lead.assignments.map((a, i) => (
+                    <li key={a.id} className="relative flex items-center gap-4">
+                      {i < lead.assignments.length - 1 && <span className="absolute top-11 left-[22px] h-6 w-px bg-border" aria-hidden />}
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 ring-4 ring-indigo-50/60">
+                        <Route className="size-[18px]" />
+                      </span>
+                      <span className="hidden w-24 shrink-0 rounded-md border bg-card px-2 py-1.5 text-center text-[11px] text-muted-foreground tabular-nums sm:block">
+                        {fmtDateTime(a.at).split(",")[0]}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                          {a.from ? `${a.from} → ` : ""}{a.to ?? "Unassigned queue"}
+                          <Badge variant="outline" className="text-[11px] font-normal">{a.type}</Badge>
+                          {a.response && <Badge variant="outline" className="text-[11px] font-normal">{ACCEPTANCE_LABELS[a.response] ?? a.response}</Badge>}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {[a.reason, a.responseNote ? `“${a.responseNote}”` : null, a.by].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+      </Card>
 
       <ConfirmDialog
         open={confirmDel}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Check, X, CalendarClock } from "lucide-react";
+import { Plus, Check, X, CalendarClock, Phone, Mail, MessageCircle, MapPin, NotebookPen, Store } from "lucide-react";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
@@ -71,9 +72,15 @@ function TestDriveActions({ td, onDone }: { td: TestDriveRow; onDone: () => void
   );
 }
 
+export type EngagementSection = "activities" | "followups" | "testdrives";
+
 export function LeadEngagementPanel({
-  leadId, customerId, model, onChange,
-}: { leadId: string; customerId: string; model?: string; onChange?: () => void }) {
+  leadId, customerId, model, onChange, section,
+}: {
+  leadId: string; customerId: string; model?: string; onChange?: () => void;
+  /** Show only this part, without the card frame (used inside the lead page's tabs). */
+  section?: EngagementSection;
+}) {
   const [data, setData] = useState<LeadEngagement | null>(null);
   const [actType, setActType] = useState("CALL");
   const [actSummary, setActSummary] = useState("");
@@ -119,12 +126,8 @@ export function LeadEngagementPanel({
 
   if (!data) return null;
 
-  return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      {/* Activities */}
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Activities</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
+  const activities = (
+    <>
           <div className="flex gap-2">
             <Select value={actType} onValueChange={setActType}>
               <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
@@ -146,13 +149,10 @@ export function LeadEngagementPanel({
             ))}
             {data.activities.length === 0 && <li className="py-2 text-muted-foreground">No activities yet.</li>}
           </ul>
-        </CardContent>
-      </Card>
-
-      {/* Follow-ups */}
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Follow-ups</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
+        </>
+  );
+  const followUps = (
+    <>
           <div className="flex gap-2">
             <Input className="w-28" placeholder="Type" value={fuType} onChange={(e) => setFuType(e.target.value)} />
             <Input type="datetime-local" value={fuDate} onChange={(e) => setFuDate(e.target.value)} />
@@ -185,13 +185,10 @@ export function LeadEngagementPanel({
             ))}
             {data.followUps.length === 0 && <li className="py-2 text-muted-foreground">No follow-ups.</li>}
           </ul>
-        </CardContent>
-      </Card>
-
-      {/* Test drives */}
-      <Card>
-        <CardHeader><CardTitle className="text-sm">Test drives</CardTitle></CardHeader>
-        <CardContent className="space-y-2">
+        </>
+  );
+  const testDrives = (
+    <>
           <div className="flex gap-2">
             <Input className="w-28" placeholder="Model" value={tdModel} onChange={(e) => setTdModel(e.target.value)} />
             <Input type="datetime-local" value={tdDate} onChange={(e) => setTdDate(e.target.value)} />
@@ -218,8 +215,109 @@ export function LeadEngagementPanel({
             ))}
             {data.testDrives.length === 0 && <li className="py-2 text-muted-foreground">No test drives.</li>}
           </ul>
-        </CardContent>
+        </>
+  );
+
+  if (section === "activities") return <ActivityTab data={data} actType={actType} setActType={setActType} actSummary={actSummary} setActSummary={setActSummary} actNext={actNext} setActNext={setActNext} onLog={logActivity} />;
+  if (section === "followups") return <div className="space-y-3">{followUps}</div>;
+  if (section === "testdrives") return <div className="space-y-3">{testDrives}</div>;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card>
+        <CardHeader><CardTitle className="text-sm">Activities</CardTitle></CardHeader>
+        <CardContent className="space-y-2">{activities}</CardContent>
       </Card>
+      <Card>
+        <CardHeader><CardTitle className="text-sm">Follow-ups</CardTitle></CardHeader>
+        <CardContent className="space-y-2">{followUps}</CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle className="text-sm">Test drives</CardTitle></CardHeader>
+        <CardContent className="space-y-2">{testDrives}</CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// Icon + tint per activity type for the timeline.
+const ACT_STYLE: Record<string, { icon: React.ElementType; tint: string }> = {
+  CALL: { icon: Phone, tint: "bg-blue-50 text-blue-600 ring-blue-50/60" },
+  WHATSAPP: { icon: MessageCircle, tint: "bg-emerald-50 text-emerald-600 ring-emerald-50/60" },
+  SMS: { icon: MessageCircle, tint: "bg-cyan-50 text-cyan-600 ring-cyan-50/60" },
+  EMAIL: { icon: Mail, tint: "bg-emerald-50 text-emerald-600 ring-emerald-50/60" },
+  MEETING: { icon: Store, tint: "bg-indigo-50 text-indigo-600 ring-indigo-50/60" },
+  VISIT: { icon: MapPin, tint: "bg-orange-50 text-orange-600 ring-orange-50/60" },
+  TEST_DRIVE: { icon: CalendarClock, tint: "bg-violet-50 text-violet-600 ring-violet-50/60" },
+};
+const ACT_OTHER = { icon: NotebookPen, tint: "bg-purple-50 text-purple-600 ring-purple-50/60" };
+
+/** Log-a-conversation form on top, the lead's activity timeline under it. */
+function ActivityTab(p: {
+  data: LeadEngagement;
+  actType: string; setActType: (v: string) => void;
+  actSummary: string; setActSummary: (v: string) => void;
+  actNext: string; setActNext: (v: string) => void;
+  onLog: () => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
+        <div className="space-y-2">
+          <Label>Medium</Label>
+          <Select value={p.actType} onValueChange={p.setActType}>
+            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>{ACTIVITY_TYPES.map((t) => <SelectItem key={t} value={t}>{ACTIVITY_LABELS[t]}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>Next follow-up</Label>
+          <Input type="datetime-local" title="Next follow-up (optional)" value={p.actNext} onChange={(e) => p.setActNext(e.target.value)} />
+        </div>
+        <div className="space-y-2 sm:col-span-2">
+          <Label>Summary</Label>
+          <Textarea rows={3} placeholder="What was discussed — price, finance, model doubts…" value={p.actSummary} onChange={(e) => p.setActSummary(e.target.value)} />
+        </div>
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <Button size="sm" variant="outline" className="border-primary/40 text-primary" disabled={!p.actSummary.trim()} onClick={p.onLog}>
+            Add in activity
+          </Button>
+          <span className="text-xs text-muted-foreground">Set a date to schedule the next follow-up with it.</span>
+        </div>
+      </div>
+
+      <div>
+        <h3 className="mb-5 text-base font-semibold">Activity log</h3>
+        {p.data.activities.length === 0 ? (
+          <p className="py-4 text-center text-sm text-muted-foreground">No activities yet.</p>
+        ) : (
+          <ol className="space-y-6">
+            {p.data.activities.map((a, i) => {
+              const k = ACT_STYLE[a.type] ?? ACT_OTHER;
+              const Icon = k.icon;
+              return (
+                <li key={a.id} className="relative flex items-center gap-4">
+                  {i < p.data.activities.length - 1 && <span className="absolute top-11 left-[22px] h-6 w-px bg-border" aria-hidden />}
+                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ring-4 ${k.tint}`}>
+                    <Icon className="size-[18px]" />
+                  </span>
+                  <span className="hidden w-24 shrink-0 rounded-md border bg-card px-2 py-1.5 text-center text-[11px] text-muted-foreground tabular-nums sm:block">
+                    {fmtDateTime(a.at).split(",")[0]}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">{ACTIVITY_LABELS[a.type] ?? a.type}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {a.summary}
+                      {a.by ? ` · ${a.by}` : ""}
+                      <span className="sm:hidden"> · {fmtDateTime(a.at)}</span>
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
     </div>
   );
 }

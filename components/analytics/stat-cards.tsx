@@ -82,7 +82,11 @@ function StatBody({ item, index }: { item: StatItem; index: number }) {
           className={cn(
             // Never clip a KPI figure — a cut-off "₹10,33,99…" is useless. Let
             // long values wrap in full instead of truncating.
-            "text-[22px] leading-tight font-bold tabular-nums break-words",
+            "leading-tight font-bold tabular-nums break-words",
+            // Names (dealer, salesperson) sit smaller than figures so they fit.
+            typeof item.value === "string" && item.value.length > 12 && !/^[₹\d]/.test(item.value)
+              ? "text-[16px]"
+              : "text-[22px]",
             valueClass(item.tone),
           )}
           title={typeof item.value === "string" ? item.value : undefined}
