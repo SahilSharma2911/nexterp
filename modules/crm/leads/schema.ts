@@ -19,7 +19,7 @@ export type LeadTemperature = (typeof TEMPERATURES)[number];
 
 export const LEAD_SOURCES = [
   "Website", "Google Ads", "Facebook Ads", "Instagram Ads", "WhatsApp",
-  "Walk-in", "Telephone", "Exhibition", "Referral", "Dealer", "Manual", "Other",
+  "Walk-in", "Telephone", "Exhibition", "Referral", "Dealer", "Direct purchase", "Manual", "Other",
 ] as const;
 
 export const LEAD_ORIGIN_LABELS: Record<string, string> = { CENTRAL: "Seeka (central)", DEALER: "Dealership" };
