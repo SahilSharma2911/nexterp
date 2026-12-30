@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { openRow } from "@/modules/crm/ui";
 import { Check, MessageCircle, Phone, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
@@ -42,6 +44,7 @@ const SCOPES: { key: string; label: string }[] = [
 ];
 
 export function FollowUpsQueue() {
+  const router = useRouter();
   const { data: me } = useCrmMe();
   const [view, setView] = useState<"list" | "calendar">("list");
   const [scope, setScope] = useState("today");
@@ -137,7 +140,11 @@ export function FollowUpsQueue() {
           ) : (
             <ul className="divide-y text-sm">
               {rows.map((f) => (
-                <li key={f.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
+                <li
+                  key={f.id}
+                  onClick={openRow(router.push, `/crm/leads/${f.leadId}?tab=followups`)}
+                  className="flex cursor-pointer items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-accent"
+                >
                   <span>
                     <Link href={`/crm/leads/${f.leadId}`} className="font-medium text-primary hover:underline">{f.customer}</Link>
                     <span className="ml-2 text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.scheduledAt)}</span>

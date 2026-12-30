@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Hand, Inbox, Shuffle, Timer, Users } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { fmtDateTime } from "@/lib/format";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { IndiaNetworkMap } from "@/components/india-network-map";
-import { InitialsAvatar, timeAgo } from "@/modules/crm/ui";
+import { InitialsAvatar, timeAgo, openRow } from "@/modules/crm/ui";
 import type { RoutingDashboard } from "./schema";
 
 const TYPE_LABEL: Record<string, string> = { AUTO: "Auto assigned", MANUAL: "Manual", REASSIGN: "Reassigned", UNASSIGNED: "Unassigned" };
@@ -26,6 +27,7 @@ const TYPE_TONE: Record<string, string> = {
 };
 
 export function RoutingDashboardView() {
+  const router = useRouter();
   const { data: me } = useCrmMe();
   const [days, setDays] = useState("30");
   const [regionId, setRegionId] = useState("all");
@@ -124,7 +126,11 @@ export function RoutingDashboardView() {
         <CardContent className="p-0">
           <ul className="divide-y text-sm">
             {d.recent.map((r) => (
-              <li key={r.id} className="flex items-start justify-between gap-3 px-4 py-2">
+              <li
+                key={r.id}
+                onClick={openRow(router.push, `/crm/leads/${r.leadId}?tab=assignments`)}
+                className="flex cursor-pointer items-start justify-between gap-3 px-4 py-2 transition-colors hover:bg-accent"
+              >
                 <InitialsAvatar name={r.customer} className="size-8" />
                 <span className="min-w-0 flex-1">
                   <Link href={`/crm/leads/${r.leadId}`} className="font-medium hover:underline">{r.customer}</Link>

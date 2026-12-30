@@ -60,7 +60,7 @@ export function TestDrivesView() {
                 {rows.map((t) => (
                   <tr
                     key={t.id}
-                    onClick={() => t.leadId && router.push(`/crm/leads/${t.leadId}`)}
+                    onClick={() => t.leadId && router.push(`/crm/leads/${t.leadId}?tab=testdrives`)}
                     className={
                       "border-b last:border-0 " +
                       (t.leadId ? "cursor-pointer hover:bg-muted/40" : "")

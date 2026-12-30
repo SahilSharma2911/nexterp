@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Activity, ArrowLeft, Building2, Check, Flame, Gauge, LifeBuoy, Route, Trash2, UserCheck, X } from "lucide-react";
 import { api } from "@/lib/axios";
@@ -66,8 +66,13 @@ const TEMP_HINT: Record<string, string> = { HOT: "buying within 7 days", WARM: "
 const FLAT =
   "pt-2 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0";
 
+// Tabs a link can open directly (?tab=…), e.g. from a test-drive or follow-up row.
+const LEAD_TABS = ["activity", "followups", "testdrives", "sales", "messages", "qualification", "assignments"];
+
 export function LeadDetailView({ leadId }: { leadId: string }) {
   const router = useRouter();
+  const sp = useSearchParams();
+  const startTab = LEAD_TABS.includes(sp.get("tab") ?? "") ? sp.get("tab")! : "activity";
   const { data: me } = useCrmMe();
   const { data: dealers = [] } = useDealerOptions();
   const [lead, setLead] = useState<LeadDetail | null>(null);
@@ -398,7 +403,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
               </div>
             )}
           </section>
-          <Tabs defaultValue="activity">
+          <Tabs defaultValue={startTab}>
             <TabsList className="w-full justify-start">
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="followups">Follow-ups</TabsTrigger>

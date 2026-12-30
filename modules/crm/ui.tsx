@@ -249,3 +249,16 @@ export function MissingDetailsNotice({
     </div>
   );
 }
+
+/**
+ * Click handler that opens a row's record — unless the click was on something
+ * interactive inside the row (a button, link, menu, input), which keeps its own job.
+ */
+export function openRow(go: (href: string) => void, href: string | null | undefined) {
+  return (e: React.MouseEvent) => {
+    if (!href) return;
+    if ((e.target as HTMLElement).closest("button, a, input, select, textarea, [role=menu], [role=menuitem], [role=combobox]")) return;
+    if (e.metaKey || e.ctrlKey) window.open(href, "_blank");
+    else go(href);
+  };
+}

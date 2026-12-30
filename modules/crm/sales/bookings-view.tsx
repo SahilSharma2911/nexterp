@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { BOOKING_STATUSES, BK_STATUS_LABELS } from "./schema";
 import type { PipelineSummary } from "@/modules/crm/fulfilment/schema";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { VehicleThumb } from "@/components/vehicle-art";
-import { InitialsAvatar, StagePipeline, RowActions } from "@/modules/crm/ui";
+import { InitialsAvatar, StagePipeline, RowActions, openRow } from "@/modules/crm/ui";
 
 const STAGE_TONE: Record<string, string> = {
   done: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -26,6 +27,7 @@ const STAGE_TONE: Record<string, string> = {
 };
 
 export function BookingsView() {
+  const router = useRouter();
   const [status, setStatus] = useState("all");
   const [d, setD] = useState<PipelineSummary | null>(null);
   useEffect(() => {
@@ -133,7 +135,11 @@ export function BookingsView() {
               </thead>
               <tbody>
                 {d.rows.map((b) => (
-                  <tr key={b.id} className="border-b last:border-0">
+                  <tr
+                    key={b.id}
+                    onClick={openRow(router.push, `/crm/bookings/${b.id}`)}
+                    className="cursor-pointer border-b transition-colors last:border-0 hover:bg-accent"
+                  >
                     <td className="p-3">
                       <Link href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>
                     </td>
