@@ -62,7 +62,6 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { UserMenu } from "@/components/user-menu";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import {
   sessionCanNav,
@@ -134,24 +133,6 @@ export type NavItem = {
 };
 type NavGroup = { heading: string; items: NavItem[] };
 
-// Icon for each section row (expanded sidebar: section → indented sub-items).
-const HEADING_ICON: Record<string, React.ElementType> = {
-  "My Dealership": Building2,
-  "My CRM": Contact,
-  Dashboards: LayoutDashboard,
-  Requests: Inbox,
-  "My Workspace": Users,
-  Stock: Boxes,
-  Manufacturing: Factory,
-  "Stock Trade": ShoppingCart,
-  Accounts: Wallet,
-  CRM: Contact,
-  Dealership: Building2,
-  "Service & Workshop": Wrench,
-  "Warranty Management": ShieldCheck,
-  Settings: SlidersHorizontal,
-};
-
 const NAV: NavGroup[] = [
   // Dealer-portal section — only visible to DEALER logins (and ADMIN preview),
   // gated on the "portal" area. Dealers are confined here by proxy.ts.
@@ -180,7 +161,6 @@ const NAV: NavGroup[] = [
       { href: "/crm/customers", label: "Customers", icon: Contact },
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/performance", label: "My Performance", icon: BarChart3 },
-      { href: "/crm/salespeople", label: "My Team", icon: UserCog },
       { href: "/crm/dealer-analytics", label: "My Analytics", icon: PieChart },
       { href: "/crm/settings", label: "Settings", icon: SlidersHorizontal },
     ],
@@ -287,8 +267,8 @@ const NAV: NavGroup[] = [
       { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/routing", label: "Lead Routing", icon: Route },
-      { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3 },
       { href: "/crm/salespeople", label: "Salespeople", icon: UserCog },
+      { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3 },
       { href: "/crm/analytics", label: "Network Analytics", icon: PieChart },
       { href: "/crm/dealer-analytics", label: "Dealer Analytics", icon: BarChart3 },
       { href: "/crm/coverage", label: "Network Coverage", icon: Workflow },
@@ -440,60 +420,47 @@ export function SidebarNav({
   collapsed = false,
   onToggleCollapse,
   onNavigate,
-  user,
 }: {
-  /** Signed-in user, shown as a profile row at the bottom. */
-  user?: { name: string; email?: string; role: Role; avatarUrl?: string };
   role: Role;
   nav?: Area[];
   features?: Feature[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
+  // Accepted for compatibility with app-shell (the DMS-Joy profile block);
+  // the classic sidebar doesn't render it.
+  user?: unknown;
 }) {
   const pathname = usePathname();
   // Dealer staff below owner / manager have nothing to manage in Settings, and
   // dealership analytics is for the owner / manager too.
-  const { data: crmMe } = useCrmMe(role === "DEALER" || role === "CRM");
-  // A Seeka sales manager doesn't configure the network (coverage, CRM settings are central's).
-  const CENTRAL_ONLY = new Set(["/crm/coverage", "/crm/settings"]);
+  const { data: crmMe } = useCrmMe(role === "DEALER");
   const groups = visibleNavGroups(role, nav, features).map((g) =>
     role === "DEALER" && crmMe && !crmMe.canApproveDiscount
-      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics" && i.href !== "/crm/salespeople") }
-      : role === "CRM" && crmMe?.level === "region"
-        ? { ...g, items: g.items.filter((i) => !CENTRAL_ONLY.has(i.href)) }
-        : g,
+      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics") }
+      : g,
   );
 
   // Explicit open/closed overrides per section (expanded mode). A section with
   // no override defaults to open when it contains the active route.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  // Active rows: soft tint plus a bar on the sidebar's right edge.
-  const activeRow =
-    "bg-primary/[0.07] font-semibold text-primary after:absolute after:top-0 after:bottom-0 after:-right-3 after:w-[3px] after:rounded-l-full after:bg-primary";
-
-  // A sub-item: indented under its section, with a small bullet.
   function NavLink({ item }: { item: NavItem }) {
     const active = isActive(pathname, item);
+    const Icon = item.icon;
     return (
       <Link
         href={item.href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex items-center gap-3 rounded-md py-[7px] pr-3 pl-10 text-[13.5px] transition-colors",
+          "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition-colors",
           active
-            ? activeRow
-            : "font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            ? "bg-primary/[0.08] font-semibold text-primary before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-primary"
+            : "font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >
-        <span
-          className={cn(
-            "size-[5px] shrink-0 rounded-full",
-            active ? "bg-primary" : "bg-sidebar-foreground/40",
-          )}
-        />
+        <Icon className={cn("size-[18px] shrink-0", active ? "text-primary" : "text-muted-foreground")} />
         {item.label}
       </Link>
     );
@@ -505,7 +472,7 @@ export function SidebarNav({
         href="/"
         onClick={onNavigate}
         className={cn(
-          "flex h-[72px] shrink-0 items-center",
+          "flex h-16 items-center",
           collapsed ? "justify-center px-0" : "gap-2.5 px-5",
         )}
       >
@@ -586,31 +553,6 @@ export function SidebarNav({
                 isActive(pathname, i),
               );
               const isOpen = open[group.heading] ?? containsActive;
-              const HeadingIcon = HEADING_ICON[group.heading] ?? LayoutGrid;
-              const rowClass =
-                "relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-[14px] transition-colors";
-              // A one-screen section is just a link (no dropdown).
-              if (group.items.length === 1) {
-                const only = group.items[0];
-                return (
-                  <div key={group.heading} className="mb-0.5">
-                    <Link
-                      href={only.href}
-                      onClick={onNavigate}
-                      aria-current={containsActive ? "page" : undefined}
-                      className={cn(
-                        rowClass,
-                        containsActive
-                          ? activeRow
-                          : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                      )}
-                    >
-                      <HeadingIcon className={cn("size-[18px] shrink-0", containsActive ? "text-primary" : "text-sidebar-foreground/60")} />
-                      {group.heading}
-                    </Link>
-                  </div>
-                );
-              }
               return (
                 <div key={group.heading} className="mb-0.5">
                   <button
@@ -619,21 +561,12 @@ export function SidebarNav({
                       setOpen((o) => ({ ...o, [group.heading]: !isOpen }))
                     }
                     aria-expanded={isOpen}
-                    className={cn(
-                      rowClass,
-                      "justify-between",
-                      containsActive
-                        ? "font-semibold text-primary"
-                        : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                    )}
+                    className="mt-2 flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[10.5px] font-bold tracking-[0.12em] text-muted-foreground/60 uppercase transition-colors hover:text-foreground"
                   >
-                    <span className="flex items-center gap-3">
-                      <HeadingIcon className={cn("size-[18px] shrink-0", containsActive ? "text-primary" : "text-sidebar-foreground/60")} />
-                      {group.heading}
-                    </span>
+                    <span>{group.heading}</span>
                     <ChevronDown
                       className={cn(
-                        "size-4 text-sidebar-foreground/50 transition-transform duration-200",
+                        "size-3.5 transition-transform duration-200",
                         isOpen ? "rotate-180" : "rotate-0",
                       )}
                     />
@@ -657,14 +590,8 @@ export function SidebarNav({
             })}
       </nav>
 
-      {user && (
-        <div className={cn("border-t border-sidebar-border", collapsed ? "p-2" : "px-3 pt-3 pb-1")}>
-          <UserMenu {...user} variant={collapsed ? "rail" : "sidebar"} />
-        </div>
-      )}
-
       {onToggleCollapse && (
-        <div className={cn("p-2", !user && "border-t border-sidebar-border")}>
+        <div className="border-t border-sidebar-border p-2">
           <button
             type="button"
             onClick={onToggleCollapse}

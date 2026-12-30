@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { errMsg } from "@/modules/crm/use-crm-me";
+import { useFormDraft } from "@/components/form-draft";
 import {
   LEAD_SOURCES,
   manualLeadSchema,
@@ -43,6 +44,7 @@ export function LeadCaptureForm() {
       source: "Website", interestedModel: "", purchaseTimeline: "", priority: "NORMAL", message: "",
     },
   });
+  const draft = useFormDraft("crm-lead-new", form);
 
   async function onSubmit(v: ManualLeadValues) {
     setPending(true);
@@ -54,6 +56,7 @@ export function LeadCaptureForm() {
       if (data.existingCustomer)
         toast.info(`Existing customer ${data.existingCustomer.name} (${data.existingCustomer.code}) — the inquiry was added to their history.`);
       toast.success(data.dealer ? `${data.name} → ${data.dealer}` : `${data.name} → unassigned queue`);
+      draft.clear();
       router.push(`/crm/leads/${data.id}`);
     } catch (e) {
       toast.error(errMsg(e, "Capture failed"));
@@ -64,6 +67,7 @@ export function LeadCaptureForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {draft.bar}
         <Card>
           <CardHeader><CardTitle className="text-sm">Customer</CardTitle></CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

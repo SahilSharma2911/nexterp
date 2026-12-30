@@ -47,6 +47,7 @@ import {
 import { HSN_CODES } from "./hsn-codes";
 import { useStorageBinOptions } from "@/features/storage-bins/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
+import { useFormDraft } from "@/components/form-draft";
 import { useCreateItem, useItem, useUpdateItem } from "./queries";
 
 type FlagName =
@@ -294,6 +295,9 @@ export function ItemForm({
   const { data: warehouseOptions = [] } = useWarehouseOptions();
   const pending = create.isPending || update.isPending;
 
+  // Local autosave — separate draft per tier (items / products / product-items).
+  const draft = useFormDraft(`item-new:${basePath}`, form, { enabled: !isEdit });
+
   function onSubmit(values: ItemFormValues) {
     if (isEdit && itemId) {
       update.mutate(
@@ -302,7 +306,10 @@ export function ItemForm({
       );
     } else {
       create.mutate(values, {
-        onSuccess: (r) => router.push(`${basePath}/${r.id}`),
+        onSuccess: (r) => {
+          draft.clear();
+          router.push(`${basePath}/${r.id}`);
+        },
       });
     }
   }
@@ -432,6 +439,7 @@ export function ItemForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {draft.bar}
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">Basic details</CardTitle>
@@ -716,38 +724,32 @@ export function ItemForm({
             <FormField
               control={form.control}
               name="taxCode"
-              render={({ field }) => {
-                const current = field.value ?? "";
-                const inList = HSN_CODES.some((h) => h.code === current);
-                return (
-                  <FormItem>
-                    <FormLabel>HSN / Tax Code</FormLabel>
-                    <FormControl>
-                      <Combobox
-                        options={[
-                          { value: "", label: "— None —" },
-                          // keep any existing custom code selectable
-                          ...(current && !inList
-                            ? [{ value: current, label: current }]
-                            : []),
-                          ...HSN_CODES.map((h) => ({
-                            value: h.code,
-                            label: `${h.code} — ${h.description}`,
-                          })),
-                        ]}
-                        value={current}
-                        onChange={field.onChange}
-                        placeholder="Select an HSN code…"
-                        searchPlaceholder="Search code or description…"
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      EV codes are listed first.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                );
-              }}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>HSN / Tax Code</FormLabel>
+                  <FormControl>
+                    {/* Free-text, but the curated codes show as suggestions —
+                        type any HSN/SAC code your products use. */}
+                    <Input
+                      list="hsn-code-list"
+                      placeholder="e.g. 8711 — type or pick"
+                      value={field.value ?? ""}
+                      onChange={(e) => field.onChange(e.target.value)}
+                    />
+                  </FormControl>
+                  <datalist id="hsn-code-list">
+                    {HSN_CODES.map((h) => (
+                      <option key={h.code} value={h.code}>
+                        {h.description}
+                      </option>
+                    ))}
+                  </datalist>
+                  <FormDescription>
+                    Enter the HSN/SAC code, or pick from the suggestions.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
             <FormField
               control={form.control}

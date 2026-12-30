@@ -36,6 +36,7 @@ import {
   emptyBomComponent,
   type BomFormValues,
 } from "./schema";
+import { useFormDraft } from "@/components/form-draft";
 import { useBom, useCreateBom, useUpdateBom } from "./queries";
 
 type ItemOpt = { id: string; itemCode: string; itemName: string };
@@ -296,6 +297,8 @@ export function BomForm({ bomId }: { bomId?: string }) {
   }, [isEdit, existing]);
 
   const pending = create.isPending || update.isPending;
+  // Local autosave — a new BoM can be long; don't lose it to a power cut.
+  const draft = useFormDraft("bom-new", form, { enabled: !isEdit });
 
   function onSubmit(values: BomFormValues) {
     if (isEdit && bomId) {
@@ -306,6 +309,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
     } else {
       create.mutate(values, {
         onSuccess: async (r) => {
+          draft.clear();
           // Creating the BoM fulfils the request that asked for it.
           if (fulfilRequestId) {
             await api
@@ -325,6 +329,7 @@ export function BomForm({ bomId }: { bomId?: string }) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        {draft.bar}
         {fulfilRequestId && !isEdit && (
           <div className="rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-900 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200">
             Fulfilling a request — creating this BoM marks the request as done and
@@ -566,6 +571,17 @@ export function BomForm({ bomId }: { bomId?: string }) {
               </table>
             </CardContent>
           </Card>
+          {/* Repeat the add button under the list so you don't scroll back up. */}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            onClick={() => append({ ...emptyBomComponent })}
+          >
+            <Plus className="size-4" />
+            Add component
+          </Button>
           {form.formState.errors.items?.message && (
             <p className="text-sm text-destructive">
               {form.formState.errors.items.message}

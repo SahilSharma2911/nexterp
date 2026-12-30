@@ -23,6 +23,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ListResponse } from "@/lib/api-list";
+import { useFormDraft } from "@/components/form-draft";
 
 const schema = z.object({
   customerId: z.string().min(1, "Select a customer"),
@@ -59,6 +60,8 @@ export function NewBookingForm() {
     },
   });
 
+  const draft = useFormDraft("crm-booking-new", form);
+
   const run = useMutation({
     mutationFn: async (v: Values) => {
       const { data } = await api.post<{ id: string; name: string }>(
@@ -75,6 +78,7 @@ export function NewBookingForm() {
       return data;
     },
     onSuccess: (b) => {
+      draft.clear();
       toast.success(`Booking ${b.name} created`);
       router.push(`/crm/bookings/${b.id}`);
     },
@@ -92,6 +96,7 @@ export function NewBookingForm() {
         onSubmit={form.handleSubmit((v) => run.mutate(v))}
         className="space-y-4"
       >
+        {draft.bar}
         <Card>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <FormField

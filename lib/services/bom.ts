@@ -304,7 +304,11 @@ export async function listBoms(
           ],
         }
       : {}),
-    ...(filters.status ? { status: filters.status as never } : {}),
+    // A cancelled BOM is retired — keep it out of the list unless someone
+    // explicitly filters to CANCELLED.
+    ...(filters.status
+      ? { status: filters.status as never }
+      : { status: { not: "CANCELLED" } }),
   };
   const orderBy = parseSort(p.sort, SORTABLE, { createdAt: "desc" });
 
@@ -891,6 +895,25 @@ export async function cancelBom(id: string) {
   });
   if (openWo > 0)
     throw new Error("Open work orders use this BOM — close them first");
+
+  // Client wants a cancelled BOM gone, not archived. If it was never used in a
+  // work order, delete it outright (components & explosion cascade). If finished
+  // work orders still reference it, we can't hard-delete without losing that
+  // history — fall back to CANCELLED (which the list hides anyway).
+  const usedByWo = await prisma.workOrder.count({ where: { bomId: id } });
+  if (usedByWo === 0) {
+    try {
+      // Unlink any production-plan items (nullable ref) first, then delete.
+      await prisma.productionPlanItem.updateMany({
+        where: { bomId: id },
+        data: { bomId: null },
+      });
+      await prisma.bom.delete({ where: { id } });
+      return;
+    } catch {
+      /* something still references it — archive instead */
+    }
+  }
   await prisma.bom.update({
     where: { id },
     data: { status: "CANCELLED", isActive: false, isDefault: false },

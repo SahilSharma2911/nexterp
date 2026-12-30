@@ -23,6 +23,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TileSelect } from "@/components/tile-select";
+import { useFormDraft } from "@/components/form-draft";
 import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { dealerNetworkLabel } from "@/modules/dms/dealers/schema";
@@ -82,6 +83,8 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
     },
   });
   const lines = useFieldArray({ control: form.control, name: "items" });
+  // Local autosave — don't lose a part-built sale/allocation to a power cut.
+  const draft = useFormDraft("allocation-trade-new", form);
   const purpose = form.watch("purpose") as TradePurpose;
   const lineItems = form.watch("items");
   const meta = PURPOSE_META[purpose];
@@ -116,6 +119,7 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
           ? `Raised ${docs.join(", ")} — awaiting ${approverLabel} approval`
           : `${meta.label} — posted ${docs.join(", ")}`,
       );
+      draft.clear();
       setDone(pending ? `pending:${docs.join(", ")}` : docs.join(", "));
     },
     onError: (e: unknown) => {
@@ -129,6 +133,7 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit((v) => run.mutate(v))} className="space-y-4">
+        {draft.bar}
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">What are you doing?</CardTitle>
