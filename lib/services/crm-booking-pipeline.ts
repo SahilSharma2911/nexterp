@@ -233,6 +233,7 @@ export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: s
       amount: Number(r.amount), expectedDeliveryAt: r.expectedDeliveryAt?.toISOString() ?? null, status: r.status,
       stage: r.status === "CANCELLED" ? "Cancelled" : atEnd ? STAGE_LABELS.DELIVERED : cs.label,
       stageState: r.status === "CANCELLED" ? "na" : atEnd ? "done" : cs.state,
+      doneStages: r.status === "CANCELLED" ? [] : stages.filter((st) => st.state === "done").map((st) => st.key),
     });
   }
   const filtered = filter.status && filter.status !== "all" ? out.filter((r) => r.status === filter.status) : out;

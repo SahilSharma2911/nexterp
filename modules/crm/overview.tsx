@@ -169,7 +169,7 @@ export function CrmOverview() {
           </div>
           <Link href="/crm/bookings" className="text-xs text-primary hover:underline">Open bookings</Link>
         </CardHeader>
-        <CardContent><StagePipeline stages={d.pipeline.stages} total={d.pipeline.kpis.total} /></CardContent>
+        <CardContent><StagePipeline stages={d.pipeline.stages} total={d.pipeline.kpis.total} hrefFor={(k) => `/crm/bookings?stage=${k}`} /></CardContent>
       </Card>
 
       {/* 5. Today + recent activity — equal-height cards, lists scroll inside. */}

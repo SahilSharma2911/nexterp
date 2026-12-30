@@ -136,7 +136,18 @@ const STAGE_TINT = [
 ];
 
 /** Booking → delivery stages as round icons on a dashed line, with counts and share. */
-export function StagePipeline({ stages, total }: { stages: { key: string; label: string; count: number }[]; total: number }) {
+export function StagePipeline({
+  stages, total, active, onSelect, hrefFor,
+}: {
+  stages: { key: string; label: string; count: number }[];
+  total: number;
+  /** The stage currently filtering the list below (highlighted). */
+  active?: string | null;
+  /** Click a stage to filter by it (click again to clear)… */
+  onSelect?: (key: string | null) => void;
+  /** …or to open a page listing it. */
+  hrefFor?: (key: string) => string;
+}) {
   return (
     <div className="relative">
       <div className="absolute top-5 right-[6%] left-[6%] hidden border-t border-dashed border-muted-foreground/30 sm:block" />
@@ -144,19 +155,39 @@ export function StagePipeline({ stages, total }: { stages: { key: string; label:
         {stages.map((s, i) => {
           const Icon = STAGE_ICON[s.key] ?? BadgeCheck;
           return (
-            <li key={s.key} className="flex flex-col items-center text-center">
-              <span className={cn("flex size-10 items-center justify-center rounded-full ring-4", STAGE_TINT[i % STAGE_TINT.length])}>
-                <Icon className="size-5" />
-              </span>
-              <span className="mt-2 text-xs leading-tight text-muted-foreground">{s.label}</span>
-              <span className="text-base font-semibold tabular-nums">{s.count}</span>
-              <span className="text-[11px] text-muted-foreground">{total ? `${Math.round((s.count / total) * 1000) / 10}%` : "—"}</span>
+            <li key={s.key} className="flex">
+              <StageCell
+                className={cn(
+                  "flex w-full flex-col items-center rounded-xl px-1 py-1.5 text-center",
+                  (onSelect || hrefFor) && "cursor-pointer transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary",
+                  active === s.key && "bg-primary/10 ring-1 ring-primary/40",
+                )}
+                href={hrefFor?.(s.key)}
+                onClick={onSelect ? () => onSelect(active === s.key ? null : s.key) : undefined}
+                label={`${s.label}: ${s.count} bookings`}
+                pressed={onSelect ? active === s.key : undefined}
+              >
+                <span className={cn("flex size-10 items-center justify-center rounded-full ring-4", STAGE_TINT[i % STAGE_TINT.length])}>
+                  <Icon className="size-5" />
+                </span>
+                <span className="mt-2 text-xs leading-tight text-muted-foreground">{s.label}</span>
+                <span className="text-base font-semibold tabular-nums">{s.count}</span>
+                <span className="text-[11px] text-muted-foreground">{total ? `${Math.round((s.count / total) * 1000) / 10}%` : "—"}</span>
+              </StageCell>
             </li>
           );
         })}
       </ol>
     </div>
   );
+}
+
+function StageCell({
+  href, onClick, className, label, pressed, children,
+}: { href?: string; onClick?: () => void; className: string; label: string; pressed?: boolean; children: React.ReactNode }) {
+  if (href) return <Link href={href} className={className} aria-label={label}>{children}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={className} aria-label={label} aria-pressed={pressed}>{children}</button>;
+  return <span className={className}>{children}</span>;
 }
 
 const STATE_RING: Record<string, string> = {
