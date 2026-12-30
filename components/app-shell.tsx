@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -15,6 +15,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 import { SessionProvider } from "@/components/session-context";
+import { NavTrail } from "@/components/back-link";
 
 export function AppShell({
   children,
@@ -133,6 +134,7 @@ export function AppShell({
         </header>
 
         <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-8 lg:py-6">
+          <Suspense fallback={null}><NavTrail /></Suspense>
           <Breadcrumbs className="mb-4 hidden lg:flex" />
           <SessionProvider user={user}>{children}</SessionProvider>
         </main>

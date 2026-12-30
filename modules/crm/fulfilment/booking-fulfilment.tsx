@@ -1,8 +1,9 @@
 "use client";
 
+import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil, LifeBuoy } from "lucide-react";
+import { Pencil, LifeBuoy } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -103,12 +104,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
 
   return (
     <div className="space-y-4">
-      <Link
-        href="/crm/bookings"
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-3.5" /> Bookings
-      </Link>
+      <BackLink fallbackHref="/crm/bookings" fallbackLabel="Bookings" />
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
           <CardTitle className="flex items-center gap-2 text-sm">

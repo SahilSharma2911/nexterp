@@ -61,17 +61,8 @@ export function BookingsView() {
         <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} /></CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">EV subsidy / incentive</CardTitle></CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <Row label="Eligible bookings" value={d.subsidy.eligible} />
-            <Row label="Approved amount" value={fmtMoney(d.subsidy.approvedAmount)} />
-            <Row label="Pending verification" value={d.subsidy.pending} />
-            <Row label="Disbursed amount" value={fmtMoney(d.subsidy.disbursedAmount)} />
-            <Row label="Avg. subsidy per booking" value={fmtMoney(d.subsidy.avgPerBooking)} />
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* EV subsidy / incentive card removed (client's call) — subsidies are out of scope for now. */}
         <Card>
           <CardHeader><CardTitle className="text-sm">Recent bookings</CardTitle></CardHeader>
           <CardContent className="p-0">
@@ -168,11 +159,3 @@ export function BookingsView() {
   );
 }
 
-function Row({ label, value, dot }: { label: string; value: React.ReactNode; dot?: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="flex items-center gap-2 text-muted-foreground">{dot && <span className={`size-2 rounded-full ${dot}`} />}{label}</span>
-      <span className="font-medium tabular-nums">{value}</span>
-    </div>
-  );
-}

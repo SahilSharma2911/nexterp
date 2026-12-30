@@ -1,10 +1,10 @@
 "use client";
 
+import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { Car, ArrowLeft, Pencil, Wrench, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText, UserPlus, UserCheck, ClipboardList, PackageCheck, Mail } from "lucide-react";
+import { Car, Pencil, Wrench, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText, UserPlus, UserCheck, ClipboardList, PackageCheck, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/complaint-rules";
@@ -102,12 +102,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href="/crm/customers"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" /> Customers
-        </Link>
+        <BackLink fallbackHref="/crm/customers" fallbackLabel="Customers" />
         <div className="flex gap-2">
           <Button asChild size="sm" variant="outline">
             <Link href={`/crm/complaints/new?customerId=${customerId}`}><Plus className="size-4" /> Raise ticket</Link>

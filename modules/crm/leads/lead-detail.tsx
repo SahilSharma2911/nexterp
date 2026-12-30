@@ -1,10 +1,11 @@
 "use client";
 
+import { BackLink } from "@/components/back-link";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Activity, ArrowLeft, Building2, Check, Flame, Gauge, LifeBuoy, Route, Trash2, UserCheck, X } from "lucide-react";
+import { Activity, Building2, Check, Flame, Gauge, LifeBuoy, Route, Trash2, UserCheck, X } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
@@ -204,9 +205,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/crm/leads" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-3.5" /> Leads
-        </Link>
+        <BackLink fallbackHref="/crm/leads" fallbackLabel="Leads" />
         <div className="flex items-center gap-2">
           <Button asChild size="sm" variant="outline">
             <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>

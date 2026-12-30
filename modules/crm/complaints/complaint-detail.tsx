@@ -1,8 +1,9 @@
 "use client";
 
+import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock, FileText, PauseCircle, Star, Timer } from "lucide-react";
+import { CheckCircle2, Clock, FileText, PauseCircle, Star, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/axios";
 import { cn } from "@/lib/utils";
@@ -106,9 +107,7 @@ export function ComplaintDetailView({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <Link href="/crm/complaints" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Support tickets
-      </Link>
+      <BackLink fallbackHref="/crm/complaints" fallbackLabel="Support tickets" className="text-sm" />
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
         {/* ── Main column ── */}

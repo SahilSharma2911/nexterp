@@ -1,4 +1,4 @@
-import type { Prisma, LeadStatus, LeadTemperature } from "@prisma/client";
+import type { BookingStatus, Prisma, LeadStatus, LeadTemperature } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
@@ -16,7 +16,9 @@ import {
 } from "@/lib/crm-access";
 import {
   ACCEPTANCE_SLA_HOURS,
+  OPEN_BOOKING,
   leadStatusError,
+  missingCustomerDetails,
   normalizeMobile,
   pickDealer,
   type RoutingCandidate,
@@ -727,10 +729,30 @@ export async function deleteLead(s: CrmScope, id: string): Promise<void> {
   });
 }
 
-export async function listCrmCustomers(
-  s: CrmScope,
-  p: ListParams,
-): Promise<ListResponse<{ id: string; code: string; name: string; mobile: string; city: string | null; source: string | null; leadCount: number; createdAt: string }>> {
+export type CustomerFilters = {
+  /** PROSPECT (no booking) | BOOKED (open booking) | BOUGHT (a completed booking). */
+  stage?: string;
+  source?: string;
+  /** Who brought them in: CENTRAL (Seeka) | DEALER — from their leads. */
+  origin?: string;
+  /** Central / region: customers with a lead at this dealership. */
+  dealerId?: string;
+  /** COMPLETE | INCOMPLETE — contact details a booking needs (email, mobile, PIN). */
+  details?: string;
+  /** YES | NO */
+  consent?: string;
+  /** Added in the last N days. */
+  days?: number;
+};
+
+export type CustomerListRow = {
+  id: string; code: string; name: string; mobile: string; city: string | null; source: string | null;
+  leadCount: number; createdAt: string; stage: "PROSPECT" | "BOOKED" | "BOUGHT"; incomplete: boolean;
+};
+
+const OPEN_BOOKING_LIST = [...OPEN_BOOKING] as BookingStatus[];
+
+export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFilters = {}): Promise<ListResponse<CustomerListRow>> {
   const and: Prisma.CrmCustomerWhereInput[] = [customerWhere(s) as Prisma.CrmCustomerWhereInput];
   if (p.search)
     and.push({
@@ -738,8 +760,32 @@ export async function listCrmCustomers(
         { name: { contains: p.search, mode: "insensitive" } },
         { mobile: { contains: p.search.replace(/\D/g, "") || p.search, mode: "insensitive" } },
         { email: { contains: p.search, mode: "insensitive" } },
+        { code: { contains: p.search, mode: "insensitive" } },
+        { city: { contains: p.search, mode: "insensitive" } },
       ],
     });
+  // Stage, from their bookings (bought wins over an open booking).
+  if (f.stage === "BOUGHT") and.push({ bookings: { some: { status: "COMPLETED" } } });
+  else if (f.stage === "BOOKED") and.push({ bookings: { some: { status: { in: OPEN_BOOKING_LIST } }, none: { status: "COMPLETED" } } });
+  else if (f.stage === "PROSPECT") and.push({ bookings: { none: { status: { in: [...OPEN_BOOKING_LIST, "COMPLETED"] } } } });
+  if (f.source) and.push({ source: f.source });
+  // Seeka / dealership filters look at the customer's leads, within what the user can see.
+  const visibleLeads = leadWhere(s) as Prisma.LeadWhereInput;
+  if (f.origin === "CENTRAL" || f.origin === "DEALER") and.push({ leads: { some: { AND: [visibleLeads, { origin: f.origin }] } } });
+  if (f.dealerId) {
+    if (s.dealerIds !== null && !s.dealerIds.includes(f.dealerId)) and.push({ id: { in: [] } });
+    else and.push({ leads: { some: { dealerId: f.dealerId } } });
+  }
+  // Same rule as missingCustomerDetails: email, 10-digit mobile and 6-digit PIN.
+  const incompleteWhere: Prisma.CrmCustomerWhereInput = {
+    OR: [{ email: null }, { email: "" }, { pinCode: null }, { pinCode: "" }],
+  };
+  if (f.details === "INCOMPLETE") and.push(incompleteWhere);
+  else if (f.details === "COMPLETE") and.push({ NOT: incompleteWhere });
+  if (f.consent === "YES") and.push({ consent: true });
+  else if (f.consent === "NO") and.push({ consent: false });
+  if (f.days && f.days > 0) and.push({ createdAt: { gte: new Date(Date.now() - f.days * 86400_000) } });
+
   const where: Prisma.CrmCustomerWhereInput = { AND: and };
   const [rows, total] = await Promise.all([
     prisma.crmCustomer.findMany({
@@ -747,7 +793,10 @@ export async function listCrmCustomers(
       orderBy: { createdAt: "desc" },
       skip: (p.page - 1) * p.limit,
       take: p.limit,
-      include: { _count: { select: { leads: true } } },
+      include: {
+        _count: { select: { leads: true } },
+        bookings: { where: { status: { in: [...OPEN_BOOKING_LIST, "COMPLETED"] } }, select: { status: true } },
+      },
     }),
     prisma.crmCustomer.count({ where }),
   ]);
@@ -755,9 +804,19 @@ export async function listCrmCustomers(
     rows: rows.map((c) => ({
       id: c.id, code: c.code, name: c.name, mobile: c.mobile, city: c.city,
       source: c.source, leadCount: c._count.leads, createdAt: c.createdAt.toISOString(),
+      stage: c.bookings.some((b) => b.status === "COMPLETED") ? "BOUGHT" : c.bookings.length ? "BOOKED" : "PROSPECT",
+      incomplete: missingCustomerDetails(c).length > 0,
     })),
     total, page: p.page, limit: p.limit,
   };
+}
+
+/** Values for the customer filters (sources actually in use). */
+export async function customerFilterOptions(s: CrmScope) {
+  const sources = await prisma.crmCustomer.groupBy({
+    by: ["source"], where: customerWhere(s) as Prisma.CrmCustomerWhereInput, _count: true, orderBy: { _count: { source: "desc" } },
+  });
+  return { sources: sources.map((r) => r.source).filter(Boolean) as string[] };
 }
 
 export async function leadStats(s: CrmScope): Promise<LeadStats> {
