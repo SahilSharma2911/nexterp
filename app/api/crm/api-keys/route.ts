@@ -6,7 +6,12 @@ import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/services/crm-publ
 
 export const dynamic = "force-dynamic";
 
-const body = z.object({ name: z.string().trim().min(1, "Name the key"), source: z.string().trim().min(1) });
+const body = z.object({
+  name: z.string().trim().min(1, "Name the key"),
+  source: z.string().trim().min(1),
+  /** Central only: the dealership whose website this key is for (empty = Seeka central). */
+  dealerId: z.string().uuid().optional().nullable().or(z.literal("")),
+});
 
 export async function GET() {
   try {

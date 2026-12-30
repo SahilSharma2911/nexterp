@@ -130,9 +130,10 @@ describe("CRM — customer messaging (PRD §12.3–12.4, §19.2)", () => {
 describe("CRM — public lead API keys & rate limit (PRD §7.3)", () => {
   beforeEach(resetDb);
 
-  it("keys are central-only, verified by hash, revocable and rate-limited", async () => {
+  it("keys are central / dealer-owner only, verified by hash, revocable and rate-limited", async () => {
     const net = await network();
-    await expect(createApiKey(net.s.ownerA, { name: "Site", source: "Website" })).rejects.toThrow(/central/);
+    // A sales exec can't make keys (a dealer owner can — for their own site; see crm-meta-leads tests).
+    await expect(createApiKey(net.s.execA, { name: "Site", source: "Website" })).rejects.toThrow(/central/);
     const { key } = await createApiKey(net.s.central, { name: "Site", source: "Website" });
     expect((await prisma.crmApiKey.findFirstOrThrow()).keyHash).not.toContain(key); // only the hash is stored
     await expect(verifyApiKey(null)).rejects.toThrow(/Missing/);

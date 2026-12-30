@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/select";
 import type { ListResponse } from "@/lib/api-list";
 import {
+  LEAD_CHANNEL_LABELS,
+  LEAD_ORIGIN_LABELS,
   ACCEPTANCE_LABELS,
   LEAD_STATUSES,
   STATUS_LABELS,
@@ -71,6 +73,9 @@ export function LeadsView() {
   const [pending, setPending] = useState(sp.get("pending") === "1");
   const [mine, setMine] = useState(sp.get("mine") === "1");
   const [q, setQ] = useState(sp.get("q") ?? "");
+  // Who brought it in (Seeka / the dealership) and how (manual, website, Meta ads).
+  const [origin, setOrigin] = useState(sp.get("origin") ?? "all");
+  const [channel, setChannel] = useState(sp.get("channel") ?? "all");
 
   useEffect(() => {
     api.get<LeadStats>("/crm/leads/stats").then(({ data }) => setStats(data));
@@ -84,10 +89,12 @@ export function LeadsView() {
       if (pending) params.set("pending", "1");
       if (mine) params.set("mine", "1");
       if (q) params.set("q", q);
+      if (origin !== "all") params.set("origin", origin);
+      if (channel !== "all") params.set("channel", channel);
       api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([])).finally(() => setLoaded(true));
     }, 250);
     return () => clearTimeout(t);
-  }, [status, unassigned, pending, mine, q, reload]);
+  }, [status, unassigned, pending, mine, q, origin, channel, reload]);
 
   const kpis: StatItem[] = stats
     ? [
@@ -115,6 +122,20 @@ export function LeadsView() {
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               {LEAD_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={origin} onValueChange={setOrigin}>
+            <SelectTrigger className="w-44" aria-label="Brought in by"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Seeka &amp; dealers</SelectItem>
+              {Object.entries(LEAD_ORIGIN_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={channel} onValueChange={setChannel}>
+            <SelectTrigger className="w-40" aria-label="Channel"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All channels</SelectItem>
+              {Object.entries(LEAD_CHANNEL_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
             </SelectContent>
           </Select>
           <div className="flex flex-wrap gap-2">
@@ -154,7 +175,15 @@ export function LeadsView() {
                       <Link href={`/crm/leads/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs font-semibold text-primary hover:underline">{r.name}</Link>
                     </td>
                     <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={r.customer} className="size-8" /><span><span className="font-semibold text-foreground">{r.customer}</span><span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></span></span></td>
-                    <td className="p-3 text-muted-foreground">{r.source}</td>
+                    <td className="p-3">
+                      <span className="block text-muted-foreground">{r.source}</span>
+                      <span className="mt-0.5 flex flex-wrap gap-1">
+                        <Badge variant="outline" className={r.origin === "DEALER" ? "border-violet-200 bg-violet-50 text-[10.5px] text-violet-700" : "border-blue-200 bg-blue-50 text-[10.5px] text-blue-700"}>
+                          {r.origin === "DEALER" ? "Dealer" : "Seeka"}
+                        </Badge>
+                        <Badge variant="outline" className="text-[10.5px] font-normal">{LEAD_CHANNEL_LABELS[r.channel] ?? r.channel}</Badge>
+                      </span>
+                    </td>
                     <td className="p-3 text-muted-foreground">{r.interestedModel ? <span className="flex items-center gap-2"><VehicleThumb model={r.interestedModel} className="size-8" />{r.interestedModel}</span> : "—"}</td>
                     <td className="p-3"><Badge variant="outline" className={STATUS_TONE[r.status as LeadStatus]}>{STATUS_LABELS[r.status as LeadStatus] ?? r.status}</Badge></td>
                     <td className="p-3">{r.temperature ? <Badge variant="outline" className={TEMP_STYLE[r.temperature]}>{r.temperature}</Badge> : "—"}</td>
