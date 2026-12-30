@@ -120,9 +120,9 @@ export function Customer360View({ customerId }: { customerId: string }) {
 
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      {/* Profile on the left; tabs and the activity log on the right. */}
-      <Card className="gap-0 py-0 lg:grid lg:grid-cols-[minmax(320px,400px)_1fr]">
-        <div className="space-y-7 border-b p-5 lg:border-r lg:border-b-0 lg:p-6">
+      {/* Profile on the left (stays in view); tabs and the activity log on the right. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
+        <div className="space-y-7 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto lg:p-6 [scrollbar-width:thin]">
           <section>
             <h2 className="mb-5 text-lg font-semibold">Customer detail</h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-5">
@@ -185,7 +185,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
 
         </div>
 
-        <div className="min-w-0 p-5 lg:p-6">
+        <div className="min-w-0 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:p-6">
           <section className="mb-6 rounded-xl border bg-muted/30 p-4">
             <h2 className="mb-3 text-base font-semibold">Summary</h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
@@ -296,7 +296,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
             </TabsContent>
           </Tabs>
         </div>
-      </Card>
+      </div>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-lg">

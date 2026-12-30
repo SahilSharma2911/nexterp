@@ -53,6 +53,9 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+// What each temperature means, shown in the picker.
+const TEMP_HINT: Record<string, string> = { HOT: "buying within 7 days", WARM: "within 30 days", COLD: "exploring" };
+
 // Panels built as cards render flat inside a tab.
 const FLAT =
   "pt-2 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card-header]]:px-0 [&_[data-slot=card-content]]:px-0";
@@ -145,7 +148,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
   const kpis: StatItem[] = [
     { label: "Status", value: STATUS_LABELS[lead.status], icon: Activity, color: "blue", sub: `Since ${fmtDateTime(lead.createdAt).split(",")[0]}` },
     { label: "Lead score", value: lead.score, icon: Gauge, color: "violet", sub: lead.scoreBand },
-    { label: "Temperature", value: lead.temperature ?? "Not set", icon: Flame, color: lead.temperature === "Hot" ? "rose" : lead.temperature === "Warm" ? "orange" : "teal" },
+    { label: "Temperature", value: lead.temperature ?? "Not set", icon: Flame, color: lead.temperature === "HOT" ? "rose" : lead.temperature === "WARM" ? "orange" : "teal" },
     {
       label: "Dealer", value: lead.dealer ?? "Unassigned", icon: Building2, color: "green",
       sub: lead.acceptanceStatus ? ACCEPTANCE_LABELS[lead.acceptanceStatus] ?? lead.acceptanceStatus : undefined,
@@ -213,9 +216,9 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
 
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
-      {/* Lead and its controls on the left; the work on it in tabs on the right. */}
-      <Card className="gap-0 py-0 lg:grid lg:grid-cols-[minmax(320px,400px)_1fr]">
-        <div className="space-y-7 border-b p-5 lg:border-r lg:border-b-0 lg:p-6">
+      {/* Lead on the left (stays in view); controls and the work on it on the right. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
+        <div className="space-y-7 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto lg:p-6 [scrollbar-width:thin]">
           <section>
             <h2 className="mb-5 text-lg font-semibold">Lead detail</h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-5">
@@ -276,79 +279,109 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
 
         </div>
 
-        <div className="min-w-0 p-5 lg:p-6">
-          <section className="mb-6 rounded-xl border bg-muted/30 p-4">
-            <h2 className="mb-3 text-base font-semibold">Manage lead</h2>
-            <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="space-y-2">
-              <Label>Status</Label>
-              {lead.status === "CONVERTED" ? (
-                <p className="text-sm text-muted-foreground">Converted — the booking was delivered.</p>
-              ) : (
-                <Select
-                  value={pendingLost ? "LOST" : MANUAL_STATUSES.includes(lead.status) ? lead.status : undefined}
-                  onValueChange={(v) => {
-                    if (v === "LOST") { setPendingLost(true); return; }
-                    setPendingLost(false);
-                    patch({ status: v });
-                  }}
-                >
-                  <SelectTrigger className="w-full bg-card"><SelectValue placeholder={STATUS_LABELS[lead.status]} /></SelectTrigger>
-                  <SelectContent>{MANUAL_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
-                </Select>
-              )}
-              {pendingLost && (
-                <>
-                  <Select value={lostReason} onValueChange={setLostReason}>
-                    <SelectTrigger className="w-full bg-card"><SelectValue placeholder="Why was it lost?" /></SelectTrigger>
-                    <SelectContent>{LOST_REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    disabled={!lostReason}
-                    onClick={async () => { if (await patch({ status: "LOST", lostReason }, "Marked lost")) setPendingLost(false); }}
+        <div className="min-w-0 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:p-6">
+          <section className="mb-6">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold">Manage lead</h2>
+              <span className="text-xs text-muted-foreground">Changes save as soon as you pick.</span>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Status</Label>
+                {lead.status === "CONVERTED" ? (
+                  <div className="flex h-9 items-center gap-2 rounded-md border bg-muted/40 px-3 text-sm" title="Converted — the booking was delivered.">
+                    <span className="size-2 rounded-full bg-emerald-500" /> Converted
+                  </div>
+                ) : (
+                  <Select
+                    value={pendingLost ? "LOST" : MANUAL_STATUSES.includes(lead.status) ? lead.status : undefined}
+                    onValueChange={(v) => {
+                      if (v === "LOST") { setPendingLost(true); return; }
+                      setPendingLost(false);
+                      patch({ status: v });
+                    }}
                   >
-                    Mark lost
-                  </Button>
-                </>
+                    <SelectTrigger className="w-full"><SelectValue placeholder={STATUS_LABELS[lead.status]} /></SelectTrigger>
+                    <SelectContent>{MANUAL_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Temperature</Label>
+                <Select value={lead.temperature ?? ""} onValueChange={(v) => patch({ temperature: v })}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Set temperature" /></SelectTrigger>
+                  <SelectContent>
+                    {TEMPERATURES.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                        {TEMP_HINT[t] && <span className="text-xs text-muted-foreground"> · {TEMP_HINT[t]}</span>}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {me?.canAssignDealer && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Dealer</Label>
+                  <Combobox
+                    options={dealers.filter((d) => d.id !== lead.dealerId).map((d) => ({ value: d.id, label: d.name }))}
+                    value={dealerId}
+                    onChange={setDealerId}
+                    placeholder={lead.dealer ?? "Pick a dealer…"}
+                    searchPlaceholder="Search dealers…"
+                  />
+                </div>
+              )}
+
+              {me?.canAssignSalesperson && lead.dealerId && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Salesperson</Label>
+                  {people.length > 0 ? (
+                    salespersonPicker
+                  ) : (
+                    <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
+                      No other logins yet
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label>Temperature</Label>
-              <Select value={lead.temperature ?? ""} onValueChange={(v) => patch({ temperature: v })}>
-                <SelectTrigger className="w-full bg-card"><SelectValue placeholder="Set temperature" /></SelectTrigger>
-                <SelectContent>{TEMPERATURES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">Hot ≤ 7 days · Warm ≤ 30 days · Cold = exploring.</p>
-            </div>
-
-            {me?.canAssignDealer && (
-              <div className="space-y-2">
-                <Label>{lead.dealer ? "Reassign dealer" : "Assign dealer"}</Label>
-                <Combobox
-                  options={dealers.filter((d) => d.id !== lead.dealerId).map((d) => ({ value: d.id, label: d.name }))}
-                  value={dealerId}
-                  onChange={setDealerId}
-                  placeholder="Pick a dealer…"
-                  searchPlaceholder="Search dealers…"
-                />
-                {lead.dealer && <Input placeholder="Reason for reassigning" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />}
-                <Button size="sm" onClick={assign} disabled={!dealerId || (!!lead.dealer && !assignReason.trim())}>
+            {/* Second step only when needed: why it was lost / why it moves dealer. */}
+            {pendingLost && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/60 p-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+                <span className="text-sm font-medium">Why was it lost?</span>
+                <Select value={lostReason} onValueChange={setLostReason}>
+                  <SelectTrigger className="w-56 bg-card"><SelectValue placeholder="Pick a reason" /></SelectTrigger>
+                  <SelectContent>{LOST_REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={!lostReason}
+                  onClick={async () => { if (await patch({ status: "LOST", lostReason }, "Marked lost")) setPendingLost(false); }}
+                >
+                  Mark lost
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setPendingLost(false)}>Cancel</Button>
+              </div>
+            )}
+            {dealerId && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/[0.04] p-3">
+                <span className="text-sm font-medium">
+                  {lead.dealer ? "Move to" : "Assign to"} {dealers.find((d) => d.id === dealerId)?.name}
+                </span>
+                {lead.dealer && (
+                  <Input className="w-64 flex-1 bg-card" placeholder="Reason for reassigning" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />
+                )}
+                <Button size="sm" onClick={assign} disabled={!!lead.dealer && !assignReason.trim()}>
                   {lead.dealer ? "Reassign" : "Assign"}
                 </Button>
+                <Button size="sm" variant="ghost" onClick={() => { setDealerId(""); setAssignReason(""); }}>Cancel</Button>
               </div>
             )}
-
-            {me?.canAssignSalesperson && lead.dealerId && (!me.canAssignDealer || people.length > 0) && (
-              <div className="space-y-2">
-                <Label>Salesperson</Label>
-                {salespersonPicker}
-                {people.length === 0 && <p className="text-xs text-muted-foreground">No other logins at this dealership yet.</p>}
-              </div>
-            )}
-            </div>
           </section>
           <Tabs defaultValue="activity">
             <TabsList className="w-full justify-start">
@@ -437,7 +470,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
             </TabsContent>
           </Tabs>
         </div>
-      </Card>
+      </div>
 
       <ConfirmDialog
         open={confirmDel}
