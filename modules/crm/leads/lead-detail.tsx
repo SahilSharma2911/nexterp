@@ -53,6 +53,12 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+// History tab labels: dealer routing and hand-overs to a salesperson.
+const ASSIGN_TYPE_LABEL: Record<string, string> = {
+  AUTO: "Auto-routed", MANUAL: "Manual", REASSIGN: "Reassigned", UNASSIGNED: "Unassigned",
+  SALESPERSON: "Salesperson · manual", SALESPERSON_AUTO: "Salesperson · auto",
+};
+
 // What each temperature means, shown in the picker.
 const TEMP_HINT: Record<string, string> = { HOT: "buying within 7 days", WARM: "within 30 days", COLD: "exploring" };
 
@@ -447,16 +453,22 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
                   {lead.assignments.map((a, i) => (
                     <li key={a.id} className="relative flex items-center gap-4">
                       {i < lead.assignments.length - 1 && <span className="absolute top-11 left-[22px] h-6 w-px bg-border" aria-hidden />}
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 ring-4 ring-indigo-50/60">
-                        <Route className="size-[18px]" />
-                      </span>
+                      {a.type.startsWith("SALESPERSON") ? (
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600 ring-4 ring-amber-50/60">
+                          <UserCheck className="size-[18px]" />
+                        </span>
+                      ) : (
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 ring-4 ring-indigo-50/60">
+                          <Route className="size-[18px]" />
+                        </span>
+                      )}
                       <span className="hidden w-24 shrink-0 rounded-md border bg-card px-2 py-1.5 text-center text-[11px] text-muted-foreground tabular-nums sm:block">
                         {fmtDateTime(a.at).split(",")[0]}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                           {a.from ? `${a.from} → ` : ""}{a.to ?? "Unassigned queue"}
-                          <Badge variant="outline" className="text-[11px] font-normal">{a.type}</Badge>
+                          <Badge variant="outline" className="text-[11px] font-normal">{ASSIGN_TYPE_LABEL[a.type] ?? a.type}</Badge>
                           {a.response && <Badge variant="outline" className="text-[11px] font-normal">{ACCEPTANCE_LABELS[a.response] ?? a.response}</Badge>}
                         </span>
                         <span className="block text-xs text-muted-foreground">

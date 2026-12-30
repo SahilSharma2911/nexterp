@@ -17,6 +17,9 @@ export async function resetDb() {
   await prisma.communicationLog.deleteMany();
   await prisma.crmDuplicateDismissal.deleteMany();
   await prisma.crmApiKey.deleteMany();
+  await prisma.metaLeadEvent.deleteMany();
+  await prisma.metaLeadPage.deleteMany();
+  await prisma.metaLeadSettings.deleteMany();
   await prisma.crmVehiclePrice.deleteMany();
   await prisma.followUp.deleteMany();
   await prisma.testDrive.deleteMany();

@@ -3,7 +3,8 @@
 import { MessageTemplates } from "./message-templates";
 import { TeamLogins } from "./team-logins";
 import { EmailSettingsCard } from "./email-settings";
-import { WhatsAppSettingsCard } from "./whatsapp-settings";
+import { LeadAssignmentCard } from "./lead-assignment";
+// import { WhatsAppSettingsCard } from "./whatsapp-settings"; // tab hidden for now
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -178,10 +179,12 @@ export function CrmSettings() {
     return <p className="rounded-lg border p-6 text-sm text-muted-foreground">CRM settings are managed by the Seeka central team and your dealer owner.</p>;
   const tabs = [
     { key: "team", label: "Team & logins", node: <TeamLogins /> },
+    { key: "assignment", label: "Lead assignment", node: <LeadAssignmentCard /> },
     { key: "email", label: "Email (SMTP)", node: <EmailSettingsCard /> },
     ...(me.canConfigure
       ? [
-          { key: "whatsapp", label: "WhatsApp", node: <WhatsAppSettingsCard /> },
+          // WhatsApp hidden for now (client's call) — settings and sending code stay built.
+          // { key: "whatsapp", label: "WhatsApp", node: <WhatsAppSettingsCard /> },
           { key: "prices", label: "Price master", node: <PriceMaster /> },
           { key: "messages", label: "Customer messages", node: <MessageTemplates /> },
           { key: "api", label: "Website API keys", node: <ApiKeys /> },

@@ -22,6 +22,9 @@ export const LEAD_SOURCES = [
   "Walk-in", "Telephone", "Exhibition", "Referral", "Dealer", "Manual", "Other",
 ] as const;
 
+export const LEAD_ORIGIN_LABELS: Record<string, string> = { CENTRAL: "Seeka (central)", DEALER: "Dealership" };
+export const LEAD_CHANNEL_LABELS: Record<string, string> = { MANUAL: "Added manually", WEBSITE: "Website", META: "Meta ads" };
+
 export const LOST_REASONS = [
   "Price too high", "Competitor selected", "Product not suitable",
   "Financing unavailable", "Purchase postponed", "Customer unreachable",
@@ -97,6 +100,10 @@ export type LeadRow = {
   status: LeadStatus; temperature: string | null;
   dealer: string | null; salesperson: string | null; acceptanceStatus: string | null;
   pinCode: string | null; createdAt: string;
+  /** CENTRAL = Seeka brought it in; DEALER = the dealership itself. */
+  origin: string;
+  /** MANUAL | WEBSITE | META */
+  channel: string;
 };
 export type LeadAssignmentRow = {
   id: string; type: string; from: string | null; to: string | null; reason: string | null;

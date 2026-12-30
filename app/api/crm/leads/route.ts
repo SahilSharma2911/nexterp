@@ -18,6 +18,8 @@ export async function GET(req: NextRequest) {
         unassigned: sp.get("unassigned") === "1",
         mine: sp.get("mine") === "1",
         pending: sp.get("pending") === "1",
+        origin: sp.get("origin") ?? undefined,
+        channel: sp.get("channel") ?? undefined,
       }),
     );
   } catch (e) {

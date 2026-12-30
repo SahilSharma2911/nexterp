@@ -22,6 +22,7 @@ import {
   type RoutingCandidate,
 } from "@/lib/crm-rules";
 import { assertLead } from "@/lib/crm-scope";
+import { autoAssignSalesperson, logSalesAssignment } from "@/lib/services/crm-sales-assign";
 import {
   LOST_REASONS,
   STATUS_LABELS,
@@ -123,7 +124,14 @@ export type CaptureResult = {
 // stays with that dealer; anything else is routed by PIN.
 export async function captureLead(
   v: CaptureLeadValues & { externalRef?: string | null },
-  ctx: { scope: CrmScope | null; createdBy: string },
+  ctx: {
+    scope: CrmScope | null;
+    createdBy: string;
+    /** A dealership's own channel (its website key / Facebook page): the lead goes straight to it. */
+    ownerDealerId?: string | null;
+    /** How it came in (default MANUAL — typed in by staff). */
+    channel?: "MANUAL" | "WEBSITE" | "META";
+  },
 ): Promise<CaptureResult> {
   // Same external reference = same inquiry re-sent by the website/ad platform.
   if (v.externalRef) {
@@ -188,7 +196,12 @@ export async function captureLead(
 
   // A dealer-side user captures for their own dealership (walk-in / phone).
   const s = ctx.scope;
-  const ownDealer = s && s.level !== "central" && s.level !== "region" ? s.dealerId : null;
+  // A dealership's own channel counts only while the dealership is active —
+  // otherwise the lead is routed like any central one rather than lost.
+  const channelDealer = ctx.ownerDealerId
+    ? await prisma.dealer.findFirst({ where: { id: ctx.ownerDealerId, disabled: false }, select: { id: true } })
+    : null;
+  const ownDealer = s && s.level !== "central" && s.level !== "region" ? s.dealerId : channelDealer?.id ?? null;
   const lead = await withCodeRetry(async () =>
     prisma.lead.create({
       data: {
@@ -203,6 +216,7 @@ export async function captureLead(
         utmMedium: v.utmMedium?.trim() || null,
         utmCampaign: v.utmCampaign?.trim() || null,
         externalRef: v.externalRef || null,
+        channel: ctx.channel ?? "MANUAL",
         interestedModel: v.interestedModel?.trim() || null,
         accessories: [...new Set((v.accessories ?? []).map((a) => a.trim()).filter(Boolean))].slice(0, 20),
         // Conversion credit: a lead a dealership captures itself is its own; everything else Seeka brought in.
@@ -232,8 +246,12 @@ export async function captureLead(
   let dealerName = lead.dealer?.name ?? null;
   if (ownDealer) {
     await prisma.leadAssignment.create({
-      data: { leadId: lead.id, toDealerId: ownDealer, type: "MANUAL", reason: "Captured by the dealership", assignedBy: ctx.createdBy, response: "ACCEPTED", respondedBy: ctx.createdBy, respondedAt: new Date() },
+      data: { leadId: lead.id, toDealerId: ownDealer, type: "MANUAL", reason: channelDealer ? `From the dealership's own ${v.source}` : "Captured by the dealership", assignedBy: ctx.createdBy, response: "ACCEPTED", respondedBy: ctx.createdBy, respondedAt: new Date() },
     });
+    // A salesperson's own capture is theirs; otherwise the dealership's mode decides.
+    if (lead.salespersonId)
+      await logSalesAssignment({ leadId: lead.id, userId: lead.salespersonId, userName: ctx.createdBy, mode: "MANUAL", reason: "Captured it themselves", by: ctx.createdBy });
+    else await autoAssignSalesperson(lead.id);
   } else {
     // Existing relationship: the dealer that last handled this customer.
     const prev = existing
@@ -316,6 +334,8 @@ export async function respondToAssignment(
       where: { id },
       data: { acceptanceStatus: "ACCEPTED", acceptedAt: new Date(), status: lead.status === "ASSIGNED" ? "ACCEPTED" : undefined },
     });
+    // On an AUTO dealership the accepted lead goes straight to a salesperson.
+    await autoAssignSalesperson(id);
     return;
   }
   // Rejected: offer it to the next eligible dealer, else the unassigned queue.
@@ -412,13 +432,21 @@ function toRow(r: Row): LeadRow {
     acceptanceStatus: r.acceptanceStatus,
     pinCode: r.customer.pinCode,
     createdAt: r.createdAt.toISOString(),
+    origin: r.origin,
+    channel: r.channel,
   };
 }
 
 export async function listLeads(
   s: CrmScope,
   p: ListParams,
-  filters: { status?: string; dealerId?: string; unassigned?: boolean; mine?: boolean; pending?: boolean },
+  filters: {
+    status?: string; dealerId?: string; unassigned?: boolean; mine?: boolean; pending?: boolean;
+    /** Who brought it in: CENTRAL (Seeka) | DEALER (the dealership itself). */
+    origin?: string;
+    /** How it came in: MANUAL | WEBSITE | META. */
+    channel?: string;
+  },
 ): Promise<ListResponse<LeadRow>> {
   await expireStaleAssignments().catch(() => 0);
   const and: Prisma.LeadWhereInput[] = [leadWhere(s) as Prisma.LeadWhereInput];
@@ -428,6 +456,8 @@ export async function listLeads(
   if (filters.mine) and.push({ salespersonId: s.userId });
   if (filters.pending) and.push({ acceptanceStatus: "PENDING" });
   if (filters.status && filters.status !== "all") and.push({ status: filters.status as LeadStatus });
+  if (filters.origin === "CENTRAL" || filters.origin === "DEALER") and.push({ origin: filters.origin });
+  if (filters.channel && ["MANUAL", "WEBSITE", "META"].includes(filters.channel)) and.push({ channel: filters.channel });
   if (p.search)
     and.push({
       OR: [
@@ -464,6 +494,7 @@ export async function getLead(s: CrmScope, id: string): Promise<LeadDetail> {
       dealer: { select: { name: true } },
       salesUser: { select: { name: true } },
       assignments: { orderBy: { at: "desc" } },
+      salesAssignments: { orderBy: { at: "desc" } },
     },
   });
   if (!r) throw new HttpError(404, "Lead not found");
@@ -513,17 +544,31 @@ export async function getLead(s: CrmScope, id: string): Promise<LeadDetail> {
       mobile: r.customer.mobile, email: r.customer.email, city: r.customer.city,
       pinCode: r.customer.pinCode, source: r.customer.source,
     },
-    assignments: r.assignments.map((a) => ({
-      id: a.id,
-      type: a.type,
-      from: a.fromDealerId ? (dealerNames.get(a.fromDealerId) ?? "—") : null,
-      to: a.toDealerId ? (dealerNames.get(a.toDealerId) ?? "—") : null,
-      reason: a.reason,
-      by: a.assignedBy,
-      response: a.response,
-      responseNote: a.responseNote,
-      at: a.at.toISOString(),
-    })),
+    assignments: [
+      ...r.assignments.map((a) => ({
+        id: a.id,
+        type: a.type,
+        from: a.fromDealerId ? (dealerNames.get(a.fromDealerId) ?? "—") : null,
+        to: a.toDealerId ? (dealerNames.get(a.toDealerId) ?? "—") : null,
+        reason: a.reason,
+        by: a.assignedBy,
+        response: a.response,
+        responseNote: a.responseNote,
+        at: a.at.toISOString(),
+      })),
+      // Hand-overs to a salesperson inside the dealership.
+      ...r.salesAssignments.map((a) => ({
+        id: a.id,
+        type: a.mode === "AUTO" ? "SALESPERSON_AUTO" : "SALESPERSON",
+        from: null,
+        to: a.userName ?? "No salesperson",
+        reason: a.reason,
+        by: a.by,
+        response: null,
+        responseNote: null,
+        at: a.at.toISOString(),
+      })),
+    ].sort((a, b) => b.at.localeCompare(a.at)),
   };
 }
 
@@ -610,6 +655,7 @@ export async function setSalesperson(s: CrmScope, id: string, userId: string | n
     entity: "Lead", entityId: id, entityLabel: updated.name, action: "SALESPERSON_SET",
     actor: s.userName, detail: { salesperson: name },
   });
+  await logSalesAssignment({ leadId: id, userId, userName: name, mode: "MANUAL", reason: userId ? null : "Cleared", by: s.userName });
   if (userId)
     await notify({
       event: "LeadAssignedToYou", entityType: "Lead", entityId: id, userIds: [userId], central: false,
