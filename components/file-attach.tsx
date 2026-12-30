@@ -9,9 +9,12 @@ import { Button } from "@/components/ui/button";
 export function FileAttach({
   value,
   onChange,
+  label = "Attach invoice / challan",
 }: {
   value: string | null | undefined;
   onChange: (url: string | null) => void;
+  /** Button text, e.g. "Attach file". */
+  label?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +71,7 @@ export function FileAttach({
           onClick={() => ref.current?.click()}
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
-          Attach invoice / challan
+          {label}
         </Button>
       )}
       <input

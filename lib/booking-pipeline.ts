@@ -22,9 +22,15 @@ export const STAGE_LABELS: Record<StageKey, string> = {
 export const STAGE_ORDER = Object.keys(STAGE_LABELS) as StageKey[];
 
 export const KYC_STATUSES = ["PENDING", "SUBMITTED", "VERIFIED", "REJECTED"] as const;
+// The dealership uploads documents it has already verified and marks the KYC
+// complete — there is no separate verification step. (SUBMITTED / REJECTED are
+// kept only for bookings from the old submit → verify flow.)
 export const KYC_LABELS: Record<string, string> = {
-  PENDING: "Not submitted", SUBMITTED: "Awaiting verification", VERIFIED: "Verified", REJECTED: "Rejected",
+  PENDING: "Not done", SUBMITTED: "Not done", VERIFIED: "Complete", REJECTED: "Not done",
 };
+/** Documents a complete KYC needs, and the ones that lock once it's complete. */
+export const KYC_REQUIRED_DOCS = ["KYC_ID", "KYC_ADDRESS"] as const;
+export const KYC_DOC_TYPES = ["KYC_ID", "KYC_ADDRESS", "PHOTO"] as const;
 export const KYC_ID_TYPES = ["AADHAAR", "PAN", "DRIVING_LICENCE", "PASSPORT", "VOTER_ID"] as const;
 export const KYC_ID_LABELS: Record<string, string> = {
   AADHAAR: "Aadhaar", PAN: "PAN", DRIVING_LICENCE: "Driving licence", PASSPORT: "Passport", VOTER_ID: "Voter ID",
@@ -103,7 +109,7 @@ export function pipelineStages(b: PipelineInput): PipelineStage[] {
   if (cancelled) return STAGE_ORDER.map((k) => st(k, "na", k === "CONFIRMED" ? "Booking cancelled" : undefined));
 
   const confirmed = CONFIRMED.has(b.status);
-  const kyc: StageState = b.kycStatus === "VERIFIED" ? "done" : b.kycStatus === "REJECTED" ? "blocked" : "pending";
+  const kyc: StageState = b.kycStatus === "VERIFIED" ? "done" : "pending";
   const cash = b.paymentMode !== "FINANCE";
   const finance: StageState = cash
     ? "na"
@@ -152,28 +158,37 @@ export function currentStage(stages: PipelineStage[]): PipelineStage {
 // ── section rules (return an error message, or null when allowed) ──────────
 type Num = number | null | undefined;
 
+/**
+ * KYC moves two ways only:
+ *   → VERIFIED ("complete"): anyone working the booking, once the ID details are
+ *     in and the ID proof + address proof are uploaded (already verified by the dealer);
+ *   → PENDING ("reopen"): a dealer owner / manager or Seeka, with a reason — to
+ *     correct a completed KYC (its documents are locked until then).
+ */
 export function kycError(
   from: string,
-  v: { kycStatus: string; idType?: string | null; idNumber?: string | null; remarks?: string | null; hasIdDoc: boolean; hasMaskedId: boolean },
-  canVerify: boolean,
+  v: {
+    kycStatus: string; idType?: string | null; idNumber?: string | null; remarks?: string | null;
+    hasIdDoc: boolean; hasAddressDoc: boolean; hasMaskedId: boolean;
+  },
+  canReopen: boolean,
 ): string | null {
   const to = v.kycStatus;
-  if (!(KYC_STATUSES as readonly string[]).includes(to)) return "Pick a valid KYC status.";
   if (to === from) return null;
-  if (to === "SUBMITTED") {
+  if (to === "VERIFIED") {
     if (!v.idType) return "Pick the ID type.";
     if (!v.idNumber?.trim() && !v.hasMaskedId) return "Enter the ID number.";
-    if (!v.hasIdDoc) return "Upload the ID proof before submitting KYC.";
+    if (!v.hasIdDoc) return "Upload the ID proof first.";
+    if (!v.hasAddressDoc) return "Upload the address proof first.";
     return null;
   }
-  if (to === "VERIFIED" || to === "REJECTED") {
-    if (!canVerify) return "Only a dealer owner / manager or the central team can verify KYC.";
-    if (from !== "SUBMITTED") return "Submit the KYC first, then verify it.";
-    if (to === "REJECTED" && !v.remarks?.trim()) return "Give a reason for rejecting the KYC.";
+  if (to === "PENDING") {
+    if (from !== "VERIFIED") return null;
+    if (!canReopen) return "Only the dealer owner / manager or Seeka can reopen a completed KYC.";
+    if (!v.remarks?.trim()) return "Give a reason for reopening the KYC.";
     return null;
   }
-  if (to === "PENDING") return from === "REJECTED" ? null : "KYC can only go back to pending after a rejection.";
-  return null;
+  return "Upload the verified documents and mark the KYC complete — there's no separate verification step.";
 }
 
 export function financeError(v: { paymentMode: string; financeStatus: string; financier?: string | null; loanAmount?: Num; remarks?: string | null }): string | null {

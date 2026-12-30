@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import {
   canAssignDealer, canRespondToAssignment, complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope,
 } from "@/lib/crm-access";
-import { canVerifyKyc, bookingPipelineSummary } from "@/lib/services/crm-booking-pipeline";
+import { bookingPipelineSummary } from "@/lib/services/crm-booking-pipeline";
 import { isOverdue } from "@/lib/complaint-rules";
 import type { CrmOverview } from "@/modules/crm/overview-schema";
 
@@ -64,7 +64,8 @@ export async function crmOverview(s: CrmScope, f: { days?: number | null } = {})
     canAssignDealer(s) ? prisma.lead.count({ where: { AND: [lw, { dealerId: null, status: { notIn: ["LOST", "CONVERTED"] } }] } }) : Promise.resolve(0),
     canRespondToAssignment(s) ? prisma.lead.count({ where: { AND: [lw, { acceptanceStatus: "PENDING" }] } }) : Promise.resolve(0),
     prisma.followUp.count({ where: { AND: [followUpWhere(s) as Prisma.FollowUpWhereInput, { status: "PENDING", scheduledAt: { lt: new Date() } }] } }),
-    canVerifyKyc(s) ? prisma.booking.count({ where: { AND: [rec as Prisma.BookingWhereInput, { kycStatus: "SUBMITTED" }] } }) : Promise.resolve(0),
+    // Open bookings whose KYC isn't complete yet (delivery is blocked until it is).
+    prisma.booking.count({ where: { AND: [rec as Prisma.BookingWhereInput, { kycStatus: { not: "VERIFIED" }, status: { in: ["CONFIRMED", "UNDER_PROCESSING"] } }] } }),
     prisma.booking.count({ where: { AND: [rec as Prisma.BookingWhereInput, { financeStatus: "REJECTED", status: { notIn: ["CANCELLED", "COMPLETED"] } }] } }),
     prisma.testDrive.findMany({
       where: { AND: [rec as Prisma.TestDriveWhereInput, { scheduledAt: { gte: startToday, lt: endToday }, status: { in: ["REQUESTED", "SCHEDULED", "CONFIRMED", "RESCHEDULED"] } }] },
@@ -81,7 +82,7 @@ export async function crmOverview(s: CrmScope, f: { days?: number | null } = {})
     { key: "unassigned", label: "Leads waiting for a dealer", count: unassigned, href: "/crm/leads?unassigned=1", tone: "warning" as const, show: canAssignDealer(s) },
     { key: "awaiting", label: "Leads to accept / reject", count: awaiting, href: "/crm/leads?pending=1", tone: "warning" as const, show: canRespondToAssignment(s) },
     { key: "followups", label: "Overdue follow-ups", count: overdueFu, href: "/crm/follow-ups", tone: "negative" as const, show: true },
-    { key: "kyc", label: "KYC waiting for verification", count: kycToVerify, href: "/crm/bookings", tone: "warning" as const, show: canVerifyKyc(s) },
+    { key: "kyc", label: "Confirmed bookings with KYC not done", count: kycToVerify, href: "/crm/bookings", tone: "warning" as const, show: true },
     { key: "loans", label: "Bookings with a rejected loan", count: loansRejected, href: "/crm/bookings", tone: "negative" as const, show: true },
     { key: "handover", label: "Vehicles ready for handover", count: pipe.kpis.readyForDelivery, href: "/crm/bookings", tone: "positive" as const, show: true },
     { key: "complaints", label: "Tickets past SLA", count: complaintsOverdue, href: "/crm/complaints?overdue=1", tone: "negative" as const, show: true },

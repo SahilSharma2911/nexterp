@@ -212,6 +212,14 @@ export async function deliverVehicle(
   by?: string | null,
 ) {
   const v = await requireStage(id, "PDI_DONE", "deliver");
+  // A vehicle sold through a CRM booking can't go out until the buyer's KYC is
+  // complete (documents uploaded on the booking). Direct ERP sales have no booking.
+  const pendingKyc = await prisma.booking.findFirst({
+    where: { vehicleId: id, status: { notIn: ["CANCELLED", "COMPLETED"] }, kycStatus: { not: "VERIFIED" } },
+    select: { name: true },
+  });
+  if (pendingKyc)
+    throw new Error(`Can't deliver — complete the buyer's KYC on booking ${pendingKyc.name} first (upload the ID and address proof and mark it complete).`);
   const customer = values.customerName.trim();
   const accessories = (values.accessories ?? []).map((a) => ({
     itemId: a.itemId,

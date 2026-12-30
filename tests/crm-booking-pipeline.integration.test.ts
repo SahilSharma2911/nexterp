@@ -33,32 +33,31 @@ const stage = async (s: Parameters<typeof bookingFulfilment>[0], id: string, key
 describe("CRM — booking to delivery pipeline", () => {
   beforeEach(resetDb);
 
-  it("KYC: exec submits with ID proof (number masked), only the owner verifies", async () => {
+  it("KYC: the dealer uploads verified ID + address proof and marks it complete; documents then lock", async () => {
     const { net, bookingId } = await confirmedBooking();
-    const sub = { section: "kyc" as const, kycStatus: "SUBMITTED", idType: "AADHAAR", idNumber: "1234 5678 9012" };
-    await expect(updatePipeline(net.s.execA, bookingId, sub)).rejects.toThrow(/ID proof/);
+    const done = { section: "kyc" as const, kycStatus: "VERIFIED", idType: "AADHAAR", idNumber: "1234 5678 9012" };
+    await expect(updatePipeline(net.s.execA, bookingId, done)).rejects.toThrow(/ID proof/);
     await addBookingDocument(net.s.execA, bookingId, { type: "KYC_ID", name: "aadhaar.pdf", url: "/uploads/a.pdf" });
-    await updatePipeline(net.s.execA, bookingId, sub);
-    const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
-    expect(b.kycStatus).toBe("SUBMITTED");
-    expect(b.kycIdMasked).toBe("XXXX9012");
+    await expect(updatePipeline(net.s.execA, bookingId, done)).rejects.toThrow(/address proof/);
+    await addBookingDocument(net.s.execA, bookingId, { type: "KYC_ADDRESS", name: "bill.pdf", url: "/uploads/b.pdf" });
+    await updatePipeline(net.s.execA, bookingId, done); // a salesperson completes it — no verification step
+    const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { documents: true } });
+    expect(b).toMatchObject({ kycStatus: "VERIFIED", kycIdMasked: "XXXX9012", kycVerifiedBy: "Exec A" });
     expect(JSON.stringify(b)).not.toContain("123456789012");
-    // the full number never lands in the audit trail either
     const audit = await prisma.auditLog.findMany({ where: { entityId: bookingId } });
     expect(JSON.stringify(audit)).not.toContain("5678");
+    expect(await stage(net.s.execA, bookingId, "KYC")).toBe("done");
 
-    await expect(updatePipeline(net.s.execA, bookingId, { section: "kyc", kycStatus: "VERIFIED" })).rejects.toThrow(/dealer owner/);
-    await expect(updatePipeline(net.s.ownerA, bookingId, { section: "kyc", kycStatus: "REJECTED" })).rejects.toThrow(/reason/);
-    await updatePipeline(net.s.ownerA, bookingId, { section: "kyc", kycStatus: "REJECTED", remarks: "Photo unclear" });
-    expect(await stage(net.s.execA, bookingId, "KYC")).toBe("blocked");
-    // resubmit after rejection, then verify
-    await updatePipeline(net.s.execA, bookingId, { section: "kyc", kycStatus: "SUBMITTED", idType: "AADHAAR" });
-    await updatePipeline(net.s.ownerA, bookingId, { section: "kyc", kycStatus: "VERIFIED" });
-    const f = await bookingFulfilment(net.s.ownerA, bookingId);
-    expect(f.pipeline.kycVerifiedBy).toBe("Owner A");
-    expect(f.stages.find((s) => s.key === "KYC")!.state).toBe("done");
-    // the dealer was told KYC needed verification
-    expect(await prisma.notification.count({ where: { event: "KycSubmitted", entityId: bookingId } })).toBeGreaterThan(0);
+    // Locked: KYC documents can't be removed while complete (other documents can).
+    const idDoc = b.documents.find((d) => d.type === "KYC_ID")!;
+    await expect(removeBookingDocument(net.s.execA, bookingId, idDoc.id)).rejects.toThrow(/locked/);
+    // Only the owner reopens, with a reason; then documents can change again.
+    await expect(updatePipeline(net.s.execA, bookingId, { section: "kyc", kycStatus: "PENDING", remarks: "x" })).rejects.toThrow(/owner/);
+    await expect(updatePipeline(net.s.ownerA, bookingId, { section: "kyc", kycStatus: "PENDING" })).rejects.toThrow(/reason/);
+    await updatePipeline(net.s.ownerA, bookingId, { section: "kyc", kycStatus: "PENDING", remarks: "Wrong address proof" });
+    expect(await stage(net.s.execA, bookingId, "KYC")).toBe("pending");
+    await removeBookingDocument(net.s.execA, bookingId, idDoc.id);
+    expect(await prisma.notification.count({ where: { event: "KycReopened", entityId: bookingId } })).toBeGreaterThan(0);
   });
 
   it("finance: loan flow, rejection blocks, switching to cash clears loan fields", async () => {
@@ -81,8 +80,8 @@ describe("CRM — booking to delivery pipeline", () => {
     const { net, bookingId } = await confirmedBooking();
     const s = net.s.execA;
     await addBookingDocument(s, bookingId, { type: "KYC_ID", name: "pan.pdf", url: "/uploads/p.pdf" });
-    await updatePipeline(s, bookingId, { section: "kyc", kycStatus: "SUBMITTED", idType: "PAN", idNumber: "ABCDE1234F" });
-    await updatePipeline(net.s.ownerA, bookingId, { section: "kyc", kycStatus: "VERIFIED" });
+    await addBookingDocument(s, bookingId, { type: "KYC_ADDRESS", name: "bill.pdf", url: "/uploads/b.pdf" });
+    await updatePipeline(s, bookingId, { section: "kyc", kycStatus: "VERIFIED", idType: "PAN", idNumber: "ABCDE1234F" });
     await updatePipeline(s, bookingId, { section: "insurance", insuranceStatus: "ISSUED", insurer: "ICICI Lombard", policyNo: "POL-1", premium: 4200 });
     await updatePipeline(s, bookingId, { section: "registration", registrationStatus: "APPLIED", rtoApplicationNo: "RTO-77" });
     await updatePipeline(s, bookingId, { section: "subsidy", subsidyApplicable: true, subsidyStatus: "APPROVED", subsidyScheme: "PM E-DRIVE", subsidyAmount: 5000 });

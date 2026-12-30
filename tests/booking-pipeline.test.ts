@@ -29,8 +29,8 @@ describe("booking pipeline — stages", () => {
     expect(state({ ...base, paymentMode: "FINANCE", financeStatus: "DISBURSED" }, "FINANCE")).toBe("done");
   });
 
-  it("a rejected KYC or loan, or a failed PDI, blocks handover", () => {
-    expect(state({ ...ready, kycStatus: "REJECTED" }, "READY")).toBe("blocked");
+  it("a rejected loan or a failed PDI blocks handover; KYC not done keeps it pending", () => {
+    expect(state({ ...ready, kycStatus: "PENDING" }, "READY")).toBe("pending");
     expect(state({ ...ready, paymentMode: "FINANCE", financeStatus: "REJECTED" }, "READY")).toBe("blocked");
     expect(state({ ...ready, pdiStatus: "FAILED" }, "READY")).toBe("blocked");
   });
@@ -73,19 +73,19 @@ describe("booking pipeline — section rules", () => {
     expect(() => maskId("12")).toThrow();
   });
 
-  it("KYC: submit needs ID type, number and proof; only managers verify", () => {
-    const sub = { kycStatus: "SUBMITTED", idType: "AADHAAR", idNumber: "123412341234", hasIdDoc: true, hasMaskedId: false };
-    expect(kycError("PENDING", sub, false)).toBeNull();
-    expect(kycError("PENDING", { ...sub, hasIdDoc: false }, false)).toMatch(/ID proof/);
-    expect(kycError("PENDING", { ...sub, idNumber: "" }, false)).toMatch(/ID number/);
-    expect(kycError("PENDING", { ...sub, idType: null }, false)).toMatch(/ID type/);
-    const verify = { kycStatus: "VERIFIED", hasIdDoc: true, hasMaskedId: true };
-    expect(kycError("SUBMITTED", verify, false)).toMatch(/dealer owner/);
-    expect(kycError("SUBMITTED", verify, true)).toBeNull();
-    expect(kycError("PENDING", verify, true)).toMatch(/Submit the KYC first/);
-    expect(kycError("SUBMITTED", { kycStatus: "REJECTED", hasIdDoc: true, hasMaskedId: true }, true)).toMatch(/reason/);
-    expect(kycError("VERIFIED", { kycStatus: "PENDING", hasIdDoc: true, hasMaskedId: true }, true)).toMatch(/after a rejection/);
-    expect(kycError("PENDING", { kycStatus: "BOGUS", hasIdDoc: true, hasMaskedId: true }, true)).toMatch(/valid/);
+  it("KYC: the dealer completes it with ID details + ID and address proof; only managers reopen", () => {
+    const done = { kycStatus: "VERIFIED", idType: "AADHAAR", idNumber: "123412341234", hasIdDoc: true, hasAddressDoc: true, hasMaskedId: false };
+    expect(kycError("PENDING", done, false)).toBeNull(); // a salesperson can complete it
+    expect(kycError("PENDING", { ...done, hasIdDoc: false }, false)).toMatch(/ID proof/);
+    expect(kycError("PENDING", { ...done, hasAddressDoc: false }, false)).toMatch(/address proof/);
+    expect(kycError("PENDING", { ...done, idNumber: "" }, false)).toMatch(/ID number/);
+    expect(kycError("PENDING", { ...done, idType: null }, false)).toMatch(/ID type/);
+    expect(kycError("SUBMITTED", done, false)).toBeNull(); // old-flow bookings can be completed too
+    const reopen = { kycStatus: "PENDING", hasIdDoc: true, hasAddressDoc: true, hasMaskedId: true };
+    expect(kycError("VERIFIED", reopen, false)).toMatch(/owner/);
+    expect(kycError("VERIFIED", reopen, true)).toMatch(/reason/);
+    expect(kycError("VERIFIED", { ...reopen, remarks: "Wrong address proof" }, true)).toBeNull();
+    expect(kycError("PENDING", { ...reopen, kycStatus: "SUBMITTED" }, true)).toMatch(/no separate verification/);
   });
 
   it("finance: cash needs nothing; a loan needs a financier, amount and rejection reason", () => {
