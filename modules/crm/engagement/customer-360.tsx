@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
-import { Car, Pencil, Wrench, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText, UserPlus, UserCheck, ClipboardList, PackageCheck, Mail } from "lucide-react";
+import { Car, Pencil, ShieldCheck, MessageSquareWarning, IndianRupee, Plus, FileText, UserPlus, UserCheck, ClipboardList, PackageCheck, Mail } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COMPLAINT_PRIORITY_LABELS, COMPLAINT_STATUS_LABELS } from "@/lib/complaint-rules";
@@ -78,10 +78,9 @@ export function Customer360View({ customerId }: { customerId: string }) {
 
   const kpis: StatItem[] = [
     { label: "Vehicles owned", value: d.counts.vehicles, icon: Car, color: "blue", sub: `${d.counts.bookings} booking${d.counts.bookings === 1 ? "" : "s"}` },
-    { label: "Service visits", value: d.counts.serviceVisits, icon: Wrench, color: "violet" },
     { label: "Warranty claims", value: d.counts.warrantyClaims, icon: ShieldCheck, color: "teal" },
     { label: "Open tickets", value: d.counts.openComplaints, icon: MessageSquareWarning, tone: d.counts.openComplaints > 0 ? "warning" : "default" },
-    { label: "Total spent", value: fmtMoneyShort(d.summary.totalSpent), icon: IndianRupee, color: "green", sub: "Vehicles + service" },
+    { label: "Vehicle value", value: fmtMoneyShort(d.summary.purchaseValue), icon: IndianRupee, color: "green", sub: "Vehicles bought" },
   ];
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
 
@@ -121,7 +120,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
         action={<Button size="sm" variant="outline" className="bg-card" onClick={openEdit}><Pencil className="size-4" /> Add details</Button>}
       />
 
-      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
+      <StatCards items={kpis} count={4} className="lg:grid-cols-4" />
 
       {/* Profile on the left (stays in view); tabs and the activity log on the right. */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
@@ -191,13 +190,9 @@ export function Customer360View({ customerId }: { customerId: string }) {
         <div className="min-w-0 rounded-xl bg-card ring-1 ring-foreground/12 shadow-xs p-5 lg:p-6">
           <section className="mb-6 rounded-xl border bg-muted/30 p-4">
             <h2 className="mb-3 text-base font-semibold">Summary</h2>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
               <Field label="Total interactions" value={d.summary.totalInteractions} />
               <Field label="Last purchase" value={date(d.summary.lastPurchaseAt)} />
-              <Field label="Last service" value={date(d.summary.lastServiceAt)} />
-              <Field label="Next service due" value={date(d.summary.nextServiceDue)} />
-              <Field label="Vehicle value" value={fmtMoney(d.summary.purchaseValue)} />
-              <Field label="Service spend" value={fmtMoney(d.summary.serviceSpend)} />
             </div>
           </section>
           {/* An open booking's steps come first — staff can complete them right here. */}
@@ -209,7 +204,6 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <TabsTrigger value="testdrives">Test drives</TabsTrigger>
               <TabsTrigger value="comms">Messages</TabsTrigger>
               <TabsTrigger value="purchase">Purchase</TabsTrigger>
-              <TabsTrigger value="service">Service</TabsTrigger>
               <TabsTrigger value="warranty">Warranty</TabsTrigger>
               <TabsTrigger value="complaints">Tickets</TabsTrigger>
               <TabsTrigger value="docs">Documents</TabsTrigger>
@@ -242,13 +236,6 @@ export function Customer360View({ customerId }: { customerId: string }) {
                 empty="No test drives."
                 head={["Model", "Scheduled", "Status"]}
                 rows={d.testDrives.map((t) => [t.model, fmtDateTime(t.scheduledAt), <Badge key="s" variant="outline" className="text-[11px]">{TD_STATUS_LABELS[t.status] ?? t.status}</Badge>])}
-              />
-            </TabsContent>
-            <TabsContent value="service">
-              <SimpleTable
-                empty="No service visits yet."
-                head={["Job card", "Vehicle", "Date", "Km", "Amount", "Status"]}
-                rows={d.service.map((j) => [j.name, j.vin, date(j.date), j.odometer ?? "—", fmtMoney(j.total), <Badge key="s" variant="outline" className="text-[11px]">{j.status}</Badge>])}
               />
             </TabsContent>
             <TabsContent value="warranty">
@@ -377,7 +364,6 @@ const KIND_STYLE: Record<string, { icon: React.ElementType; tint: string }> = {
   Quotation: { icon: FileText, tint: "bg-amber-50 text-amber-600 ring-amber-50/60" },
   Booking: { icon: ClipboardList, tint: "bg-cyan-50 text-cyan-600 ring-cyan-50/60" },
   Delivery: { icon: PackageCheck, tint: "bg-emerald-50 text-emerald-600 ring-emerald-50/60" },
-  Service: { icon: Wrench, tint: "bg-purple-50 text-purple-600 ring-purple-50/60" },
   Ticket: { icon: MessageSquareWarning, tint: "bg-orange-50 text-orange-600 ring-orange-50/60" },
 };
 const OTHER_KIND = { icon: Mail, tint: "bg-emerald-50 text-emerald-600 ring-emerald-50/60" };

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Activity, Building2, Check, Flame, Gauge, LifeBuoy, Trash2, UserCheck, X } from "lucide-react";
+import { Activity, Building2, Check, Flame, Gauge, Trash2, UserCheck, X } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
@@ -207,11 +207,6 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink fallbackHref="/crm/leads" fallbackLabel="Leads" />
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>
-              <LifeBuoy className="size-4" /> Raise ticket
-            </Link>
-          </Button>
           <Button
             variant="outline"
             size="icon"

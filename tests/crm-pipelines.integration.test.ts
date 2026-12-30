@@ -129,7 +129,9 @@ describe("CRM — Customer 360 after-sales", () => {
     expect(d.summary.totalSpent).toBe(122450);
     expect(d.summary.nextServiceDue).not.toBeNull();
     expect(d.customer.preferredChannel).toBe("WHATSAPP");
-    expect(d.timeline.map((t) => t.kind)).toEqual(expect.arrayContaining(["Service", "Ticket", "Delivery"]));
+    const kinds = d.timeline.map((t) => t.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["Ticket", "Delivery"]));
+    expect(kinds).not.toContain("Service"); // service visits are left to the ERP, not the CRM timeline
   });
 });
 

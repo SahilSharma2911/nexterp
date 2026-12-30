@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass, Eye, UserRound, LifeBuoy, Copy, Trash2 } from "lucide-react";
+import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass, Eye, UserRound, Copy, Trash2 } from "lucide-react";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
@@ -214,7 +214,6 @@ export function LeadsView() {
                       <RowActions label={r.name} actions={[
                         { label: "Open lead", icon: Eye, href: `/crm/leads/${r.id}` },
                         { label: "Customer 360", icon: UserRound, href: `/crm/customers/${r.customerId}` },
-                        { label: "Raise support ticket", icon: LifeBuoy, href: `/crm/complaints/new?customerId=${r.customerId}` },
                         { label: "Copy mobile", icon: Copy, onSelect: () => copy(r.mobile) },
                         { label: "Delete lead", icon: Trash2, destructive: true, separator: true, onSelect: () => setDel({ id: r.id, name: r.name }) },
                       ]} />
