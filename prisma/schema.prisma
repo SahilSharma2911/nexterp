@@ -2329,6 +2329,12 @@ model CrmCustomer {
   consent              Boolean  @default(false)
   preferredChannel     String? // WHATSAPP / SMS / EMAIL / CALL
   preferredContactTime String? // free text, e.g. "10 AM – 12 PM"
+  /// Null = still a lead's contact only. Set when someone converts a lead (or a booking / direct sale makes them one);
+  /// only converted people are listed under Customers.
+  convertedAt          DateTime?
+  convertedBy          String?
+  /// The lead that was converted (null when a booking or a direct sale made them a customer).
+  convertedLeadId      String?  @db.Uuid
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -2341,6 +2347,7 @@ model CrmCustomer {
   bookings   Booking[]
 
   @@index([email])
+  @@index([convertedAt])
 }
 
 // CRM PRD Phase 4 — quotation & booking pipeline (commercial intent; the ERP

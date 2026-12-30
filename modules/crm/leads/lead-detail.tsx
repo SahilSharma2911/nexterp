@@ -207,6 +207,16 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink fallbackHref="/crm/leads" fallbackLabel="Leads" />
         <div className="flex items-center gap-2">
+          {/* Only converted leads are listed under Customers. */}
+          {lead.customer.convertedAt ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/crm/customers/${lead.customer.id}`}><UserCheck className="size-4" /> Customer · {lead.customer.code}</Link>
+            </Button>
+          ) : (
+            <Button asChild size="sm">
+              <Link href={`/crm/leads/${lead.id}/convert`}><UserCheck className="size-4" /> Convert to customer</Link>
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -223,7 +233,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
         customer={{ name: lead.customer.name, mobile: lead.customer.mobile, email: lead.customer.email, pinCode: lead.customer.pinCode }}
         action={
           <Button asChild size="sm" variant="outline" className="bg-card">
-            <Link href={`/crm/customers/${lead.customer.id}`}>Add details</Link>
+            <Link href={lead.customer.convertedAt ? `/crm/customers/${lead.customer.id}/edit` : `/crm/leads/${lead.id}/convert`}>Add details</Link>
           </Button>
         }
       />
@@ -239,9 +249,13 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
               <div className="col-span-2 flex items-center gap-3">
                 <InitialsAvatar name={lead.customer.name} className="size-12 text-sm" />
                 <div className="min-w-0">
-                  <Link href={`/crm/customers/${lead.customer.id}`} className="block truncate font-semibold hover:text-primary hover:underline">
-                    {lead.customer.name}
-                  </Link>
+                  {lead.customer.convertedAt ? (
+                    <Link href={`/crm/customers/${lead.customer.id}`} className="block truncate font-semibold hover:text-primary hover:underline">
+                      {lead.customer.name}
+                    </Link>
+                  ) : (
+                    <span className="block truncate font-semibold">{lead.customer.name}</span>
+                  )}
                   <p className="font-mono text-xs text-muted-foreground">{lead.name}</p>
                 </div>
               </div>

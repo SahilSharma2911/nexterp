@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/api-server";
 import { recordAudit } from "@/lib/services/audit-log";
 import { captureLead } from "@/lib/services/crm-leads";
 import { vehicleModels } from "@/lib/services/crm-models";
+import { ensureCustomer } from "@/lib/services/crm-conversion";
 import { normalizeMobile } from "@/lib/crm-rules";
 import { headerKey, parseCsv } from "@/lib/csv";
 import type { CrmScope } from "@/lib/crm-access";
@@ -85,6 +86,7 @@ export async function createDirectCustomer(s: CrmScope, raw: DirectCustomerValue
     select: { customerId: true, customer: { select: { code: true } } },
   });
   if (v.address) await prisma.crmCustomer.update({ where: { id: lead.customerId }, data: { address: v.address } });
+  await ensureCustomer(lead.customerId, s.userName, r.id); // a direct buyer is a customer from the start
   await recordAudit(prisma, {
     entity: "CrmCustomer", entityId: lead.customerId, entityLabel: lead.customer.code, action: "ADDED_DIRECTLY",
     actor: s.userName, detail: { dealerId, lead: r.name },

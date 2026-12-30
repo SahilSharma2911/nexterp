@@ -77,6 +77,14 @@ export function Customer360View({ customerId }: { customerId: string }) {
         </div>
       </div>
 
+      {!d.customer.convertedAt && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+          <span>Still a lead — not converted into a customer yet, so not listed under Customers.</span>
+          {d.leads[0] && (
+            <Button asChild size="sm" className="shrink-0"><Link href={`/crm/leads/${d.leads[0].id}/convert`}>Convert to customer</Link></Button>
+          )}
+        </div>
+      )}
       <MissingDetailsNotice
         customer={d.customer}
         action={<Button asChild size="sm" variant="outline" className="bg-card"><Link href={`/crm/customers/${customerId}/edit`}><Pencil className="size-4" /> Add details</Link></Button>}

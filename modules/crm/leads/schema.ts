@@ -10,7 +10,7 @@ export const STATUS_LABELS: Record<LeadStatus, string> = {
   NEW: "New", ASSIGNED: "Assigned", ACCEPTED: "Accepted", CONTACT_PENDING: "Contact pending",
   CONTACTED: "Contacted", INTERESTED: "Interested", TEST_DRIVE_SCHEDULED: "Test drive scheduled",
   TEST_DRIVE_COMPLETED: "Test drive done", QUOTATION_SHARED: "Quotation shared",
-  NEGOTIATION: "Negotiation", BOOKING_INITIATED: "Booking initiated", CONVERTED: "Converted",
+  NEGOTIATION: "Negotiation", BOOKING_INITIATED: "Booking initiated", CONVERTED: "Delivered (won)",
   LOST: "Lost", ON_HOLD: "On hold",
 };
 
@@ -112,6 +112,8 @@ export type LeadRow = {
   status: LeadStatus; temperature: string | null;
   dealer: string | null; salesperson: string | null; acceptanceStatus: string | null;
   pinCode: string | null; createdAt: string;
+  /** The lead's person has been converted into a customer. */
+  isCustomer: boolean;
   /** CENTRAL = Seeka brought it in; DEALER = the dealership itself. */
   origin: string;
   /** MANUAL | WEBSITE | META */
@@ -139,7 +141,12 @@ export type LeadDetail = {
   };
   createdAt: string;
   score: number; scoreBand: string;
-  customer: { id: string; code: string; name: string; mobile: string; email: string | null; city: string | null; pinCode: string | null; source: string | null };
+  customer: {
+    id: string; code: string; name: string; mobile: string; email: string | null; city: string | null; pinCode: string | null; source: string | null;
+    altMobile: string | null; state: string | null; address: string | null;
+    /** Null = still only a lead; set once converted into a customer. */
+    convertedAt: string | null; convertedBy: string | null;
+  };
   assignments: LeadAssignmentRow[];
 };
 export type LeadStats = {

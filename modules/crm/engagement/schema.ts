@@ -94,6 +94,8 @@ export type Customer360 = {
     id: string; code: string; name: string; mobile: string; altMobile: string | null; email: string | null; city: string | null;
     state: string | null; pinCode: string | null; source: string | null; consent: boolean; createdAt: string;
     preferredChannel: string | null; preferredContactTime: string | null;
+    /** Null = still only a lead's contact (not listed under Customers yet). */
+    convertedAt: string | null; convertedBy: string | null;
   };
   counts: {
     leads: number; testDrives: number; activities: number; openFollowUps: number; quotations: number; bookings: number;

@@ -42,6 +42,7 @@ describe("Dealer data isolation", () => {
   it("customers list: a shared customer shows, but counts only the dealer's own leads; central-only customers don't show", async () => {
     const { net } = await sharedCustomer();
     await captureLead(lead({ mobile: "9811100009", pinCode: "999999" }), { scope: null, createdBy: "Web" });
+    await prisma.crmCustomer.updateMany({ data: { convertedAt: new Date() } }); // Customers lists converted people only
     const rowsA = (await listCrmCustomers(net.s.ownerA, page)).rows;
     expect(rowsA).toHaveLength(1);
     expect(rowsA[0].leadCount).toBe(1); // not 2 — B's inquiry stays hidden

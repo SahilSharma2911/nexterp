@@ -75,7 +75,7 @@ export async function leadHistory(s: CrmScope, leadId: string): Promise<HistoryI
   const audits = await prisma.auditLog.findMany({
     where: {
       OR: [
-        { entity: "Lead", entityId: leadId, action: { in: ["STATUS_CHANGED", "TEMPERATURE_CHANGED", "MODEL_CHANGED"] } },
+        { entity: "Lead", entityId: leadId, action: { in: ["STATUS_CHANGED", "TEMPERATURE_CHANGED", "MODEL_CHANGED", "CONVERTED_TO_CUSTOMER"] } },
         { entity: "FollowUp", entityId: { in: fus.map((f) => f.id) } },
         { entity: "Quotation", entityId: { in: qts.map((q) => q.id) } },
         { entity: "Booking", entityId: { in: bks.map((b) => b.id) } },
@@ -173,6 +173,8 @@ export async function leadHistory(s: CrmScope, leadId: string): Promise<HistoryI
         title: `Status: ${label(STATUS_LABELS, d.from as string)} → ${label(STATUS_LABELS, d.to as string)}`,
         detail: a.reason ? (a.actor === "System" ? a.reason : `Reason: ${a.reason}`) : null, by: a.actor,
       });
+    else if (a.entity === "Lead" && a.action === "CONVERTED_TO_CUSTOMER")
+      push({ id: `au-${a.id}`, at: a.createdAt, kind: "STATUS", title: `Converted to customer${d.customer ? ` (${d.customer as string})` : ""}`, detail: null, by: a.actor });
     else if (a.entity === "Lead" && a.action === "MODEL_CHANGED")
       push({ id: `au-${a.id}`, at: a.createdAt, kind: "STATUS", title: `Model: ${(d.from as string) || "not set"} → ${(d.to as string) || "not set"}`, detail: null, by: a.actor });
     else if (a.entity === "Lead" && a.action === "TEMPERATURE_CHANGED")

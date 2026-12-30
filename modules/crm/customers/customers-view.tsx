@@ -24,7 +24,7 @@ type Row = {
 };
 
 const STAGE: Record<Row["stage"], { label: string; tone: string }> = {
-  PROSPECT: { label: "Prospect", tone: "border-blue-200 bg-blue-50 text-blue-700" },
+  PROSPECT: { label: "Not booked yet", tone: "border-blue-200 bg-blue-50 text-blue-700" },
   BOOKED: { label: "Booked", tone: "border-amber-200 bg-amber-50 text-amber-700" },
   BOUGHT: { label: "Bought", tone: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };
@@ -132,7 +132,7 @@ export function CustomersView() {
         <CardContent className="list-scroll p-0">
           {!data ? <ListSkeleton /> : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
-              {active || f.q ? "No customers match these filters." : <>No customers yet. <Link href="/crm/customers/new" className="text-primary hover:underline">Add one</Link> or capture a lead.</>}
+              {active || f.q ? "No customers match these filters." : <>No customers yet. <Link href="/crm/customers/new" className="text-primary hover:underline">Add one</Link> or open a lead and convert it.</>}
             </p>
           ) : (
             <table className="w-full text-sm">

@@ -465,7 +465,7 @@ export async function expireStaleAssignments(): Promise<number> {
 // ── Reads ───────────────────────────────────────────────────────────────────
 type Row = Prisma.LeadGetPayload<{
   include: {
-    customer: { select: { name: true; mobile: true; pinCode: true } };
+    customer: { select: { name: true; mobile: true; pinCode: true; convertedAt: true } };
     dealer: { select: { name: true } };
     salesUser: { select: { name: true } };
   };
@@ -486,6 +486,7 @@ function toRow(r: Row): LeadRow {
     salesperson: r.salesUser?.name ?? null,
     acceptanceStatus: r.acceptanceStatus,
     pinCode: r.customer.pinCode,
+    isCustomer: !!r.customer.convertedAt,
     createdAt: r.createdAt.toISOString(),
     origin: r.origin,
     channel: r.channel,
@@ -497,6 +498,8 @@ export async function listLeads(
   p: ListParams,
   filters: {
     status?: string; dealerId?: string; unassigned?: boolean; mine?: boolean; pending?: boolean;
+    /** YES = converted into a customer · NO = still only a lead. */
+    converted?: string;
     /** Who brought it in: CENTRAL (Seeka) | DEALER (the dealership itself). */
     origin?: string;
     /** How it came in: MANUAL | WEBSITE | META. */
@@ -512,6 +515,8 @@ export async function listLeads(
   if (filters.pending) and.push({ acceptanceStatus: "PENDING" });
   if (filters.status && filters.status !== "all") and.push({ status: filters.status as LeadStatus });
   if (filters.origin === "CENTRAL" || filters.origin === "DEALER") and.push({ origin: filters.origin });
+  if (filters.converted === "YES") and.push({ customer: { convertedAt: { not: null } } });
+  else if (filters.converted === "NO") and.push({ customer: { convertedAt: null } });
   if (filters.channel && ["MANUAL", "WEBSITE", "META"].includes(filters.channel)) and.push({ channel: filters.channel });
   if (p.search)
     and.push({
@@ -530,7 +535,7 @@ export async function listLeads(
       skip: (p.page - 1) * p.limit,
       take: p.limit,
       include: {
-        customer: { select: { name: true, mobile: true, pinCode: true } },
+        customer: { select: { name: true, mobile: true, pinCode: true, convertedAt: true } },
         dealer: { select: { name: true } },
         salesUser: { select: { name: true } },
       },
@@ -598,6 +603,8 @@ export async function getLead(s: CrmScope, id: string): Promise<LeadDetail> {
       id: r.customer.id, code: r.customer.code, name: r.customer.name,
       mobile: r.customer.mobile, email: r.customer.email, city: r.customer.city,
       pinCode: r.customer.pinCode, source: r.customer.source,
+      altMobile: r.customer.altMobile, state: r.customer.state, address: r.customer.address,
+      convertedAt: r.customer.convertedAt?.toISOString() ?? null, convertedBy: r.customer.convertedBy,
     },
     assignments: [
       ...r.assignments.map((a) => ({
@@ -827,7 +834,8 @@ export type CustomerListRow = {
 const OPEN_BOOKING_LIST = [...OPEN_BOOKING] as BookingStatus[];
 
 export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFilters = {}): Promise<ListResponse<CustomerListRow>> {
-  const and: Prisma.CrmCustomerWhereInput[] = [customerWhere(s) as Prisma.CrmCustomerWhereInput];
+  // Only people a lead was converted for (or who booked / bought directly) are customers.
+  const and: Prisma.CrmCustomerWhereInput[] = [customerWhere(s) as Prisma.CrmCustomerWhereInput, { convertedAt: { not: null } }];
   if (p.search)
     and.push({
       OR: [
@@ -891,7 +899,7 @@ export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFi
 /** Values for the customer filters (sources actually in use). */
 export async function customerFilterOptions(s: CrmScope) {
   const sources = await prisma.crmCustomer.groupBy({
-    by: ["source"], where: customerWhere(s) as Prisma.CrmCustomerWhereInput, _count: true, orderBy: { _count: { source: "desc" } },
+    by: ["source"], where: { AND: [customerWhere(s) as Prisma.CrmCustomerWhereInput, { convertedAt: { not: null } }] }, _count: true, orderBy: { _count: { source: "desc" } },
   });
   return { sources: sources.map((r) => r.source).filter(Boolean) as string[] };
 }

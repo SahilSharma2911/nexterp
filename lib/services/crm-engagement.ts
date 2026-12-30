@@ -374,6 +374,7 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
       id: c.id, code: c.code, name: c.name, mobile: c.mobile, altMobile: c.altMobile, email: c.email,
       city: c.city, state: c.state, pinCode: c.pinCode, source: c.source, consent: c.consent, createdAt: c.createdAt.toISOString(),
       preferredChannel: c.preferredChannel, preferredContactTime: c.preferredContactTime,
+      convertedAt: c.convertedAt?.toISOString() ?? null, convertedBy: c.convertedBy,
     },
     summary: {
       totalSpent: purchaseValue + serviceSpend, purchaseValue, serviceSpend,
