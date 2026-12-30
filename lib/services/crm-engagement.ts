@@ -301,7 +301,12 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
       select: { id: true, name: true, subject: true, category: true, priority: true, status: true, dueAt: true, createdAt: true, dealer: { select: { name: true } } },
     }),
     prisma.communicationLog.findMany({
-      where: { customerId }, orderBy: { createdAt: "desc" }, take: 50,
+      // A dealership sees only messages about its own leads / bookings — never another dealer's or central's.
+      where: {
+        customerId,
+        ...(s.dealerIds === null ? {} : { OR: [{ leadId: { in: leads.map((l) => l.id) } }, { bookingId: { in: bks.map((b) => b.id) } }] }),
+      },
+      orderBy: { createdAt: "desc" }, take: 50,
       select: { id: true, channel: true, body: true, status: true, template: true, sentBy: true, createdAt: true },
     }),
     prisma.bookingDocument.findMany({

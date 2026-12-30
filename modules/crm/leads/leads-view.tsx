@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { toast } from "sonner";
 import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass, Eye, UserRound, LifeBuoy, Copy, Trash2 } from "lucide-react";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
@@ -60,6 +60,7 @@ const STATUS_TONE: Partial<Record<LeadStatus, string>> = {
 export function LeadsView() {
   const router = useRouter();
   const sp = useSearchParams();
+  const pathname = usePathname();
   const { data: me } = useCrmMe();
   const [stats, setStats] = useState<LeadStats | null>(null);
   const [rows, setRows] = useState<LeadRow[]>([]);
@@ -95,6 +96,22 @@ export function LeadsView() {
     }, 250);
     return () => clearTimeout(t);
   }, [status, unassigned, pending, mine, q, origin, channel, reload]);
+
+  // Mirror the filters into the URL (replace, not push), so opening a lead and
+  // pressing Back returns to this list exactly as it was.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (status !== "all") next.set("status", status);
+    if (unassigned) next.set("unassigned", "1");
+    if (pending) next.set("pending", "1");
+    if (mine) next.set("mine", "1");
+    if (q) next.set("q", q);
+    if (origin !== "all") next.set("origin", origin);
+    if (channel !== "all") next.set("channel", channel);
+    const qs = next.toString();
+    if (qs !== sp.toString()) router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, unassigned, pending, mine, q, origin, channel]);
 
   const kpis: StatItem[] = stats
     ? [

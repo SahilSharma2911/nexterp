@@ -11,6 +11,7 @@ import {
   canAssignSalesperson,
   canRespondToAssignment,
   customerWhere,
+  dealerRecordWhere,
   leadWhere,
   type CrmScope,
 } from "@/lib/crm-access";
@@ -765,9 +766,11 @@ export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFi
       ],
     });
   // Stage, from their bookings (bought wins over an open booking).
-  if (f.stage === "BOUGHT") and.push({ bookings: { some: { status: "COMPLETED" } } });
-  else if (f.stage === "BOOKED") and.push({ bookings: { some: { status: { in: OPEN_BOOKING_LIST } }, none: { status: "COMPLETED" } } });
-  else if (f.stage === "PROSPECT") and.push({ bookings: { none: { status: { in: [...OPEN_BOOKING_LIST, "COMPLETED"] } } } });
+  const myBookings = dealerRecordWhere(s) as Prisma.BookingWhereInput;
+  if (f.stage === "BOUGHT") and.push({ bookings: { some: { AND: [myBookings, { status: "COMPLETED" }] } } });
+  else if (f.stage === "BOOKED")
+    and.push({ bookings: { some: { AND: [myBookings, { status: { in: OPEN_BOOKING_LIST } }] }, none: { AND: [myBookings, { status: "COMPLETED" }] } } });
+  else if (f.stage === "PROSPECT") and.push({ bookings: { none: { AND: [myBookings, { status: { in: [...OPEN_BOOKING_LIST, "COMPLETED"] } }] } } });
   if (f.source) and.push({ source: f.source });
   // Seeka / dealership filters look at the customer's leads, within what the user can see.
   const visibleLeads = leadWhere(s) as Prisma.LeadWhereInput;
@@ -794,8 +797,9 @@ export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFi
       skip: (p.page - 1) * p.limit,
       take: p.limit,
       include: {
-        _count: { select: { leads: true } },
-        bookings: { where: { status: { in: [...OPEN_BOOKING_LIST, "COMPLETED"] } }, select: { status: true } },
+        // Counts / stage only from what this user may see (a shared customer's other dealers stay hidden).
+        _count: { select: { leads: { where: visibleLeads } } },
+        bookings: { where: { AND: [dealerRecordWhere(s) as Prisma.BookingWhereInput, { status: { in: [...OPEN_BOOKING_LIST, "COMPLETED"] } }] }, select: { status: true } },
       },
     }),
     prisma.crmCustomer.count({ where }),

@@ -131,12 +131,17 @@ export function customerWhere(s: CrmScope): Where {
   return { leads: { some: leadWhere(s) } };
 }
 
-/** Complaints: own dealership's, assigned to me, or about a customer I can see. */
+/**
+ * Complaints: the dealership's own tickets, or one assigned to me. A ticket
+ * central or another dealership handles stays theirs, even when the customer
+ * is shared. A sales exec sees tickets assigned to them, or their dealership's
+ * tickets about customers of their own leads.
+ */
 export function complaintWhere(s: CrmScope): Where {
   if (s.dealerIds === null) return {};
-  const mine = [{ assignedToId: s.userId }, { customer: customerWhere(s) }];
-  if (s.level === "sales") return { OR: mine };
-  return { OR: [{ dealerId: { in: s.dealerIds } }, ...mine] };
+  if (s.level === "sales")
+    return { OR: [{ assignedToId: s.userId }, { dealerId: { in: s.dealerIds }, customer: customerWhere(s) }] };
+  return { OR: [{ dealerId: { in: s.dealerIds } }, { assignedToId: s.userId }] };
 }
 
 /** Test drives / quotations / bookings: own dealer, or tied to a visible lead. */
