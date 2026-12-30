@@ -67,15 +67,15 @@ function StatBody({ item, index }: { item: StatItem; index: number }) {
       {Icon && (
         <span
           className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset",
+            "flex size-11 shrink-0 items-center justify-center rounded-full ring-1 ring-inset",
             CHIP[chipColor(item, index)],
           )}
         >
-          <Icon className="size-[18px]" />
+          <Icon className="size-5" />
         </span>
       )}
       <div className="min-w-0 space-y-0.5">
-        <p className="truncate text-xs font-medium text-muted-foreground">
+        <p className="truncate text-[13px] font-semibold text-foreground/80">
           {item.label}
         </p>
         <p

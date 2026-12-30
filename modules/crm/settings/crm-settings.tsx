@@ -190,7 +190,7 @@ export function CrmSettings() {
   ];
   return (
     <Tabs defaultValue="team" className="gap-4">
-      <TabsList className="h-10 flex-wrap">
+      <TabsList>
         {tabs.map((t) => <TabsTrigger key={t.key} value={t.key} className="px-3">{t.label}</TabsTrigger>)}
       </TabsList>
       {tabs.map((t) => <TabsContent key={t.key} value={t.key}>{t.node}</TabsContent>)}

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { BookOpen, Menu, PanelLeft, X } from "lucide-react";
+import { BookOpen, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/lib/session";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
+  const profile = { name: user.name, email: user.email, role: user.role, avatarUrl: user.avatarUrl };
 
   // Restore the collapsed preference.
   useEffect(() => {
@@ -60,6 +61,7 @@ export function AppShell({
           features={user.f}
           collapsed={collapsed}
           onToggleCollapse={toggleCollapsed}
+          user={profile}
         />
       </aside>
 
@@ -80,7 +82,7 @@ export function AppShell({
             >
               <X className="size-4" />
             </Button>
-            <SidebarNav role={user.role} nav={user.n} features={user.f} onNavigate={() => setMobileOpen(false)} />
+            <SidebarNav role={user.role} nav={user.n} features={user.f} onNavigate={() => setMobileOpen(false)} user={profile} />
           </div>
         </div>
       )}
@@ -91,18 +93,8 @@ export function AppShell({
           collapsed ? "lg:pl-16" : "lg:pl-64",
         )}
       >
-        {/* Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-card/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/70 lg:px-6">
-          {/* Collapse toggle (desktop) */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden size-9 lg:flex"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <PanelLeft className="size-4" />
-          </Button>
+        {/* Header: wide search on the left, quick actions on the right. */}
+        <header className="sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b bg-card px-4 lg:px-8">
           {/* Open drawer (mobile) */}
           <Button
             variant="ghost"
@@ -124,20 +116,23 @@ export function AppShell({
 
           <QuickSearch role={user.role} nav={user.n} features={user.f} className="hidden md:block" />
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-2">
             <Button asChild variant="ghost" size="sm" className="hidden gap-1.5 sm:flex">
               <Link href="/docs">
                 <BookOpen className="size-4" />
                 Docs
               </Link>
             </Button>
-            <NotificationBell />
             <ThemeToggle />
-            <UserMenu name={user.name} role={user.role} avatarUrl={user.avatarUrl} />
+            <NotificationBell />
+            {/* On desktop the profile sits at the bottom of the sidebar. */}
+            <span className="lg:hidden">
+              <UserMenu name={user.name} role={user.role} avatarUrl={user.avatarUrl} />
+            </span>
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-5 lg:px-8 lg:py-6">
+        <main className="mx-auto max-w-[1440px] px-4 py-5 lg:px-8 lg:py-6">
           <Breadcrumbs className="mb-4 hidden lg:flex" />
           <SessionProvider user={user}>{children}</SessionProvider>
         </main>

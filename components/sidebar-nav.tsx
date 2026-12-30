@@ -60,6 +60,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { UserMenu } from "@/components/user-menu";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import {
   sessionCanNav,
@@ -130,6 +131,24 @@ export type NavItem = {
   altHrefs?: string[];
 };
 type NavGroup = { heading: string; items: NavItem[] };
+
+// Icon for each section row (expanded sidebar: section → indented sub-items).
+const HEADING_ICON: Record<string, React.ElementType> = {
+  "My Dealership": Building2,
+  "My CRM": Contact,
+  Dashboards: LayoutDashboard,
+  Requests: Inbox,
+  "My Workspace": Users,
+  Stock: Boxes,
+  Manufacturing: Factory,
+  "Stock Trade": ShoppingCart,
+  Accounts: Wallet,
+  CRM: Contact,
+  Dealership: Building2,
+  "Service & Workshop": Wrench,
+  "Warranty Management": ShieldCheck,
+  Settings: SlidersHorizontal,
+};
 
 const NAV: NavGroup[] = [
   // Dealer-portal section — only visible to DEALER logins (and ADMIN preview),
@@ -409,7 +428,10 @@ export function SidebarNav({
   collapsed = false,
   onToggleCollapse,
   onNavigate,
+  user,
 }: {
+  /** Signed-in user, shown as a profile row at the bottom. */
+  user?: { name: string; email?: string; role: Role; avatarUrl?: string };
   role: Role;
   nav?: Area[];
   features?: Feature[];
@@ -431,22 +453,31 @@ export function SidebarNav({
   // no override defaults to open when it contains the active route.
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
+  // Active rows: soft tint plus a bar on the sidebar's right edge.
+  const activeRow =
+    "bg-primary/[0.07] font-semibold text-primary after:absolute after:top-0 after:bottom-0 after:-right-3 after:w-[3px] after:rounded-l-full after:bg-primary";
+
+  // A sub-item: indented under its section, with a small bullet.
   function NavLink({ item }: { item: NavItem }) {
     const active = isActive(pathname, item);
-    const Icon = item.icon;
     return (
       <Link
         href={item.href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition-colors",
+          "relative flex items-center gap-3 rounded-md py-[7px] pr-3 pl-10 text-[13.5px] transition-colors",
           active
-            ? "bg-primary/[0.08] font-semibold text-primary before:absolute before:top-1.5 before:bottom-1.5 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-primary"
-            : "font-medium text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            ? activeRow
+            : "font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >
-        <Icon className={cn("size-[18px] shrink-0", active ? "text-primary" : "text-muted-foreground")} />
+        <span
+          className={cn(
+            "size-[5px] shrink-0 rounded-full",
+            active ? "bg-primary" : "bg-sidebar-foreground/40",
+          )}
+        />
         {item.label}
       </Link>
     );
@@ -458,7 +489,7 @@ export function SidebarNav({
         href="/"
         onClick={onNavigate}
         className={cn(
-          "flex h-16 items-center",
+          "flex h-[72px] shrink-0 items-center",
           collapsed ? "justify-center px-0" : "gap-2.5 px-5",
         )}
       >
@@ -539,6 +570,31 @@ export function SidebarNav({
                 isActive(pathname, i),
               );
               const isOpen = open[group.heading] ?? containsActive;
+              const HeadingIcon = HEADING_ICON[group.heading] ?? LayoutGrid;
+              const rowClass =
+                "relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-[14px] transition-colors";
+              // A one-screen section is just a link (no dropdown).
+              if (group.items.length === 1) {
+                const only = group.items[0];
+                return (
+                  <div key={group.heading} className="mb-0.5">
+                    <Link
+                      href={only.href}
+                      onClick={onNavigate}
+                      aria-current={containsActive ? "page" : undefined}
+                      className={cn(
+                        rowClass,
+                        containsActive
+                          ? activeRow
+                          : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                      )}
+                    >
+                      <HeadingIcon className={cn("size-[18px] shrink-0", containsActive ? "text-primary" : "text-sidebar-foreground/60")} />
+                      {group.heading}
+                    </Link>
+                  </div>
+                );
+              }
               return (
                 <div key={group.heading} className="mb-0.5">
                   <button
@@ -547,12 +603,21 @@ export function SidebarNav({
                       setOpen((o) => ({ ...o, [group.heading]: !isOpen }))
                     }
                     aria-expanded={isOpen}
-                    className="mt-2 flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[10.5px] font-bold tracking-[0.12em] text-muted-foreground/60 uppercase transition-colors hover:text-foreground"
+                    className={cn(
+                      rowClass,
+                      "justify-between",
+                      containsActive
+                        ? "font-semibold text-primary"
+                        : "font-medium text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                    )}
                   >
-                    <span>{group.heading}</span>
+                    <span className="flex items-center gap-3">
+                      <HeadingIcon className={cn("size-[18px] shrink-0", containsActive ? "text-primary" : "text-sidebar-foreground/60")} />
+                      {group.heading}
+                    </span>
                     <ChevronDown
                       className={cn(
-                        "size-3.5 transition-transform duration-200",
+                        "size-4 text-sidebar-foreground/50 transition-transform duration-200",
                         isOpen ? "rotate-180" : "rotate-0",
                       )}
                     />
@@ -576,8 +641,14 @@ export function SidebarNav({
             })}
       </nav>
 
+      {user && (
+        <div className={cn("border-t border-sidebar-border", collapsed ? "p-2" : "px-3 pt-3 pb-1")}>
+          <UserMenu {...user} variant={collapsed ? "rail" : "sidebar"} />
+        </div>
+      )}
+
       {onToggleCollapse && (
-        <div className="border-t border-sidebar-border p-2">
+        <div className={cn("p-2", !user && "border-t border-sidebar-border")}>
           <button
             type="button"
             onClick={onToggleCollapse}
