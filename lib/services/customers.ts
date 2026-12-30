@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertDifferentApprover } from "@/lib/services/party-guards";
 import { recordAudit } from "@/lib/services/audit-log";
+import { createApprovalRequest, resolveApprovalRequest } from "@/lib/services/approvals";
 import { isMasked } from "@/lib/field-mask";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
@@ -196,6 +197,11 @@ export async function createCustomer(
     data: { ...toData(values), code: await nextCode(), createdBy: by ?? null },
     include: { documents: true, dealer: { select: { name: true } } },
   });
+  // New customers wait for approval — put them in the approvers' inbox.
+  await createApprovalRequest({
+    docType: "Customer", docId: r.id, docLabel: r.code ?? r.customerName, title: r.customerName, area: "selling",
+    href: `/selling/customers/${r.id}`, requestedByName: by ?? null,
+  });
   return toDetail(r);
 }
 
@@ -278,6 +284,7 @@ export async function approveCustomer(
       actor: approver,
     });
   });
+  await resolveApprovalRequest({ docType: "Customer", docId: id, status: "APPROVED", decidedByName: approver ?? null });
 }
 
 export async function rejectCustomer(id: string, reason?: string, by?: string) {
@@ -302,6 +309,7 @@ export async function rejectCustomer(id: string, reason?: string, by?: string) {
       reason,
     });
   });
+  await resolveApprovalRequest({ docType: "Customer", docId: id, status: "REJECTED", decidedByName: by ?? null });
 }
 
 export async function suspendCustomer(id: string) {

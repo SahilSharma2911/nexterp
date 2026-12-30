@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertDifferentApprover } from "@/lib/services/party-guards";
 import { recordAudit } from "@/lib/services/audit-log";
+import { createApprovalRequest, resolveApprovalRequest } from "@/lib/services/approvals";
 import { isMasked } from "@/lib/field-mask";
 import { parseSort, type ListParams, type ListResponse } from "@/lib/api-list";
 import type {
@@ -213,6 +214,11 @@ export async function createSupplier(
     },
     include: { documents: true },
   });
+  // New suppliers wait for approval — put them in the approvers' inbox.
+  await createApprovalRequest({
+    docType: "Supplier", docId: r.id, docLabel: r.code ?? r.supplierName, title: r.supplierName, area: "buying",
+    href: `/buying/suppliers/${r.id}`, requestedByName: by ?? null,
+  });
   return toDetail(r);
 }
 
@@ -297,6 +303,7 @@ export async function approveSupplier(
       actor: approver,
     });
   });
+  await resolveApprovalRequest({ docType: "Supplier", docId: id, status: "APPROVED", decidedByName: approver ?? null });
 }
 
 export async function rejectSupplier(id: string, reason?: string, by?: string) {
@@ -321,6 +328,7 @@ export async function rejectSupplier(id: string, reason?: string, by?: string) {
       reason,
     });
   });
+  await resolveApprovalRequest({ docType: "Supplier", docId: id, status: "REJECTED", decidedByName: by ?? null });
 }
 
 export async function suspendSupplier(id: string) {

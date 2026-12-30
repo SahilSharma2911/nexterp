@@ -154,8 +154,8 @@ async function main() {
   check("messages log reachable (providers not configured)", Array.isArray(comms?.rows));
 
   console.log("\n# Dashboards, notifications, region scope (PRD §18–20)");
-  check("dealer A sees its notifications", ((await ownerA.get("/api/crm/notifications")).data ?? []).length > 0);
-  check("dealer B sees none of A's", ((await ownerB.get("/api/crm/notifications")).data ?? []).every((n) => !/Asha/.test(n.message)));
+  check("dealer A sees its notifications", ((await ownerA.get("/api/notifications")).data?.items ?? []).some((n) => n.area === "crm"));
+  check("dealer B sees none of A's", ((await ownerB.get("/api/notifications")).data?.items ?? []).every((n) => !/Asha/.test(n.message)));
   const perf = (await central.get("/api/crm/performance")).data;
   const rowA = perf?.dealers?.find((d) => d.dealer === "Pune Motors A");
   check("performance counts dealer A's booking + test drive", rowA?.bookings >= 1 && rowA?.testDrives >= 1, JSON.stringify(rowA));

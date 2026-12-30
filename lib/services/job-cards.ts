@@ -209,7 +209,7 @@ export async function createJobCard(
       bayId: values.bayId || null,
       isHV: values.isHV ?? false,
       odometer: values.odometer ?? null,
-      serviceDate: values.serviceDate ? new Date(values.serviceDate) : new Date(),
+      serviceDate: serviceDateFrom(values.serviceDate, new Date()),
       partsTotal,
       laborTotal,
       total,
@@ -220,6 +220,17 @@ export async function createJobCard(
     },
   });
   return { id: row.id, name };
+}
+
+// The form sends a date only (YYYY-MM-DD). Parsed as-is that is midnight UTC
+// (05:30 IST), which wiped the time and back-dated the parts' stock posting.
+// Same day as before → keep the existing timestamp; another day → start of
+// that day in IST.
+function serviceDateFrom(v: string | null | undefined, keep: Date): Date {
+  if (!v) return keep;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return new Date(v);
+  const istDay = new Date(keep.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  return istDay === v ? keep : new Date(`${v}T00:00:00+05:30`);
 }
 
 export async function updateJobCard(
@@ -245,9 +256,7 @@ export async function updateJobCard(
         bayId: values.bayId || null,
         isHV: values.isHV ?? false,
         odometer: values.odometer ?? null,
-        serviceDate: values.serviceDate
-          ? new Date(values.serviceDate)
-          : existing.serviceDate,
+        serviceDate: serviceDateFrom(values.serviceDate, existing.serviceDate),
         partsTotal,
         laborTotal,
         total,

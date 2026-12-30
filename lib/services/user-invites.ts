@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/api-server";
 import { hashPassword } from "@/lib/auth";
 import { recordAudit } from "@/lib/services/audit-log";
 import { sendEmail } from "@/lib/services/email-settings";
+import { renderEmailHtml } from "@/lib/email-layout";
 import { CRM_ROLE_LABELS, canApproveDiscount, type CrmScope } from "@/lib/crm-access";
 
 // Logins for dealer staff, created from CRM Settings → Team & logins. The new
@@ -80,6 +81,16 @@ async function issueInvite(s: CrmScope, user: { id: string; name: string; email:
     dealerId: null, // invites come from the central account
     to: user.email,
     subject: "Your Seeka CRM login",
+    html: renderEmailHtml({
+      eyebrow: "Seeka CRM", title: "Your login is ready",
+      body: `Hi ${user.name},
+
+${s.userName} has set up a Seeka CRM login for you${dealer ? ` at ${dealer}` : ""}. Choose your password with the button below. The link works once and expires in ${INVITE_DAYS} days.`,
+      details: [["Login email", user.email], ["Dealership", dealer]],
+      cta: { label: "Choose your password", url: link },
+      footnote: `If the button doesn't work, copy this link into your browser: ${link}`,
+      origin: process.env.APP_URL,
+    }),
     text: [
       `Hi ${user.name},`,
       "",

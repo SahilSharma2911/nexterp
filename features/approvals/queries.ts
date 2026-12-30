@@ -96,6 +96,8 @@ export const DOC_LABEL: Record<string, string> = {
   PurchaseOrder: "Purchase Order",
   SalesOrder: "Sales Order",
   StockEntry: "Stock Entry",
+  Customer: "Customer",
+  Supplier: "Supplier",
 };
 
 function endpoints(docType: string, id: string) {
@@ -112,6 +114,10 @@ function endpoints(docType: string, id: string) {
         approve: `/sales-orders/${id}/approve`,
         reject: `/sales-orders/${id}/reject`,
       };
+    case "Customer":
+      return { approve: `/customers/${id}/approve`, reject: `/customers/${id}/reject` };
+    case "Supplier":
+      return { approve: `/suppliers/${id}/approve`, reject: `/suppliers/${id}/reject` };
     case "StockEntry":
       return {
         approve: `/stock-entries/${id}/decide`,

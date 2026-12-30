@@ -482,6 +482,7 @@ export async function submitStockEntry(id: string) {
           }
           const amt = Math.round(srcRate * r.qty * 100) / 100;
           outgoing += amt;
+          incoming += amt; // same stock arrives at the destination: net 0
           await tx.stockEntryDetail.update({
             where: { id: r.id },
             data: { valuationRate: srcRate, amount: amt },
@@ -498,6 +499,7 @@ export async function submitStockEntry(id: string) {
             voucherDetailId: r.id,
             postingAt,
           });
+          incoming += Math.round(srcRate * r.qty * 100) / 100;
         }
       }
     } else {

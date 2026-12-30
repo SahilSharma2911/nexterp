@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   SlidersHorizontal,
+  PieChart,
   ArrowLeftRight,
   BookOpen,
   BookOpenCheck,
@@ -160,7 +161,7 @@ const NAV: NavGroup[] = [
       { href: "/crm/customers", label: "Customers", icon: Contact },
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/performance", label: "My Performance", icon: BarChart3 },
-      { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
+      { href: "/crm/dealer-analytics", label: "My Analytics", icon: PieChart },
       { href: "/crm/settings", label: "Settings", icon: SlidersHorizontal },
     ],
   },
@@ -267,8 +268,8 @@ const NAV: NavGroup[] = [
       { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
       { href: "/crm/routing", label: "Lead Routing", icon: Route },
       { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3 },
-      { href: "/crm/analytics", label: "CRM Analytics", icon: BarChart3 },
-      { href: "/crm/notifications", label: "Notifications", icon: Megaphone },
+      { href: "/crm/analytics", label: "Network Analytics", icon: PieChart },
+      { href: "/crm/dealer-analytics", label: "Dealer Analytics", icon: BarChart3 },
       { href: "/crm/coverage", label: "Network Coverage", icon: Workflow },
       { href: "/crm/settings", label: "CRM Settings", icon: SlidersHorizontal },
     ],
@@ -427,11 +428,12 @@ export function SidebarNav({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  // Dealer staff below owner / manager have nothing to manage in Settings.
+  // Dealer staff below owner / manager have nothing to manage in Settings, and
+  // dealership analytics is for the owner / manager too.
   const { data: crmMe } = useCrmMe(role === "DEALER");
   const groups = visibleNavGroups(role, nav, features).map((g) =>
     role === "DEALER" && crmMe && !crmMe.canApproveDiscount
-      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings") }
+      ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics") }
       : g,
   );
 

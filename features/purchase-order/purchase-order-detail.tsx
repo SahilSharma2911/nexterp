@@ -74,6 +74,10 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
   const cancel = useCancelPurchaseOrder();
   const del = useDeletePurchaseOrder();
   const canWrite = useCanWrite("buying");
+  // Goods inward is also a warehouse action: Store (stock writers) may record
+  // a receipt against an open PO (the proxy allows it too).
+  const canWriteStock = useCanWrite("stock");
+  const canReceive = canWrite || canWriteStock;
   // Approve rights come from the Role Access matrix (Buying; high-value PO also
   // needs Finance/Accounts) — not a hardcoded role.
   const canApproveBuying = useCanApprove("buying");
@@ -180,6 +184,14 @@ export function PurchaseOrderDetail({ orderId }: { orderId: string }) {
               </>
             )}
 
+            {canReceive && !canWrite && isOpen && (
+              <Button asChild>
+                <Link href={`/buying/purchase-receipt/new?po=${po.id}`}>
+                  <Truck className="size-4" />
+                  Create Receipt
+                </Link>
+              </Button>
+            )}
             {canWrite && isOpen && (
               <>
                 <Button asChild>

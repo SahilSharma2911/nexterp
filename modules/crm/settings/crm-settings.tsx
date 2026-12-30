@@ -3,6 +3,7 @@
 import { MessageTemplates } from "./message-templates";
 import { TeamLogins } from "./team-logins";
 import { EmailSettingsCard } from "./email-settings";
+import { WhatsAppSettingsCard } from "./whatsapp-settings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -180,6 +181,7 @@ export function CrmSettings() {
     { key: "email", label: "Email (SMTP)", node: <EmailSettingsCard /> },
     ...(me.canConfigure
       ? [
+          { key: "whatsapp", label: "WhatsApp", node: <WhatsAppSettingsCard /> },
           { key: "prices", label: "Price master", node: <PriceMaster /> },
           { key: "messages", label: "Customer messages", node: <MessageTemplates /> },
           { key: "api", label: "Website API keys", node: <ApiKeys /> },
