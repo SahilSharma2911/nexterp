@@ -22,7 +22,7 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-9">
+        <Button variant="ghost" size="icon" className="size-9" title="Light / dark mode">
           <Sun className="size-4 dark:hidden" />
           <Moon className="hidden size-4 dark:block" />
           <span className="sr-only">Toggle theme</span>
