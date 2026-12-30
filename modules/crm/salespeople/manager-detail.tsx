@@ -21,7 +21,7 @@ type Totals = { leads: number; testDrives: number; bookings: number; deliveries:
 type Detail = {
   period: string;
   person: { id: string; name: string; email: string; active: boolean; since: string };
-  totals: Totals & { dealers: number; target: Totals; onTarget: Totals; achievement: number | null; behind: number; noTarget: number };
+  totals: Totals & { dealers: number; target: Totals; onTarget?: Totals; achievement: number | null; behind: number; noTarget: number };
   dealers: {
     id: string; name: string; code: string; city: string | null; state: string | null;
     leads: number; testDrives: number; bookings: number; deliveries: number; open: number; overdueFollowUps: number; waiting: number;
@@ -65,13 +65,15 @@ export function ManagerDetailView({ id }: { id: string }) {
   if (error) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{error}</p>;
   if (!d) return <Skeleton className="h-96 w-full" />;
   const t = d.totals;
+  // Older responses (e.g. a page left open across an update) may lack onTarget.
+  const on = t.onTarget ?? { leads: 0, testDrives: 0, bookings: 0, deliveries: 0 };
   const kpis: StatItem[] = [
     { label: "Dealers", value: t.dealers, icon: Building2, color: "blue", sub: t.noTarget ? `${t.noTarget} without a target` : "all have targets" },
     // Total across all their dealers; vs-target only counts dealers that have one.
-    { label: "Leads", value: t.leads, icon: Users, color: "violet", sub: t.target.leads ? `${t.onTarget.leads} / ${t.target.leads} of target` : "no target" },
-    { label: "Test drives", value: t.testDrives, icon: Car, color: "teal", sub: t.target.testDrives ? `${t.onTarget.testDrives} / ${t.target.testDrives} of target` : "no target" },
-    { label: "Bookings", value: t.bookings, icon: CalendarCheck, color: "green", sub: t.achievement != null ? `${t.onTarget.bookings} / ${t.target.bookings} · ${t.achievement}% of target` : "no target" },
-    { label: "Deliveries", value: t.deliveries, icon: PackageCheck, color: "amber", sub: t.target.deliveries ? `${t.onTarget.deliveries} / ${t.target.deliveries} of target` : "no target" },
+    { label: "Leads", value: t.leads, icon: Users, color: "violet", sub: t.target.leads ? `${on.leads} / ${t.target.leads} of target` : "no target" },
+    { label: "Test drives", value: t.testDrives, icon: Car, color: "teal", sub: t.target.testDrives ? `${on.testDrives} / ${t.target.testDrives} of target` : "no target" },
+    { label: "Bookings", value: t.bookings, icon: CalendarCheck, color: "green", sub: t.achievement != null ? `${on.bookings} / ${t.target.bookings} · ${t.achievement}% of target` : "no target" },
+    { label: "Deliveries", value: t.deliveries, icon: PackageCheck, color: "amber", sub: t.target.deliveries ? `${on.deliveries} / ${t.target.deliveries} of target` : "no target" },
     { label: "Dealers behind", value: t.behind, icon: Target, tone: t.behind ? "warning" : "default" },
   ];
 
