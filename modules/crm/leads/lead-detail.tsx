@@ -274,8 +274,12 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
             )}
           </section>
 
-          <section className="space-y-4">
-            <h2 className="border-b pb-3 text-lg font-semibold">Manage lead</h2>
+        </div>
+
+        <div className="min-w-0 p-5 lg:p-6">
+          <section className="mb-6 rounded-xl border bg-muted/30 p-4">
+            <h2 className="mb-3 text-base font-semibold">Manage lead</h2>
+            <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="space-y-2">
               <Label>Status</Label>
               {lead.status === "CONVERTED" ? (
@@ -289,14 +293,14 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
                     patch({ status: v });
                   }}
                 >
-                  <SelectTrigger className="w-full"><SelectValue placeholder={STATUS_LABELS[lead.status]} /></SelectTrigger>
+                  <SelectTrigger className="w-full bg-card"><SelectValue placeholder={STATUS_LABELS[lead.status]} /></SelectTrigger>
                   <SelectContent>{MANUAL_STATUSES.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}</SelectContent>
                 </Select>
               )}
               {pendingLost && (
                 <>
                   <Select value={lostReason} onValueChange={setLostReason}>
-                    <SelectTrigger className="w-full"><SelectValue placeholder="Why was it lost?" /></SelectTrigger>
+                    <SelectTrigger className="w-full bg-card"><SelectValue placeholder="Why was it lost?" /></SelectTrigger>
                     <SelectContent>{LOST_REASONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
                   </Select>
                   <Button
@@ -314,10 +318,10 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
             <div className="space-y-2">
               <Label>Temperature</Label>
               <Select value={lead.temperature ?? ""} onValueChange={(v) => patch({ temperature: v })}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Set temperature" /></SelectTrigger>
+                <SelectTrigger className="w-full bg-card"><SelectValue placeholder="Set temperature" /></SelectTrigger>
                 <SelectContent>{TEMPERATURES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">Hot = buying within 7 days · Warm = within 30 days · Cold = exploring.</p>
+              <p className="text-xs text-muted-foreground">Hot ≤ 7 days · Warm ≤ 30 days · Cold = exploring.</p>
             </div>
 
             {me?.canAssignDealer && (
@@ -344,10 +348,8 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
                 {people.length === 0 && <p className="text-xs text-muted-foreground">No other logins at this dealership yet.</p>}
               </div>
             )}
+            </div>
           </section>
-        </div>
-
-        <div className="min-w-0 p-5 lg:p-6">
           <Tabs defaultValue="activity">
             <TabsList className="w-full justify-start">
               <TabsTrigger value="activity">Activity</TabsTrigger>

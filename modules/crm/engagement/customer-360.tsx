@@ -183,9 +183,12 @@ export function Customer360View({ customerId }: { customerId: string }) {
             </div>
           </section>
 
-          <section>
-            <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Summary</h2>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+        </div>
+
+        <div className="min-w-0 p-5 lg:p-6">
+          <section className="mb-6 rounded-xl border bg-muted/30 p-4">
+            <h2 className="mb-3 text-base font-semibold">Summary</h2>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
               <Field label="Total interactions" value={d.summary.totalInteractions} />
               <Field label="Last purchase" value={date(d.summary.lastPurchaseAt)} />
               <Field label="Last service" value={date(d.summary.lastServiceAt)} />
@@ -194,19 +197,16 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <Field label="Service spend" value={fmtMoney(d.summary.serviceSpend)} />
             </div>
           </section>
-        </div>
-
-        <div className="min-w-0 p-5 lg:p-6">
           <Tabs defaultValue="activity">
             <TabsList className="w-full justify-start">
-              <TabsTrigger value="activity">Activity log</TabsTrigger>
+              <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="leads">Inquiries ({d.leads.length})</TabsTrigger>
               <TabsTrigger value="testdrives">Test drives</TabsTrigger>
-              <TabsTrigger value="comms">Communication</TabsTrigger>
-              <TabsTrigger value="purchase">Purchase &amp; finance</TabsTrigger>
-              <TabsTrigger value="service">Service history</TabsTrigger>
-              <TabsTrigger value="warranty">Warranty claims</TabsTrigger>
-              <TabsTrigger value="complaints">Support tickets</TabsTrigger>
+              <TabsTrigger value="comms">Messages</TabsTrigger>
+              <TabsTrigger value="purchase">Purchase</TabsTrigger>
+              <TabsTrigger value="service">Service</TabsTrigger>
+              <TabsTrigger value="warranty">Warranty</TabsTrigger>
+              <TabsTrigger value="complaints">Tickets</TabsTrigger>
               <TabsTrigger value="docs">Documents</TabsTrigger>
             </TabsList>
 
