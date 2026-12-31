@@ -108,7 +108,7 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
           </CardHeader>
           <CardContent className="flex min-h-[200px] items-center">
             {d.distribution.length ? (
-              <DonutChart data={d.distribution} total={d.total} />
+              <DonutChart data={d.distribution} centerLabel="Vehicles" />
             ) : (
               <p className="text-sm text-muted-foreground">No vehicles yet.</p>
             )}
