@@ -43,16 +43,20 @@ type Viewer = Pick<SessionUser, "id" | "role" | "n">;
 // RBAC: a user sees a notification when it is addressed to them, to their role,
 // is a system/global broadcast, or is an area-broadcast for an area they can
 // access. Admin sees everything.
-function visibilityWhere(user: Viewer) {
+async function visibilityWhere(user: Viewer) {
   if (user.role === "ADMIN") return {};
   // A dealer login sees only what is addressed to that user (and system
   // notices) — never area / role broadcasts, which carry other dealers' events.
   if (user.role === "DEALER") return { OR: [{ recipientUserId: user.id }, { area: "system" }] };
-  const areas = (user.n ?? []) as string[];
+  // A CRM login below central (a Seeka sales manager, dealer-side CRM roles)
+  // never gets the central CRM broadcasts — they carry every dealer's events.
+  const me = await prisma.user.findUnique({ where: { id: user.id }, select: { crmRole: true } });
+  const crmScoped = !!me?.crmRole && !["CENTRAL_ADMIN", "CRM_SUPPORT"].includes(me.crmRole);
+  const areas = ((user.n ?? []) as string[]).filter((a) => !crmScoped || a !== "crm");
   return {
     OR: [
       { recipientUserId: user.id },
-      { recipientRole: user.role },
+      { recipientRole: user.role, ...(crmScoped ? { area: { not: "crm" } } : {}) },
       { area: "system" },
       {
         AND: [
@@ -83,7 +87,7 @@ export async function listNotifications(
 ): Promise<NotificationRow[]> {
   const rows = await prisma.notification.findMany({
     where: {
-      ...visibilityWhere(user),
+      ...(await visibilityWhere(user)),
       ...(opts.unreadOnly ? { read: false } : {}),
     },
     orderBy: { createdAt: "desc" },
@@ -104,7 +108,7 @@ export async function listNotifications(
 
 export async function unreadCount(user: Viewer): Promise<number> {
   return prisma.notification.count({
-    where: { ...visibilityWhere(user), read: false },
+    where: { ...(await visibilityWhere(user)), read: false },
   });
 }
 
@@ -112,7 +116,7 @@ export async function unreadCount(user: Viewer): Promise<number> {
 export async function markRead(user: Viewer, ids?: string[]): Promise<void> {
   await prisma.notification.updateMany({
     where: {
-      ...visibilityWhere(user),
+      ...(await visibilityWhere(user)),
       read: false,
       ...(ids && ids.length ? { id: { in: ids } } : {}),
     },

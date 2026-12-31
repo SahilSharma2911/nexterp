@@ -21,6 +21,7 @@ import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
@@ -77,6 +78,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [dealerId, setDealerId] = useState("");
   const [assignReason, setAssignReason] = useState("");
+  const [addPin, setAddPin] = useState(false);
   const [lostReason, setLostReason] = useState("");
   const [pendingLost, setPendingLost] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -114,14 +116,29 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
     }
   }
 
+  // Central, assigning an unassigned lead: offer to add its PIN to the dealer's coverage.
+  const leadPin = lead?.customer.pinCode?.trim() ?? "";
+  const showAddPin =
+    me?.level === "central" && !!lead && !lead.dealerId && !!dealerId && !!lead.pinDealerIds &&
+    /^\d{6}$/.test(leadPin) && !lead.pinDealerIds.includes(dealerId);
+
   async function assign() {
     if (!dealerId) return;
     try {
-      const { data } = await api.post<LeadDetail>(`/crm/leads/${leadId}/assign`, { dealerId, reason: assignReason });
+      const offerPin = showAddPin;
+      const { data } = await api.post<LeadDetail & { pinAdded: string | null }>(`/crm/leads/${leadId}/assign`, {
+        dealerId, reason: assignReason, addPinToCoverage: offerPin && addPin,
+      });
+      const name = dealers.find((d) => d.id === dealerId)?.name ?? "the dealer";
       setLead(data);
       setDealerId("");
       setAssignReason("");
-      toast.success("Dealer assigned — waiting for acceptance");
+      setAddPin(false);
+      toast.success(
+        data.pinAdded
+          ? `Assigned to ${name} · PIN ${data.pinAdded} added to its coverage`
+          : "Dealer assigned — waiting for acceptance",
+      );
     } catch (e) {
       toast.error(errMsg(e, "Assign failed"));
     }
@@ -433,10 +450,16 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
                 {lead.dealer && (
                   <Input className="w-64 flex-1 bg-card" placeholder="Reason for reassigning" value={assignReason} onChange={(e) => setAssignReason(e.target.value)} />
                 )}
+                {showAddPin && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <Checkbox checked={addPin} onCheckedChange={(v) => setAddPin(v === true)} />
+                    Also add PIN {leadPin} to {dealers.find((d) => d.id === dealerId)?.name}&apos;s coverage
+                  </label>
+                )}
                 <Button size="sm" onClick={assign} disabled={!!lead.dealer && !assignReason.trim()}>
                   {lead.dealer ? "Reassign" : "Assign"}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => { setDealerId(""); setAssignReason(""); }}>Cancel</Button>
+                <Button size="sm" variant="ghost" onClick={() => { setDealerId(""); setAssignReason(""); setAddPin(false); }}>Cancel</Button>
               </div>
             )}
           </section>

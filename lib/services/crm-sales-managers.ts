@@ -88,7 +88,8 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
   const ids = perf.dealers.map((d) => d.dealerId);
   const [mine, trend, lastActive] = await Promise.all([managerProgress(u.id, period, ids), managerTrend(u.id, period, ids), lastActivityAt(u.name)]);
   const slaCutoff = new Date(Date.now() - ACCEPTANCE_SLA_HOURS * 3600_000);
-  const [info, requests, waiting, unassigned] = await Promise.all([
+  // No network-wide unassigned count here: that queue is central's alone.
+  const [info, requests, waiting] = await Promise.all([
     prisma.dealer.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, city: true, state: true } }),
     prisma.approvalRequest.findMany({
       where: { assigneeUserId: u.id, status: { in: [...OPEN_REQUEST] } }, orderBy: { createdAt: "desc" }, take: 50,
@@ -98,7 +99,6 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
       where: { dealerId: { in: ids }, acceptanceStatus: "PENDING", assignedAt: { lt: slaCutoff } }, orderBy: { assignedAt: "asc" }, take: 50,
       select: { id: true, name: true, assignedAt: true, dealer: { select: { name: true } }, customer: { select: { name: true } } },
     }),
-    prisma.lead.count({ where: { dealerId: null, status: { notIn: ["LOST", "CONVERTED"] } } }),
   ]);
   const meta = new Map(info.map((d) => [d.id, d]));
   const t = totals(perf.dealers);
@@ -126,9 +126,6 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
       kind: "WAITING" as const, id: `w-${l.id}`, title: `${l.name} waiting for ${l.dealer?.name ?? "the dealer"} to accept`,
       detail: `${l.customer.name} · over ${ACCEPTANCE_SLA_HOURS}h`, href: `/crm/leads/${l.id}`, at: l.assignedAt?.toISOString() ?? null,
     })),
-    ...(unassigned
-      ? [{ kind: "UNASSIGNED" as const, id: "unassigned", title: `${unassigned} lead${unassigned === 1 ? "" : "s"} with no dealer yet`, detail: "Route them to one of your dealers", href: "/crm/leads?unassigned=1", at: null }]
-      : []),
   ];
 
   return {

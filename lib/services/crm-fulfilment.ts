@@ -32,7 +32,7 @@ export async function linkBookingVehicle(s: CrmScope, bookingId: string, vehicle
       throw new HttpError(409, `${v.vin} is already delivered.`);
     if (!modelMatches(v.model, b.model))
       throw new HttpError(422, `${v.vin} is a ${v.model}, but the booking is for ${b.model}.`);
-    if (b.dealerId && v.dealerId && v.dealerId !== b.dealerId)
+    if (v.dealerId && (b.dealerId ? v.dealerId !== b.dealerId : s.dealerIds !== null && !s.dealerIds.includes(v.dealerId)))
       throw new HttpError(422, `${v.vin} is allocated to another dealer.`);
     const taken = await prisma.booking.findFirst({
       where: { vehicleId, id: { not: bookingId }, status: { in: [...OPEN_BOOKING] as never[] } },
@@ -55,7 +55,8 @@ export async function linkableVehicles(s: CrmScope, bookingId: string) {
   const rows = await prisma.vehicle.findMany({
     where: {
       status: { notIn: ["DELIVERED", "IN_SERVICE"] },
-      ...(b.dealerId ? { OR: [{ dealerId: b.dealerId }, { dealerId: null }] } : {}),
+      // No dealer on the booking: central may pick any vehicle, others only unallocated stock.
+      ...(b.dealerId ? { OR: [{ dealerId: b.dealerId }, { dealerId: null }] } : s.dealerIds === null ? {} : { dealerId: null }),
       crmBookings: { none: { id: { not: bookingId }, status: { in: [...OPEN_BOOKING] as never[] } } },
     },
     select: { id: true, vin: true, model: true },

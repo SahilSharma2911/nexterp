@@ -92,7 +92,9 @@ export async function leadHistory(s: CrmScope, leadId: string): Promise<HistoryI
   });
   const dealerIds = [...new Set(routes.flatMap((r) => [r.fromDealerId, r.toDealerId]).filter(Boolean) as string[])];
   const dealers = new Map(
-    (await prisma.dealer.findMany({ where: { id: { in: dealerIds } }, select: { id: true, name: true } })).map((d) => [d.id, d.name]),
+    // Other dealerships stay anonymous outside central.
+    (await prisma.dealer.findMany({ where: { id: { in: dealerIds } }, select: { id: true, name: true } }))
+      .map((d) => [d.id, s.dealerIds === null || s.dealerIds.includes(d.id) ? d.name : "another dealer"]),
   );
   const bookingName = new Map(bks.map((b) => [b.id, b.name]));
   const quoteName = new Map(qts.map((q) => [q.id, q.name]));

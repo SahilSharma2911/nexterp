@@ -7,7 +7,7 @@ import { vehicleModels } from "@/lib/services/crm-models";
 import { ensureCustomer } from "@/lib/services/crm-conversion";
 import { normalizeMobile } from "@/lib/crm-rules";
 import { headerKey, parseCsv } from "@/lib/csv";
-import type { CrmScope } from "@/lib/crm-access";
+import { customerWhere, type CrmScope } from "@/lib/crm-access";
 
 // Customers added straight to the CRM — trusted / walk-in buyers who come ready
 // to purchase, one at a time or from a CSV. They skip the lead pipeline, but the
@@ -50,21 +50,35 @@ async function buyingDealer(s: CrmScope, dealerId: string | null | undefined) {
   return d.id;
 }
 
-/** An existing customer with this mobile (as main or alternate number), if any. */
-async function existingByMobile(mobiles: string[]) {
+/**
+ * An existing customer with this mobile (as main or alternate number), if any.
+ * Another dealership's customer keeps its name and code hidden.
+ */
+async function existingByMobile(s: CrmScope, mobiles: string[]) {
   const ms = [...new Set(mobiles.map(normalizeMobile).filter((m) => m.length === 10))];
   if (!ms.length) return [];
-  return prisma.crmCustomer.findMany({
+  const rows = await prisma.crmCustomer.findMany({
     where: { OR: [{ mobile: { in: ms } }, { altMobile: { in: ms } }] },
     select: { id: true, code: true, name: true, mobile: true, altMobile: true },
   });
+  type Found = (typeof rows)[number] & { hidden?: true };
+  if (s.dealerIds === null || !rows.length) return rows as Found[];
+  const mine = new Set(
+    (await prisma.crmCustomer.findMany({ where: { AND: [{ id: { in: rows.map((r) => r.id) } }, customerWhere(s)] }, select: { id: true } })).map((r) => r.id),
+  );
+  return rows.map((r): Found => (mine.has(r.id) ? r : { ...r, code: "", name: "", hidden: true }));
 }
+const dupText = (d: { name: string; code: string; hidden?: true }) =>
+  d.hidden ? "this mobile is already registered with Seeka — ask the central team" : `${d.name} (${d.code})`;
 
 export async function createDirectCustomer(s: CrmScope, raw: DirectCustomerValues) {
   const v = directCustomerSchema.parse(raw);
   const dealerId = await buyingDealer(s, v.dealerId);
-  const [dup] = await existingByMobile([v.mobile, ...(v.altMobile ? [v.altMobile] : [])]);
-  if (dup) throw new HttpError(409, `Already a customer: ${dup.name} (${dup.code}). Open them from Customers instead of adding again.`);
+  const [dup] = await existingByMobile(s, [v.mobile, ...(v.altMobile ? [v.altMobile] : [])]);
+  if (dup)
+    throw new HttpError(409, dup.hidden
+      ? `Already a customer: ${dupText(dup)}.`
+      : `Already a customer: ${dupText(dup)}. Open them from Customers instead of adding again.`);
 
   const r = await captureLead(
     {
@@ -148,8 +162,8 @@ export async function importDirectCustomers(
   const dealerByCode = new Map(dealers.map((d) => [d.code.toUpperCase(), d.id]));
   // Models must be ones on Seeka's product list; matched without caring about case.
   const models = new Map((await vehicleModels()).map((m) => [m.name.toLowerCase(), m.name]));
-  const existing = await existingByMobile(parsed.flatMap((p) => [p.rec.mobile ?? "", p.rec.altMobile ?? ""]));
-  const taken = new Map<string, { code: string; name: string }>();
+  const existing = await existingByMobile(s, parsed.flatMap((p) => [p.rec.mobile ?? "", p.rec.altMobile ?? ""]));
+  const taken = new Map<string, { code: string; name: string; hidden?: true }>();
   for (const c of existing) {
     taken.set(c.mobile, c);
     if (c.altMobile) taken.set(c.altMobile, c);
@@ -175,7 +189,7 @@ export async function importDirectCustomers(
     const mobile = normalizeMobile(check.data.mobile);
     const alt = check.data.altMobile ? normalizeMobile(check.data.altMobile) : null;
     const dup = taken.get(mobile) ?? (alt ? taken.get(alt) : undefined);
-    if (dup) { fail(`Already a customer: ${dup.name} (${dup.code}).`); continue; }
+    if (dup) { fail(`Already a customer: ${dupText(dup)}.`); continue; }
     const again = seen.get(mobile) ?? (alt ? seen.get(alt) : undefined);
     if (again) { fail(`Same mobile as line ${again} in this file.`); continue; }
     seen.set(mobile, line);

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ACCEPTANCE_SLA_HOURS } from "@/lib/crm-rules";
+import { requireCentral } from "@/lib/crm-scope";
 import { dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
 import { average, fmtDuration, minutesToAssign, routingMode, testDriveFunnel, type AssignmentLike } from "@/lib/crm-dashboards";
 import type { RoutingDashboard, TestDriveDashboard } from "@/modules/crm/dashboards/schema";
@@ -10,6 +11,8 @@ const clampDays = (d?: number | null) => Math.min(365, Math.max(1, Number(d) || 
 
 // ── Lead routing ────────────────────────────────────────────────────────────
 export async function routingDashboard(s: CrmScope, f: { days?: number | null; regionId?: string | null } = {}): Promise<RoutingDashboard> {
+  // Routing (and the unassigned queue it reports) is the central team's.
+  requireCentral(s);
   const days = clampDays(f.days);
   const where: Prisma.LeadWhereInput = {
     AND: [

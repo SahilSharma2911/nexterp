@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { assertCustomer, assertLead } from "@/lib/crm-scope";
-import type { CrmScope } from "@/lib/crm-access";
+import { dealerRecordWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
+import type { Prisma } from "@prisma/client";
 import { EVENT_TEMPLATES, renderTemplate } from "@/lib/crm-templates";
 import { emailConfigured, sendEmail } from "@/lib/services/email-settings";
 import { sendWhatsAppTemplate, templateParams, whatsappTemplateFor } from "@/lib/services/whatsapp";
@@ -197,8 +198,17 @@ export async function listCommunications(s: CrmScope, f: { customerId?: string; 
   if (f.customerId) await assertCustomer(s, f.customerId);
   else if (f.leadId) await assertLead(s, f.leadId);
   else throw new HttpError(422, "customerId or leadId is required");
+  // By customer: a dealership sees only messages about its own leads / bookings (as on Customer 360).
+  let own: Prisma.CommunicationLogWhereInput = {};
+  if (!f.leadId && s.dealerIds !== null) {
+    const [ls, bs] = await Promise.all([
+      prisma.lead.findMany({ where: { AND: [leadWhere(s) as Prisma.LeadWhereInput, { customerId: f.customerId }] }, select: { id: true } }),
+      prisma.booking.findMany({ where: { AND: [dealerRecordWhere(s) as Prisma.BookingWhereInput, { customerId: f.customerId }] }, select: { id: true } }),
+    ]);
+    own = { OR: [{ leadId: { in: ls.map((l) => l.id) } }, { bookingId: { in: bs.map((b) => b.id) } }] };
+  }
   const rows = await prisma.communicationLog.findMany({
-    where: f.leadId ? { leadId: f.leadId } : { customerId: f.customerId },
+    where: f.leadId ? { leadId: f.leadId } : { customerId: f.customerId, ...own },
     orderBy: { createdAt: "desc" },
     take: 100,
   });

@@ -119,7 +119,7 @@ export function LeadsView() {
   const kpis: StatItem[] = stats
     ? [
         { label: "Total leads", value: stats.total, icon: Users, color: "blue" },
-        me?.level === "central" || me?.level === "region"
+        me?.level === "central"
           ? { label: "Unassigned", value: stats.unassigned, icon: Inbox, tone: stats.unassigned > 0 ? "warning" : "default", sub: "no eligible dealer yet" }
           : { label: "Awaiting acceptance", value: stats.pendingAcceptance, icon: Hourglass, tone: stats.pendingAcceptance > 0 ? "warning" : "default", sub: "accept or reject within 24h" },
         { label: "Hot", value: stats.hot, icon: Flame, tone: "negative", sub: `${stats.warm} warm · ${stats.cold} cold` },
@@ -167,7 +167,7 @@ export function LeadsView() {
             </SelectContent>
           </Select>
           <div className="flex flex-wrap gap-2">
-            {(me?.level === "central" || me?.level === "region") && <FilterChip on={unassigned} onClick={() => setUnassigned((v) => !v)}>Unassigned</FilterChip>}
+            {me?.level === "central" && <FilterChip on={unassigned} onClick={() => setUnassigned((v) => !v)}>Unassigned</FilterChip>}
             <FilterChip on={pending} onClick={() => setPending((v) => !v)}>Awaiting acceptance</FilterChip>
             {me && me.level !== "central" && <FilterChip on={mine} onClick={() => setMine((v) => !v)}>My leads</FilterChip>}
           </div>

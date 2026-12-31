@@ -60,9 +60,9 @@ describe("CRM access scope", () => {
     expect(leadWhere(exec)).toEqual({ dealerId: { in: [] } });
   });
 
-  it("a Seeka sales manager sees their dealers' leads and the unassigned queue", () => {
+  it("a Seeka sales manager sees only their dealers' leads — not the unassigned queue", () => {
     const s = buildScope({ ...base, role: "SELLING", crmRole: "REGIONAL_MANAGER", regionId: "r1" }, ["d1", "d2"]);
-    expect(leadWhere(s)).toEqual({ OR: [{ dealerId: { in: ["d1", "d2"] } }, { dealerId: null }] });
+    expect(leadWhere(s)).toEqual({ dealerId: { in: ["d1", "d2"] } });
     expect(canAssignDealer(s)).toBe(true);
     expect(canConfigure(s)).toBe(false);
   });

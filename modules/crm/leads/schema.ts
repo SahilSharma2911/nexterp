@@ -71,6 +71,8 @@ export type ManualLeadValues = z.infer<typeof manualLeadSchema>;
 export const assignSchema = z.object({
   dealerId: z.string().min(1, "Pick a dealer"),
   reason: z.string().trim().optional().nullable(),
+  /** Central only: also add the lead's PIN to this dealer's coverage. */
+  addPinToCoverage: z.boolean().optional(),
 });
 
 export const respondSchema = z.object({
@@ -148,6 +150,8 @@ export type LeadDetail = {
     convertedAt: string | null; convertedBy: string | null;
   };
   assignments: LeadAssignmentRow[];
+  /** Central only: dealers already serving the customer's PIN (null = not shown / no valid PIN). */
+  pinDealerIds: string[] | null;
 };
 export type LeadStats = {
   total: number; unassigned: number; pendingAcceptance: number; hot: number; warm: number; cold: number;

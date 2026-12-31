@@ -149,8 +149,8 @@ describe("CRM — routing & test-drive dashboards", () => {
     expect(r.regions.find((x) => x.name === "Unassigned")?.count).toBe(1);
     expect(r.recent.length).toBeGreaterThan(0);
     expect(r.criteria.map((c) => c.title)).toContain("Acceptance SLA");
-    // a dealer sees only its own leads
-    expect((await routingDashboard(net.s.ownerB)).kpis.total).toBe(0);
+    // routing is central's — a dealer is refused
+    await expect(routingDashboard(net.s.ownerB)).rejects.toMatchObject({ status: 403 });
   });
 
   it("test drives: funnel counts a completed drive that led to a booking", async () => {

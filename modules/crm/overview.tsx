@@ -30,8 +30,10 @@ const LINKS = [
   { href: "/crm/bookings", label: "Bookings", icon: ClipboardList },
   { href: "/crm/complaints", label: "Support Tickets", icon: MessageSquareWarning },
   { href: "/crm/routing", label: "Lead Routing", icon: Route, central: true },
-  { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, central: true },
-  { href: "/crm/analytics", label: "Network Analytics", icon: BarChart3, central: true },
+  // A Seeka sales manager gets these too (scoped to their dealers); routing,
+  // coverage and settings stay central's.
+  { href: "/crm/performance", label: "Dealer Performance", icon: BarChart3, central: true, region: true },
+  { href: "/crm/analytics", label: "Network Analytics", icon: BarChart3, central: true, region: true },
   { href: "/crm/coverage", label: "Network Coverage", icon: Workflow, central: true },
   { href: "/crm/settings", label: "CRM Settings", icon: Settings, central: true },
 ];
@@ -309,7 +311,7 @@ export function CrmOverview() {
 
       {/* 7. Jump to */}
       <div className="flex flex-wrap gap-2">
-        {LINKS.filter((l) => network || !l.central).map((l) => {
+        {LINKS.filter((l) => !l.central || d.level === "central" || (d.level === "region" && "region" in l)).map((l) => {
           const Icon = l.icon;
           return (
             <Link key={l.href} href={l.href} className="flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs transition-colors hover:border-primary/40 hover:text-primary">

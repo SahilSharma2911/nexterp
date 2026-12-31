@@ -8,7 +8,7 @@ import { lead, network, scopeFor } from "./crm-fixtures";
 
 // Seeka has a few sales managers; central puts each on some dealers. A manager
 // sees those dealers' performance, sets and tracks their targets, and routes
-// leads (incl. the unassigned queue) to them — never to anyone else's dealers.
+// leads between them — never the unassigned queue (central's) or anyone else's dealers.
 
 const page = { page: 1, limit: 50, search: "", sort: "" };
 const period = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
@@ -45,14 +45,21 @@ describe("Seeka sales managers", () => {
     await expect(assignSalesManager(net.mgr, net.dealerB.id, net.mgrId)).rejects.toMatchObject({ status: 403 }); // only central
   });
 
-  it("routes leads: sees the unassigned queue, assigns only to their own dealers", async () => {
+  it("routes leads only between their own dealers — the unassigned queue is central's", async () => {
     const net = await setup();
     const r = await captureLead(lead({ mobile: "9500000001", pinCode: "999999" }), { scope: null, createdBy: "Web" }); // no dealer for this PIN
-    const queue = await listLeads(net.mgr, page, { unassigned: true });
-    expect(queue.rows.map((x) => x.id)).toEqual([r.id]);
+    expect((await listLeads(net.mgr, page, { unassigned: true })).rows).toEqual([]);
+    expect((await listLeads(net.mgr, page, {})).rows.map((x) => x.id)).not.toContain(r.id);
+    await expect(assignLead(net.mgr, r.id, net.dealerA.id)).rejects.toMatchObject({ status: 404 });
+    // Central routes it to dealer A → now the manager can work it.
+    await assignLead(net.s.central, r.id, net.dealerA.id);
     await expect(assignLead(net.mgr, r.id, net.dealerB.id)).rejects.toMatchObject({ status: 403 });
-    await assignLead(net.mgr, r.id, net.dealerA.id);
-    expect((await prisma.lead.findUniqueOrThrow({ where: { id: r.id } })).dealerId).toBe(net.dealerA.id);
+    // With a second dealer of their own they may move it A → C.
+    const dealerC = await prisma.dealer.create({ data: { code: "DLR-C", name: "Dealer DLR-C", lifecycleStatus: "ACTIVE" } });
+    await assignSalesManager(net.s.central, dealerC.id, net.mgrId);
+    const mgr2 = await scopeFor(net.mgrId);
+    await assignLead(mgr2, r.id, dealerC.id, "Closer showroom");
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: r.id } })).dealerId).toBe(dealerC.id);
     // Dealer B's leads stay out of sight.
     await captureLead(lead({ mobile: "9500000002" }), { scope: net.s.ownerB, createdBy: "B" });
     expect((await listLeads(net.mgr, page, {})).rows.every((x) => x.dealer !== net.dealerB.name)).toBe(true);

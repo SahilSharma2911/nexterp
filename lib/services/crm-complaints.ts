@@ -6,7 +6,7 @@ import { notify } from "@/lib/services/crm-notifications";
 import { istTime, notifyCustomer } from "@/lib/services/crm-comms";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
 import { assertCustomer } from "@/lib/crm-scope";
-import { canApproveDiscount, canAssignSalesperson, complaintWhere, type CrmScope } from "@/lib/crm-access";
+import { canApproveDiscount, canAssignSalesperson, complaintWhere, dealerRecordWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
 import {
   COMPLAINT_CATEGORY_LABELS, COMPLAINT_STATUS_LABELS, TICKET_STAGES, TICKET_STAGE_LABELS, complaintStatusError,
   deriveStage, firstResponseDue, isFirstResponseOverdue, isLive, isOverdue, isWaiting, nextStatuses, resumeDue, slaDue,
@@ -45,7 +45,7 @@ async function resolveDealer(s: CrmScope, customerId: string, bookingId?: string
   }
   if (s.dealerId) return s.dealerId;
   const l = await prisma.lead.findFirst({
-    where: { customerId, dealerId: { not: null } }, orderBy: { createdAt: "desc" }, select: { dealerId: true },
+    where: { AND: [leadWhere(s) as Prisma.LeadWhereInput, { customerId, dealerId: { not: null } }] }, orderBy: { createdAt: "desc" }, select: { dealerId: true },
   });
   return l?.dealerId ?? null;
 }
@@ -68,8 +68,9 @@ function bookingStage(b: { status: string; vehicle: { status: string } | null })
 /** The customer's bookings, vehicles and service visits — to pick what a ticket is about and suggest its stage. */
 export async function ticketContext(s: CrmScope, customerId: string): Promise<TicketContext> {
   await assertCustomer(s, customerId);
+  // Only bookings this user may see — a shared customer's other dealerships stay hidden.
   const bookings = await prisma.booking.findMany({
-    where: { customerId, status: { not: "CANCELLED" } },
+    where: { AND: [dealerRecordWhere(s) as Prisma.BookingWhereInput, { customerId, status: { not: "CANCELLED" } }] },
     orderBy: { createdAt: "desc" },
     take: 20,
     select: { id: true, name: true, model: true, status: true, vehicle: { select: { id: true, vin: true, model: true, status: true } } },
@@ -98,12 +99,13 @@ export async function createComplaint(s: CrmScope, v: ComplaintInput) {
   await assertCustomer(s, v.customerId);
   const ctx = await ticketContext(s, v.customerId);
   if (v.vehicleId && !ctx.vehicles.some((x) => x.id === v.vehicleId)) {
-    const owned = await prisma.booking.findFirst({ where: { customerId: v.customerId, vehicleId: v.vehicleId }, select: { id: true } });
+    const owned = await prisma.booking.findFirst({ where: { AND: [dealerRecordWhere(s) as Prisma.BookingWhereInput, { customerId: v.customerId, vehicleId: v.vehicleId }] }, select: { id: true } });
     if (!owned) throw new HttpError(422, "That vehicle isn't one of this customer's.");
   }
   if (v.jobCardId && !ctx.jobCards.some((j) => j.id === v.jobCardId))
     throw new HttpError(422, "That job card isn't for one of this customer's vehicles.");
   const booking = v.bookingId ? ctx.bookings.find((b) => b.id === v.bookingId) : null;
+  if (v.bookingId && !booking) throw new HttpError(422, "That booking isn't one of this customer's.");
   const stage =
     v.stage ??
     (v.jobCardId ? "SERVICE" : booking ? booking.stage : v.vehicleId ? "POST_DELIVERY" : ctx.suggestedStage);

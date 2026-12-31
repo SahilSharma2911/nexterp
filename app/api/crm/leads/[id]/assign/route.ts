@@ -13,8 +13,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const s = await getCrmScope();
     const { id } = await params;
     const v = assignSchema.parse(await req.json());
-    await assignLead(s, id, v.dealerId, v.reason);
-    return NextResponse.json(await getLead(s, id));
+    const { pinAdded } = await assignLead(s, id, v.dealerId, v.reason, { addPinToCoverage: v.addPinToCoverage });
+    return NextResponse.json({ ...(await getLead(s, id)), pinAdded });
   } catch (e) {
     return errorResponse(e);
   }
