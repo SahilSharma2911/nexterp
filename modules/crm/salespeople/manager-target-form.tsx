@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BackLink } from "@/components/back-link";
+import { PeriodPicker } from "@/components/period-picker";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import { InitialsAvatar } from "@/modules/crm/ui";
 import { METRIC_ORDER, StatusBadge, fmtMetric } from "./manager-target-panel";
@@ -75,7 +76,7 @@ export function ManagerTargetForm({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={back} fallbackLabel="Sales manager" />
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 pt-1">
@@ -93,13 +94,10 @@ export function ManagerTargetForm({ id }: { id: string }) {
           <CardHeader className="border-b py-3"><CardTitle className="text-sm">Target for the month</CardTitle></CardHeader>
           <CardContent className="space-y-5 p-4">
             <div className="grid gap-1.5">
-              <Label htmlFor="tg-month">Month</Label>
-              <Input
-                id="tg-month" type="month" className="w-44" value={period}
-                onChange={(e) => e.target.value && router.replace(`${pathname}?period=${e.target.value}`, { scroll: false })}
-              />
+              <Label>Month</Label>
+              <PeriodPicker value={period} onChange={(v) => v && router.replace(`${pathname}?period=${v}`, { scroll: false })} modes={["month"]} placeholder="Pick a month" className="w-fit" />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {METRIC_ORDER.map((k) => (
                 <div key={k} className="grid gap-1.5">
                   <Label htmlFor={`tg-${k}`}>{METRIC_LABELS[k]}</Label>

@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const s = await getCrmScope();
     const q = req.nextUrl.searchParams;
     return NextResponse.json(
-      await bookingPipelineSummary(s, { dealerId: q.get("dealerId"), status: q.get("status") ?? undefined }),
+      await bookingPipelineSummary(s, { dealerId: q.get("dealerId"), status: q.get("status") ?? undefined, balance: q.get("balance") }),
     );
   } catch (e) {
     return errorResponse(e);

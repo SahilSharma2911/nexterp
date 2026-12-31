@@ -1,8 +1,9 @@
 // Booking → delivery pipeline rules (pure — no DB). One booking moves through
-// eight stages: confirmed → KYC → finance → insurance → registration → PDI →
+// eight stages: confirmed → KYC → payment & finance → insurance → registration → PDI →
 // ready for handover → delivered. CRM records each step; the ERP still owns
 // the vehicle, the PDI and the actual delivery.
 import { pdiState } from "@/lib/crm-rules";
+import { paymentStepDone } from "@/lib/booking-payments";
 
 export type StageState = "done" | "pending" | "na" | "blocked";
 export type PipelineStage = { key: StageKey; label: string; state: StageState; note?: string };
@@ -12,7 +13,8 @@ export type StageKey =
 export const STAGE_LABELS: Record<StageKey, string> = {
   CONFIRMED: "Booking confirmed",
   KYC: "KYC complete",
-  FINANCE: "Finance approved",
+  // Key kept as FINANCE (URLs, icons, filters) — every booking goes through it now.
+  FINANCE: "Payment & finance",
   INSURANCE: "Insurance",
   REGISTRATION: "Registration",
   PDI: "PDI",
@@ -36,7 +38,8 @@ export const KYC_ID_LABELS: Record<string, string> = {
   AADHAAR: "Aadhaar", PAN: "PAN", DRIVING_LICENCE: "Driving licence", PASSPORT: "Passport", VOTER_ID: "Voter ID",
 };
 
-export const PAYMENT_MODES = ["CASH", "FINANCE"] as const;
+export const PAYMENT_MODES = ["CASH", "ONLINE", "FINANCE"] as const;
+export const PAYMENT_MODE_LABELS: Record<string, string> = { CASH: "Cash", ONLINE: "Online", FINANCE: "Finance (loan)" };
 export const FINANCE_STATUSES = ["NOT_REQUIRED", "APPLIED", "UNDER_REVIEW", "APPROVED", "DISBURSED", "REJECTED"] as const;
 export const FINANCE_LABELS: Record<string, string> = {
   NOT_REQUIRED: "Not required", APPLIED: "Applied", UNDER_REVIEW: "Under review",
@@ -98,10 +101,24 @@ export type PipelineInput = {
   pdiStatus: string | null;
   delivered: boolean;
   checklist: HandoverChecklist | null;
+  /** Bank's Delivery Order no. — a finance booking's payment step needs it. */
+  doNumber?: string | null;
+  /** A manager let the vehicle go with payment pending. */
+  paymentOverride?: boolean;
 };
 
 const CONFIRMED = new Set(["CONFIRMED", "UNDER_PROCESSING", "COMPLETED"]);
 export const isPaid = (p: string | null) => !!p && p !== "Not received" && p !== "Refunded";
+
+/** Payment & finance is done by what staff set by hand (status, loan, DO) — see lib/booking-payments. */
+const paymentDone = (b: PipelineInput) => paymentStepDone(b);
+
+function paymentNote(b: PipelineInput): string {
+  const mode = b.paymentMode === "FINANCE"
+    ? `Loan · ${FINANCE_LABELS[b.financeStatus] ?? b.financeStatus}`
+    : PAYMENT_MODE_LABELS[b.paymentMode] ?? "Cash";
+  return `${mode} · ${b.paymentStatus || "Not recorded"}`;
+}
 
 export function pipelineStages(b: PipelineInput): PipelineStage[] {
   const cancelled = b.status === "CANCELLED";
@@ -110,11 +127,9 @@ export function pipelineStages(b: PipelineInput): PipelineStage[] {
 
   const confirmed = CONFIRMED.has(b.status);
   const kyc: StageState = b.kycStatus === "VERIFIED" ? "done" : "pending";
-  const cash = b.paymentMode !== "FINANCE";
-  const finance: StageState = cash
-    ? "na"
-    : b.financeStatus === "APPROVED" || b.financeStatus === "DISBURSED" ? "done"
-    : b.financeStatus === "REJECTED" ? "blocked" : "pending";
+  // Never "na": cash, online and loan bookings all go through payment.
+  const finance: StageState = paymentDone(b) ? "done"
+    : b.paymentMode === "FINANCE" && b.financeStatus === "REJECTED" ? "blocked" : "pending";
   const insurance: StageState = b.insuranceStatus === "ISSUED" ? "done" : "pending";
   const registration: StageState = b.registrationStatus === "REGISTERED" ? "done" : "pending";
   const p = b.hasVehicle ? pdiState(b.pdiStatus) : "na";
@@ -127,7 +142,7 @@ export function pipelineStages(b: PipelineInput): PipelineStage[] {
   return [
     st("CONFIRMED", confirmed ? "done" : "pending", confirmed ? b.paymentStatus ?? undefined : isPaid(b.paymentStatus) ? "Payment received — confirm it" : "Awaiting payment"),
     st("KYC", kyc, KYC_LABELS[b.kycStatus]),
-    st("FINANCE", finance, cash ? "Cash purchase" : FINANCE_LABELS[b.financeStatus]),
+    st("FINANCE", finance, paymentNote(b)),
     st("INSURANCE", insurance, INSURANCE_LABELS[b.insuranceStatus]),
     st("REGISTRATION", registration, REGISTRATION_LABELS[b.registrationStatus]),
     st("PDI", pdi, !b.hasVehicle ? "No vehicle linked" : p === "blocked" ? "PDI failed — re-inspect" : p === "done" ? b.vin ?? undefined : "Awaiting PDI"),
@@ -141,7 +156,8 @@ export function readinessGaps(b: PipelineInput): string[] {
   const gaps: string[] = [];
   if (!CONFIRMED.has(b.status)) gaps.push("booking confirmation");
   if (b.kycStatus !== "VERIFIED") gaps.push("KYC");
-  if (b.paymentMode === "FINANCE" && !["APPROVED", "DISBURSED"].includes(b.financeStatus)) gaps.push("finance");
+  // A manager's delivery override lets the vehicle go with payment pending.
+  if (!paymentDone(b) && !b.paymentOverride) gaps.push("payment");
   if (b.insuranceStatus !== "ISSUED") gaps.push("insurance");
   if (b.registrationStatus === "NOT_STARTED") gaps.push("RTO application");
   if (!b.hasVehicle) gaps.push("vehicle");
@@ -191,13 +207,21 @@ export function kycError(
   return "Upload the verified documents and mark the KYC complete — there's no separate verification step.";
 }
 
-export function financeError(v: { paymentMode: string; financeStatus: string; financier?: string | null; loanAmount?: Num; remarks?: string | null }): string | null {
-  if (!(PAYMENT_MODES as readonly string[]).includes(v.paymentMode)) return "Pick cash or finance.";
+export function financeError(v: {
+  paymentMode: string; financeStatus: string; financier?: string | null; loanAmount?: Num; remarks?: string | null;
+  /** Booking price — a sanctioned loan can't exceed it. */
+  amount?: Num; doNumber?: string | null;
+}): string | null {
+  if (!(PAYMENT_MODES as readonly string[]).includes(v.paymentMode)) return "Pick cash, online or finance.";
   if (!(FINANCE_STATUSES as readonly string[]).includes(v.financeStatus)) return "Pick a valid finance status.";
-  if (v.paymentMode === "CASH") return v.financeStatus === "NOT_REQUIRED" ? null : "A cash purchase doesn't need finance.";
+  if (v.paymentMode !== "FINANCE") return v.financeStatus === "NOT_REQUIRED" ? null : "A cash or online purchase doesn't need finance.";
   if (v.financeStatus === "NOT_REQUIRED") return "Pick the finance application status.";
   if (!v.financier?.trim()) return "Enter the financier / bank.";
-  if (["APPROVED", "DISBURSED"].includes(v.financeStatus) && !(Number(v.loanAmount) > 0)) return "Enter the approved loan amount.";
+  const sanctioned = ["APPROVED", "DISBURSED"].includes(v.financeStatus);
+  if (sanctioned && !(Number(v.loanAmount) > 0)) return "Enter the approved loan amount.";
+  if (v.loanAmount != null && v.amount != null && Number(v.loanAmount) > Number(v.amount))
+    return "The sanctioned loan can't be more than the booking amount.";
+  if (v.doNumber?.trim() && !sanctioned) return "A Delivery Order comes after the loan is approved.";
   if (v.financeStatus === "REJECTED" && !v.remarks?.trim()) return "Give the reason the loan was rejected.";
   return null;
 }

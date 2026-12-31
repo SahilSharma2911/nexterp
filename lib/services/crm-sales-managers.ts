@@ -6,6 +6,7 @@ import { dealerPerformance } from "@/lib/services/crm-performance";
 import { ACCEPTANCE_SLA_HOURS } from "@/lib/crm-rules";
 import type { DealerPerfRow } from "@/modules/crm/performance/schema";
 import { lastActivityAt, managerProgress, managerTrend } from "@/lib/services/crm-sales-manager-targets";
+import { periodKind } from "@/lib/crm-period";
 
 // Seeka's own sales managers — each looks after the dealers central puts them
 // on. Central sees all of them; a manager can open their own page. The numbers
@@ -77,7 +78,7 @@ async function taskCounts(userId: string, dealers: DealerPerfRow[]) {
 export async function salesManagerDetail(s: CrmScope, id: string, period = thisMonth()) {
   // Central sees anyone; a manager only their own page.
   if (!(s.level === "central" || (s.level === "region" && s.userId === id))) throw new HttpError(404, "Sales manager not found");
-  if (!/^\d{4}-\d{2}$/.test(period)) throw new HttpError(422, "Use YYYY-MM for the period");
+  if (!periodKind(period)) throw new HttpError(422, "Use YYYY-MM-DD, YYYY-MM or YYYY for the period");
   const u = await prisma.user.findFirst({
     where: { id, crmRole: ROLE },
     select: { id: true, name: true, email: true, role: true, crmRole: true, dealerId: true, regionId: true, disabled: true, createdAt: true },
@@ -87,7 +88,8 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
   const ids = perf.dealers.map((d) => d.dealerId);
   const [mine, trend, lastActive] = await Promise.all([managerProgress(u.id, period, ids), managerTrend(u.id, period, ids), lastActivityAt(u.name)]);
   const slaCutoff = new Date(Date.now() - ACCEPTANCE_SLA_HOURS * 3600_000);
-  const [info, requests, waiting, unassigned] = await Promise.all([
+  // No network-wide unassigned count here: that queue is central's alone.
+  const [info, requests, waiting] = await Promise.all([
     prisma.dealer.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, city: true, state: true } }),
     prisma.approvalRequest.findMany({
       where: { assigneeUserId: u.id, status: { in: [...OPEN_REQUEST] } }, orderBy: { createdAt: "desc" }, take: 50,
@@ -97,7 +99,6 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
       where: { dealerId: { in: ids }, acceptanceStatus: "PENDING", assignedAt: { lt: slaCutoff } }, orderBy: { assignedAt: "asc" }, take: 50,
       select: { id: true, name: true, assignedAt: true, dealer: { select: { name: true } }, customer: { select: { name: true } } },
     }),
-    prisma.lead.count({ where: { dealerId: null, status: { notIn: ["LOST", "CONVERTED"] } } }),
   ]);
   const meta = new Map(info.map((d) => [d.id, d]));
   const t = totals(perf.dealers);
@@ -125,9 +126,6 @@ export async function salesManagerDetail(s: CrmScope, id: string, period = thisM
       kind: "WAITING" as const, id: `w-${l.id}`, title: `${l.name} waiting for ${l.dealer?.name ?? "the dealer"} to accept`,
       detail: `${l.customer.name} · over ${ACCEPTANCE_SLA_HOURS}h`, href: `/crm/leads/${l.id}`, at: l.assignedAt?.toISOString() ?? null,
     })),
-    ...(unassigned
-      ? [{ kind: "UNASSIGNED" as const, id: "unassigned", title: `${unassigned} lead${unassigned === 1 ? "" : "s"} with no dealer yet`, detail: "Route them to one of your dealers", href: "/crm/leads?unassigned=1", at: null }]
-      : []),
   ];
 
   return {

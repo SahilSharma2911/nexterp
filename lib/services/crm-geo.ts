@@ -4,11 +4,11 @@ import { recordAudit } from "@/lib/services/audit-log";
 import { requireCentral } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
 
-// Network configuration (regions, territories, PIN → dealer). Central team
-// only for changes; the central team and regional managers can read it.
+// Network configuration (regions, territories, PIN → dealer) is the central
+// team's alone — reading too: it lists every dealer's coverage.
 export function requireNetworkRead(s: CrmScope) {
-  if (s.level !== "central" && s.level !== "region")
-    throw new HttpError(403, "Network coverage is managed by the Sika central team.");
+  if (s.level !== "central")
+    throw new HttpError(403, "Network coverage is managed by the Seeka central team.");
 }
 
 // ── Regions ─────────────────────────────────────────────────────────────────

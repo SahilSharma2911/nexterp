@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BackLink } from "@/components/back-link";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PeriodPicker } from "@/components/period-picker";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { STATUS_LABELS } from "@/modules/crm/leads/schema";
 import { BK_STATUS_LABELS } from "@/modules/crm/sales/schema";
@@ -42,16 +43,17 @@ export function SalespersonDetailView({ id }: { id: string }) {
   const pathname = usePathname();
   const sp = useSearchParams();
   const days = sp.get("days") ?? "30";
+  const period = sp.get("period") ?? "";
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    api.get<Detail>(`/crm/sales-team/${id}?days=${days}`)
+    api.get<Detail>(`/crm/sales-team/${id}?days=${days}${period ? `&period=${period}` : ""}`)
       .then(({ data }) => alive && setD(data))
       .catch((e) => alive && setError(errMsg(e, "Salesperson not found")));
     return () => { alive = false; };
-  }, [id, days]);
+  }, [id, days, period]);
 
   if (error) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{error}</p>;
   if (!d) return <Skeleton className="h-96 w-full" />;
@@ -73,12 +75,7 @@ export function SalespersonDetailView({ id }: { id: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink fallbackHref="/crm/salespeople" fallbackLabel="Salespeople" />
-        <Select value={days} onValueChange={(v) => router.replace(`${pathname}${v === "30" ? "" : `?days=${v}`}`, { scroll: false })}>
-          <SelectTrigger className="w-40" aria-label="Period"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {[["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"]].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <PeriodPicker value={period} onChange={(v) => router.replace(`${pathname}${v ? `?period=${v}` : ""}`, { scroll: false })} placeholder="Last 30 days" />
       </div>
 
       <Card>

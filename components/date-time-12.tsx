@@ -56,20 +56,23 @@ export function DateTime12({
     </Select>
   );
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+    // The time (hour : minutes AM/PM) is one unit that never splits across lines.
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <Input
         id={id}
         type="date"
-        className="w-40 bg-card"
+        className="w-[9.5rem] min-w-0 bg-card"
         value={parts.date}
         disabled={disabled}
         onChange={(e) => set({ date: e.target.value })}
         aria-label="Date"
       />
-      {pick("hour", HOURS, "Hour", "w-[4.5rem]")}
-      <span className="text-muted-foreground">:</span>
-      {pick("minute", MINUTES, "Minutes", "w-[4.5rem]")}
-      {pick("ampm", ["AM", "PM"], "AM or PM", "w-[4.5rem]")}
+      <div className="flex shrink-0 flex-nowrap items-center gap-1" role="group" aria-label="Time">
+        {pick("hour", HOURS, "Hour", "w-[3.75rem] px-2.5")}
+        <span className="text-muted-foreground">:</span>
+        {pick("minute", MINUTES, "Minutes", "w-[3.75rem] px-2.5")}
+        {pick("ampm", ["AM", "PM"], "AM or PM", "w-[4.25rem] px-2.5")}
+      </div>
     </div>
   );
 }

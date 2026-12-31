@@ -1,7 +1,7 @@
 import type { LeadStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
-  canAssignDealer, canRespondToAssignment, complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope,
+  canRespondToAssignment, complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope,
 } from "@/lib/crm-access";
 import { bookingPipelineSummary } from "@/lib/services/crm-booking-pipeline";
 import { isOverdue } from "@/lib/complaint-rules";
@@ -61,7 +61,7 @@ export async function crmOverview(s: CrmScope, f: { days?: number | null } = {})
 
   // ── needs attention now ──
   const [unassigned, awaiting, overdueFu, kycToVerify, loansRejected, testDrivesToday, followUpsToday] = await Promise.all([
-    canAssignDealer(s) ? prisma.lead.count({ where: { AND: [lw, { dealerId: null, status: { notIn: ["LOST", "CONVERTED"] } }] } }) : Promise.resolve(0),
+    s.level === "central" ? prisma.lead.count({ where: { AND: [lw, { dealerId: null, status: { notIn: ["LOST", "CONVERTED"] } }] } }) : Promise.resolve(0),
     canRespondToAssignment(s) ? prisma.lead.count({ where: { AND: [lw, { acceptanceStatus: "PENDING" }] } }) : Promise.resolve(0),
     prisma.followUp.count({ where: { AND: [followUpWhere(s) as Prisma.FollowUpWhereInput, { status: "PENDING", scheduledAt: { lt: new Date() } }] } }),
     // Open bookings whose KYC isn't complete yet (delivery is blocked until it is).
@@ -79,7 +79,7 @@ export async function crmOverview(s: CrmScope, f: { days?: number | null } = {})
     }),
   ]);
   const attention = [
-    { key: "unassigned", label: "Leads waiting for a dealer", count: unassigned, href: "/crm/leads?unassigned=1", tone: "warning" as const, show: canAssignDealer(s) },
+    { key: "unassigned", label: "Leads waiting for a dealer", count: unassigned, href: "/crm/leads?unassigned=1", tone: "warning" as const, show: s.level === "central" }, // the unassigned queue is central's
     { key: "awaiting", label: "Leads to accept / reject", count: awaiting, href: "/crm/leads?pending=1", tone: "warning" as const, show: canRespondToAssignment(s) },
     { key: "followups", label: "Overdue follow-ups", count: overdueFu, href: "/crm/follow-ups", tone: "negative" as const, show: true },
     { key: "kyc", label: "Confirmed bookings with KYC not done", count: kycToVerify, href: "/crm/bookings", tone: "warning" as const, show: true },

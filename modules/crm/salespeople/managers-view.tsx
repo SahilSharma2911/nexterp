@@ -6,8 +6,7 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PeriodPicker } from "@/components/period-picker";
 import { api } from "@/lib/axios";
 import { InitialsAvatar, ListSkeleton, openRow, timeAgo } from "@/modules/crm/ui";
 import { ProgressBar, StatusBadge, fmtMetric } from "./manager-target-panel";
@@ -52,8 +51,8 @@ export function ManagersView() {
   return (
     <Card className="gap-0 py-0">
       <div className="flex flex-wrap items-center gap-3 border-b p-3">
-        <Label htmlFor="sm-month" className="text-sm">Month</Label>
-        <Input id="sm-month" type="month" className="w-44" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} />
+        <span className="text-sm font-medium">Period</span>
+        <PeriodPicker value={period} onChange={(v) => v && setPeriod(v)} placeholder="Pick a period" />
         <span className="text-xs text-muted-foreground">Achieved = what each manager&apos;s dealers did this month. Put a manager on dealers in Dealer Performance → Seeka sales manager.</span>
       </div>
       <CardContent className="list-scroll p-0">
@@ -116,7 +115,7 @@ export function ManagersView() {
                     </td>
                     <td className="p-3 text-right">
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/crm/salespeople/manager/${r.id}/target?period=${period}`}>{p && p.status !== "NO_TARGET" ? "Edit target" : "Set target"}</Link>
+                        <Link href={`/crm/salespeople/manager/${r.id}/target?period=${period.slice(0, 4)}-${period.length >= 7 ? period.slice(5, 7) : "12"}`}>{p && p.status !== "NO_TARGET" ? "Edit target" : "Set target"}</Link>
                       </Button>
                     </td>
                   </tr>

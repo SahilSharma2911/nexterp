@@ -5,11 +5,12 @@ import { HttpError } from "@/lib/api-server";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
 import { complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
 import { advanceLead, slotsOverlap, testDriveStatusError, TEST_DRIVE_SLOT_MIN } from "@/lib/crm-rules";
-import { assertCustomer, assertFollowUp, assertLead, assertTestDrive } from "@/lib/crm-scope";
+import { assertBooking, assertCustomer, assertFollowUp, assertLead, assertTestDrive } from "@/lib/crm-scope";
 import { notify } from "@/lib/services/crm-notifications";
 import { istTime, notifyCustomer } from "@/lib/services/crm-comms";
 import { ACTIVITY_LABELS, TD_STATUS_LABELS } from "@/modules/crm/engagement/schema";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
+import { paymentSummary } from "@/lib/booking-payments";
 import type {
   ActivityRow, FollowUpRow, TestDriveRow, LeadEngagement, Customer360,
 } from "@/modules/crm/engagement/schema";
@@ -72,7 +73,7 @@ export async function addActivity(
 }
 
 // ── Follow-ups ──────────────────────────────────────────────────────────────
-type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true; mobile: true } } } }>;
+type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true; mobile: true } }; booking: { select: { name: true } } } }>;
 function fuRow(f: FuPayload): FollowUpRow {
   return {
     id: f.id, leadId: f.leadId, leadName: f.lead.name, customer: f.customer.name, customerId: f.customerId, mobile: f.customer.mobile,
@@ -82,25 +83,55 @@ function fuRow(f: FuPayload): FollowUpRow {
     outcome: f.outcome, recordingUrl: f.recordingUrl, completedBy: f.completedBy, completedAt: f.completedAt?.toISOString() ?? null,
     overdue: f.status === "PENDING" && f.scheduledAt < now(),
     escalated: !!f.escalatedAt && f.status === "PENDING",
+    bookingId: f.bookingId, booking: f.booking?.name ?? null,
   };
 }
-const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true, mobile: true } } } as const;
+const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true, mobile: true } }, booking: { select: { name: true } } } as const;
 
 export async function createFollowUp(
   s: CrmScope,
-  v: { leadId: string; customerId: string; type?: string | null; scheduledAt: string; priority?: string | null; description?: string | null },
+  v: { leadId?: string | null; customerId: string; bookingId?: string | null; type?: string | null; scheduledAt: string; priority?: string | null; description?: string | null },
 ) {
-  const lead = await assertLead(s, v.leadId);
+  // From a customer's profile: about one of their bookings (its lead) or general (their latest lead).
+  let leadId = v.leadId ?? null;
+  if (v.bookingId) {
+    const b = await assertBooking(s, v.bookingId);
+    const full = await prisma.booking.findUniqueOrThrow({ where: { id: b.id }, select: { customerId: true } });
+    if (full.customerId !== v.customerId) throw new HttpError(422, "That booking belongs to another customer.");
+    leadId ??= b.leadId;
+  }
+  if (!leadId) {
+    await assertCustomer(s, v.customerId);
+    const latest = await prisma.lead.findFirst({
+      where: { AND: [{ customerId: v.customerId }, leadWhere(s) as Prisma.LeadWhereInput] },
+      orderBy: { createdAt: "desc" }, select: { id: true },
+    });
+    if (!latest) throw new HttpError(422, "This customer has no inquiry you can follow up on.");
+    leadId = latest.id;
+  }
+  const lead = await assertLead(s, leadId);
   if (lead.customerId !== v.customerId) throw new HttpError(422, "That lead belongs to another customer.");
   const at = new Date(v.scheduledAt);
   if (Number.isNaN(at.getTime())) throw new HttpError(422, "Pick a valid date and time.");
   return prisma.followUp.create({
     data: {
-      leadId: v.leadId, customerId: v.customerId, type: v.type?.trim() || null,
+      leadId, customerId: v.customerId, bookingId: v.bookingId || null, type: v.type?.trim() || null,
       scheduledAt: at, priority: v.priority || "NORMAL",
       description: v.description?.trim() || null, salesperson: s.userName,
     },
   });
+}
+
+/** Every follow-up on a customer the user may see (across their inquiries), newest first. */
+export async function customerFollowUps(s: CrmScope, customerId: string): Promise<FollowUpRow[]> {
+  await assertCustomer(s, customerId);
+  const rows = await prisma.followUp.findMany({
+    where: { customerId, lead: leadWhere(s) as Prisma.LeadWhereInput },
+    orderBy: { scheduledAt: "desc" },
+    take: 200,
+    include: fuInclude,
+  });
+  return rows.map(fuRow);
 }
 
 export async function updateFollowUp(
@@ -136,12 +167,23 @@ export async function updateFollowUp(
   await recordAudit(prisma, { entity: "FollowUp", entityId: id, action: "RESCHEDULED", actor: s.userName, detail: { to: at.toISOString() } });
 }
 
-export async function listFollowUps(s: CrmScope, filter: { scope?: string; mine?: boolean } = {}): Promise<FollowUpRow[]> {
+export async function listFollowUps(s: CrmScope, filter: { scope?: string; mine?: boolean; period?: string } = {}): Promise<FollowUpRow[]> {
   // Lazy sweep (also run by the scheduler) — imported late to avoid a cycle.
   await import("@/lib/services/crm-escalation").then((m) => m.escalateOverdueFollowUps()).catch(() => 0);
   const and: Prisma.FollowUpWhereInput[] = [followUpWhere(s) as Prisma.FollowUpWhereInput];
   if (filter.mine) and.push({ lead: { salespersonId: s.userId } });
+  // A day (YYYY-MM-DD), month (YYYY-MM) or year (YYYY) narrows any tab to
+  // follow-ups due in it, India time.
+  const p = filter.period && /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(filter.period);
+  if (p) {
+    const y = Number(p[1]), mo = p[2] ? Number(p[2]) - 1 : null, d = p[3] ? Number(p[3]) : null;
+    const ist = (yy: number, mm: number, dd: number) => new Date(Date.UTC(yy, mm, dd) - 5.5 * 3600_000);
+    const start = ist(y, mo ?? 0, d ?? 1);
+    const end = d !== null && mo !== null ? ist(y, mo, d + 1) : mo !== null ? ist(y, mo + 1, 1) : ist(y + 1, 0, 1);
+    and.push({ scheduledAt: { gte: start, lt: end } });
+  }
   if (filter.scope === "pending") and.push({ status: "PENDING" });
+  else if (filter.scope === "done") and.push({ status: "COMPLETED" });
   else if (filter.scope === "overdue") and.push({ status: "PENDING", scheduledAt: { lt: now() } });
   else if (filter.scope === "today") {
     // India time: the business day runs 00:00–23:59 IST whatever the server zone.
@@ -297,7 +339,10 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
     prisma.booking.findMany({
       where: { customerId, ...(recScope as Prisma.BookingWhereInput) },
       orderBy: { createdAt: "desc" },
-      include: { dealer: { select: { name: true } }, quotation: { select: { total: true } }, vehicle: { select: { id: true, vin: true, status: true, deliveredAt: true } } },
+      include: {
+        dealer: { select: { name: true } }, quotation: { select: { total: true } }, vehicle: { select: { id: true, vin: true, status: true, deliveredAt: true } },
+        payments: { where: { voidedAt: null }, select: { payer: true, kind: true, amount: true } },
+      },
     }),
   ]);
   // After-sales history from the DMS (service, warranty) for the vehicles this
@@ -396,7 +441,17 @@ export async function customer360(s: CrmScope, customerId: string): Promise<Cust
     leads: leads.map((l) => ({ id: l.id, name: l.name, status: l.status, source: l.source, dealer: l.dealer?.name ?? null, salesperson: l.salesUser?.name ?? null, createdAt: l.createdAt.toISOString() })),
     testDrives: tds.map(tdRow),
     quotations: qts.map((q) => ({ id: q.id, name: q.name, model: q.model, variant: q.variant, total: Number(q.total), status: q.status, createdAt: q.createdAt.toISOString() })),
-    bookings: bks.map((b) => ({ id: b.id, name: b.name, model: b.model, status: b.status, dealer: b.dealer?.name ?? null, paymentStatus: b.paymentStatus, createdAt: b.createdAt.toISOString() })),
+    bookings: bks.map((b) => {
+      // Recorded payments — shown next to the hand-picked status, never changing it.
+      const pay = paymentSummary({
+        amount: Number(b.amount), paymentMode: b.paymentMode, financeStatus: b.financeStatus,
+        loanAmount: b.loanAmount == null ? null : Number(b.loanAmount), payments: b.payments,
+      });
+      return {
+        id: b.id, name: b.name, model: b.model, status: b.status, dealer: b.dealer?.name ?? null, paymentStatus: b.paymentStatus,
+        createdAt: b.createdAt.toISOString(), amount: Number(b.amount), paid: pay.received, balance: pay.balance,
+      };
+    }),
     vehicles: bks
       .filter((b) => b.vehicle)
       .map((b) => ({ id: b.vehicle!.id, vin: b.vehicle!.vin, model: b.model, status: b.vehicle!.status, deliveredAt: b.vehicle!.deliveredAt?.toISOString() ?? null, dealer: b.dealer?.name ?? null })),

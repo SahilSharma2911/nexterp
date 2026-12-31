@@ -65,12 +65,16 @@ export const manualLeadSchema = captureLeadSchema.extend({
   mobile: z.string().trim().refine((v) => v.replace(/\D/g, "").length >= 10, "Enter a valid 10-digit mobile number"),
   email: z.string().trim().min(1, "Email is required").email("Enter a valid email"),
   pinCode: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit PIN code"),
+  /** A Seeka sales manager adds a lead for one of their own dealers (others leave it to routing). */
+  dealerId: z.string().uuid().optional().nullable(),
 });
 export type ManualLeadValues = z.infer<typeof manualLeadSchema>;
 
 export const assignSchema = z.object({
   dealerId: z.string().min(1, "Pick a dealer"),
   reason: z.string().trim().optional().nullable(),
+  /** Central only: also add the lead's PIN to this dealer's coverage. */
+  addPinToCoverage: z.boolean().optional(),
 });
 
 export const respondSchema = z.object({
@@ -148,6 +152,8 @@ export type LeadDetail = {
     convertedAt: string | null; convertedBy: string | null;
   };
   assignments: LeadAssignmentRow[];
+  /** Central only: dealers already serving the customer's PIN (null = not shown / no valid PIN). */
+  pinDealerIds: string[] | null;
 };
 export type LeadStats = {
   total: number; unassigned: number; pendingAcceptance: number; hot: number; warm: number; cold: number;

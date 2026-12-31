@@ -253,6 +253,9 @@ describe("CRM — ERP vehicle link, PDI and delivery (PRD §16.5, §17)", () => 
     // Delivery is blocked until the buyer's KYC is complete…
     await expect(deliverVehicle(v.id, { customerName: "Ravi Kumar" }, "Yard")).rejects.toThrow(/KYC/);
     await prisma.booking.update({ where: { id: bookingId }, data: { kycStatus: "VERIFIED" } });
+    // …and until payment & finance is marked done.
+    await expect(deliverVehicle(v.id, { customerName: "Ravi Kumar" }, "Yard")).rejects.toThrow(/payment & finance/);
+    await prisma.booking.update({ where: { id: bookingId }, data: { paymentStatus: "Fully paid" } });
     await deliverVehicle(v.id, { customerName: "Ravi Kumar" }, "Yard");
     expect((await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } })).status).toBe("COMPLETED");
     expect(await status(leadId)).toBe("CONVERTED");

@@ -16,9 +16,8 @@ import { errMsg } from "@/modules/crm/use-crm-me";
 import type { BookingFulfilment } from "./schema";
 
 /** Full-page edit of an open booking's expected delivery and notes. */
-export function EditBookingForm({ bookingId }: { bookingId: string }) {
+export function EditBookingForm({ bookingId, backHref = `/crm/bookings/${bookingId}` }: { bookingId: string; backHref?: string }) {
   const router = useRouter();
-  const backHref = `/crm/bookings/${bookingId}`;
   const [b, setB] = useState<BookingFulfilment["booking"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -59,7 +58,7 @@ export function EditBookingForm({ bookingId }: { bookingId: string }) {
   const open = !["CANCELLED", "COMPLETED"].includes(b.status);
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={backHref} fallbackLabel="Booking" />
       <Card>
         <CardContent className="space-y-5">

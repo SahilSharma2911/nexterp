@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BackLink } from "@/components/back-link";
+import { PeriodPicker, periodLabel } from "@/components/period-picker";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import { InitialsAvatar, openRow, timeAgo } from "@/modules/crm/ui";
@@ -87,10 +88,7 @@ export function ManagerDetailView({ id }: { id: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink fallbackHref="/crm/salespeople" fallbackLabel="Salespeople" />
-        <Input
-          type="month" className="w-44" aria-label="Month" value={d.period}
-          onChange={(e) => e.target.value && router.replace(`${pathname}?period=${e.target.value}`, { scroll: false })}
-        />
+        <PeriodPicker value={d.period} onChange={(v) => v && router.replace(`${pathname}?period=${v}`, { scroll: false })} placeholder="Pick a period" />
       </div>
 
       <Card>
@@ -114,7 +112,7 @@ export function ManagerDetailView({ id }: { id: string }) {
         <ManagerTargetPanel
           progress={d.managerTarget}
           title={d.canSetManagerTarget ? "Target from central" : "My target from central"}
-          editHref={d.canSetManagerTarget ? `/crm/salespeople/manager/${d.person.id}/target?period=${d.period}` : null}
+          editHref={d.canSetManagerTarget ? `/crm/salespeople/manager/${d.person.id}/target?period=${d.period.slice(0, 4)}-${d.period.length >= 7 ? d.period.slice(5, 7) : "12"}` : null}
           note={d.canSetManagerTarget ? undefined : "Central hasn't set your target for this month yet."}
         />
       )}
@@ -123,7 +121,7 @@ export function ManagerDetailView({ id }: { id: string }) {
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_380px]">
         <Card className="gap-0 py-0">
-          <CardHeader className="border-b py-3"><CardTitle className="text-sm">Dealer progress · {d.period}</CardTitle></CardHeader>
+          <CardHeader className="border-b py-3"><CardTitle className="text-sm">Dealer progress · {periodLabel(d.period)}</CardTitle></CardHeader>
           <CardContent className="overflow-x-auto p-0">
             {d.dealers.length === 0 ? (
               <p className="p-6 text-center text-sm text-muted-foreground">No dealers yet — put them on dealers in Dealer Performance → Seeka sales manager.</p>

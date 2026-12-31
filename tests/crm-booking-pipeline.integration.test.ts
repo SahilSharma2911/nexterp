@@ -7,6 +7,7 @@ import {
   addBookingDocument, bookingPipelineSummary, removeBookingDocument, updatePipeline,
 } from "@/lib/services/crm-booking-pipeline";
 import { HANDOVER_ITEMS } from "@/lib/booking-pipeline";
+import { setPaymentStatus } from "@/lib/services/crm-booking-payments";
 import { deliverVehicle, recordPdi } from "@/lib/services/vehicle-lifecycle";
 import { resetDb, makeVehicle } from "./helpers";
 import { lead, network } from "./crm-fixtures";
@@ -60,20 +61,40 @@ describe("CRM — booking to delivery pipeline", () => {
     expect(await prisma.notification.count({ where: { event: "KycReopened", entityId: bookingId } })).toBeGreaterThan(0);
   });
 
-  it("finance: loan flow, rejection blocks, switching to cash clears loan fields", async () => {
+  it("payment & finance: loan flow, rejection blocks, switching to cash / online clears loan fields", async () => {
     const { net, bookingId } = await confirmedBooking();
-    expect(await stage(net.s.execA, bookingId, "FINANCE")).toBe("na");
-    await expect(updatePipeline(net.s.execA, bookingId, { section: "finance", paymentMode: "FINANCE", financeStatus: "APPLIED" })).rejects.toThrow(/financier/);
-    await updatePipeline(net.s.execA, bookingId, { section: "finance", paymentMode: "FINANCE", financeStatus: "APPLIED", financier: "HDFC Bank" });
-    expect(await stage(net.s.execA, bookingId, "FINANCE")).toBe("pending");
-    await updatePipeline(net.s.execA, bookingId, { section: "finance", paymentMode: "FINANCE", financeStatus: "REJECTED", financier: "HDFC Bank", remarks: "Low CIBIL" });
-    expect(await stage(net.s.execA, bookingId, "FINANCE")).toBe("blocked");
+    const s = net.s.execA;
+    // Every booking goes through it now — a cash booking is pending until marked Fully paid.
+    expect(await stage(s, bookingId, "FINANCE")).toBe("pending");
+    await expect(updatePipeline(s, bookingId, { section: "payment", paymentMode: "FINANCE", financeStatus: "APPLIED" })).rejects.toThrow(/financier/);
+    await updatePipeline(s, bookingId, { section: "payment", paymentMode: "FINANCE", financeStatus: "APPLIED", financier: "HDFC Bank", financeAppNo: "APP-1", loanApplied: 4500 });
+    expect(await stage(s, bookingId, "FINANCE")).toBe("pending");
+    await updatePipeline(s, bookingId, { section: "payment", paymentMode: "FINANCE", financeStatus: "REJECTED", financier: "HDFC Bank", remarks: "Low CIBIL" });
+    expect(await stage(s, bookingId, "FINANCE")).toBe("blocked");
     expect(await prisma.notification.count({ where: { event: "FinanceRejected" } })).toBeGreaterThan(0);
-    await updatePipeline(net.s.execA, bookingId, { section: "finance", paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "Bajaj Finance", loanAmount: 90000, downPayment: 30000 });
-    expect(await stage(net.s.execA, bookingId, "FINANCE")).toBe("done");
-    await updatePipeline(net.s.execA, bookingId, { section: "finance", paymentMode: "CASH", financeStatus: "NOT_REQUIRED", financier: "x" });
-    const b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
-    expect([b.financier, b.loanAmount, b.downPayment]).toEqual([null, null, null]);
+    // Re-apply with another financier; the sanction can't exceed the price (5000); a DO only after approval.
+    await expect(updatePipeline(s, bookingId, { section: "payment", paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "Bajaj Finance", loanAmount: 9000 })).rejects.toThrow(/more than the booking amount/);
+    await expect(updatePipeline(s, bookingId, { section: "payment", paymentMode: "FINANCE", financeStatus: "UNDER_REVIEW", financier: "Bajaj Finance", doNumber: "DO-1" })).rejects.toThrow(/Delivery Order/);
+    await updatePipeline(s, bookingId, {
+      section: "payment", paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "Bajaj Finance", loanApplied: 4500, loanAmount: 4000,
+      downPayment: 1000, tenureMonths: 24, emi: 190, processingFee: 99, financeAppNo: "BAJ-7", financeAppliedAt: "2026-12-20",
+    });
+    expect(await stage(s, bookingId, "FINANCE")).toBe("pending"); // still "Token received", no DO
+    await updatePipeline(s, bookingId, {
+      section: "payment", paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "Bajaj Finance", loanAmount: 4000,
+      doNumber: "DO-55", doDate: "2026-12-28", balanceDueAt: "2027-01-05",
+    });
+    expect(await stage(s, bookingId, "FINANCE")).toBe("pending");
+    await setPaymentStatus(s, bookingId, "Fully paid");
+    expect(await stage(s, bookingId, "FINANCE")).toBe("done");
+    let b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    expect(b).toMatchObject({ doNumber: "DO-55", financier: "Bajaj Finance" });
+    expect(b.balanceDueAt?.toISOString().slice(0, 10)).toBe("2027-01-05");
+    // Switching to online is allowed (the audit keeps the loan history) and clears the loan fields.
+    await updatePipeline(s, bookingId, { section: "payment", paymentMode: "ONLINE", financeStatus: "NOT_REQUIRED", financier: "x" });
+    b = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+    expect([b.paymentMode, b.financier, b.loanAmount, b.downPayment, b.doNumber, b.tenureMonths]).toEqual(["ONLINE", null, null, null, null, null]);
+    expect(await prisma.auditLog.count({ where: { entityId: bookingId, action: "PIPELINE_PAYMENT" } })).toBe(5);
   });
 
   it("full journey: every step done → ready for handover → ERP delivery → delivered", async () => {
@@ -87,6 +108,9 @@ describe("CRM — booking to delivery pipeline", () => {
     await updatePipeline(s, bookingId, { section: "subsidy", subsidyApplicable: true, subsidyStatus: "APPROVED", subsidyScheme: "PM E-DRIVE", subsidyAmount: 5000 });
 
     let f = await bookingFulfilment(s, bookingId);
+    expect(f.pipeline.gaps).toEqual(["payment", "vehicle", "handover checklist"]);
+    await setPaymentStatus(s, bookingId, "Fully paid");
+    f = await bookingFulfilment(s, bookingId);
     expect(f.pipeline.gaps).toEqual(["vehicle", "handover checklist"]);
     const v = await makeVehicle("VIN-PIPE-1", { model: "City", dealerId: net.dealerA.id, status: "AT_DEALER" });
     await linkBookingVehicle(s, bookingId, v.id);

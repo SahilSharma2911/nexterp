@@ -435,7 +435,10 @@ export function SidebarNav({
   const pathname = usePathname();
   // Dealer staff below owner / manager have nothing to manage in Settings, and
   // dealership analytics is for the owner / manager too.
-  const { data: crmMe } = useCrmMe(role === "DEALER");
+  const { data: crmMe } = useCrmMe(role === "DEALER" || role === "CRM");
+  // A Seeka sales manager doesn't configure the network or work the unassigned
+  // queue (routing, coverage, CRM settings are central's).
+  const CENTRAL_ONLY = new Set(["/crm/coverage", "/crm/settings", "/crm/routing"]);
   const groups = visibleNavGroups(role, nav, features).map((g) =>
     role === "DEALER" && crmMe && !crmMe.canApproveDiscount
       ? { ...g, items: g.items.filter((i) => i.href !== "/crm/settings" && i.href !== "/crm/dealer-analytics") }

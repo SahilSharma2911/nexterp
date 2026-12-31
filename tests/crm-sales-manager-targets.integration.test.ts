@@ -101,7 +101,11 @@ describe("Seeka sales manager targets", () => {
   it("activity feed shows the manager's lead routing and dealer targets, newest first, filterable", async () => {
     const net = await setup();
     const r = await captureLead(lead({ mobile: "9300000009", pinCode: "999999" }), { scope: null, createdBy: "Web" }); // unassigned
-    await assignLead(net.priyaS, r.id, net.dealerA.id);
+    // Central routes it to Priya's second dealer; she moves it between her own dealers.
+    const dealerC = await prisma.dealer.create({ data: { code: "DLR-C", name: "Dealer DLR-C", lifecycleStatus: "ACTIVE" } });
+    await assignSalesManager(net.s.central, dealerC.id, net.priya);
+    await assignLead(net.s.central, r.id, dealerC.id);
+    await assignLead(await scopeFor(net.priya), r.id, net.dealerA.id, "Nearer");
     await setTarget(net.priyaS, { dealerId: net.dealerA.id, period, leads: 10, testDrives: 4, bookings: 3, deliveries: 2 });
     await setTarget(net.s.central, { dealerId: net.dealerB.id, period, leads: 1, testDrives: 1, bookings: 1, deliveries: 1 }); // not Priya's doing
 

@@ -58,7 +58,7 @@ export function ConvertLeadForm({ leadId }: { leadId: string }) {
 
   if (lead.customer.convertedAt)
     return (
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-4">
         <BackLink fallbackHref={backHref} fallbackLabel={lead.name} />
         <p className="rounded-lg border p-6 text-sm text-muted-foreground">
           {lead.customer.name} is already a customer ({lead.customer.code}).{" "}
@@ -101,7 +101,7 @@ export function ConvertLeadForm({ leadId }: { leadId: string }) {
   );
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={backHref} fallbackLabel={lead.name} />
       {blocked && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{blocked}</p>}
       <Card>
@@ -113,7 +113,7 @@ export function ConvertLeadForm({ leadId }: { leadId: string }) {
               Once converted they are listed under Customers.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="sm:col-span-2">{field("name", "Full name *")}</div>
             {field("email", "Email *", { type: "email", inputMode: "email" })}
             {field("pinCode", "PIN code *", { inputMode: "numeric", maxLength: 6 })}

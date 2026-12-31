@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy, X } from "lucide-react";
+import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy, X, IndianRupee } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,11 +39,18 @@ export function BookingsView() {
     router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
     if (k) requestAnimationFrame(() => document.getElementById("bookings-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  // "Balance pending" (from recorded payments) — also kept in the URL.
+  const balance = sp.get("balance") === "PENDING" ? "PENDING" : null;
+  const setBalance = (on: boolean) => {
+    const next = new URLSearchParams(sp.toString());
+    if (on) next.set("balance", "PENDING"); else next.delete("balance");
+    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+  };
   const [status, setStatus] = useState("all");
   const [d, setD] = useState<PipelineSummary | null>(null);
   useEffect(() => {
-    api.get<PipelineSummary>(`/crm/bookings/pipeline?status=${status}`).then(({ data }) => setD(data));
-  }, [status]);
+    api.get<PipelineSummary>(`/crm/bookings/pipeline?status=${status}${balance ? "&balance=PENDING" : ""}`).then(({ data }) => setD(data));
+  }, [status, balance]);
 
   if (!d) return <Skeleton className="h-96 w-full" />;
   const stageLabel = stage ? d.stages.find((s) => s.key === stage)?.label ?? null : null;
@@ -55,6 +62,10 @@ export function BookingsView() {
     { label: "In progress", value: d.kpis.inProgress, icon: Truck, color: "orange", sub: pct(d.kpis.inProgress) },
     { label: "Ready for delivery", value: d.kpis.readyForDelivery, icon: PackageCheck, color: "violet", sub: pct(d.kpis.readyForDelivery) },
     { label: "Delivered", value: d.kpis.delivered, icon: CircleCheckBig, color: "teal", sub: pct(d.kpis.delivered) },
+    {
+      label: "Balance pending", value: d.kpis.balancePending, icon: IndianRupee, color: "orange",
+      sub: `${fmtMoney(d.kpis.amountDue)} due (recorded)`, href: `${pathname}?balance=PENDING`,
+    },
   ];
 
   // Keep each KYC state's colour even when some states are empty.
@@ -67,7 +78,7 @@ export function BookingsView() {
 
   return (
     <div className="space-y-4">
-      <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
+      <StatCards items={kpis} count={6} className="sm:grid-cols-3 lg:grid-cols-6" />
 
       <Card>
         <CardHeader>
@@ -110,6 +121,12 @@ export function BookingsView() {
       <div id="bookings-list" className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2">
           <h3 className="text-sm font-medium">Bookings</h3>
+          {balance && (
+            <Badge variant="outline" className="gap-1 border-primary/30 bg-primary/10 text-primary">
+              Balance pending
+              <button type="button" onClick={() => setBalance(false)} aria-label="Clear balance filter" className="-mr-1 rounded-full p-0.5 hover:bg-primary/15"><X className="size-3" /></button>
+            </Badge>
+          )}
           {stageLabel && (
             <Badge variant="outline" className="gap-1 border-primary/30 bg-primary/10 text-primary">
               Reached: {stageLabel}
@@ -117,13 +134,22 @@ export function BookingsView() {
             </Badge>
           )}
         </span>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {BOOKING_STATUSES.map((s) => <SelectItem key={s} value={s}>{BK_STATUS_LABELS[s]}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <span className="flex flex-wrap items-center gap-2">
+          <Select value={balance ?? "all"} onValueChange={(v) => setBalance(v === "PENDING")}>
+            <SelectTrigger className="w-44" aria-label="Balance"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Any balance</SelectItem>
+              <SelectItem value="PENDING">Balance pending</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {BOOKING_STATUSES.map((s) => <SelectItem key={s} value={s}>{BK_STATUS_LABELS[s]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </span>
       </div>
       <Card>
         <CardContent className="list-scroll p-0">
@@ -131,6 +157,11 @@ export function BookingsView() {
             <div className="p-6 text-center text-sm text-muted-foreground">
               No bookings have reached {stageLabel} yet.{" "}
               <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setStage(null)}>Show all</Button>
+            </div>
+          ) : rows.length === 0 && balance ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              No bookings with a balance pending.{" "}
+              <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setBalance(false)}>Show all</Button>
             </div>
           ) : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
@@ -147,6 +178,7 @@ export function BookingsView() {
                   <th className="p-3 font-medium">Vehicle</th>
                   <th className="p-3 font-medium">Dealer</th>
                   <th className="p-3 text-right font-medium">Amount</th>
+                  <th className="p-3 text-right font-medium">Balance</th>
                   <th className="p-3 font-medium">Current stage</th>
                   <th className="p-3 font-medium">Expected delivery</th>
                   <th className="p-3 font-medium">Status</th>
@@ -167,6 +199,10 @@ export function BookingsView() {
                     <td className="p-3"><span className="flex items-center gap-2"><VehicleThumb model={b.model} className="size-8" />{b.model}{b.variant ? ` · ${b.variant}` : ""}</span></td>
                     <td className="p-3 text-muted-foreground">{b.dealer ?? "—"}</td>
                     <td className="p-3 text-right tabular-nums">{fmtMoney(b.amount)}</td>
+                    <td className="p-3 text-right tabular-nums">
+                      {b.status === "CANCELLED" ? "—" : b.balance > 0 ? fmtMoney(b.balance) : <span className="text-muted-foreground">Nil</span>}
+                      <span className="block text-[11px] text-muted-foreground">{b.paymentStatus ?? "Not recorded"}</span>
+                    </td>
                     <td className="p-3"><Badge variant="outline" className={STAGE_TONE[b.stageState]}>{b.stage}</Badge></td>
                     <td className="p-3 whitespace-nowrap text-muted-foreground">{b.expectedDeliveryAt ? fmtDateTime(b.expectedDeliveryAt) : "—"}</td>
                     <td className="p-3"><Badge variant="outline">{BK_STATUS_LABELS[b.status] ?? b.status}</Badge></td>

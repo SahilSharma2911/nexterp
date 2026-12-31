@@ -1,7 +1,9 @@
 // CRM record-level access (PRD §3.3) — pure rules, no DB, unit-tested.
 //
-//   central  → Sika central team: every dealer, the unassigned queue, config
-//   region   → regional manager: dealers mapped to their region
+//   central  → Seeka central team: every dealer, the unassigned queue, config
+//   region   → Seeka sales manager: ONLY the dealers central assigned to them
+//              (Dealer.salesManagerId) — no unassigned queue, no other dealers,
+//              no network-wide numbers, no configuration
 //   dealer   → dealer owner / manager / sales manager: their own dealership
 //   sales    → sales executive: only leads assigned to them at their dealer
 
@@ -122,9 +124,8 @@ export function leadWhere(s: CrmScope): Where {
     return s.dealerId
       ? { dealerId: s.dealerId, salespersonId: s.userId }
       : { dealerId: { in: [] } };
-  // A Seeka sales manager also works the unassigned queue (leads no dealer was
-  // found for) — they route those to their own dealers.
-  if (s.level === "region") return { OR: [{ dealerId: { in: s.dealerIds } }, { dealerId: null }] };
+  // A Seeka sales manager sees only their own dealers' leads — the unassigned
+  // queue (no dealer found) is worked by the central team alone.
   return { dealerId: { in: s.dealerIds } };
 }
 

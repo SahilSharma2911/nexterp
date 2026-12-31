@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     const { id } = await params;
     const days = Number(req.nextUrl.searchParams.get("days")) || 30;
-    return NextResponse.json(await salespersonDetail(await getCrmScope(), id, days));
+    return NextResponse.json(await salespersonDetail(await getCrmScope(), id, days, req.nextUrl.searchParams.get("period")));
   } catch (e) {
     return errorResponse(e);
   }

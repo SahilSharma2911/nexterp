@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   try {
     const s = await getCrmScope();
     const sp = req.nextUrl.searchParams;
-    return NextResponse.json(await listFollowUps(s, { scope: sp.get("scope") ?? undefined, mine: sp.get("mine") === "1" }));
+    return NextResponse.json(await listFollowUps(s, { scope: sp.get("scope") ?? undefined, mine: sp.get("mine") === "1", period: sp.get("period") ?? sp.get("month") ?? undefined }));
   } catch (e) {
     return errorResponse(e);
   }

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndiaChoropleth } from "@/components/analytics/india-choropleth";
 import { TrendChart } from "@/components/analytics/trend-chart";
 import { RadialGauge } from "@/components/analytics/radial-gauge";
-import { DonutChart } from "@/components/analytics/donut-chart";
+import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
 import { fmtMoney, fmtQty } from "@/lib/format";
 
 export type VehicleDashboardData = {
@@ -106,9 +106,9 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
               <Car className="size-4" /> Distribution by status
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex min-h-[200px] items-center">
+          <CardContent className="min-h-[200px]">
             {d.distribution.length ? (
-              <DonutChart data={d.distribution} centerLabel="Vehicles" />
+              <CategoryBarChart title="" data={d.distribution} />
             ) : (
               <p className="text-sm text-muted-foreground">No vehicles yet.</p>
             )}

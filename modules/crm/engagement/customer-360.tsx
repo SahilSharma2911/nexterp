@@ -3,6 +3,7 @@
 import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/axios";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
 import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
 import { CustomerBookingsPipeline } from "./customer-bookings-pipeline";
+import { CustomerFollowUps } from "./customer-follow-ups";
 import { VehicleThumb } from "@/components/vehicle-art";
 import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
@@ -29,6 +31,9 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function Customer360View({ customerId }: { customerId: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
   const [d, setD] = useState<Customer360 | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -47,6 +52,15 @@ export function Customer360View({ customerId }: { customerId: string }) {
   const date = (v: string | null) => (v ? fmtDateTime(v).split(",")[0] : "—");
 
   const hasOpenBooking = d.bookings.some((b) => !["CANCELLED", "COMPLETED"].includes(b.status));
+  // The open tab lives in the URL (?tab=), so a booking's "Schedule follow-up"
+  // can land on Follow-ups and Back returns to the same tab.
+  const tab = sp.get("tab") ?? (hasOpenBooking ? "booking" : "activity");
+  const setTab = (t: string) => {
+    const next = new URLSearchParams(sp.toString());
+    next.set("tab", t);
+    if (t !== "followups") next.delete("booking");
+    router.replace(`${pathname}?${next}`, { scroll: false });
+  };
 
   const consentToggle = (
     <button
@@ -166,9 +180,10 @@ export function Customer360View({ customerId }: { customerId: string }) {
             </div>
           </section>
           {/* An open booking's steps come first — staff can complete them right here. */}
-          <Tabs defaultValue={hasOpenBooking ? "booking" : "activity"}>
+          <Tabs value={tab === "booking" && !hasOpenBooking ? "activity" : tab} onValueChange={setTab}>
             <TabsList className="w-full justify-start">
               {hasOpenBooking && <TabsTrigger value="booking">Booking</TabsTrigger>}
+              <TabsTrigger value="followups">Follow-ups{d.counts.openFollowUps ? ` (${d.counts.openFollowUps})` : ""}</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="leads">Inquiries ({d.leads.length})</TabsTrigger>
               <TabsTrigger value="testdrives">Test drives</TabsTrigger>
@@ -179,6 +194,9 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <TabsTrigger value="docs">Documents</TabsTrigger>
             </TabsList>
 
+            <TabsContent value="followups" className="pt-2">
+              <CustomerFollowUps customerId={customerId} bookings={d.bookings} initialBooking={sp.get("booking")} />
+            </TabsContent>
             {hasOpenBooking && (
               <TabsContent value="booking" className="pt-2">
                 <CustomerBookingsPipeline bookings={d.bookings} />
@@ -234,7 +252,15 @@ export function Customer360View({ customerId }: { customerId: string }) {
                 rows={[
                   ...d.bookings.map((b) => [
                     <Link key="n" href={`/crm/bookings/${b.id}`} className="font-mono text-xs text-primary hover:underline">{b.name}</Link>,
-                    b.model, `${b.dealer ?? "—"}${b.paymentStatus ? ` · ${b.paymentStatus}` : ""}`, "—",
+                    b.model,
+                    <span key="p">
+                      {b.dealer ?? "—"} · {b.paymentStatus ?? "Payment not recorded"}
+                      {/* Recorded payments — information next to the status staff picked. */}
+                      <span className="block text-xs text-muted-foreground">
+                        Received {fmtMoney(b.paid)}{b.status !== "CANCELLED" && b.balance > 0 ? ` · balance ${fmtMoney(b.balance)}` : ""}
+                      </span>
+                    </span>,
+                    fmtMoney(b.amount),
                     <Badge key="s" variant="outline" className="text-[11px]">{BK_STATUS_LABELS[b.status] ?? b.status}</Badge>,
                   ]),
                   ...d.quotations.map((q) => [

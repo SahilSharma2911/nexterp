@@ -1,3 +1,4 @@
+import { CentralOnly } from "@/modules/crm/central-only";
 import { PageHeader } from "@/components/page-header";
 import { NetworkCoverage } from "@/modules/crm/network-coverage";
 
@@ -11,7 +12,7 @@ export default function CrmCoveragePage() {
         title="Network Coverage"
         subtitle="Regions, territories & PIN-code → dealer mapping — the base for lead routing"
       />
-      <NetworkCoverage />
+      <CentralOnly what="Network coverage"><NetworkCoverage /></CentralOnly>
     </>
   );
 }

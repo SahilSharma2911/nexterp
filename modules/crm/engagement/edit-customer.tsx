@@ -59,7 +59,7 @@ export function EditCustomerForm({ customerId }: { customerId: string }) {
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={backHref} fallbackLabel="Customer 360" />
       <Card>
         <CardContent className="space-y-5">
@@ -69,7 +69,7 @@ export function EditCustomerForm({ customerId }: { customerId: string }) {
               Mobile is the identity key — change it via the duplicates / merge flow, not here.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="c-name">Name</Label>
               <Input id="c-name" value={form.name} onChange={set("name")} />

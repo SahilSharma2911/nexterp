@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
 import { getCrmScope } from "@/lib/crm-scope";
 import { parseListParams } from "@/lib/api-list";
-import { customerFilterOptions, listCrmCustomers } from "@/lib/services/crm-leads";
+import { customerFilterOptions, customerStats, listCrmCustomers } from "@/lib/services/crm-leads";
 import { createDirectCustomer, directCustomerSchema } from "@/lib/services/crm-direct-customers";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     const s = await getCrmScope();
     const sp = req.nextUrl.searchParams;
     if (sp.get("options") === "1") return NextResponse.json(await customerFilterOptions(s));
+    if (sp.get("stats") === "1") return NextResponse.json(await customerStats(s));
     return NextResponse.json(
       await listCrmCustomers(s, parseListParams(sp), {
         stage: sp.get("stage") ?? undefined,

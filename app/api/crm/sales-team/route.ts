@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       await listSalespeople(await getCrmScope(), {
         days: Number(sp.get("days")) || 30,
+        period: sp.get("period") || undefined,
         dealerId: sp.get("dealer") || undefined,
         q: sp.get("q") || undefined,
         status: sp.get("status") || undefined,

@@ -113,7 +113,7 @@ describe("CRM — Customer 360 after-sales", () => {
     const { net, customerId, bookingId } = await customerWithBooking();
     const v = await makeVehicle("VIN-360-1", { model: "City", dealerId: net.dealerA.id, status: "PDI_DONE" });
     await linkBookingVehicle(net.s.execA, bookingId, v.id);
-    await prisma.booking.update({ where: { id: bookingId }, data: { kycStatus: "VERIFIED" } }); // delivery needs KYC complete
+    await prisma.booking.update({ where: { id: bookingId }, data: { kycStatus: "VERIFIED", paymentStatus: "Fully paid" } }); // delivery needs KYC + payment done
     await deliverVehicle(v.id, { customerName: "Ravi Kumar" });
     await prisma.jobCard.create({ data: { name: "JOB-T-1", vehicleId: v.id, total: 2450, status: "COMPLETED", odometer: 1200, complaint: "Periodic service" } as never });
     await createComplaint(net.s.ownerA, { customerId, vehicleId: v.id, category: "BATTERY", priority: "HIGH", subject: "Range dropped" });
@@ -149,8 +149,8 @@ describe("CRM — routing & test-drive dashboards", () => {
     expect(r.regions.find((x) => x.name === "Unassigned")?.count).toBe(1);
     expect(r.recent.length).toBeGreaterThan(0);
     expect(r.criteria.map((c) => c.title)).toContain("Acceptance SLA");
-    // a dealer sees only its own leads
-    expect((await routingDashboard(net.s.ownerB)).kpis.total).toBe(0);
+    // routing is central's — a dealer is refused
+    await expect(routingDashboard(net.s.ownerB)).rejects.toMatchObject({ status: 403 });
   });
 
   it("test drives: funnel counts a completed drive that led to a booking", async () => {

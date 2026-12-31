@@ -200,14 +200,22 @@ export async function createBooking(
     throw new HttpError(422, `Add the customer's ${missing.join(", ")} before booking (Customer 360 → Edit) — they're needed for delivery and warranty.`);
   let model = v.model.trim();
   let variant = v.variant?.trim() || null;
+  // The booking price is synced from the platform: the quotation's total when
+  // booked from one, else the price master's ex-showroom. Only without a
+  // platform price is the typed amount used; managers change it later, with a reason.
+  let platformPrice: number | null = null;
   if (v.quotationId) {
     const q = await assertQuotation(s, v.quotationId);
-    const full = await prisma.quotation.findUnique({ where: { id: v.quotationId }, select: { customerId: true, model: true, variant: true, name: true } });
+    const full = await prisma.quotation.findUnique({ where: { id: v.quotationId }, select: { customerId: true, model: true, variant: true, name: true, total: true } });
     if (!BOOKABLE_QUOTE.has(q.status))
       throw new HttpError(409, `Quotation ${full?.name} is ${q.status.toLowerCase().replace("_", " ")} — only an approved, shared or accepted quotation can be booked.`);
     if (full?.customerId !== v.customerId) throw new HttpError(422, "That quotation is for another customer.");
     model = full.model;
     variant = full.variant;
+    platformPrice = Number(full.total);
+  } else {
+    const p = await priceFor(model, variant);
+    if (p) platformPrice = Number(p.exShowroom);
   }
   // One live booking per lead (PRD exception: customer changes model → update it).
   if (ctx.leadId) {
@@ -221,7 +229,7 @@ export async function createBooking(
     prisma.booking.create({
       data: {
         name: await nextCrmCode("booking"), customerId: v.customerId, leadId: ctx.leadId, dealerId: ctx.dealerId,
-        quotationId: v.quotationId || null, model, variant, amount: v.amount,
+        quotationId: v.quotationId || null, model, variant, amount: platformPrice ?? v.amount, platformPrice,
         expectedDeliveryAt: v.expectedDeliveryAt ? new Date(v.expectedDeliveryAt) : null,
         notes: v.notes?.trim() || null,
       },

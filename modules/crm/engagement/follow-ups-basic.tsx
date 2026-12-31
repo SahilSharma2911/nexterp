@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DateTime12 } from "@/components/date-time-12";
 import { FileAttach } from "@/components/file-attach";
 import { errMsg } from "@/modules/crm/use-crm-me";
@@ -18,15 +19,28 @@ import { FOLLOW_UP_TYPES, type FollowUpRow } from "./schema";
 
 // Follow-ups kept basic: a Call or a WhatsApp at a date and time, with a note.
 // Marking one done asks what happened and lets the call recording be attached,
-// so it can be played back later from the lead.
+// so it can be played back later. Used on a lead, and on a customer's profile
+// (after conversion), where a follow-up can be about one of their bookings.
 
 const toIso = (v: string) => (v ? new Date(v).toISOString() : "");
 const future = (v: string) => (!v ? "Pick the date and time." : new Date(v).getTime() <= Date.now() ? "Pick a time in the future." : null);
 const ICON: Record<string, React.ElementType> = { Call: Phone, WhatsApp: MessageCircle };
 
 export function FollowUpsBasic({
-  leadId, customerId, rows, onChange,
-}: { leadId: string; customerId: string; rows: FollowUpRow[]; onChange: () => void }) {
+  leadId, customerId, rows, onChange, bookings, initialBooking,
+}: {
+  /** On a lead; omitted on a customer's profile (the server picks their booking's or latest lead). */
+  leadId?: string;
+  customerId: string;
+  rows: FollowUpRow[];
+  onChange: () => void;
+  /** On a customer's profile: their bookings, so a follow-up can be about one. */
+  bookings?: { id: string; name: string; model: string }[];
+  /** Pre-select this booking in "About" (e.g. from a booking's "Schedule follow-up"). */
+  initialBooking?: string | null;
+}) {
+  const key = leadId ?? customerId;
+  const [about, setAbout] = useState(() => (initialBooking && bookings?.some((b) => b.id === initialBooking) ? initialBooking : "general"));
   const [type, setType] = useState<string>("Call");
   const [when, setWhen] = useState("");
   const [note, setNote] = useState("");
@@ -37,7 +51,10 @@ export function FollowUpsBasic({
     if (err) { toast.error(err); return; }
     setBusy(true);
     try {
-      await api.post("/crm/follow-ups", { leadId, customerId, type, scheduledAt: toIso(when), description: note.trim() || null });
+      await api.post("/crm/follow-ups", {
+        leadId: leadId ?? null, customerId, bookingId: about === "general" ? null : about,
+        type, scheduledAt: toIso(when), description: note.trim() || null,
+      });
       toast.success(`${type} follow-up set for ${fmtDateTime(toIso(when))}`);
       setWhen(""); setNote(""); onChange();
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
@@ -69,13 +86,25 @@ export function FollowUpsBasic({
             );
           })}
         </div>
+        {bookings && bookings.length > 0 && (
+          <div className="space-y-1.5">
+            <Label htmlFor={`fu-about-${key}`}>About</Label>
+            <Select value={about} onValueChange={setAbout}>
+              <SelectTrigger id={`fu-about-${key}`} className="w-full sm:w-80"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="general">General</SelectItem>
+                {bookings.map((b) => <SelectItem key={b.id} value={b.id}>Booking {b.name} · {b.model}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="space-y-1.5">
-          <Label htmlFor={`fu-date-${leadId}`}>When</Label>
-          <DateTime12 id={`fu-date-${leadId}`} value={when} onChange={setWhen} />
+          <Label htmlFor={`fu-date-${key}`}>When</Label>
+          <DateTime12 id={`fu-date-${key}`} value={when} onChange={setWhen} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`fu-note-${leadId}`}>Note (optional)</Label>
-          <Input id={`fu-note-${leadId}`} placeholder="e.g. Ask about the loan documents" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Label htmlFor={`fu-note-${key}`}>Note (optional)</Label>
+          <Input id={`fu-note-${key}`} placeholder="e.g. Ask about the loan documents" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <Button onClick={schedule} disabled={busy || !!err}><Plus className="size-4" /> Schedule follow-up</Button>
       </div>
@@ -120,6 +149,7 @@ function PendingRow({ f, onChange }: { f: FollowUpRow; onChange: () => void }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2 text-sm font-medium">
             {f.type ?? "Follow-up"} · {fmtDateTime(f.scheduledAt)}
+            {f.booking && <Badge variant="outline" className="text-[11px] font-normal">Booking {f.booking}</Badge>}
             {f.overdue && <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-400">Overdue</Badge>}
           </span>
           {f.description && <span className="block text-xs text-muted-foreground">{f.description}</span>}
@@ -173,6 +203,7 @@ function ClosedRow({ f }: { f: FollowUpRow }) {
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
             {f.type ?? "Follow-up"} · {fmtDateTime(f.scheduledAt)}
+            {f.booking && <Badge variant="outline" className="text-[11px] font-normal">Booking {f.booking}</Badge>}
             <Badge variant="outline" className={cn("text-[11px]", done && "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400")}>{done ? "Done" : "Cancelled"}</Badge>
           </span>
           {f.outcome && <span className="block text-sm">{f.outcome}</span>}

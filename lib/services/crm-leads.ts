@@ -26,7 +26,8 @@ import {
   scoreDealers,
   type RoutingCandidate,
 } from "@/lib/crm-rules";
-import { assertLead } from "@/lib/crm-scope";
+import { assertLead, requireCentral } from "@/lib/crm-scope";
+import { addPinCode } from "@/lib/services/crm-geo";
 import { autoAssignSalesperson, logSalesAssignment } from "@/lib/services/crm-sales-assign";
 import { assertVehicleModel } from "@/lib/services/crm-models";
 import { routingSettings } from "@/lib/services/crm-routing-settings";
@@ -184,8 +185,16 @@ export async function captureLead(
     ownerDealerId?: string | null;
     /** How it came in (default MANUAL — typed in by staff). */
     channel?: "MANUAL" | "WEBSITE" | "META";
+    /** A Seeka sales manager's capture goes to the dealer they pick (one of theirs) to accept. */
+    forDealerId?: string | null;
   },
 ): Promise<CaptureResult> {
+  // A Seeka sales manager must place the lead with one of their own dealers — left
+  // to routing it could land outside their dealers (or unassigned) and out of their sight.
+  if (ctx.scope?.level === "region") {
+    if (!ctx.forDealerId) throw new HttpError(422, "Pick which of your dealers this lead is for.");
+    if (!ctx.scope.dealerIds?.includes(ctx.forDealerId)) throw new HttpError(403, "You can only add leads for your own dealers.");
+  } else if (ctx.forDealerId) ctx = { ...ctx, forDealerId: null }; // only a sales manager picks the dealer
   // Staff pick the model from Seeka's product list; website and ad leads keep whatever they sent.
   if ((ctx.channel ?? "MANUAL") === "MANUAL") v = { ...v, interestedModel: await assertVehicleModel(v.interestedModel) };
   // Same external reference = same inquiry re-sent by the website/ad platform.
@@ -307,6 +316,22 @@ export async function captureLead(
     if (lead.salespersonId)
       await logSalesAssignment({ leadId: lead.id, userId: lead.salespersonId, userName: ctx.createdBy, mode: "MANUAL", reason: "Captured it themselves", by: ctx.createdBy });
     else await autoAssignSalesperson(lead.id);
+  } else if (ctx.forDealerId) {
+    // A Seeka sales manager placed it with one of their dealers — the dealer accepts it as usual.
+    const d = await prisma.dealer.findFirst({ where: { id: ctx.forDealerId, disabled: false }, select: { id: true, name: true } });
+    if (!d) throw new HttpError(409, "That dealer is inactive and can't receive leads.");
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: { dealerId: d.id, status: "ASSIGNED", acceptanceStatus: "PENDING", assignedAt: new Date() },
+    });
+    await prisma.leadAssignment.create({
+      data: { leadId: lead.id, toDealerId: d.id, type: "MANUAL", reason: "Added by the Seeka sales manager", assignedBy: ctx.createdBy },
+    });
+    await notify({
+      event: "LeadAssigned", entityType: "Lead", entityId: lead.id, dealerId: d.id, central: false, severity: "ACTION",
+      message: `${lead.name} assigned to ${d.name} — accept within ${ACCEPTANCE_SLA_HOURS}h`,
+    });
+    dealerName = d.name;
   } else {
     // Existing relationship: the dealer that last handled this customer.
     const prev = existing
@@ -508,8 +533,8 @@ export async function listLeads(
 ): Promise<ListResponse<LeadRow>> {
   await expireStaleAssignments().catch(() => 0);
   const and: Prisma.LeadWhereInput[] = [leadWhere(s) as Prisma.LeadWhereInput];
-  // The unassigned queue belongs to the central team and the Seeka sales managers.
-  if (filters.unassigned) and.push(s.level === "central" || s.level === "region" ? { dealerId: null } : { id: { in: [] } });
+  // The unassigned queue belongs to the central team alone.
+  if (filters.unassigned) and.push(s.level === "central" ? { dealerId: null } : { id: { in: [] } });
   else if (filters.dealerId) and.push({ dealerId: filters.dealerId });
   if (filters.mine) and.push({ salespersonId: s.userId });
   if (filters.pending) and.push({ acceptanceStatus: "PENDING" });
@@ -564,9 +589,17 @@ export async function getLead(s: CrmScope, id: string): Promise<LeadDetail> {
   ];
   if (ids.length) {
     const ds = await prisma.dealer.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
-    ds.forEach((d) => dealerNames.set(d.id, d.name));
+    // Other dealerships stay anonymous outside central.
+    ds.forEach((d) => dealerNames.set(d.id, s.dealerIds === null || s.dealerIds.includes(d.id) ? d.name : "Another dealer"));
   }
+  // Central only: dealers already serving the lead's PIN (drives "add PIN to coverage").
+  const pin = r.customer.pinCode?.trim() ?? "";
+  const pinDealerIds =
+    s.level === "central" && /^\d{6}$/.test(pin)
+      ? (await prisma.dealerPinCode.findMany({ where: { pinCode: pin }, select: { dealerId: true } })).map((x) => x.dealerId)
+      : null;
   return {
+    pinDealerIds,
     id: r.id,
     name: r.name,
     status: r.status,
@@ -640,13 +673,17 @@ export async function assignLead(
   id: string,
   dealerId: string,
   reason?: string | null,
-): Promise<void> {
+  opts: { addPinToCoverage?: boolean } = {},
+): Promise<{ pinAdded: string | null }> {
   if (!canAssignDealer(s)) throw new HttpError(403, "Only the central team or a regional manager can assign leads to a dealer.");
+  // Network coverage is central's to change.
+  if (opts.addPinToCoverage) requireCentral(s);
   const lead = await assertLead(s, id);
   if (lead.status === "CONVERTED") throw new HttpError(409, "A converted lead can't be reassigned.");
   if (lead.dealerId === dealerId) throw new HttpError(409, "The lead is already with this dealer.");
-  if (s.dealerIds !== null && !s.dealerIds.includes(dealerId))
-    throw new HttpError(403, "You can only assign to dealers in your region.");
+  // A sales manager only moves a lead between their own dealers.
+  if (s.dealerIds !== null && (!s.dealerIds.includes(dealerId) || !lead.dealerId || !s.dealerIds.includes(lead.dealerId)))
+    throw new HttpError(403, "You can only move leads between your own dealers.");
   const dealer = await prisma.dealer.findUnique({ where: { id: dealerId }, select: { name: true, disabled: true } });
   if (!dealer) throw new HttpError(404, "Dealer not found");
   if (dealer.disabled) throw new HttpError(409, `${dealer.name} is inactive and can't receive leads.`);
@@ -684,6 +721,25 @@ export async function assignLead(
       event: "LeadReassigned", entityType: "Lead", entityId: id, dealerId: lead.dealerId, central: false,
       message: `${updated.name} was moved to another dealer${reason ? `: ${reason}` : ""}`,
     });
+
+  // Central: also let this dealer serve the lead's PIN from now on.
+  let pinAdded: string | null = null;
+  if (opts.addPinToCoverage) {
+    const c = await prisma.crmCustomer.findUnique({ where: { id: lead.customerId }, select: { pinCode: true } });
+    const pin = c?.pinCode?.trim() ?? "";
+    if (/^\d{6}$/.test(pin)) {
+      const [mapped, primary] = await Promise.all([
+        prisma.dealerPinCode.findUnique({ where: { pinCode_dealerId: { pinCode: pin, dealerId } }, select: { id: true } }),
+        prisma.dealerPinCode.findFirst({ where: { pinCode: pin, isPrimary: true }, select: { id: true } }),
+      ]);
+      if (!mapped) {
+        // Primary only when the PIN has no primary dealer yet.
+        await addPinCode(s, { pinCode: pin, dealerId, isPrimary: !primary });
+        pinAdded = pin;
+      }
+    }
+  }
+  return { pinAdded };
 }
 
 /** Salespeople (active dealer logins) a lead at this dealership can go to. */
@@ -896,6 +952,26 @@ export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFi
   };
 }
 
+export type CustomerStats = { total: number; notBooked: number; booked: number; bought: number; newThisMonth: number; incomplete: number };
+
+/** Headline numbers for the Customers page — same scope and stage rules as the list. */
+export async function customerStats(s: CrmScope): Promise<CustomerStats> {
+  const base: Prisma.CrmCustomerWhereInput = { AND: [customerWhere(s) as Prisma.CrmCustomerWhereInput, { convertedAt: { not: null } }] };
+  const mine = dealerRecordWhere(s) as Prisma.BookingWhereInput;
+  const count = (extra: Prisma.CrmCustomerWhereInput) => prisma.crmCustomer.count({ where: { AND: [base, extra] } });
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const [total, bought, booked, newThisMonth, incomplete] = await Promise.all([
+    count({}),
+    count({ bookings: { some: { AND: [mine, { status: "COMPLETED" }] } } }),
+    count({ bookings: { some: { AND: [mine, { status: { in: OPEN_BOOKING_LIST } }] }, none: { AND: [mine, { status: "COMPLETED" }] } } }),
+    count({ convertedAt: { gte: monthStart } }),
+    count({ OR: [{ email: null }, { email: "" }, { pinCode: null }, { pinCode: "" }] }),
+  ]);
+  return { total, notBooked: Math.max(total - bought - booked, 0), booked, bought, newThisMonth, incomplete };
+}
+
 /** Values for the customer filters (sources actually in use). */
 export async function customerFilterOptions(s: CrmScope) {
   const sources = await prisma.crmCustomer.groupBy({
@@ -911,7 +987,7 @@ export async function leadStats(s: CrmScope): Promise<LeadStats> {
     prisma.lead.groupBy({ by: ["status"], where, _count: true }),
     prisma.lead.groupBy({ by: ["temperature"], where, _count: true }),
     prisma.lead.groupBy({ by: ["source"], where, _count: true }),
-    s.level === "central" || s.level === "region" ? prisma.lead.count({ where: { dealerId: null, status: { not: "LOST" } } }) : Promise.resolve(0),
+    s.level === "central" ? prisma.lead.count({ where: { dealerId: null, status: { not: "LOST" } } }) : Promise.resolve(0),
     prisma.lead.count({ where: { AND: [where, { acceptanceStatus: "PENDING" }] } }),
   ]);
   const total = byStatus.reduce((acc, g) => acc + g._count, 0);

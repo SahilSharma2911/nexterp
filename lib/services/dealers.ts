@@ -458,9 +458,10 @@ export async function dealerDetail(id: string): Promise<DealerDetail | null> {
   };
 }
 
-export async function dealerOptions() {
+/** Active dealers for pickers; `onlyIds` limits them to a CRM user's scope (null = all). */
+export async function dealerOptions(onlyIds: string[] | null = null) {
   const rows = await prisma.dealer.findMany({
-    where: { disabled: false },
+    where: { disabled: false, ...(onlyIds ? { id: { in: onlyIds } } : {}) },
     orderBy: { name: "asc" },
     select: {
       id: true,
