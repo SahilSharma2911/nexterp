@@ -257,6 +257,13 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
                     <span className="block truncate font-semibold">{lead.customer.name}</span>
                   )}
                   <p className="font-mono text-xs text-muted-foreground">{lead.name}</p>
+                  {lead.customer.convertedAt ? (
+                    <Badge variant="outline" className="mt-1 border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400">
+                      Customer since {fmtDateTime(lead.customer.convertedAt).split(",")[0]} · {lead.customer.code}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="mt-1 text-[11px] text-muted-foreground">Not a customer yet</Badge>
+                  )}
                 </div>
               </div>
               <Field label="Mobile number" value={lead.customer.mobile} />
