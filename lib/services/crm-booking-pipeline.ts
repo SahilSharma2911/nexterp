@@ -11,6 +11,7 @@ import {
   BOOKING_DOC_LABELS, KYC_DOC_TYPES, STAGE_ORDER, STAGE_LABELS, currentStage, financeError, insuranceError, kycError,
   maskId, pipelineStages, readinessGaps, registrationError, subsidyError, type HandoverChecklist, type PipelineInput,
 } from "@/lib/booking-pipeline";
+import { paymentSummary } from "@/lib/booking-payments";
 import type { PipelineSummary, PipelineUpdate } from "@/modules/crm/fulfilment/schema";
 
 /** KYC is verified by someone above the salesperson (same people who approve discounts). */
@@ -33,7 +34,8 @@ export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate)
   const cur = await prisma.booking.findUniqueOrThrow({
     where: { id },
     select: {
-      name: true, kycStatus: true, kycIdMasked: true, handoverChecklist: true,
+      name: true, kycStatus: true, kycIdMasked: true, handoverChecklist: true, amount: true,
+      payments: { where: { voidedAt: null, payer: "FINANCIER" }, select: { id: true } },
       documents: { where: { type: { in: ["KYC_ID", "KYC_ADDRESS"] } }, select: { type: true } },
     },
   });
@@ -67,17 +69,35 @@ export async function updatePipeline(s: CrmScope, id: string, v: PipelineUpdate)
       }
       break;
     }
-    case "finance": {
-      fail(financeError({ paymentMode: v.paymentMode, financeStatus: v.financeStatus, financier: v.financier, loanAmount: v.loanAmount, remarks: v.remarks }));
-      const cash = v.paymentMode === "CASH";
+    case "payment": {
+      fail(financeError({
+        paymentMode: v.paymentMode, financeStatus: v.financeStatus, financier: v.financier, loanAmount: v.loanAmount,
+        remarks: v.remarks, amount: Number(cur.amount), doNumber: v.doNumber,
+      }));
+      // Moving off finance (e.g. after a rejection) is fine — the audit keeps the
+      // loan history — unless the bank's money is still on the ledger.
+      if (v.paymentMode !== "FINANCE" && cur.payments.length)
+        throw new HttpError(409, "The bank's payment is recorded on this booking — void it before switching off finance.");
+      const loan = v.paymentMode === "FINANCE";
+      const str = (x?: string | null) => (loan ? x?.trim() || null : null);
+      const amt = (x?: number | null) => (loan ? x ?? null : null);
       Object.assign(data, {
         paymentMode: v.paymentMode,
         financeStatus: v.financeStatus,
-        financier: cash ? null : v.financier?.trim() || null,
-        loanAmount: cash ? null : v.loanAmount ?? null,
-        downPayment: cash ? null : v.downPayment ?? null,
-        financeRef: cash ? null : v.financeRef?.trim() || null,
-        financeRemarks: cash ? null : v.remarks?.trim() || null,
+        financier: str(v.financier),
+        financeAppNo: str(v.financeAppNo),
+        financeAppliedAt: loan ? dateOrNull(v.financeAppliedAt) : null,
+        loanApplied: amt(v.loanApplied),
+        loanAmount: amt(v.loanAmount),
+        downPayment: amt(v.downPayment),
+        tenureMonths: loan ? v.tenureMonths ?? null : null,
+        emi: amt(v.emi),
+        processingFee: amt(v.processingFee),
+        doNumber: str(v.doNumber),
+        doDate: loan && v.doNumber?.trim() ? dateOrNull(v.doDate) : null,
+        financeRef: str(v.financeRef),
+        financeRemarks: str(v.remarks),
+        balanceDueAt: dateOrNull(v.balanceDueAt),
       });
       if (v.financeStatus === "REJECTED")
         event = { event: "FinanceRejected", message: `${cur.name}: loan rejected by ${v.financier?.trim()}`, severity: "WARNING" };
@@ -143,7 +163,7 @@ async function customerEvents(id: string, v: PipelineUpdate, gapsBefore: string[
     where: { id }, select: { name: true, model: true, customerId: true, leadId: true, dealerId: true, financier: true },
   });
   const data = { model: b.model, ref: b.name };
-  if (v.section === "finance" && v.financeStatus === "APPROVED")
+  if (v.section === "payment" && v.financeStatus === "APPROVED")
     await notifyCustomer("LOAN_APPROVED", { customerId: b.customerId, leadId: b.leadId, bookingId: id, dedupeKey: id, data: { ...data, financier: b.financier ?? "the bank" } });
   if (gapsBefore.length > 0 && (await bookingGaps(id)).length === 0) {
     await notifyCustomer("READY_FOR_HANDOVER", { customerId: b.customerId, leadId: b.leadId, bookingId: id, dedupeKey: id, data });
@@ -173,7 +193,7 @@ export async function removeBookingDocument(s: CrmScope, id: string, docId: stri
 // ── pipeline input + dashboard ──────────────────────────────────────────────
 export const pipelineSelect = {
   status: true, paymentStatus: true, kycStatus: true, paymentMode: true, financeStatus: true,
-  insuranceStatus: true, registrationStatus: true, handoverChecklist: true,
+  insuranceStatus: true, registrationStatus: true, handoverChecklist: true, doNumber: true, paymentOverrideAt: true,
   vehicle: {
     select: {
       vin: true, status: true, deliveredAt: true,
@@ -195,10 +215,15 @@ export function toPipelineInput(b: PipelineRow): PipelineInput {
     pdiStatus: v?.pdis[0]?.status ?? (v && ["PDI_DONE", "DELIVERED"].includes(v.status) ? "PASSED" : null),
     delivered: !!v?.deliveredAt || v?.status === "DELIVERED",
     checklist: (b.handoverChecklist ?? null) as HandoverChecklist | null,
+    doNumber: b.doNumber,
+    paymentOverride: !!b.paymentOverrideAt,
   };
 }
 
-export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: string | null; status?: string } = {}): Promise<PipelineSummary> {
+export async function bookingPipelineSummary(
+  s: CrmScope,
+  filter: { dealerId?: string | null; status?: string; /** "PENDING" = live bookings with a recorded balance */ balance?: string | null } = {},
+): Promise<PipelineSummary> {
   const and: Prisma.BookingWhereInput[] = [dealerRecordWhere(s) as Prisma.BookingWhereInput];
   if (filter.dealerId) and.push({ dealerId: filter.dealerId });
   const rows = await prisma.booking.findMany({
@@ -207,7 +232,8 @@ export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: s
     take: 2000,
     select: {
       ...pipelineSelect, id: true, name: true, model: true, variant: true, amount: true, expectedDeliveryAt: true,
-      subsidyApplicable: true, subsidyStatus: true, subsidyAmount: true,
+      subsidyApplicable: true, subsidyStatus: true, subsidyAmount: true, loanAmount: true,
+      payments: { where: { voidedAt: null }, select: { payer: true, kind: true, amount: true } },
       customer: { select: { id: true, name: true } }, dealer: { select: { name: true } },
     },
   });
@@ -215,9 +241,15 @@ export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: s
   const live = rows.filter((r) => r.status !== "CANCELLED");
   const stageCount = new Map<string, number>(STAGE_ORDER.map((k) => [k, 0]));
   const out: PipelineSummary["rows"] = [];
-  let confirmed = 0, inProgress = 0, ready = 0, delivered = 0;
+  let confirmed = 0, inProgress = 0, ready = 0, delivered = 0, balancePending = 0, amountDue = 0;
   for (const r of rows) {
     const stages = pipelineStages(toPipelineInput(r));
+    // Recorded payments only — information next to the hand-picked status.
+    const pay = paymentSummary({
+      amount: Number(r.amount), paymentMode: r.paymentMode, financeStatus: r.financeStatus,
+      loanAmount: r.loanAmount == null ? null : Number(r.loanAmount), payments: r.payments,
+    });
+    if (r.status !== "CANCELLED" && pay.balance > 0) { balancePending++; amountDue += pay.balance; }
     if (r.status !== "CANCELLED") {
       for (const st of stages) if (st.state === "done") stageCount.set(st.key, (stageCount.get(st.key) ?? 0) + 1);
       const isDelivered = stages[7].state === "done";
@@ -234,16 +266,19 @@ export async function bookingPipelineSummary(s: CrmScope, filter: { dealerId?: s
       stage: r.status === "CANCELLED" ? "Cancelled" : atEnd ? STAGE_LABELS.DELIVERED : cs.label,
       stageState: r.status === "CANCELLED" ? "na" : atEnd ? "done" : cs.state,
       doneStages: r.status === "CANCELLED" ? [] : stages.filter((st) => st.state === "done").map((st) => st.key),
+      paymentStatus: r.paymentStatus,
+      paid: pay.received, balance: pay.balance, dueCustomer: pay.dueCustomer, dueBank: pay.dueBank,
     });
   }
-  const filtered = filter.status && filter.status !== "all" ? out.filter((r) => r.status === filter.status) : out;
+  let filtered = filter.status && filter.status !== "all" ? out.filter((r) => r.status === filter.status) : out;
+  if (filter.balance === "PENDING") filtered = filtered.filter((r) => r.status !== "CANCELLED" && r.balance > 0);
 
   const eligible = live.filter((r) => r.subsidyApplicable);
   const sum = (xs: typeof live) => xs.reduce((t, r) => t + Number(r.subsidyAmount ?? 0), 0);
   const approved = eligible.filter((r) => r.subsidyStatus === "APPROVED" || r.subsidyStatus === "DISBURSED");
   const disbursed = eligible.filter((r) => r.subsidyStatus === "DISBURSED");
   return {
-    kpis: { total: live.length, confirmed, inProgress, readyForDelivery: ready, delivered },
+    kpis: { total: live.length, confirmed, inProgress, readyForDelivery: ready, delivered, balancePending, amountDue: Math.round(amountDue * 100) / 100 },
     stages: STAGE_ORDER.map((k) => ({ key: k, label: STAGE_LABELS[k], count: stageCount.get(k) ?? 0 })),
     kyc: {
       verified: live.filter((r) => r.kycStatus === "VERIFIED").length,

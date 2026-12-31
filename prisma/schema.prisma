@@ -2415,7 +2415,13 @@ model Booking {
   vehicleId          String?                   @db.Uuid // ERP vehicle allocated to this booking
   model              String
   variant            String?
-  amount             Decimal                   @default(0) @db.Decimal(18, 2)
+  amount             Decimal                   @default(0) @db.Decimal(18, 2) // the booking price (platform price unless overridden)
+  // Price synced from the platform at booking (price master / quotation). A
+  // manager may change the booking price — who / when / why is kept.
+  platformPrice       Decimal?                 @db.Decimal(18, 2)
+  priceOverriddenBy   String?
+  priceOverriddenAt   DateTime?
+  priceOverrideReason String?
   bookingDate        DateTime                  @default(now())
   expectedDeliveryAt DateTime?
   status             BookingStatus             @default(INITIATED)
@@ -2428,13 +2434,26 @@ model Booking {
   kycRemarks         String?
   kycVerifiedBy      String?
   kycVerifiedAt      DateTime?
-  paymentMode        String                    @default("CASH") // CASH / FINANCE
+  paymentMode        String                    @default("CASH") // CASH / ONLINE / FINANCE
   financeStatus      BookingFinanceStatus      @default(NOT_REQUIRED)
   financier          String?
-  loanAmount         Decimal?                  @db.Decimal(18, 2)
+  loanAmount         Decimal?                  @db.Decimal(18, 2) // the SANCTIONED loan amount
   downPayment        Decimal?                  @db.Decimal(18, 2)
   financeRef         String?
   financeRemarks     String?
+  financeAppNo       String? // loan application no.
+  financeAppliedAt   DateTime?
+  loanApplied        Decimal?                  @db.Decimal(18, 2) // applied for (the sanction may be less)
+  tenureMonths       Int?
+  emi                Decimal?                  @db.Decimal(18, 2)
+  processingFee      Decimal?                  @db.Decimal(18, 2)
+  doNumber           String? // bank's Delivery Order — the vehicle can go before disbursal
+  doDate             DateTime?
+  balanceDueAt       DateTime? // when the customer says they'll pay the balance (info only)
+  // A manager lets the vehicle go with payment still pending (who / when / why).
+  paymentOverrideBy     String?
+  paymentOverrideAt     DateTime?
+  paymentOverrideReason String?
   insuranceStatus    BookingInsuranceStatus    @default(PENDING)
   insurer            String?
   policyNo           String?
@@ -2461,6 +2480,7 @@ model Booking {
   quotation Quotation?        @relation(fields: [quotationId], references: [id])
   vehicle   Vehicle?          @relation(fields: [vehicleId], references: [id])
   documents BookingDocument[]
+  payments  BookingPayment[]
 
   @@index([status])
   @@index([customerId])
@@ -2501,6 +2521,30 @@ enum BookingSubsidyStatus {
   APPROVED
   DISBURSED
   REJECTED
+}
+
+// Money received against a booking (customer receipts, the bank's loan
+// disbursal, refunds). Never deleted — a wrong entry is voided with a reason.
+model BookingPayment {
+  id         String    @id @default(uuid()) @db.Uuid
+  bookingId  String    @db.Uuid
+  payer      String // CUSTOMER / FINANCIER
+  kind       String    @default("RECEIPT") // RECEIPT / REFUND
+  mode       String // CASH / UPI / CARD / NEFT_RTGS / CHEQUE / LOAN_DISBURSAL
+  amount     Decimal   @db.Decimal(18, 2)
+  receivedAt DateTime
+  reference  String? // UTR / txn id / cheque no.
+  receiptNo  String?
+  notes      String?
+  recordedBy String?
+  voidedAt   DateTime?
+  voidedBy   String?
+  voidReason String?
+  createdAt  DateTime  @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
 }
 
 // Buyer documents captured on a booking (KYC, finance sanction, policy, RC…).

@@ -12,6 +12,7 @@ export async function resetDb() {
   await prisma.crmComplaint.deleteMany();
   await prisma.crmMessageTemplate.deleteMany();
   await prisma.bookingDocument.deleteMany();
+  await prisma.bookingPayment.deleteMany(); // FK to booking (cascades anyway)
   await prisma.notificationRead.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.communicationLog.deleteMany();

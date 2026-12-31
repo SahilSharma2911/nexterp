@@ -11,7 +11,7 @@ const base: PipelineInput = {
   hasVehicle: false, vin: null, pdiStatus: null, delivered: false, checklist: null,
 };
 const ready: PipelineInput = {
-  ...base, kycStatus: "VERIFIED", insuranceStatus: "ISSUED", registrationStatus: "APPLIED",
+  ...base, paymentStatus: "Fully paid", kycStatus: "VERIFIED", insuranceStatus: "ISSUED", registrationStatus: "APPLIED",
   hasVehicle: true, vin: "VIN1", pdiStatus: "PASSED", checklist: allTicked,
 };
 const state = (b: PipelineInput, key: string) => pipelineStages(b).find((s) => s.key === key)!.state;
@@ -23,10 +23,21 @@ describe("booking pipeline — stages", () => {
     );
   });
 
-  it("a cash purchase skips the finance stage", () => {
-    expect(state(base, "FINANCE")).toBe("na");
-    expect(state({ ...base, paymentMode: "FINANCE", financeStatus: "APPLIED" }, "FINANCE")).toBe("pending");
-    expect(state({ ...base, paymentMode: "FINANCE", financeStatus: "DISBURSED" }, "FINANCE")).toBe("done");
+  it("payment & finance is never skipped — it's done by the status, loan and DO staff set", () => {
+    expect(pipelineStages(base).find((s) => s.key === "FINANCE")!.label).toBe("Payment & finance");
+    expect(state(base, "FINANCE")).toBe("pending"); // cash, token only
+    expect(state({ ...base, paymentStatus: "Fully paid" }, "FINANCE")).toBe("done");
+    expect(state({ ...base, paymentMode: "ONLINE", paymentStatus: "Fully paid" }, "FINANCE")).toBe("done");
+    const loan = { ...base, paymentMode: "FINANCE", paymentStatus: "Fully paid" };
+    expect(state({ ...loan, financeStatus: "APPLIED" }, "FINANCE")).toBe("pending");
+    expect(state({ ...loan, financeStatus: "DISBURSED" }, "FINANCE")).toBe("pending"); // no DO yet
+    expect(state({ ...loan, financeStatus: "DISBURSED", doNumber: "DO-1" }, "FINANCE")).toBe("done");
+    expect(state({ ...loan, financeStatus: "REJECTED" }, "FINANCE")).toBe("blocked");
+  });
+
+  it("an unfinished payment step keeps handover pending unless a manager overrode it", () => {
+    expect(readinessGaps({ ...ready, paymentStatus: "Partially paid" })).toEqual(["payment"]);
+    expect(readinessGaps({ ...ready, paymentStatus: "Partially paid", paymentOverride: true })).toEqual([]);
   });
 
   it("a rejected loan or a failed PDI blocks handover; KYC not done keeps it pending", () => {
@@ -41,7 +52,7 @@ describe("booking pipeline — stages", () => {
     expect(readinessGaps({ ...ready, checklist: { keys: true } })).toEqual(["handover checklist"]);
     expect(readinessGaps({ ...ready, registrationStatus: "NOT_STARTED" })).toEqual(["RTO application"]);
     expect(readinessGaps({ ...ready, status: "INITIATED" })).toContain("booking confirmation");
-    expect(readinessGaps(base)).toEqual(["KYC", "insurance", "RTO application", "vehicle", "handover checklist"]);
+    expect(readinessGaps(base)).toEqual(["KYC", "payment", "insurance", "RTO application", "vehicle", "handover checklist"]);
   });
 
   it("registration applied is enough for handover; registered completes the stage", () => {
@@ -91,6 +102,13 @@ describe("booking pipeline — section rules", () => {
   it("finance: cash needs nothing; a loan needs a financier, amount and rejection reason", () => {
     expect(financeError({ paymentMode: "CASH", financeStatus: "NOT_REQUIRED" })).toBeNull();
     expect(financeError({ paymentMode: "CASH", financeStatus: "APPLIED" })).toMatch(/cash/);
+    expect(financeError({ paymentMode: "ONLINE", financeStatus: "NOT_REQUIRED" })).toBeNull();
+    expect(financeError({ paymentMode: "ONLINE", financeStatus: "APPLIED" })).toMatch(/online/);
+    expect(financeError({ paymentMode: "CHEQUE", financeStatus: "NOT_REQUIRED" })).toMatch(/Pick cash, online or finance/);
+    // the sanctioned loan can't exceed the price; a DO comes only after approval
+    expect(financeError({ paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "HDFC", loanAmount: 120000, amount: 100000 })).toMatch(/more than the booking amount/);
+    expect(financeError({ paymentMode: "FINANCE", financeStatus: "APPLIED", financier: "HDFC", doNumber: "DO-1" })).toMatch(/Delivery Order/);
+    expect(financeError({ paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "HDFC", loanAmount: 80000, amount: 100000, doNumber: "DO-1" })).toBeNull();
     expect(financeError({ paymentMode: "FINANCE", financeStatus: "APPLIED" })).toMatch(/financier/);
     expect(financeError({ paymentMode: "FINANCE", financeStatus: "APPLIED", financier: "HDFC" })).toBeNull();
     expect(financeError({ paymentMode: "FINANCE", financeStatus: "APPROVED", financier: "HDFC" })).toMatch(/loan amount/);

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
@@ -23,6 +23,8 @@ import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ListResponse } from "@/lib/api-list";
+import { fmtMoney } from "@/lib/format";
+import type { PriceRow } from "./schema";
 
 const schema = z.object({
   customerId: z.string().min(1, "Select a customer"),
@@ -40,6 +42,10 @@ type Cust = { id: string; name: string; mobile: string };
 export function NewBookingForm() {
   const router = useRouter();
   const [customers, setCustomers] = useState<Cust[]>([]);
+  const [prices, setPrices] = useState<PriceRow[]>([]);
+  useEffect(() => {
+    api.get<PriceRow[]>("/crm/prices").then(({ data }) => setPrices(data.filter((p) => p.active))).catch(() => setPrices([]));
+  }, []);
   useEffect(() => {
     api
       .get<ListResponse<Cust>>("/crm/customers?limit=100")
@@ -80,6 +86,13 @@ export function NewBookingForm() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  // Same lookup the server uses: model + variant, else the model's base price.
+  const eq = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+  const [wModel, wVariant] = useWatch({ control: form.control, name: ["model", "variant"] });
+  const platform =
+    prices.find((p) => eq(p.model, wModel) && eq(p.variant, wVariant)) ??
+    (wVariant?.trim() ? prices.find((p) => eq(p.model, wModel) && !p.variant) : undefined);
 
   const custOpts = customers.map((c) => ({
     value: c.id,
@@ -149,13 +162,14 @@ export function NewBookingForm() {
               name="amount"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Booking amount (₹)</FormLabel>
+                  <FormLabel>Booking price (₹)</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
                       step="any"
                       min="0"
-                      value={field.value}
+                      disabled={!!platform}
+                      value={platform ? platform.exShowroom : field.value}
                       onChange={(e) =>
                         field.onChange(
                           e.target.value === "" ? 0 : Number(e.target.value),
@@ -163,6 +177,11 @@ export function NewBookingForm() {
                       }
                     />
                   </FormControl>
+                  <FormDescription>
+                    {platform
+                      ? `Platform price ${fmtMoney(platform.exShowroom)} — the booking uses it. A manager can change it on the booking, with a reason.`
+                      : "No platform price for this model — enter the price."}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

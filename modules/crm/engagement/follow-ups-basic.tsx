@@ -27,7 +27,7 @@ const future = (v: string) => (!v ? "Pick the date and time." : new Date(v).getT
 const ICON: Record<string, React.ElementType> = { Call: Phone, WhatsApp: MessageCircle };
 
 export function FollowUpsBasic({
-  leadId, customerId, rows, onChange, bookings,
+  leadId, customerId, rows, onChange, bookings, initialBooking,
 }: {
   /** On a lead; omitted on a customer's profile (the server picks their booking's or latest lead). */
   leadId?: string;
@@ -36,9 +36,11 @@ export function FollowUpsBasic({
   onChange: () => void;
   /** On a customer's profile: their bookings, so a follow-up can be about one. */
   bookings?: { id: string; name: string; model: string }[];
+  /** Pre-select this booking in "About" (e.g. from a booking's "Schedule follow-up"). */
+  initialBooking?: string | null;
 }) {
   const key = leadId ?? customerId;
-  const [about, setAbout] = useState("general");
+  const [about, setAbout] = useState(() => (initialBooking && bookings?.some((b) => b.id === initialBooking) ? initialBooking : "general"));
   const [type, setType] = useState<string>("Call");
   const [when, setWhen] = useState("");
   const [note, setNote] = useState("");

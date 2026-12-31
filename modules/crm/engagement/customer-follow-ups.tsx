@@ -8,8 +8,12 @@ import type { FollowUpRow } from "./schema";
 
 /** A customer's follow-ups (calls / WhatsApp) — general or about one of their bookings. */
 export function CustomerFollowUps({
-  customerId, bookings,
-}: { customerId: string; bookings: { id: string; name: string; model: string; status: string }[] }) {
+  customerId, bookings, initialBooking,
+}: {
+  customerId: string; bookings: { id: string; name: string; model: string; status: string }[];
+  /** Booking to pre-select in "About" (?booking= from a booking's "Schedule follow-up"). */
+  initialBooking?: string | null;
+}) {
   const [rows, setRows] = useState<FollowUpRow[] | null>(null);
   const load = () => api.get<FollowUpRow[]>(`/crm/customers/${customerId}/follow-ups`).then(({ data }) => setRows(data)).catch(() => setRows([]));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -17,6 +21,8 @@ export function CustomerFollowUps({
   if (!rows) return <Skeleton className="h-48 w-full" />;
   return (
     <FollowUpsBasic
+      key={initialBooking ?? "general"}
+      initialBooking={initialBooking}
       customerId={customerId}
       rows={rows}
       onChange={load}

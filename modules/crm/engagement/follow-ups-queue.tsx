@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { PeriodPicker } from "@/components/period-picker";
 import { fmtDateTime } from "@/lib/format";
 import { errMsg, useCrmMe } from "@/modules/crm/use-crm-me";
 import type { FollowUpRow } from "./schema";
@@ -20,6 +21,8 @@ const SCOPES: { key: string; label: string }[] = [
   { key: "today", label: "Due today" },
   { key: "overdue", label: "Overdue" },
   { key: "pending", label: "All pending" },
+  { key: "done", label: "Done" },
+  { key: "all", label: "All" },
 ];
 
 export function FollowUpsQueue() {
@@ -28,11 +31,12 @@ export function FollowUpsQueue() {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [scope, setScope] = useState("today");
   const [mine, setMine] = useState(false);
+  const [month, setMonth] = useState("");
   const [rows, setRows] = useState<FollowUpRow[]>([]);
   const load = () =>
-    api.get<FollowUpRow[]>(`/crm/follow-ups?scope=${scope}${mine ? "&mine=1" : ""}`).then(({ data }) => setRows(data)).catch(() => setRows([]));
+    api.get<FollowUpRow[]>(`/crm/follow-ups?scope=${scope}${mine ? "&mine=1" : ""}${month ? `&period=${month}` : ""}`).then(({ data }) => setRows(data)).catch(() => setRows([]));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [scope, mine]);
+  useEffect(() => { load(); }, [scope, mine, month]);
 
   // A quick note on a follow-up row — saved on the lead's timeline (and its history).
   const [noteFor, setNoteFor] = useState<string | null>(null);
@@ -76,6 +80,7 @@ export function FollowUpsQueue() {
             {s.label}
           </Button>
         ))}
+        <PeriodPicker value={month} onChange={(v) => { setMonth(v); if (v && scope === "today") setScope("all"); }} className="ml-1" />
         {me && me.level !== "central" && (
           <label className="ml-2 flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My leads only
@@ -88,7 +93,7 @@ export function FollowUpsQueue() {
       <Card className="gap-0 py-0">
         <CardContent className="list-scroll p-0">
           {rows.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">Nothing here — you&apos;re on top of it.</p>
+            <p className="p-6 text-center text-sm text-muted-foreground">{month ? "No follow-ups in this period for this tab." : "Nothing here — you&apos;re on top of it."}</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
@@ -126,9 +131,13 @@ export function FollowUpsQueue() {
                       <td className="p-3 text-muted-foreground">{f.owner ?? "—"}</td>
                       <td className="p-3">
                         <span className="flex flex-wrap gap-1">
-                          {f.overdue
-                            ? <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-400">Overdue</Badge>
-                            : <Badge variant="outline" className="text-[11px]">Due</Badge>}
+                          {f.status === "COMPLETED"
+                            ? <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-400">Done</Badge>
+                            : f.status === "CANCELLED"
+                              ? <Badge variant="outline" className="text-[11px] text-muted-foreground">Cancelled</Badge>
+                              : f.overdue
+                                ? <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-400">Overdue</Badge>
+                                : <Badge variant="outline" className="text-[11px]">Due</Badge>}
                           {f.escalated && <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-400">Escalated</Badge>}
                         </span>
                       </td>
@@ -137,7 +146,7 @@ export function FollowUpsQueue() {
                           <Button size="sm" variant="outline" onClick={() => { setNoteFor(noteFor === f.id ? null : f.id); setNote(""); }}>
                             <StickyNote className="size-4" /> Add note
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => complete(f.id)}><Check className="size-4" /> Done</Button>
+                          {f.status === "PENDING" && <Button size="sm" variant="outline" onClick={() => complete(f.id)}><Check className="size-4" /> Done</Button>}
                         </span>
                       </td>
                     </tr>

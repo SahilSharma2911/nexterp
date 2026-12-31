@@ -8,41 +8,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FileAttach } from "@/components/file-attach";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { fmtMoney, fmtDateTime } from "@/lib/format";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import {
-  BOOKING_DOC_LABELS, BOOKING_DOC_TYPES, FINANCE_LABELS, FINANCE_STATUSES, HANDOVER_ITEMS, INSURANCE_LABELS,
+  BOOKING_DOC_LABELS, BOOKING_DOC_TYPES, HANDOVER_ITEMS, INSURANCE_LABELS,
   KYC_ID_LABELS, KYC_ID_TYPES, KYC_LABELS, REGISTRATION_LABELS, REGISTRATION_STATUSES, SUBSIDY_LABELS,
   SUBSIDY_STATUSES,
 } from "@/lib/booking-pipeline";
 import type { BookingFulfilment, FulfilStage } from "./schema";
 import { StageTracker } from "@/modules/crm/ui";
-
-
-const TONE: Record<string, string> = {
-  VERIFIED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  APPROVED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  DISBURSED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  ISSUED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  REGISTERED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  REJECTED: "border-rose-200 bg-rose-50 text-rose-700",
-  SUBMITTED: "border-amber-200 bg-amber-50 text-amber-700",
-  APPLIED: "border-amber-200 bg-amber-50 text-amber-700",
-  UNDER_REVIEW: "border-amber-200 bg-amber-50 text-amber-700",
-  PENDING: "border-amber-200 bg-amber-50 text-amber-700",
-};
-const StatusBadge = ({ code, label }: { code: string; label: string }) => (
-  <Badge variant="outline" className={TONE[code] ?? ""}>{label}</Badge>
-);
-
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value ?? "—"}</p></div>;
-}
+import { Actions, F, Field, FormRow, Pick, Section, StatusBadge, TONE, num, useSave, type Props } from "./section-kit";
+import { PaymentFinanceSection } from "./payment-section";
 
 /** The 8-stage booking → delivery tracker. */
 export function PipelineTracker({ stages }: { stages: FulfilStage[] }) {
@@ -53,69 +32,6 @@ export function PipelineTracker({ stages }: { stages: FulfilStage[] }) {
     </Card>
   );
 }
-
-type Props = { d: BookingFulfilment; onChange: (d: BookingFulfilment) => void };
-
-function useSave(bookingId: string, onChange: Props["onChange"]) {
-  const [saving, setSaving] = useState(false);
-  async function save(body: Record<string, unknown>, ok: string) {
-    setSaving(true);
-    try {
-      const { data } = await api.patch<BookingFulfilment>(`/crm/bookings/${bookingId}/pipeline`, body);
-      onChange(data);
-      toast.success(ok);
-      return true;
-    } catch (e) {
-      toast.error(errMsg(e, "Couldn't save"));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }
-  return { saving, save };
-}
-
-function Section({
-  title, badge, editable, editing, setEditing, view, form,
-}: {
-  title: string; badge?: React.ReactNode; editable: boolean; editing: boolean;
-  setEditing: (v: boolean) => void; view: React.ReactNode; form: React.ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-        <CardTitle className="flex items-center gap-2 text-sm">{title}{badge}</CardTitle>
-        {editable && !editing && <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Update</Button>}
-      </CardHeader>
-      <CardContent>{editing ? form : view}</CardContent>
-    </Card>
-  );
-}
-
-function Pick({ value, onChange, options, labels, id }: { value: string; onChange: (v: string) => void; options: readonly string[]; labels: Record<string, string>; id?: string }) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
-      <SelectContent>{options.map((o) => <SelectItem key={o} value={o}>{labels[o] ?? o}</SelectItem>)}</SelectContent>
-    </Select>
-  );
-}
-
-function FormRow({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2">{children}</div>;
-}
-function F({ label, children, htmlFor }: { label: string; children: React.ReactNode; htmlFor?: string }) {
-  return <div className="space-y-1.5"><Label htmlFor={htmlFor} className="text-xs">{label}</Label>{children}</div>;
-}
-function Actions({ saving, onCancel, onSave, label = "Save" }: { saving: boolean; onCancel: () => void; onSave: () => void; label?: string }) {
-  return (
-    <div className="mt-3 flex justify-end gap-2">
-      <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
-      <Button size="sm" disabled={saving} onClick={onSave}>{saving ? "Saving…" : label}</Button>
-    </div>
-  );
-}
-const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
 // ── KYC ─────────────────────────────────────────────────────────────────────
 // The dealership uploads the buyer's documents it has already verified and marks
@@ -180,74 +96,6 @@ function KycSection({ d, onChange }: Props) {
             label="Mark KYC complete"
             onSave={async () => {
               if (await save({ section: "kyc", kycStatus: "VERIFIED", idType: f.idType, idNumber: f.idNumber || null }, "KYC complete")) setEditing(false);
-            }}
-          />
-        </>
-      }
-    />
-  );
-}
-
-// ── Purchase mode & finance ─────────────────────────────────────────────────
-function FinanceSection({ d, onChange }: Props) {
-  const p = d.pipeline;
-  const { saving, save } = useSave(d.booking.id, onChange);
-  const [editing, setEditing] = useState(false);
-  const init = () => ({
-    paymentMode: p.paymentMode, financeStatus: p.paymentMode === "FINANCE" ? p.financeStatus : "APPLIED",
-    financier: p.financier ?? "", loanAmount: p.loanAmount?.toString() ?? "", downPayment: p.downPayment?.toString() ?? "",
-    financeRef: p.financeRef ?? "", remarks: p.financeRemarks ?? "",
-  });
-  const [f, setF] = useState(init);
-  const fin = p.paymentMode === "FINANCE";
-  return (
-    <Section
-      title="Purchase & finance"
-      badge={<StatusBadge code={fin ? p.financeStatus : "CASH"} label={fin ? `Loan · ${FINANCE_LABELS[p.financeStatus]}` : "Cash purchase"} />}
-      editable={d.editable}
-      editing={editing}
-      setEditing={(v) => { setF(init()); setEditing(v); }}
-      view={
-        fin ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Financier" value={p.financier} />
-            <Field label="Loan amount" value={p.loanAmount != null ? fmtMoney(p.loanAmount) : "—"} />
-            <Field label="Down payment" value={p.downPayment != null ? fmtMoney(p.downPayment) : "—"} />
-            <Field label="Application / sanction no." value={p.financeRef} />
-            {p.financeRemarks && <div className="sm:col-span-2"><Field label="Remarks" value={p.financeRemarks} /></div>}
-          </div>
-        ) : <p className="text-sm text-muted-foreground">Customer is paying in full — no loan needed.</p>
-      }
-      form={
-        <>
-          <FormRow>
-            <F label="Payment mode" htmlFor="pm"><Pick id="pm" value={f.paymentMode} onChange={(v) => setF({ ...f, paymentMode: v })} options={["CASH", "FINANCE"]} labels={{ CASH: "Cash / full payment", FINANCE: "Loan / finance" }} /></F>
-            {f.paymentMode === "FINANCE" && (
-              <F label="Loan status" htmlFor="fs"><Pick id="fs" value={f.financeStatus} onChange={(v) => setF({ ...f, financeStatus: v })} options={FINANCE_STATUSES.filter((x) => x !== "NOT_REQUIRED")} labels={FINANCE_LABELS} /></F>
-            )}
-          </FormRow>
-          {f.paymentMode === "FINANCE" && (
-            <div className="mt-3 space-y-3">
-              <FormRow>
-                <F label="Financier / bank" htmlFor="fin"><Input id="fin" value={f.financier} onChange={(e) => setF({ ...f, financier: e.target.value })} /></F>
-                <F label="Application / sanction no." htmlFor="fref"><Input id="fref" value={f.financeRef} onChange={(e) => setF({ ...f, financeRef: e.target.value })} /></F>
-                <F label="Loan amount" htmlFor="la"><Input id="la" type="number" min={0} value={f.loanAmount} onChange={(e) => setF({ ...f, loanAmount: e.target.value })} /></F>
-                <F label="Down payment" htmlFor="dp"><Input id="dp" type="number" min={0} value={f.downPayment} onChange={(e) => setF({ ...f, downPayment: e.target.value })} /></F>
-              </FormRow>
-              <F label={f.financeStatus === "REJECTED" ? "Reason for rejection" : "Remarks"} htmlFor="frm"><Input id="frm" value={f.remarks} onChange={(e) => setF({ ...f, remarks: e.target.value })} /></F>
-            </div>
-          )}
-          <Actions
-            saving={saving}
-            onCancel={() => setEditing(false)}
-            onSave={async () => {
-              const cash = f.paymentMode === "CASH";
-              const ok = await save({
-                section: "finance", paymentMode: f.paymentMode, financeStatus: cash ? "NOT_REQUIRED" : f.financeStatus,
-                financier: f.financier || null, loanAmount: num(f.loanAmount), downPayment: num(f.downPayment),
-                financeRef: f.financeRef || null, remarks: f.remarks || null,
-              }, "Finance updated");
-              if (ok) setEditing(false);
             }}
           />
         </>
@@ -446,6 +294,12 @@ function HandoverSection({ d, onChange }: Props) {
         {gaps.length > 0 && (
           <p className="border-t pt-2 text-xs text-muted-foreground">Before handover, still pending: {gaps.join(", ")}.</p>
         )}
+        {/* Why the ERP won't release the vehicle yet — same rule as the delivery guard. */}
+        {d.payment.deliveryBlock && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            Delivery is on hold: {d.payment.deliveryBlock}.
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -522,7 +376,7 @@ export function PipelineSections(props: Props) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <KycSection {...props} />
-      <FinanceSection {...props} />
+      <div className="lg:col-span-2"><PaymentFinanceSection {...props} /></div>
       <InsuranceSection {...props} />
       <RegistrationSection {...props} />
       {/* EV subsidy hidden (client's call) — SubsidySection stays built for a later phase. */}

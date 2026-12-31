@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { PeriodPicker, periodLabel } from "@/components/period-picker";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { InitialsAvatar, ListSkeleton, timeAgo } from "@/modules/crm/ui";
 
@@ -38,6 +39,8 @@ export function SalespeopleView() {
   const sp = useSearchParams();
   const { data: me } = useCrmMe();
   const days = sp.get("days") ?? "30";
+  // A picked date / month / year; empty = the last 30 days.
+  const period = sp.get("period") ?? "";
   const dealer = sp.get("dealer") ?? "";
   const status = sp.get("status") ?? "active";
   const sort = sp.get("sort") ?? "bookings";
@@ -69,7 +72,7 @@ export function SalespeopleView() {
   const kpis: StatItem[] = d
     ? [
         { label: "Salespeople", value: d.summary.salespeople, icon: Users, color: "blue", sub: `${d.summary.active} active` },
-        { label: "Leads handed out", value: d.summary.assigned, icon: Target, color: "violet", sub: `last ${d.days} days` },
+        { label: "Leads handed out", value: d.summary.assigned, icon: Target, color: "violet", sub: period ? periodLabel(period) : `last ${d.days} days` },
         { label: "Bookings", value: d.summary.bookings, icon: CalendarCheck, color: "green", sub: `${d.summary.delivered} delivered` },
         { label: "Lead → booking", value: `${d.summary.conversion}%`, icon: Percent, color: "teal" },
         { label: "Overdue follow-ups", value: d.summary.overdueFollowUps, icon: AlarmClock, tone: d.summary.overdueFollowUps ? "warning" : "default" },
@@ -85,12 +88,7 @@ export function SalespeopleView() {
             <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
             <Input className="pl-8" placeholder="Search name / email…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search salespeople" />
           </div>
-          <Select value={days} onValueChange={(v) => set("days", v, "30")}>
-            <SelectTrigger className="w-36" aria-label="Period"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {[["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"]].map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <PeriodPicker value={period} onChange={(v) => set("period", v)} placeholder="Last 30 days" />
           {(me?.level === "central" || me?.level === "region") && d && (
             <div className="w-56">
               <Combobox
@@ -133,7 +131,7 @@ export function SalespeopleView() {
               </thead>
               <tbody>
                 {d.rows.map((r) => (
-                  <tr key={r.id} onClick={() => router.push(`/crm/salespeople/${r.id}${days !== "30" ? `?days=${days}` : ""}`)} className="cursor-pointer border-b transition-colors last:border-0 hover:bg-accent">
+                  <tr key={r.id} onClick={() => router.push(`/crm/salespeople/${r.id}${period ? `?period=${period}` : days !== "30" ? `?days=${days}` : ""}`)} className="cursor-pointer border-b transition-colors last:border-0 hover:bg-accent">
                     <td className="p-3">
                       <span className="flex items-center gap-2.5">
                         <InitialsAvatar name={r.name} className="size-8" />

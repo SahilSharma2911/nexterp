@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HttpError } from "@/lib/api-server";
 import { canApproveDiscount, type CrmScope } from "@/lib/crm-access";
+import { lastDays, periodRange } from "@/lib/crm-period";
 
 // Salespeople across the network and how each is doing. Central sees every
 // dealership's team, a regional manager their area, a dealer owner / manager
@@ -18,7 +19,9 @@ function teamDealers(s: CrmScope): string[] | null {
   throw new HttpError(403, "Only the central team, regional managers and dealer owners / managers can see salespeople.");
 }
 
-const since = (days: number) => new Date(Date.now() - days * 86400_000);
+type Range = { from: Date; to: Date };
+/** A picked day / month / year, else the last N days. */
+const windowFor = (days: number, period?: string | null): Range => periodRange(period) ?? lastDays(days);
 
 export type SalespersonRow = {
   id: string; name: string; email: string; dealerId: string | null; dealer: string | null; active: boolean;
@@ -27,17 +30,17 @@ export type SalespersonRow = {
 };
 
 /** Per-salesperson numbers for these users over the period. */
-async function metrics(ids: string[], days: number) {
-  const from = since(days);
+async function metrics(ids: string[], range: Range) {
+  const { from, to } = range;
   const now = new Date();
   const mine = { salespersonId: { in: ids } };
   const [open, assigned, lost, drives, books, delivered, overdue, acts] = await Promise.all([
     prisma.lead.groupBy({ by: ["salespersonId"], _count: true, where: { ...mine, status: { notIn: [...CLOSED] } } }),
-    prisma.lead.groupBy({ by: ["salespersonId"], _count: true, where: { ...mine, createdAt: { gte: from } } }),
-    prisma.lead.groupBy({ by: ["salespersonId"], _count: true, where: { ...mine, status: "LOST", updatedAt: { gte: from } } }),
-    prisma.testDrive.findMany({ where: { status: "COMPLETED", scheduledAt: { gte: from }, lead: mine }, select: { lead: { select: { salespersonId: true } } } }),
-    prisma.booking.findMany({ where: { status: { not: "CANCELLED" }, createdAt: { gte: from }, lead: mine }, select: { amount: true, lead: { select: { salespersonId: true } } } }),
-    prisma.booking.findMany({ where: { status: "COMPLETED", updatedAt: { gte: from }, lead: mine }, select: { lead: { select: { salespersonId: true } } } }),
+    prisma.lead.groupBy({ by: ["salespersonId"], _count: true, where: { ...mine, createdAt: { gte: from, lt: to } } }),
+    prisma.lead.groupBy({ by: ["salespersonId"], _count: true, where: { ...mine, status: "LOST", updatedAt: { gte: from, lt: to } } }),
+    prisma.testDrive.findMany({ where: { status: "COMPLETED", scheduledAt: { gte: from, lt: to }, lead: mine }, select: { lead: { select: { salespersonId: true } } } }),
+    prisma.booking.findMany({ where: { status: { not: "CANCELLED" }, createdAt: { gte: from, lt: to }, lead: mine }, select: { amount: true, lead: { select: { salespersonId: true } } } }),
+    prisma.booking.findMany({ where: { status: "COMPLETED", updatedAt: { gte: from, lt: to }, lead: mine }, select: { lead: { select: { salespersonId: true } } } }),
     prisma.followUp.findMany({ where: { status: "PENDING", scheduledAt: { lt: now }, lead: mine }, select: { lead: { select: { salespersonId: true } } } }),
     prisma.crmActivity.groupBy({ by: ["leadId"], _max: { at: true }, where: { lead: mine } }),
   ]);
@@ -70,7 +73,7 @@ async function metrics(ids: string[], days: number) {
 
 export async function listSalespeople(
   s: CrmScope,
-  f: { days?: number; dealerId?: string; q?: string; status?: string; sort?: string } = {},
+  f: { days?: number; period?: string; dealerId?: string; q?: string; status?: string; sort?: string } = {},
 ) {
   const scope = teamDealers(s);
   const days = Math.min(Math.max(f.days ?? 30, 1), 365);
@@ -85,7 +88,7 @@ export async function listSalespeople(
     where, select: { id: true, name: true, email: true, disabled: true, dealerId: true, dealer: { select: { name: true } } },
     orderBy: { name: "asc" }, take: 1000,
   });
-  const m = await metrics(users.map((u) => u.id), days);
+  const m = await metrics(users.map((u) => u.id), windowFor(days, f.period));
   const rows: SalespersonRow[] = users.map((u) => {
     const assigned = m.assigned.get(u.id) ?? 0;
     const bookings = m.books.get(u.id) ?? 0;
@@ -124,7 +127,7 @@ export async function listSalespeople(
   };
 }
 
-export async function salespersonDetail(s: CrmScope, userId: string, days = 30) {
+export async function salespersonDetail(s: CrmScope, userId: string, days = 30, period?: string | null) {
   const scope = teamDealers(s);
   const u = await prisma.user.findUnique({
     where: { id: userId },
@@ -133,7 +136,7 @@ export async function salespersonDetail(s: CrmScope, userId: string, days = 30) 
   // Someone outside the user's area is "not found", same as a wrong id.
   if (!u || !u.dealerId || (scope && !scope.includes(u.dealerId))) throw new HttpError(404, "Salesperson not found");
   days = Math.min(Math.max(days, 1), 365);
-  const m = await metrics([u.id], days);
+  const m = await metrics([u.id], windowFor(days, period));
   const mine = { salespersonId: u.id };
   const now = new Date();
   const sixMonths = new Date(now.getFullYear(), now.getMonth() - 5, 1);

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { postGL, getAccountId } from "@/lib/gl";
 import { postStockLedger } from "@/lib/stock-ledger";
 import { SALE_COVERAGE } from "@/lib/services/warranty-eligibility";
+import { paymentState } from "@/lib/booking-payments";
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 import type {
@@ -220,6 +221,20 @@ export async function deliverVehicle(
   });
   if (pendingKyc)
     throw new Error(`Can't deliver — complete the buyer's KYC on booking ${pendingKyc.name} first (upload the ID and address proof and mark it complete).`);
+  // …and until its Payment & finance step is done as staff marked it (status,
+  // loan, DO), unless a dealer owner / manager allowed delivery with a reason.
+  const open = await prisma.booking.findMany({
+    where: { vehicleId: id, status: { notIn: ["CANCELLED", "COMPLETED"] } },
+    select: {
+      name: true, amount: true, paymentMode: true, paymentStatus: true, financeStatus: true, loanAmount: true,
+      doNumber: true, paymentOverrideAt: true,
+      payments: { where: { voidedAt: null }, select: { payer: true, kind: true, amount: true } },
+    },
+  });
+  for (const b of open) {
+    const block = paymentState(b).deliveryBlock;
+    if (block) throw new Error(`Can't deliver — booking ${b.name}: ${block}. A dealer owner / manager can allow delivery on the booking page.`);
+  }
   const customer = values.customerName.trim();
   const accessories = (values.accessories ?? []).map((a) => ({
     itemId: a.itemId,

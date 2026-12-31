@@ -117,7 +117,11 @@ export type Customer360 = {
   leads: { id: string; name: string; status: string; source: string; dealer: string | null; salesperson: string | null; createdAt: string }[];
   testDrives: TestDriveRow[];
   quotations: { id: string; name: string; model: string; variant: string | null; total: number; status: string; createdAt: string }[];
-  bookings: { id: string; name: string; model: string; status: string; dealer: string | null; paymentStatus: string | null; createdAt: string }[];
+  bookings: {
+    id: string; name: string; model: string; status: string; dealer: string | null; paymentStatus: string | null; createdAt: string;
+    /** Booking price, and what recorded payments add up to (info only). */
+    amount: number; paid: number; balance: number;
+  }[];
   vehicles: { id: string; vin: string; model: string; status: string; deliveredAt: string | null; dealer: string | null }[];
   timeline: { at: string; kind: string; text: string; by: string | null }[];
 };

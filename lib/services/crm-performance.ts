@@ -6,6 +6,7 @@ import { requireCentral } from "@/lib/crm-scope";
 import type { CrmScope } from "@/lib/crm-access";
 import { notify } from "@/lib/services/crm-notifications";
 import { targetProgress } from "@/lib/crm-targets";
+import { periodRange, previousPeriod, targetMonths } from "@/lib/crm-period";
 import { bucketer, fillSeries } from "@/lib/crm-series";
 import type { CrmPerformance, DealerPerfRow, TargetValues } from "@/modules/crm/performance/schema";
 
@@ -14,24 +15,18 @@ function currentPeriod() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
-/** [start, end) of a YYYY-MM period in IST. */
-function periodRange(period: string) {
-  const [y, m] = period.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, 1) - 5.5 * 3600_000);
-  const end = new Date(Date.UTC(y, m, 1) - 5.5 * 3600_000);
-  return { start, end };
-}
-/** The month before a YYYY-MM period. */
-function previousPeriod(period: string) {
-  const [y, m] = period.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+/** [start, end) of a day / month / year in IST. */
+function windowOf(period: string) {
+  const r = periodRange(period);
+  if (!r) throw new HttpError(422, "Use YYYY-MM-DD, YYYY-MM or YYYY for the period");
+  return { start: r.from, end: r.to };
 }
 
-// Dealer performance for one month (PRD §18). Every count uses the same
-// period, so actuals compare like-for-like with the month's targets.
+// Dealer performance for a day, a month or a year (PRD §18). Every count uses
+// the same window, so actuals compare like-for-like with the targets (a
+// month's own, a year's months added up; a single day has none).
 export async function dealerPerformance(s: CrmScope, period = currentPeriod()): Promise<CrmPerformance> {
-  if (!/^\d{4}-\d{2}$/.test(period)) throw new HttpError(422, "Use YYYY-MM for the period");
-  const { start, end } = periodRange(period);
+  const { start, end } = windowOf(period);
   const inPeriod = { gte: start, lt: end };
   const dealerFilter: Prisma.DealerWhereInput = { disabled: false, ...(s.dealerIds === null ? {} : { id: { in: s.dealerIds } }) };
   const dealers = await prisma.dealer.findMany({
@@ -42,7 +37,7 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   const onDealers = { dealerId: { in: ids } };
 
   // Day-by-day trend for the month, and last month's totals to compare with.
-  const pr = periodRange(previousPeriod(period));
+  const pr = windowOf(previousPeriod(period));
   const inPrev = { gte: pr.start, lt: pr.end };
   const extrasQ = Promise.all([
     prisma.lead.findMany({ where: { ...onDealers, createdAt: inPeriod }, select: { createdAt: true } }),
@@ -69,7 +64,7 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
       prisma.booking.groupBy({ by: ["dealerId"], _count: true, where: { ...onDealers, status: "COMPLETED", updatedAt: inPeriod } }),
       prisma.followUp.findMany({ where: { status: "COMPLETED", completedAt: inPeriod, lead: onDealers }, select: { lead: { select: { dealerId: true } } } }),
       prisma.followUp.findMany({ where: { status: "PENDING", scheduledAt: { lt: new Date() }, lead: onDealers }, select: { lead: { select: { dealerId: true } } } }),
-      prisma.dealerTarget.findMany({ where: { period, dealerId: { in: ids } } }),
+      prisma.dealerTarget.findMany({ where: { period: { in: targetMonths(period) }, dealerId: { in: ids } } }),
     ]);
 
   const perDealer = new Map<string, DealerPerfRow>();
@@ -121,7 +116,9 @@ export async function dealerPerformance(s: CrmScope, period = currentPeriod()): 
   }
   for (const t of targets) {
     const r = perDealer.get(t.dealerId);
-    if (r) r.target = { leads: t.leads, testDrives: t.testDrives, bookings: t.bookings, deliveries: t.deliveries };
+    if (!r) continue;
+    const was = r.target ?? { leads: 0, testDrives: 0, bookings: 0, deliveries: 0 };
+    r.target = { leads: was.leads + t.leads, testDrives: was.testDrives + t.testDrives, bookings: was.bookings + t.bookings, deliveries: was.deliveries + t.deliveries };
   }
 
   const rows = [...perDealer.values()].map((r) => {

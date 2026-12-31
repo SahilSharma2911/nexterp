@@ -16,6 +16,7 @@ import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox } from "@/components/ui/combobox";
 import { errMsg } from "@/modules/crm/use-crm-me";
+import { PeriodPicker, periodLabel } from "@/components/period-picker";
 import type { CrmPerformance } from "./schema";
 
 function pctTone(n: number) {
@@ -50,6 +51,9 @@ const thisMonth = () => {
 export function PerformanceView() {
   const [data, setData] = useState<CrmPerformance | null>(null);
   const [period, setPeriod] = useState(thisMonth());
+  // A day or a year can be viewed; targets are set per month only.
+  const monthly = /^\d{4}-\d{2}$/.test(period);
+  const shown = periodLabel(period);
   const [tDealer, setTDealer] = useState("");
   const [tLeads, setTLeads] = useState("0");
   const [tTd, setTTd] = useState("0");
@@ -112,14 +116,14 @@ export function PerformanceView() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Label htmlFor="perf-period">Month</Label>
-        <Input id="perf-period" type="month" className="w-44" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} />
+        <PeriodPicker value={period} onChange={(v) => v && setPeriod(v)} placeholder="Pick a period" />
+        {!monthly && <span className="text-xs text-muted-foreground">Targets are set per month — pick a month to set or change them.</span>}
       </div>
       <StatCards items={kpis} count={6} className="lg:grid-cols-3 xl:grid-cols-6" />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Who brought the sale in · {period}</CardTitle>
+          <CardTitle className="text-base">Who brought the sale in · {shown}</CardTitle>
           <p className="text-sm text-muted-foreground">Leads Seeka brought in (website, ads, central team) versus the dealerships&apos; own walk-ins and calls — and how many of each were sold.</p>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -141,7 +145,7 @@ export function PerformanceView() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Dealer comparison · {period}</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-sm">Dealer comparison · {shown}</CardTitle></CardHeader>
         <CardContent className="list-scroll p-0">
           {data.dealers.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">No dealers to show for this period.</p>
@@ -151,7 +155,7 @@ export function PerformanceView() {
                 <tr className="border-y text-left text-xs text-muted-foreground">
                   <th className="min-w-44 p-3 font-medium">Dealer</th>
                   <th className="p-3 font-medium">Seeka sales manager</th>
-                  <th className="min-w-44 p-3 font-medium">Target ({period})</th>
+                  <th className="min-w-44 p-3 font-medium">Target ({shown})</th>
                   <th className="p-3 text-right font-medium">Leads</th>
                   <th className="p-3 text-right font-medium">Test drives</th>
                   <th className="p-3 text-right font-medium">Bookings</th>
@@ -187,7 +191,7 @@ export function PerformanceView() {
                     </td>
                     <td className="p-3">
                       {r.progress.status === "NO_TARGET" ? (
-                        data.canSetTargets
+                        data.canSetTargets && monthly
                           ? <Button size="sm" variant="outline" className="h-8" onClick={() => (tDealer === r.dealerId ? setTDealer("") : editTarget(r))}>Set target</Button>
                           : <span className="text-muted-foreground">No target</span>
                       ) : (
@@ -199,7 +203,7 @@ export function PerformanceView() {
                           <div className="h-1.5 rounded-full bg-muted">
                             <div className={cn("h-1.5 rounded-full", BAR_TONE[r.progress.status])} style={{ width: `${Math.min(r.progress.pct ?? 0, 100)}%` }} />
                           </div>
-                          {data.canSetTargets && <button type="button" className="text-xs text-primary hover:underline" onClick={() => (tDealer === r.dealerId ? setTDealer("") : editTarget(r))}>Edit target</button>}
+                          {data.canSetTargets && monthly && <button type="button" className="text-xs text-primary hover:underline" onClick={() => (tDealer === r.dealerId ? setTDealer("") : editTarget(r))}>Edit target</button>}
                         </div>
                       )}
                     </td>
@@ -223,7 +227,7 @@ export function PerformanceView() {
                     <tr className="border-b bg-primary/[0.03]">
                       <td colSpan={99} className="p-3">
                         <div className="flex flex-wrap items-end gap-3">
-                          <p className="w-full text-sm font-medium">Target for {r.dealer} · {period}</p>
+                          <p className="w-full text-sm font-medium">Target for {r.dealer} · {shown}</p>
                           <div className="space-y-1"><Label htmlFor="t-leads" className="text-xs">Leads</Label><Input id="t-leads" type="number" min={0} className="w-28 bg-card" value={tLeads} onChange={(e) => setTLeads(e.target.value)} /></div>
                           <div className="space-y-1"><Label htmlFor="t-td" className="text-xs">Test drives</Label><Input id="t-td" type="number" min={0} className="w-28 bg-card" value={tTd} onChange={(e) => setTTd(e.target.value)} /></div>
                           <div className="space-y-1"><Label htmlFor="t-bk" className="text-xs">Bookings</Label><Input id="t-bk" type="number" min={0} className="w-28 bg-card" value={tBk} onChange={(e) => setTBk(e.target.value)} /></div>

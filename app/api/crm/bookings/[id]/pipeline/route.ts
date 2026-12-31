@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// Update one section of the booking → delivery pipeline (KYC, finance,
+// Update one section of the booking → delivery pipeline (KYC, payment & finance,
 // insurance, registration, subsidy or handover checklist).
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   try {

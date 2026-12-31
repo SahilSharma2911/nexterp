@@ -2,6 +2,8 @@
 // dealer (leads, test drives, bookings, deliveries); this says how far along
 // the dealer is and whether that's on pace for the month.
 
+import { periodElapsed } from "@/lib/crm-period";
+
 export type TargetNumbers = { leads: number; testDrives: number; bookings: number; deliveries: number };
 export type TargetStatus = "ACHIEVED" | "ON_TRACK" | "BEHIND" | "MISSED" | "NO_TARGET";
 
@@ -11,15 +13,9 @@ export const TARGET_STATUS_LABELS: Record<TargetStatus, string> = {
 
 const METRICS: (keyof TargetNumbers)[] = ["leads", "testDrives", "bookings", "deliveries"];
 
-/** Share of the month gone by (1 for a past month, 0 for a future one). */
+/** Share of the period (a month, or a day / year) gone by: 1 once it's over, 0 before it starts. */
 export function monthElapsed(period: string, now: Date = new Date()): number {
-  const [y, m] = period.split("-").map(Number);
-  const start = new Date(y, m - 1, 1).getTime();
-  const end = new Date(y, m, 1).getTime();
-  const t = now.getTime();
-  if (t >= end) return 1;
-  if (t <= start) return 0;
-  return (t - start) / (end - start);
+  return periodElapsed(period, now);
 }
 
 export function targetProgress(

@@ -10,7 +10,7 @@ export default function BookingsPage() {
     <>
       <PageHeader
         title="Bookings"
-        subtitle="Booking to delivery — KYC, finance, insurance, registration, PDI and handover"
+        subtitle="Booking to delivery — KYC, payment & finance, insurance, registration, PDI and handover"
         actions={
           <Button asChild size="sm">
             <Link href="/crm/bookings/new">

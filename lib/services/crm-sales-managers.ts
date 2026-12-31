@@ -6,6 +6,7 @@ import { dealerPerformance } from "@/lib/services/crm-performance";
 import { ACCEPTANCE_SLA_HOURS } from "@/lib/crm-rules";
 import type { DealerPerfRow } from "@/modules/crm/performance/schema";
 import { lastActivityAt, managerProgress, managerTrend } from "@/lib/services/crm-sales-manager-targets";
+import { periodKind } from "@/lib/crm-period";
 
 // Seeka's own sales managers — each looks after the dealers central puts them
 // on. Central sees all of them; a manager can open their own page. The numbers
@@ -77,7 +78,7 @@ async function taskCounts(userId: string, dealers: DealerPerfRow[]) {
 export async function salesManagerDetail(s: CrmScope, id: string, period = thisMonth()) {
   // Central sees anyone; a manager only their own page.
   if (!(s.level === "central" || (s.level === "region" && s.userId === id))) throw new HttpError(404, "Sales manager not found");
-  if (!/^\d{4}-\d{2}$/.test(period)) throw new HttpError(422, "Use YYYY-MM for the period");
+  if (!periodKind(period)) throw new HttpError(422, "Use YYYY-MM-DD, YYYY-MM or YYYY for the period");
   const u = await prisma.user.findFirst({
     where: { id, crmRole: ROLE },
     select: { id: true, name: true, email: true, role: true, crmRole: true, dealerId: true, regionId: true, disabled: true, createdAt: true },

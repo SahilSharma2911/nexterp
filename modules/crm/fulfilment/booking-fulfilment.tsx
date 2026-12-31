@@ -87,7 +87,7 @@ export function BookingFulfilmentView({ bookingId }: { bookingId: string }) {
         <CardContent className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           <Field label="Customer" value={<Link href={`/crm/customers/${d.booking.customerId}`} className="text-primary hover:underline">{d.booking.customer}</Link>} />
           <Field label="Dealer" value={d.booking.dealer} />
-          <Field label="Amount" value={fmtMoney(d.booking.amount)} />
+          <Field label="Price" value={fmtMoney(d.booking.amount)} />
           <Field label="Expected delivery" value={d.booking.expectedDeliveryAt ? fmtDateTime(d.booking.expectedDeliveryAt) : "—"} />
           <Field label="Payment" value={d.booking.paymentStatus ?? "Not recorded"} />
           {d.booking.notes && <div className="sm:col-span-3"><Field label="Notes" value={d.booking.notes} /></div>}

@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/api-server";
 import type { CrmScope } from "@/lib/crm-access";
 import { recordAudit } from "@/lib/services/audit-log";
 import { monthElapsed } from "@/lib/crm-targets";
+import { periodEndMonth, periodKind, periodRange, targetMonths } from "@/lib/crm-period";
 import {
   MANAGER_ACTIVITY_TYPES,
   type ManagerActivityItem,
@@ -28,10 +29,11 @@ export const currentPeriod = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
-/** [start, end) of a YYYY-MM period in IST — same window Dealer Performance uses. */
-function periodRange(period: string) {
-  const [y, m] = period.split("-").map(Number);
-  return { start: new Date(Date.UTC(y, m - 1, 1) - 5.5 * 3600_000), end: new Date(Date.UTC(y, m, 1) - 5.5 * 3600_000) };
+/** [start, end) of a day / month / year in IST — same window Dealer Performance uses. */
+function windowOf(period: string) {
+  const r = periodRange(period);
+  if (!r) throw new HttpError(422, "Use YYYY-MM-DD, YYYY-MM or YYYY for the period");
+  return { start: r.from, end: r.to };
 }
 /** The `n` months ending with `period`, oldest first. */
 function lastMonths(period: string, n: number) {
@@ -41,8 +43,13 @@ function lastMonths(period: string, n: number) {
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
   });
 }
+/** Targets are set per month. */
 function checkPeriod(period: string) {
   if (!PERIOD.test(period)) throw new HttpError(422, "Use YYYY-MM for the period");
+}
+/** Viewing works for a day, a month or a year. */
+function checkViewPeriod(period: string) {
+  if (!periodKind(period)) throw new HttpError(422, "Use YYYY-MM-DD, YYYY-MM or YYYY for the period");
 }
 
 /** Central sees any manager; a manager only themself. Everyone else: not found. */
@@ -62,7 +69,7 @@ export async function managerDealerIds(userId: string) {
 /** What the manager's dealers did in a month (definitions match Dealer Performance). */
 export async function managerActuals(dealerIds: string[], period: string): Promise<ManagerNumbers> {
   if (!dealerIds.length) return { leads: 0, bookings: 0, deliveries: 0, bookingValue: 0 };
-  const { start, end } = periodRange(period);
+  const { start, end } = windowOf(period);
   const inPeriod = { gte: start, lt: end };
   const onDealers = { dealerId: { in: dealerIds } };
   const booked: Prisma.BookingWhereInput = { ...onDealers, createdAt: inPeriod, status: { not: "CANCELLED" } };
@@ -75,7 +82,7 @@ export async function managerActuals(dealerIds: string[], period: string): Promi
   return { leads, bookings, deliveries, bookingValue: Number(value._sum.amount ?? 0) };
 }
 
-type TargetRow = { leads: number | null; bookings: number | null; deliveries: number | null; bookingValue: Prisma.Decimal | null; setBy: string | null; updatedAt: Date };
+type TargetRow = { leads: number | null; bookings: number | null; deliveries: number | null; bookingValue: Prisma.Decimal | number | null; setBy: string | null; updatedAt: Date };
 const toNumbers = (t: TargetRow): ManagerTargetNumbers => ({
   leads: t.leads, bookings: t.bookings, deliveries: t.deliveries, bookingValue: t.bookingValue == null ? null : Number(t.bookingValue),
 });
@@ -98,21 +105,37 @@ export function progressOf(period: string, row: TargetRow | null, actual: Manage
   return { ...base, pct, status };
 }
 
-/** One manager's month — `dealerIds` may be passed when already known. */
+/** One manager's day / month / year — `dealerIds` may be passed when already known. */
 export async function managerProgress(userId: string, period: string, dealerIds?: string[]): Promise<ManagerProgress> {
-  checkPeriod(period);
+  checkViewPeriod(period);
   const ids = dealerIds ?? (await managerDealerIds(userId));
-  const [row, actual] = await Promise.all([
-    prisma.salesManagerTarget.findUnique({ where: { userId_period: { userId, period } } }),
+  const months = targetMonths(period);
+  const [rows, actual] = await Promise.all([
+    months.length ? prisma.salesManagerTarget.findMany({ where: { userId, period: { in: months } } }) : Promise.resolve([]),
     managerActuals(ids, period),
   ]);
-  return progressOf(period, row, actual);
+  return progressOf(period, sumTargets(rows), actual);
+}
+
+/** A year's target = its months added up (a metric with no month set stays unset). */
+function sumTargets(rows: TargetRow[]): TargetRow | null {
+  if (!rows.length) return null;
+  if (rows.length === 1) return rows[0];
+  const add = (k: "leads" | "bookings" | "deliveries") => rows.some((r) => r[k] != null) ? rows.reduce((t, r) => t + (r[k] ?? 0), 0) : null;
+  const value = rows.some((r) => r.bookingValue != null) ? rows.reduce((t, r) => t + Number(r.bookingValue ?? 0), 0) : null;
+  const latest = rows.reduce((a, b) => (a.updatedAt > b.updatedAt ? a : b));
+  return {
+    leads: add("leads"), bookings: add("bookings"), deliveries: add("deliveries"),
+    bookingValue: value,
+    setBy: latest.setBy, updatedAt: latest.updatedAt,
+  };
 }
 
 /** Last `months` months ending at `period`: target vs achieved per month. */
 export async function managerTrend(userId: string, period: string, dealerIds: string[], months = 6) {
-  checkPeriod(period);
-  const periods = lastMonths(period, months);
+  checkViewPeriod(period);
+  // A year shows its 12 months; a day or a month, the months up to it.
+  const periods = periodKind(period) === "year" ? targetMonths(period) : lastMonths(periodEndMonth(period), months);
   const rows = await prisma.salesManagerTarget.findMany({ where: { userId, period: { in: periods } } });
   const byPeriod = new Map(rows.map((r) => [r.period, r]));
   return Promise.all(periods.map(async (p) => {
@@ -123,7 +146,7 @@ export async function managerTrend(userId: string, period: string, dealerIds: st
 
 /** GET a manager's target for a month: central, or the manager themself. */
 export async function getManagerTarget(s: CrmScope, id: string, period = currentPeriod()) {
-  checkPeriod(period);
+  checkViewPeriod(period);
   const u = await assertManagerVisible(s, id);
   return { person: u, canEdit: s.level === "central", progress: await managerProgress(u.id, period) };
 }
