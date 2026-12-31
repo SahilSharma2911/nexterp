@@ -28,6 +28,8 @@ import {
   vehicleFormSchema,
   REGISTRATION_STATUSES,
   REGISTRATION_STATUS_LABELS,
+  VEHICLE_STATUSES,
+  VEHICLE_STATUS_LABELS,
   type VehicleFormValues,
 } from "./schema";
 import { useCreateVehicle, useUpdateVehicle, useVehicle } from "./queries";
@@ -152,6 +154,13 @@ export function VehicleForm({
       // the generic details (variant, colour, specs, image, price).
       if (!values.itemId) {
         form.setError("itemId", { message: "Pick the model first" });
+        return;
+      }
+      // Any stage past In-Stock means the unit has left Seeka — it must name a dealer.
+      if (values.status !== "IN_STOCK" && !values.dealerId) {
+        form.setError("dealerId", {
+          message: "Pick the dealer this unit is with (required past In-Stock)",
+        });
         return;
       }
       create.mutate(values, { onSuccess: done });
@@ -557,36 +566,67 @@ export function VehicleForm({
                 )}
               />
             )}
-            {isEdit && (
+            {/* Current stage — only when registering an existing unit, so an
+                already-placed vehicle can be entered at its real stage (at a
+                dealer / delivered) without re-walking allocate → dispatch. */}
+            {!isEdit && (
               <FormField
                 control={form.control}
-                name="dealerId"
+                name="status"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Dealer</FormLabel>
+                    <FormLabel>Current stage</FormLabel>
                     <FormControl>
                       <Combobox
-                        options={[
-                          { value: "", label: "— Unassigned —" },
-                          ...dealerOptions.map((d) => ({
-                            value: d.id,
-                            label: d.name,
-                          })),
-                        ]}
-                        value={field.value ?? ""}
+                        options={VEHICLE_STATUSES.map((s) => ({
+                          value: s,
+                          label: VEHICLE_STATUS_LABELS[s],
+                        }))}
+                        value={field.value}
                         onChange={field.onChange}
-                        placeholder="— Unassigned —"
-                        searchPlaceholder="Search dealers…"
+                        placeholder="Select stage"
                       />
                     </FormControl>
                     <FormDescription>
-                      Usually set when allocating the unit to a dealer.
+                      Where this unit already is. Pick a dealer below for any stage past
+                      In-Stock.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             )}
+            <FormField
+              control={form.control}
+              name="dealerId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Dealer</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={[
+                        { value: "", label: "— Unassigned —" },
+                        ...dealerOptions.map((d) => ({
+                          value: d.id,
+                          label: d.name,
+                        })),
+                      ]}
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      placeholder="— Unassigned —"
+                      searchPlaceholder="Search dealers…"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {isEdit
+                      ? "Usually set when allocating the unit to a dealer."
+                      : "Required once the unit has left Seeka (allocated, in transit, at the dealer, or delivered)."}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <FormField
               control={form.control}
               name="mfgDate"

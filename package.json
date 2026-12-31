@@ -18,6 +18,7 @@
     "seed:batch": "tsx scripts/seed-batch-allocation.ts",
     "seed:warranty-issue": "tsx scripts/seed-warranty-issue.ts",
     "seed:transporters": "tsx scripts/seed-transporters.ts",
+    "seed:vehicle-lifecycle": "tsx scripts/seed-vehicle-lifecycle.ts",
     "seed:mrp-demo": "tsx prisma/seed-mrp-demo.ts"
   },
   "dependencies": {
