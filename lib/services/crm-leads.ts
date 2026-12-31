@@ -896,6 +896,26 @@ export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFi
   };
 }
 
+export type CustomerStats = { total: number; notBooked: number; booked: number; bought: number; newThisMonth: number; incomplete: number };
+
+/** Headline numbers for the Customers page — same scope and stage rules as the list. */
+export async function customerStats(s: CrmScope): Promise<CustomerStats> {
+  const base: Prisma.CrmCustomerWhereInput = { AND: [customerWhere(s) as Prisma.CrmCustomerWhereInput, { convertedAt: { not: null } }] };
+  const mine = dealerRecordWhere(s) as Prisma.BookingWhereInput;
+  const count = (extra: Prisma.CrmCustomerWhereInput) => prisma.crmCustomer.count({ where: { AND: [base, extra] } });
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const [total, bought, booked, newThisMonth, incomplete] = await Promise.all([
+    count({}),
+    count({ bookings: { some: { AND: [mine, { status: "COMPLETED" }] } } }),
+    count({ bookings: { some: { AND: [mine, { status: { in: OPEN_BOOKING_LIST } }] }, none: { AND: [mine, { status: "COMPLETED" }] } } }),
+    count({ convertedAt: { gte: monthStart } }),
+    count({ OR: [{ email: null }, { email: "" }, { pinCode: null }, { pinCode: "" }] }),
+  ]);
+  return { total, notBooked: Math.max(total - bought - booked, 0), booked, bought, newThisMonth, incomplete };
+}
+
 /** Values for the customer filters (sources actually in use). */
 export async function customerFilterOptions(s: CrmScope) {
   const sources = await prisma.crmCustomer.groupBy({

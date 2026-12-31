@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, LifeBuoy, Copy, Users, X } from "lucide-react";
+import { Search, Eye, LifeBuoy, Copy, Users, X, UserCheck, CalendarCheck, CircleCheckBig, UserPlus, AlertCircle } from "lucide-react";
+import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import type { CustomerStats } from "@/lib/services/crm-leads";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +49,7 @@ export function CustomersView() {
   // The search box updates instantly; the URL (and the fetch) follow after a pause.
   const [q, setQ] = useState(f.q);
   const [sources, setSources] = useState<string[]>([]);
+  const [stats, setStats] = useState<CustomerStats | null>(null);
   const [data, setData] = useState<{ rows: Row[]; total: number } | null>(null);
 
   function setFilter(k: keyof Filters, v: string) {
@@ -59,6 +62,7 @@ export function CustomersView() {
 
   useEffect(() => {
     api.get<{ sources: string[] }>("/crm/customers?options=1").then(({ data }) => setSources(data.sources)).catch(() => setSources([]));
+    api.get<CustomerStats>("/crm/customers?stats=1").then(({ data }) => setStats(data)).catch(() => setStats(null));
   }, []);
 
   useEffect(() => {
@@ -93,8 +97,21 @@ export function CustomersView() {
   );
 
   const rows = data?.rows ?? [];
+  // Each card is a shortcut: it applies the matching filter to the list below.
+  const pct = (n: number) => (stats?.total ? `${Math.round((n / stats.total) * 100)}% of customers` : undefined);
+  const kpis: StatItem[] = stats
+    ? [
+        { label: "Total customers", value: stats.total, icon: Users, color: "blue", sub: `${stats.newThisMonth} new this month`, href: pathname },
+        { label: "Not booked yet", value: stats.notBooked, icon: UserCheck, color: "violet", sub: pct(stats.notBooked), href: `${pathname}?stage=PROSPECT` },
+        { label: "Booked", value: stats.booked, icon: CalendarCheck, color: "orange", sub: pct(stats.booked), href: `${pathname}?stage=BOOKED` },
+        { label: "Bought", value: stats.bought, icon: CircleCheckBig, tone: "positive", sub: pct(stats.bought), href: `${pathname}?stage=BOUGHT` },
+        { label: "New this month", value: stats.newThisMonth, icon: UserPlus, color: "teal", sub: "converted or added" },
+        { label: "Details incomplete", value: stats.incomplete, icon: AlertCircle, tone: stats.incomplete ? "warning" : "default", sub: "missing email or PIN", href: `${pathname}?details=INCOMPLETE` },
+      ]
+    : [];
   return (
     <div className="space-y-3">
+      <StatCards items={stats ? kpis : undefined} loading={!stats} count={6} className="lg:grid-cols-6" />
       <Card className="gap-0 py-0">
         <div className="space-y-2 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">

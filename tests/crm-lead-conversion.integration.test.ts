@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { captureLead, listCrmCustomers, listLeads, respondToAssignment, updateLead } from "@/lib/services/crm-leads";
+import { captureLead, customerStats, listCrmCustomers, listLeads, respondToAssignment, updateLead } from "@/lib/services/crm-leads";
 import { convertLeadToCustomer } from "@/lib/services/crm-conversion";
 import { createBooking } from "@/lib/services/crm-sales";
 import { createDirectCustomer } from "@/lib/services/crm-direct-customers";
@@ -62,5 +62,8 @@ describe("Converting a lead into a customer", () => {
 
     const d = await createDirectCustomer(net.s.ownerA, { name: "Asha", mobile: "9600000004", email: "asha@x.in", pinCode: "411001" });
     expect((await listCrmCustomers(net.s.ownerA, page)).rows.map((r) => r.id)).toEqual(expect.arrayContaining([l.customerId, d.customerId]));
+    // The Customers page cards: one booked, one not booked yet; a dealer B sees neither.
+    expect(await customerStats(net.s.ownerA)).toMatchObject({ total: 2, booked: 1, notBooked: 1, bought: 0, newThisMonth: 2, incomplete: 0 });
+    expect((await customerStats(net.s.ownerB)).total).toBe(0);
   });
 });
