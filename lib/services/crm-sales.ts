@@ -16,6 +16,7 @@ import {
   quoteTotals,
 } from "@/lib/crm-rules";
 import { assertBooking, assertCustomer, assertLead, assertQuotation, requireCentral } from "@/lib/crm-scope";
+import { ensureCustomer } from "@/lib/services/crm-conversion";
 import { PAYMENT_STATUS_OPTIONS, type QuotationRow, type BookingRow, type LeadSales, type PriceRow } from "@/modules/crm/sales/schema";
 
 function qRow(q: Prisma.QuotationGetPayload<{ include: { customer: { select: { name: true } }; dealer: { select: { name: true } } } }>): QuotationRow {
@@ -228,6 +229,7 @@ export async function createBooking(
   );
   if (v.quotationId) await prisma.quotation.updateMany({ where: { id: v.quotationId, status: { in: ["APPROVED", "SHARED"] } }, data: { status: "ACCEPTED" } });
   await bumpLead(ctx.leadId, "BOOKING_INITIATED");
+  await ensureCustomer(v.customerId, s.userName, ctx.leadId); // a booking makes them a customer
   await recordAudit(prisma, { entity: "Booking", entityId: b.id, entityLabel: b.name, action: "CREATED", actor: s.userName });
   await notify({ event: "BookingCreated", entityType: "Booking", entityId: b.id, dealerId: ctx.dealerId, central: true, message: `${b.name} created · ${model}` });
   return { id: b.id, name: b.name };

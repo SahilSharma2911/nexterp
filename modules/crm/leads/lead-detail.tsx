@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Activity, Building2, Check, Flame, Gauge, LifeBuoy, Trash2, UserCheck, X } from "lucide-react";
+import { Activity, Building2, Check, Flame, Gauge, Trash2, UserCheck, X } from "lucide-react";
 import { api } from "@/lib/axios";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LeadEngagementPanel } from "@/modules/crm/engagement/lead-engagement";
@@ -34,6 +34,7 @@ import {
 import { fmtDateTime } from "@/lib/format";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { errMsg, useCrmMe } from "@/modules/crm/use-crm-me";
+import { ModelPicker } from "@/modules/crm/model-picker";
 import {
   ACCEPTANCE_LABELS,
   LEAD_STATUSES,
@@ -96,6 +97,9 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
     if (!lead?.dealerId || !me?.canAssignSalesperson) return;
     api.get<{ id: string; name: string }[]>(`/crm/salespeople?dealer=${lead.dealerId}`).then(({ data }) => setPeople(data)).catch(() => setPeople([]));
   }, [lead?.dealerId, me?.canAssignSalesperson]);
+
+  const [modelEdit, setModelEdit] = useState(false);
+  const [modelPick, setModelPick] = useState("");
 
   async function patch(body: Record<string, unknown>, ok = "Lead updated") {
     try {
@@ -203,11 +207,16 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <BackLink fallbackHref="/crm/leads" fallbackLabel="Leads" />
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/crm/complaints/new?customerId=${lead.customer.id}`}>
-              <LifeBuoy className="size-4" /> Raise ticket
-            </Link>
-          </Button>
+          {/* Only converted leads are listed under Customers. */}
+          {lead.customer.convertedAt ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/crm/customers/${lead.customer.id}`}><UserCheck className="size-4" /> Customer · {lead.customer.code}</Link>
+            </Button>
+          ) : (
+            <Button asChild size="sm">
+              <Link href={`/crm/leads/${lead.id}/convert`}><UserCheck className="size-4" /> Convert to customer</Link>
+            </Button>
+          )}
           <Button
             variant="outline"
             size="icon"
@@ -224,7 +233,7 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
         customer={{ name: lead.customer.name, mobile: lead.customer.mobile, email: lead.customer.email, pinCode: lead.customer.pinCode }}
         action={
           <Button asChild size="sm" variant="outline" className="bg-card">
-            <Link href={`/crm/customers/${lead.customer.id}`}>Add details</Link>
+            <Link href={lead.customer.convertedAt ? `/crm/customers/${lead.customer.id}/edit` : `/crm/leads/${lead.id}/convert`}>Add details</Link>
           </Button>
         }
       />
@@ -240,9 +249,13 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
               <div className="col-span-2 flex items-center gap-3">
                 <InitialsAvatar name={lead.customer.name} className="size-12 text-sm" />
                 <div className="min-w-0">
-                  <Link href={`/crm/customers/${lead.customer.id}`} className="block truncate font-semibold hover:text-primary hover:underline">
-                    {lead.customer.name}
-                  </Link>
+                  {lead.customer.convertedAt ? (
+                    <Link href={`/crm/customers/${lead.customer.id}`} className="block truncate font-semibold hover:text-primary hover:underline">
+                      {lead.customer.name}
+                    </Link>
+                  ) : (
+                    <span className="block truncate font-semibold">{lead.customer.name}</span>
+                  )}
                   <p className="font-mono text-xs text-muted-foreground">{lead.name}</p>
                 </div>
               </div>
@@ -273,7 +286,29 @@ export function LeadDetailView({ leadId }: { leadId: string }) {
           </section>
 
           <section>
-            <h2 className="mb-4 border-b pb-3 text-lg font-semibold">Vehicle interest</h2>
+            <div className="mb-4 flex items-center justify-between gap-2 border-b pb-3">
+              <h2 className="text-lg font-semibold">Vehicle interest</h2>
+              {!modelEdit && (
+                <Button size="sm" variant="outline" onClick={() => { setModelPick(lead.interestedModel ?? ""); setModelEdit(true); }}>
+                  {lead.interestedModel ? "Change model" : "Set model"}
+                </Button>
+              )}
+            </div>
+            {modelEdit && (
+              <div className="mb-3 space-y-2 rounded-xl border p-3">
+                <Label>Model the customer wants</Label>
+                <ModelPicker value={modelPick} onChange={setModelPick} />
+                <p className="text-xs text-muted-foreground">Only models on Seeka&apos;s product list (Stock → Products) can be picked. The change is kept in the lead&apos;s history.</p>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    disabled={modelPick === (lead.interestedModel ?? "")}
+                    onClick={async () => { if (await patch({ interestedModel: modelPick || null }, modelPick ? `Model set to ${modelPick}` : "Model cleared")) setModelEdit(false); }}
+                  >Save</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setModelEdit(false)}>Cancel</Button>
+                </div>
+              </div>
+            )}
             {lead.interestedModel ? (
               <div className="flex items-center gap-3 rounded-xl border p-3">
                 <VehicleThumb model={lead.interestedModel} className="size-14" />

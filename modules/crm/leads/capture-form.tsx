@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import { useFormDraft } from "@/components/form-draft";
+import { ModelPicker } from "@/modules/crm/model-picker";
 import {
   LEAD_SOURCES,
   manualLeadSchema,
@@ -122,7 +123,7 @@ export function LeadCaptureForm() {
               <FormItem><FormLabel>Campaign</FormLabel><FormControl><Input placeholder="Optional — ad / event name" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="interestedModel" render={({ field }) => (
-              <FormItem><FormLabel>Interested model</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel>Interested model</FormLabel><FormControl><ModelPicker value={field.value ?? ""} onChange={field.onChange} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="purchaseTimeline" render={({ field }) => (
               <FormItem><FormLabel>Purchase timeline</FormLabel><FormControl><Input placeholder="e.g. 30 days" {...field} value={field.value ?? ""} /></FormControl><FormMessage /></FormItem>

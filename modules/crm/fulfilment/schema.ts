@@ -96,5 +96,7 @@ export type PipelineSummary = {
   rows: {
     id: string; name: string; customer: string; customerId: string; model: string; variant: string | null; dealer: string | null;
     amount: number; expectedDeliveryAt: string | null; status: string; stage: string; stageState: string;
+    /** Pipeline steps this booking has completed — what a click on a pipeline stage filters by. */
+    doneStages: string[];
   }[];
 };

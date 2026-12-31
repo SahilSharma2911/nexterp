@@ -14,13 +14,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BackLink } from "@/components/back-link";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { errMsg } from "@/modules/crm/use-crm-me";
-import { InitialsAvatar, openRow } from "@/modules/crm/ui";
+import { InitialsAvatar, openRow, timeAgo } from "@/modules/crm/ui";
+import { ManagerTargetPanel } from "./manager-target-panel";
+import { ManagerActivityFeed, ManagerTrend, type TrendRow } from "./manager-activity";
+import type { ManagerProgress } from "./manager-target-schema";
 
 type Status = "ACHIEVED" | "ON_TRACK" | "BEHIND" | "MISSED" | "NO_TARGET";
 type Totals = { leads: number; testDrives: number; bookings: number; deliveries: number };
 type Detail = {
   period: string;
-  person: { id: string; name: string; email: string; active: boolean; since: string };
+  person: { id: string; name: string; email: string; active: boolean; since: string; lastActivityAt?: string | null };
+  managerTarget?: ManagerProgress;
+  trend?: TrendRow[];
+  canSetManagerTarget?: boolean;
   totals: Totals & { dealers: number; target: Totals; onTarget?: Totals; achievement: number | null; behind: number; noTarget: number };
   dealers: {
     id: string; name: string; code: string; city: string | null; state: string | null;
@@ -97,15 +103,27 @@ export function ManagerDetailView({ id }: { id: string }) {
             </p>
             <p className="text-sm text-muted-foreground">Seeka Sales Manager · {d.person.email}</p>
           </div>
-          <p className="text-sm text-muted-foreground">Login since {fmtDateTime(d.person.since).split(",")[0]}</p>
+          <div className="text-sm text-muted-foreground sm:text-right">
+            <p>Login since {fmtDateTime(d.person.since).split(",")[0]}</p>
+            <p>Last active {d.person.lastActivityAt ? timeAgo(d.person.lastActivityAt) : "— no activity yet"}</p>
+          </div>
         </CardContent>
       </Card>
+
+      {d.managerTarget && (
+        <ManagerTargetPanel
+          progress={d.managerTarget}
+          title={d.canSetManagerTarget ? "Target from central" : "My target from central"}
+          editHref={d.canSetManagerTarget ? `/crm/salespeople/manager/${d.person.id}/target?period=${d.period}` : null}
+          note={d.canSetManagerTarget ? undefined : "Central hasn't set your target for this month yet."}
+        />
+      )}
 
       <StatCards items={kpis} count={6} className="lg:grid-cols-6" />
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_380px]">
         <Card className="gap-0 py-0">
-          <CardHeader className="border-b py-3"><CardTitle className="text-sm">Their dealers · {d.period}</CardTitle></CardHeader>
+          <CardHeader className="border-b py-3"><CardTitle className="text-sm">Dealer progress · {d.period}</CardTitle></CardHeader>
           <CardContent className="overflow-x-auto p-0">
             {d.dealers.length === 0 ? (
               <p className="p-6 text-center text-sm text-muted-foreground">No dealers yet — put them on dealers in Dealer Performance → Seeka sales manager.</p>
@@ -188,6 +206,11 @@ export function ManagerDetailView({ id }: { id: string }) {
             </p>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        {d.trend && <ManagerTrend rows={d.trend} />}
+        <ManagerActivityFeed id={d.person.id} />
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
         pending: sp.get("pending") === "1",
         origin: sp.get("origin") ?? undefined,
         channel: sp.get("channel") ?? undefined,
+        converted: sp.get("converted") ?? undefined,
       }),
     );
   } catch (e) {

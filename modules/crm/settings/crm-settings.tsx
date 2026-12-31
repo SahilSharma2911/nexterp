@@ -4,6 +4,7 @@ import { MessageTemplates } from "./message-templates";
 import { TeamLogins } from "./team-logins";
 import { EmailSettingsCard } from "./email-settings";
 import { LeadAssignmentCard } from "./lead-assignment";
+import { LeadRoutingCard } from "./lead-routing";
 import { LeadSources } from "./lead-sources";
 // import { WhatsAppSettingsCard } from "./whatsapp-settings"; // tab hidden for now
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -109,6 +110,7 @@ export function CrmSettings() {
       ? [
           // WhatsApp hidden for now (client's call) — settings and sending code stay built.
           // { key: "whatsapp", label: "WhatsApp", node: <WhatsAppSettingsCard /> },
+          { key: "routing", label: "Lead routing", node: <LeadRoutingCard /> },
           { key: "prices", label: "Price master", node: <PriceMaster /> },
           { key: "messages", label: "Customer messages", node: <MessageTemplates /> },
         ]

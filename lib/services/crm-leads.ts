@@ -22,10 +22,14 @@ import {
   missingCustomerDetails,
   normalizeMobile,
   pickDealer,
+  routingReason,
+  scoreDealers,
   type RoutingCandidate,
 } from "@/lib/crm-rules";
 import { assertLead } from "@/lib/crm-scope";
 import { autoAssignSalesperson, logSalesAssignment } from "@/lib/services/crm-sales-assign";
+import { assertVehicleModel } from "@/lib/services/crm-models";
+import { routingSettings } from "@/lib/services/crm-routing-settings";
 import {
   LOST_REASONS,
   STATUS_LABELS,
@@ -59,6 +63,7 @@ export async function routingCandidates(pinCode: string): Promise<RoutingCandida
     _count: true,
   });
   const openBy = new Map(open.map((o) => [o.dealerId, o._count]));
+  const h = await routingHistory(pinCode.trim(), rows.map((r) => r.dealerId));
   return rows.map((r) => ({
     dealerId: r.dealerId,
     dealer: r.dealer.name,
@@ -67,7 +72,49 @@ export async function routingCandidates(pinCode: string): Promise<RoutingCandida
     openLeads: openBy.get(r.dealerId) ?? 0,
     leadCapacity: r.dealer.leadCapacity,
     authorizedModels: r.dealer.authorizedModels,
+    conversion: h.conversion.get(r.dealerId) ?? null,
+    avgAcceptHours: h.acceptHours.get(r.dealerId) ?? null,
+    recentPinLeads: h.recentPin.get(r.dealerId) ?? 0,
+    lastLeadAt: h.lastLead.get(r.dealerId) ?? null,
   }));
+}
+
+/** Too few leads in the window to judge a dealer's conversion. */
+const MIN_LEADS_FOR_CONVERSION = 5;
+
+/** What score-based routing reads about each dealer: conversion, speed, recent share of this PIN. */
+async function routingHistory(pinCode: string, dealerIds: string[]) {
+  const day = 86_400_000;
+  const since90 = new Date(Date.now() - 90 * day), since7 = new Date(Date.now() - 7 * day);
+  const [leads, bookings, accepted, recent, last] = await Promise.all([
+    prisma.lead.groupBy({ by: ["dealerId"], where: { dealerId: { in: dealerIds }, createdAt: { gte: since90 } }, _count: true }),
+    prisma.booking.groupBy({ by: ["dealerId"], where: { dealerId: { in: dealerIds }, leadId: { not: null }, status: { not: "CANCELLED" }, createdAt: { gte: since90 } }, _count: true }),
+    // Only routed leads: a dealer's own walk-ins are "accepted" the moment they're typed in.
+    prisma.leadAssignment.findMany({
+      where: { toDealerId: { in: dealerIds }, type: { in: ["AUTO", "REASSIGN"] }, response: "ACCEPTED", respondedAt: { not: null }, at: { gte: since90 } },
+      select: { toDealerId: true, at: true, respondedAt: true },
+      take: 5000,
+    }),
+    prisma.leadAssignment.groupBy({
+      by: ["toDealerId"],
+      where: { toDealerId: { in: dealerIds }, type: { in: ["AUTO", "REASSIGN", "MANUAL"] }, at: { gte: since7 }, lead: { customer: { pinCode } } },
+      _count: true,
+    }),
+    prisma.leadAssignment.groupBy({ by: ["toDealerId"], where: { toDealerId: { in: dealerIds } }, _max: { at: true } }),
+  ]);
+  const booked = new Map(bookings.map((b) => [b.dealerId, b._count]));
+  const conversion = new Map<string, number>();
+  for (const l of leads)
+    if (l.dealerId && l._count >= MIN_LEADS_FOR_CONVERSION) conversion.set(l.dealerId, Math.min((booked.get(l.dealerId) ?? 0) / l._count, 1));
+  const hours = new Map<string, number[]>();
+  for (const a of accepted) {
+    if (!a.toDealerId || !a.respondedAt) continue;
+    hours.set(a.toDealerId, [...(hours.get(a.toDealerId) ?? []), (a.respondedAt.getTime() - a.at.getTime()) / 3_600_000]);
+  }
+  const acceptHours = new Map([...hours].map(([id, xs]) => [id, xs.reduce((t, x) => t + x, 0) / xs.length]));
+  const recentPin = new Map(recent.filter((r) => r.toDealerId).map((r) => [r.toDealerId as string, r._count]));
+  const lastLead = new Map(last.filter((r) => r.toDealerId && r._max.at).map((r) => [r.toDealerId as string, r._max.at as Date]));
+  return { conversion, acceptHours, recentPin, lastLead };
 }
 
 /** Route (or re-route) a lead; records the assignment and notifies the dealer. */
@@ -76,11 +123,14 @@ async function routeLead(
   opts: { pin: string; model: string | null; existingDealerId: string | null; exclude: string[]; reason: string; from: string | null },
 ) {
   const candidates = opts.pin ? await routingCandidates(opts.pin) : [];
-  const picked = pickDealer(candidates, {
-    model: opts.model,
-    existingDealerId: opts.existingDealerId,
-    exclude: opts.exclude,
-  });
+  const cfg = await routingSettings();
+  // A returning customer goes back to their dealer; otherwise the configured rule decides.
+  const ranked = cfg.mode === "SCORE" ? scoreDealers(candidates, { model: opts.model, exclude: opts.exclude, weights: cfg.weights, fairCapPct: cfg.fairCapPct }) : [];
+  const returning = opts.existingDealerId ? ranked.find((r) => r.candidate.dealerId === opts.existingDealerId) : undefined;
+  const picked = cfg.mode === "SCORE"
+    ? (returning ?? ranked[0])?.candidate ?? null
+    : pickDealer(candidates, { model: opts.model, existingDealerId: opts.existingDealerId, exclude: opts.exclude });
+  const why = cfg.mode === "SCORE" && picked && !returning && ranked.length > 1 ? ` · ${routingReason(ranked)}` : returning ? " · returning customer" : "";
   const lead = await prisma.lead.update({
     where: { id: leadId },
     data: picked
@@ -94,7 +144,7 @@ async function routeLead(
       fromDealerId: opts.from,
       toDealerId: picked?.dealerId ?? null,
       type: picked ? (opts.from ? "REASSIGN" : "AUTO") : "UNASSIGNED",
-      reason: picked ? opts.reason : `${opts.reason} — no eligible dealer, moved to the unassigned queue`,
+      reason: picked ? `${opts.reason}${why}` : `${opts.reason} — no eligible dealer, moved to the unassigned queue`,
       assignedBy: "System",
     },
   });
@@ -136,6 +186,8 @@ export async function captureLead(
     channel?: "MANUAL" | "WEBSITE" | "META";
   },
 ): Promise<CaptureResult> {
+  // Staff pick the model from Seeka's product list; website and ad leads keep whatever they sent.
+  if ((ctx.channel ?? "MANUAL") === "MANUAL") v = { ...v, interestedModel: await assertVehicleModel(v.interestedModel) };
   // Same external reference = same inquiry re-sent by the website/ad platform.
   if (v.externalRef) {
     const dup = await prisma.lead.findFirst({
@@ -413,7 +465,7 @@ export async function expireStaleAssignments(): Promise<number> {
 // ── Reads ───────────────────────────────────────────────────────────────────
 type Row = Prisma.LeadGetPayload<{
   include: {
-    customer: { select: { name: true; mobile: true; pinCode: true } };
+    customer: { select: { name: true; mobile: true; pinCode: true; convertedAt: true } };
     dealer: { select: { name: true } };
     salesUser: { select: { name: true } };
   };
@@ -434,6 +486,7 @@ function toRow(r: Row): LeadRow {
     salesperson: r.salesUser?.name ?? null,
     acceptanceStatus: r.acceptanceStatus,
     pinCode: r.customer.pinCode,
+    isCustomer: !!r.customer.convertedAt,
     createdAt: r.createdAt.toISOString(),
     origin: r.origin,
     channel: r.channel,
@@ -445,6 +498,8 @@ export async function listLeads(
   p: ListParams,
   filters: {
     status?: string; dealerId?: string; unassigned?: boolean; mine?: boolean; pending?: boolean;
+    /** YES = converted into a customer · NO = still only a lead. */
+    converted?: string;
     /** Who brought it in: CENTRAL (Seeka) | DEALER (the dealership itself). */
     origin?: string;
     /** How it came in: MANUAL | WEBSITE | META. */
@@ -460,6 +515,8 @@ export async function listLeads(
   if (filters.pending) and.push({ acceptanceStatus: "PENDING" });
   if (filters.status && filters.status !== "all") and.push({ status: filters.status as LeadStatus });
   if (filters.origin === "CENTRAL" || filters.origin === "DEALER") and.push({ origin: filters.origin });
+  if (filters.converted === "YES") and.push({ customer: { convertedAt: { not: null } } });
+  else if (filters.converted === "NO") and.push({ customer: { convertedAt: null } });
   if (filters.channel && ["MANUAL", "WEBSITE", "META"].includes(filters.channel)) and.push({ channel: filters.channel });
   if (p.search)
     and.push({
@@ -478,7 +535,7 @@ export async function listLeads(
       skip: (p.page - 1) * p.limit,
       take: p.limit,
       include: {
-        customer: { select: { name: true, mobile: true, pinCode: true } },
+        customer: { select: { name: true, mobile: true, pinCode: true, convertedAt: true } },
         dealer: { select: { name: true } },
         salesUser: { select: { name: true } },
       },
@@ -546,6 +603,8 @@ export async function getLead(s: CrmScope, id: string): Promise<LeadDetail> {
       id: r.customer.id, code: r.customer.code, name: r.customer.name,
       mobile: r.customer.mobile, email: r.customer.email, city: r.customer.city,
       pinCode: r.customer.pinCode, source: r.customer.source,
+      altMobile: r.customer.altMobile, state: r.customer.state, address: r.customer.address,
+      convertedAt: r.customer.convertedAt?.toISOString() ?? null, convertedBy: r.customer.convertedBy,
     },
     assignments: [
       ...r.assignments.map((a) => ({
@@ -679,10 +738,18 @@ export async function updateLead(
     decisionMaker?: string | null;
     objections?: string | null;
     purchaseTimeline?: string | null;
+    /** The model the customer wants — picked from Seeka's products (e.g. decided later). */
+    interestedModel?: string | null;
   },
 ): Promise<void> {
   const lead = await assertLead(s, id);
   const data: Prisma.LeadUpdateInput = {};
+  let modelChange: { from: string | null; to: string | null } | null = null;
+  if (v.interestedModel !== undefined) {
+    const to = await assertVehicleModel(v.interestedModel);
+    const from = (await prisma.lead.findUnique({ where: { id }, select: { interestedModel: true } }))?.interestedModel ?? null;
+    if (to !== from) { data.interestedModel = to; modelChange = { from, to }; }
+  }
   if (v.status && v.status !== lead.status) {
     const err = leadStatusError(lead.status, v.status);
     if (err) throw new HttpError(422, err);
@@ -705,6 +772,10 @@ export async function updateLead(
     await recordAudit(prisma, {
       entity: "Lead", entityId: id, entityLabel: updated.name, action: "STATUS_CHANGED",
       actor: s.userName, reason: v.lostReason ?? null, detail: { from: lead.status, to: v.status },
+    });
+  if (modelChange)
+    await recordAudit(prisma, {
+      entity: "Lead", entityId: id, entityLabel: updated.name, action: "MODEL_CHANGED", actor: s.userName, detail: modelChange,
     });
   // Temperature changes show on the lead's history too.
   if (v.temperature !== undefined && (v.temperature || null) !== prevTemp)
@@ -763,7 +834,8 @@ export type CustomerListRow = {
 const OPEN_BOOKING_LIST = [...OPEN_BOOKING] as BookingStatus[];
 
 export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFilters = {}): Promise<ListResponse<CustomerListRow>> {
-  const and: Prisma.CrmCustomerWhereInput[] = [customerWhere(s) as Prisma.CrmCustomerWhereInput];
+  // Only people a lead was converted for (or who booked / bought directly) are customers.
+  const and: Prisma.CrmCustomerWhereInput[] = [customerWhere(s) as Prisma.CrmCustomerWhereInput, { convertedAt: { not: null } }];
   if (p.search)
     and.push({
       OR: [
@@ -827,7 +899,7 @@ export async function listCrmCustomers(s: CrmScope, p: ListParams, f: CustomerFi
 /** Values for the customer filters (sources actually in use). */
 export async function customerFilterOptions(s: CrmScope) {
   const sources = await prisma.crmCustomer.groupBy({
-    by: ["source"], where: customerWhere(s) as Prisma.CrmCustomerWhereInput, _count: true, orderBy: { _count: { source: "desc" } },
+    by: ["source"], where: { AND: [customerWhere(s) as Prisma.CrmCustomerWhereInput, { convertedAt: { not: null } }] }, _count: true, orderBy: { _count: { source: "desc" } },
   });
   return { sources: sources.map((r) => r.source).filter(Boolean) as string[] };
 }

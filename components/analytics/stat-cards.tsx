@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,7 +58,42 @@ export type StatItem = {
   tone?: Tone;
   color?: ChipColor;
   sub?: string;
+  /** % change vs the previous period (see `pctChange`). Null / undefined hides the pill. */
+  delta?: number | null;
+  /** Shown after the pill, e.g. "vs prev. 30 days". */
+  deltaLabel?: string;
+  /** For "lower is better" figures (overdue, tickets): a rise is shown red. */
+  deltaInvert?: boolean;
 };
+
+/** % change from `prev` to `cur`, one decimal. Null when there is nothing to compare with. */
+export function pctChange(cur: number, prev: number | null | undefined): number | null {
+  if (prev == null) return null;
+  if (prev === 0) return cur === 0 ? 0 : null;
+  return Math.round(((cur - prev) / prev) * 1000) / 10;
+}
+
+/** Small "▲ 12.5%" pill — green when the change is good, red when it is bad. */
+export function DeltaPill({ delta, invert, className }: { delta: number; invert?: boolean; className?: string }) {
+  const good = invert ? delta < 0 : delta > 0;
+  const Icon = delta > 0 ? ArrowUpRight : delta < 0 ? ArrowDownRight : Minus;
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums",
+        delta === 0
+          ? "bg-muted text-muted-foreground"
+          : good
+            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+            : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+        className,
+      )}
+    >
+      <Icon className="size-3" />
+      {Math.abs(delta)}%
+    </span>
+  );
+}
 
 function StatBody({ item, index }: { item: StatItem; index: number }) {
   const Icon = item.icon;
@@ -93,6 +128,12 @@ function StatBody({ item, index }: { item: StatItem; index: number }) {
         >
           {item.value}
         </p>
+        {item.delta != null && (
+          <p className="flex min-w-0 items-center gap-1.5 pt-0.5">
+            <DeltaPill delta={item.delta} invert={item.deltaInvert} />
+            <span className="truncate text-[11px] text-muted-foreground">{item.deltaLabel ?? "vs previous period"}</span>
+          </p>
+        )}
         {item.sub && (
           <p
             className={cn(

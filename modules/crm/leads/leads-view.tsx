@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { VehicleThumb } from "@/components/vehicle-art";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass, Eye, UserRound, LifeBuoy, Copy, Trash2 } from "lucide-react";
+import { Search, Flame, Users, Inbox, CheckCircle2, Hourglass, Eye, UserRound, Copy, Trash2 } from "lucide-react";
 import { useCrmMe } from "@/modules/crm/use-crm-me";
 import { api } from "@/lib/axios";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,6 +77,7 @@ export function LeadsView() {
   // Who brought it in (Seeka / the dealership) and how (manual, website, Meta ads).
   const [origin, setOrigin] = useState(sp.get("origin") ?? "all");
   const [channel, setChannel] = useState(sp.get("channel") ?? "all");
+  const [converted, setConverted] = useState(sp.get("converted") ?? "all");
 
   useEffect(() => {
     api.get<LeadStats>("/crm/leads/stats").then(({ data }) => setStats(data));
@@ -92,10 +93,11 @@ export function LeadsView() {
       if (q) params.set("q", q);
       if (origin !== "all") params.set("origin", origin);
       if (channel !== "all") params.set("channel", channel);
+      if (converted !== "all") params.set("converted", converted);
       api.get<ListResponse<LeadRow>>(`/crm/leads?${params}`).then(({ data }) => setRows(data.rows)).catch(() => setRows([])).finally(() => setLoaded(true));
     }, 250);
     return () => clearTimeout(t);
-  }, [status, unassigned, pending, mine, q, origin, channel, reload]);
+  }, [status, unassigned, pending, mine, q, origin, channel, converted, reload]);
 
   // Mirror the filters into the URL (replace, not push), so opening a lead and
   // pressing Back returns to this list exactly as it was.
@@ -108,10 +110,11 @@ export function LeadsView() {
     if (q) next.set("q", q);
     if (origin !== "all") next.set("origin", origin);
     if (channel !== "all") next.set("channel", channel);
+    if (converted !== "all") next.set("converted", converted);
     const qs = next.toString();
     if (qs !== sp.toString()) router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, unassigned, pending, mine, q, origin, channel]);
+  }, [status, unassigned, pending, mine, q, origin, channel, converted]);
 
   const kpis: StatItem[] = stats
     ? [
@@ -120,7 +123,7 @@ export function LeadsView() {
           ? { label: "Unassigned", value: stats.unassigned, icon: Inbox, tone: stats.unassigned > 0 ? "warning" : "default", sub: "no eligible dealer yet" }
           : { label: "Awaiting acceptance", value: stats.pendingAcceptance, icon: Hourglass, tone: stats.pendingAcceptance > 0 ? "warning" : "default", sub: "accept or reject within 24h" },
         { label: "Hot", value: stats.hot, icon: Flame, tone: "negative", sub: `${stats.warm} warm · ${stats.cold} cold` },
-        { label: "Converted", value: stats.converted, icon: CheckCircle2, tone: "positive" },
+        { label: "Delivered (won)", value: stats.converted, icon: CheckCircle2, tone: "positive" },
       ]
     : [];
 
@@ -153,6 +156,14 @@ export function LeadsView() {
             <SelectContent>
               <SelectItem value="all">All channels</SelectItem>
               {Object.entries(LEAD_CHANNEL_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={converted} onValueChange={setConverted}>
+            <SelectTrigger className="w-48" aria-label="Converted to customer"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Leads &amp; customers</SelectItem>
+              <SelectItem value="NO">Not converted yet</SelectItem>
+              <SelectItem value="YES">Converted to customer</SelectItem>
             </SelectContent>
           </Select>
           <div className="flex flex-wrap gap-2">
@@ -191,7 +202,7 @@ export function LeadsView() {
                     <td className="p-3">
                       <Link href={`/crm/leads/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs font-semibold text-primary hover:underline">{r.name}</Link>
                     </td>
-                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={r.customer} className="size-8" /><span><span className="font-semibold text-foreground">{r.customer}</span><span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></span></span></td>
+                    <td className="p-3"><span className="flex items-center gap-2"><InitialsAvatar name={r.customer} className="size-8" /><span><span className="flex items-center gap-1.5 font-semibold text-foreground">{r.customer}{r.isCustomer && <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-[10.5px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400">Customer</Badge>}</span><span className="block text-xs text-muted-foreground">{r.mobile}{r.pinCode ? ` · ${r.pinCode}` : ""}</span></span></span></td>
                     <td className="p-3">
                       <span className="block text-muted-foreground">{r.source}</span>
                       <span className="mt-0.5 flex flex-wrap gap-1">
@@ -214,7 +225,6 @@ export function LeadsView() {
                       <RowActions label={r.name} actions={[
                         { label: "Open lead", icon: Eye, href: `/crm/leads/${r.id}` },
                         { label: "Customer 360", icon: UserRound, href: `/crm/customers/${r.customerId}` },
-                        { label: "Raise support ticket", icon: LifeBuoy, href: `/crm/complaints/new?customerId=${r.customerId}` },
                         { label: "Copy mobile", icon: Copy, onSelect: () => copy(r.mobile) },
                         { label: "Delete lead", icon: Trash2, destructive: true, separator: true, onSelect: () => setDel({ id: r.id, name: r.name }) },
                       ]} />

@@ -11,11 +11,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
 import { CategoryBarChart } from "@/components/analytics/category-bar-chart";
+import { ChartCard, ChartEmpty } from "@/components/analytics/chart-card";
+import { FunnelChart } from "@/components/analytics/funnel-chart";
+import { Leaderboard } from "@/components/analytics/leaderboard";
 import { IndiaNetworkMap } from "@/components/india-network-map";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { fmtDateTime } from "@/lib/format";
-import { InitialsAvatar, JourneySteps, StagePipeline, openRow, timeAgo } from "./ui";
+import { InitialsAvatar, StagePipeline, openRow, timeAgo } from "./ui";
 import type { CrmOverview as Overview } from "./overview-schema";
 
 // CRM command centre: read it top to bottom — what needs you now, the key
@@ -88,7 +91,7 @@ export function CrmOverview() {
           {d.level === "central" ? "Your whole dealer network" : d.level === "region" ? "The dealers you look after" : d.level === "dealer" ? "Your dealership" : "Your leads and customers"} at a glance.
         </p>
         <Select value={days} onValueChange={setDays}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-40" aria-label="Period"><SelectValue /></SelectTrigger>
           <SelectContent>{["7", "30", "90", "365"].map((x) => <SelectItem key={x} value={x}>Last {x} days</SelectItem>)}</SelectContent>
         </Select>
       </div>
@@ -97,12 +100,12 @@ export function CrmOverview() {
       <Card className="gap-0 py-0">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <span className={cn("flex size-7 items-center justify-center rounded-lg", actionable.length ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700")}>
+            <span className={cn("flex size-7 items-center justify-center rounded-lg", actionable.length ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300")}>
               {actionable.length ? <AlertTriangle className="size-4" /> : <CheckCircle2 className="size-4" />}
             </span>
             Needs your attention
           </h2>
-          <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", actionable.length ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700")}>
+          <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", actionable.length ? "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300")}>
             {actionable.length
               ? `${actionable.reduce((t, a) => t + a.count, 0)} item${actionable.reduce((t, a) => t + a.count, 0) === 1 ? "" : "s"} across ${actionable.length} of ${d.attention.length} checks`
               : `All ${d.attention.length} checks clear`}
@@ -138,7 +141,7 @@ export function CrmOverview() {
               <span className="mr-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">All clear</span>
               {d.attention.filter((a) => a.count === 0).map((a) => (
                 <Link key={a.key} href={a.href} className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                  <CheckCircle2 className="size-3.5 text-emerald-600" />{a.label}
+                  <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />{a.label}
                 </Link>
               ))}
             </div>
@@ -149,28 +152,32 @@ export function CrmOverview() {
       {/* 2. Key numbers */}
       <StatCards items={kpis} count={6} className="lg:grid-cols-3 xl:grid-cols-6" />
 
-      {/* 3. Customer journey */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">Customer journey — from enquiry to delivery</CardTitle>
-          <p className="text-xs text-muted-foreground">Leads captured in the last {d.days} days and how far they have got.</p>
-        </CardHeader>
-        <CardContent><JourneySteps steps={d.journey} /></CardContent>
-      </Card>
-
-      {/* 4. Bookings → delivery */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-          <div>
-            <CardTitle className="text-sm">Booking to delivery</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              {d.pipeline.kpis.total} live bookings · {d.pipeline.kpis.inProgress} in progress · {d.pipeline.kpis.readyForDelivery} ready for handover
-            </p>
+      {/* 3. Customer journey (funnel) beside 4. bookings → delivery */}
+      <div className="grid gap-4 lg:grid-cols-5">
+        <ChartCard className="lg:col-span-2" title="Customer journey" sub={`Leads captured in the last ${d.days} days and how far they got`}>
+          <FunnelChart steps={d.journey} compact emptyIcon={Users} emptyMessage={`No leads in the last ${d.days} days.`} />
+        </ChartCard>
+        <ChartCard className="lg:col-span-3" title="Booking to delivery"
+          sub={`${d.pipeline.kpis.total} live bookings · ${d.pipeline.kpis.inProgress} in progress · ${d.pipeline.kpis.readyForDelivery} ready for handover`}
+          action={<Link href="/crm/bookings" className="text-xs font-medium text-primary hover:underline">Open bookings</Link>}>
+          <div className="flex flex-1 flex-col justify-between gap-5">
+            <StagePipeline stages={d.pipeline.stages} total={d.pipeline.kpis.total} hrefFor={(k) => `/crm/bookings?stage=${k}`} />
+            <dl className="grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4">
+              {([
+                ["Live bookings", d.pipeline.kpis.total],
+                ["Confirmed", d.pipeline.kpis.confirmed],
+                ["Ready for handover", d.pipeline.kpis.readyForDelivery],
+                ["Delivered", d.pipeline.kpis.delivered],
+              ] as const).map(([label, n]) => (
+                <div key={label} className="rounded-lg bg-muted/50 px-3 py-2.5">
+                  <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                  <dd className="text-lg leading-tight font-semibold tabular-nums">{n}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <Link href="/crm/bookings" className="text-xs text-primary hover:underline">Open bookings</Link>
-        </CardHeader>
-        <CardContent><StagePipeline stages={d.pipeline.stages} total={d.pipeline.kpis.total} /></CardContent>
-      </Card>
+        </ChartCard>
+      </div>
 
       {/* 5. Today + recent activity — equal-height cards, lists scroll inside. */}
       <div className="grid gap-4 lg:grid-cols-3">
@@ -218,12 +225,12 @@ export function CrmOverview() {
                     <Link href={`/crm/leads/${f.leadId}`} className="font-medium hover:underline">{f.customer}</Link>
                     <span className="block text-xs text-muted-foreground">{f.type ?? "Follow-up"} · {fmtDateTime(f.at)}</span>
                   </span>
-                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", f.overdue ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700")}>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", f.overdue ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300")}>
                     {f.overdue ? "Overdue" : "Today"}
                   </span>
                 </li>
               ))}
-              {d.today.followUps.length === 0 && <li className="flex h-full min-h-60 flex-col items-center justify-center gap-1 px-4 text-center text-muted-foreground"><CheckCircle2 className="size-5 text-emerald-600" />No follow-ups due.</li>}
+              {d.today.followUps.length === 0 && <li className="flex h-full min-h-60 flex-col items-center justify-center gap-1 px-4 text-center text-muted-foreground"><CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />No follow-ups due.</li>}
             </ul>
           </CardContent>
         </Card>
@@ -253,54 +260,30 @@ export function CrmOverview() {
       {/* 6. Network view — central & regional teams */}
       {network && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-              <CardTitle className="text-sm">Dealer leaderboard</CardTitle>
-              <Link href="/crm/performance" className="text-xs text-primary hover:underline">Dealer performance</Link>
-            </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
-              {d.dealers.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">No dealer has leads in this period yet.</p>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th className="p-3 font-medium">Dealer</th>
-                      <th className="p-3 text-right font-medium">Leads</th>
-                      <th className="p-3 text-right font-medium">Booked</th>
-                      <th className="p-3 text-right font-medium">Delivered</th>
-                      <th className="p-3 text-right font-medium">Conversion</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.dealers.slice(0, 8).map((x, i) => (
-                      <tr key={x.id} className="border-b last:border-0">
-                        <td className="p-3">
-                          <span className="flex items-center gap-2">
-                            <span className="w-4 text-xs text-muted-foreground tabular-nums">{i + 1}</span>
-                            <span className="font-medium">{x.name}</span>
-                            {x.city && <span className="text-xs text-muted-foreground">· {x.city}</span>}
-                          </span>
-                        </td>
-                        <td className="p-3 text-right tabular-nums">{x.leads}</td>
-                        <td className="p-3 text-right tabular-nums">{x.booked}</td>
-                        <td className="p-3 text-right tabular-nums">{x.delivered}</td>
-                        <td className="p-3 text-right tabular-nums">{x.conversionPct}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle className="text-sm">Leads across India</CardTitle></CardHeader>
-            <CardContent>
-              {d.dealers.some((x) => x.city || x.state)
-                ? <IndiaNetworkMap unit="lead" className="mx-auto max-w-xs" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.leads }))} />
-                : <p className="text-sm text-muted-foreground">Add a city to dealers to see them on the map.</p>}
-            </CardContent>
-          </Card>
+          <ChartCard className="lg:col-span-2" title="Dealer leaderboard" sub={`Most bookings from leads of the last ${d.days} days · open one for its analytics`} flush
+            action={<Link href="/crm/performance" className="text-xs font-medium text-primary hover:underline">Dealer performance</Link>}>
+            {d.dealers.length === 0 ? (
+              <ChartEmpty icon={BarChart3}>No dealer has leads in this period yet.</ChartEmpty>
+            ) : (
+              <Leaderboard
+                limit={8}
+                rows={d.dealers.map((x) => ({
+                  id: x.id,
+                  name: x.name,
+                  sub: `${x.leads} lead${x.leads === 1 ? "" : "s"}${x.city ? ` · ${x.city}` : ""}`,
+                  value: `${x.booked} booked`,
+                  valueSub: `${x.delivered} delivered · ${x.conversionPct}%`,
+                  pct: (x.booked / Math.max(1, ...d.dealers.map((y) => y.booked))) * 100,
+                  href: `/crm/dealer-analytics?dealer=${x.id}`,
+                }))}
+              />
+            )}
+          </ChartCard>
+          <ChartCard title="Leads across India" sub="Dealers by city, sized by leads">
+            {d.dealers.some((x) => x.city || x.state)
+              ? <IndiaNetworkMap unit="lead" className="mx-auto max-w-xs" dealers={d.dealers.map((x) => ({ id: x.id, name: x.name, city: x.city, state: x.state, vehicles: x.leads }))} />
+              : <ChartEmpty>Add a city to dealers to see them on the map.</ChartEmpty>}
+          </ChartCard>
           <div className="lg:col-span-3">
             <CategoryBarChart title="Where leads come from" data={d.sources} emptyMessage="No leads in this period." />
           </div>

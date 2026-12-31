@@ -17,6 +17,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { errMsg, useCrmMe } from "@/modules/crm/use-crm-me";
+import { ModelPicker } from "@/modules/crm/model-picker";
 
 // Add customers straight in (trusted / walk-in buyers): one at a time, or a
 // CSV that is checked row by row before anything is saved.
@@ -128,7 +129,10 @@ function OneCustomer({ dealerPicker, dealerId, needsDealer }: { dealerPicker: Re
         {field("city", "City")}
         {field("state", "State")}
         {field("altMobile", "Alternate mobile", { inputMode: "tel" })}
-        {field("interestedModel", "Model they're buying")}
+        <div className="space-y-1.5">
+          <Label>Model they&apos;re buying</Label>
+          <ModelPicker value={v.interestedModel} onChange={(m) => setV((x) => ({ ...x, interestedModel: m }))} />
+        </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-1.5"><Label htmlFor="dc-address">Address</Label><Textarea id="dc-address" rows={2} value={v.address} onChange={set("address")} /></div>

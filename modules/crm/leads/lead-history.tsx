@@ -98,6 +98,12 @@ export function LeadHistory({ leadId }: { leadId: string }) {
                     <span className="sm:hidden"> · {fmtDateTime(e.at)}</span>
                   </span>
                 )}
+                {e.recordingUrl && (
+                  <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <audio controls preload="none" src={e.recordingUrl} className="h-9 max-w-full" />
+                    <a href={e.recordingUrl} target="_blank" rel="noreferrer" className="text-xs text-primary hover:underline">Download recording</a>
+                  </span>
+                )}
               </span>
             );
             return (

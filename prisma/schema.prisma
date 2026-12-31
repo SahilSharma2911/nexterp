@@ -42,6 +42,7 @@ model User {
   salesLeads         Lead[]         @relation("LeadSalesperson")
   assignedComplaints CrmComplaint[] @relation("ComplaintAssignee")
   managedDealers     Dealer[]       @relation("DealerSalesManager")
+  salesManagerTargets SalesManagerTarget[]
   invites            UserInvite[]
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -2322,6 +2323,27 @@ model DealerTarget {
   @@index([period])
 }
 
+// Monthly target central sets for one of Seeka's own sales managers
+// (crmRole REGIONAL_MANAGER). Achievement = actuals across the dealers that
+// manager looks after for that month. null = no goal for that metric.
+model SalesManagerTarget {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  period       String // "YYYY-MM"
+  leads        Int?
+  bookings     Int?
+  deliveries   Int?
+  bookingValue Decimal? @db.Decimal(18, 2)
+  setBy        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, period])
+  @@index([period])
+}
+
 // ── CRM PRD Phase 1 — geographic foundation for lead routing ────────────────
 model Region {
   id        String   @id @default(uuid()) @db.Uuid
@@ -2372,6 +2394,12 @@ model CrmCustomer {
   consent              Boolean  @default(false)
   preferredChannel     String? // WHATSAPP / SMS / EMAIL / CALL
   preferredContactTime String? // free text, e.g. "10 AM – 12 PM"
+  /// Null = still a lead's contact only. Set when someone converts a lead (or a booking / direct sale makes them one);
+  /// only converted people are listed under Customers.
+  convertedAt          DateTime?
+  convertedBy          String?
+  /// The lead that was converted (null when a booking or a direct sale made them a customer).
+  convertedLeadId      String?  @db.Uuid
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -2384,6 +2412,7 @@ model CrmCustomer {
   bookings   Booking[]
 
   @@index([email])
+  @@index([convertedAt])
 }
 
 // CRM PRD Phase 4 — quotation & booking pipeline (commercial intent; the ERP
@@ -2602,9 +2631,14 @@ model FollowUp {
   scheduledAt DateTime
   status      FollowUpStatus @default(PENDING)
   priority    String         @default("NORMAL")
-  description String?
+  description String? // the note written when scheduling it
   salesperson String?
   completedAt DateTime?
+  /// What happened, written when it is marked done.
+  outcome      String?
+  /// A call recording attached when it is marked done (uploaded file URL).
+  recordingUrl String?
+  completedBy  String?
   createdAt   DateTime       @default(now())
 
   lead     Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
@@ -3795,6 +3829,24 @@ model CrmApiKey {
 // Meta (Facebook / Instagram) Lead Ads. One Meta app for the whole network
 // (set up by the central team) receives the "leadgen" webhook; each connected
 // Facebook page belongs to Seeka central or to one dealership.
+// How Seeka routes a lead when several dealers serve its PIN (CRM Settings → Lead routing).
+model LeadRoutingSettings {
+  id             String   @id @default(uuid()) @db.Uuid
+  scope          String   @unique // "central"
+  /// SCORE = every eligible dealer scored, highest wins · PRIMARY = the PIN's primary dealer first (the old rule).
+  mode           String   @default("SCORE")
+  wCapacity      Int      @default(30)
+  wConversion    Int      @default(25)
+  wSpeed         Int      @default(20)
+  wFairShare     Int      @default(15)
+  wPrimary       Int      @default(10)
+  /// A dealer above this share of a PIN's leads in the last 7 days is passed over while another can take it.
+  fairCapPct     Int      @default(60)
+  updatedBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
 model MetaLeadSettings {
   id           String   @id @default(uuid()) @db.Uuid
   scope        String   @unique // "central"

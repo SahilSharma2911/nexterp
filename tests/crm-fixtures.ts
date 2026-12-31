@@ -5,11 +5,22 @@ import { managedDealerIds } from "@/lib/crm-scope";
 // Shared CRM test fixtures: an active dealer network mapped to PIN codes, users
 // at every CRM level, and a price master.
 
+/** Seeka's sellable vehicles (Stock → Products) — the only models staff can pick in the CRM. */
+export async function seedVehicleModels(names = ["City", "Cargo", "Pro"]) {
+  for (const n of names)
+    await prisma.item.upsert({
+      where: { itemCode: `VEH-${n.toUpperCase()}` },
+      update: {},
+      create: { itemCode: `VEH-${n.toUpperCase()}`, itemName: n, operationalType: "FINISHED_GOOD", canSell: true, lifecycleStatus: "ACTIVE" },
+    });
+}
+
 export async function makeDealer(
   code: string,
   extra: { leadCapacity?: number | null; authorizedModels?: string | null; routingPriority?: number; regionId?: string | null; active?: boolean } = {},
 ) {
   const active = extra.active ?? true;
+  await seedVehicleModels();
   return prisma.dealer.create({
     data: {
       code,

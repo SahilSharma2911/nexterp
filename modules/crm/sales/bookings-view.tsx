@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { CalendarCheck, CircleCheckBig, ClipboardList, PackageCheck, Truck, Eye, UserRound, LifeBuoy, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { api } from "@/lib/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,16 @@ const STAGE_TONE: Record<string, string> = {
 
 export function BookingsView() {
   const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  // A clicked pipeline stage filters the list below; kept in the URL so Back returns to it.
+  const stage = sp.get("stage");
+  const setStage = (k: string | null) => {
+    const next = new URLSearchParams(sp.toString());
+    if (k) next.set("stage", k); else next.delete("stage");
+    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+    if (k) requestAnimationFrame(() => document.getElementById("bookings-list")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   const [status, setStatus] = useState("all");
   const [d, setD] = useState<PipelineSummary | null>(null);
   useEffect(() => {
@@ -35,6 +46,8 @@ export function BookingsView() {
   }, [status]);
 
   if (!d) return <Skeleton className="h-96 w-full" />;
+  const stageLabel = stage ? d.stages.find((s) => s.key === stage)?.label ?? null : null;
+  const rows = stageLabel ? d.rows.filter((b) => b.doneStages.includes(stage!)) : d.rows;
   const pct = (n: number) => (d.kpis.total ? `${Math.round((n / d.kpis.total) * 100)}% of bookings` : undefined);
   const kpis: StatItem[] = [
     { label: "Total bookings", value: d.kpis.total, icon: ClipboardList, color: "blue" },
@@ -57,8 +70,11 @@ export function BookingsView() {
       <StatCards items={kpis} count={5} className="lg:grid-cols-5" />
 
       <Card>
-        <CardHeader><CardTitle className="text-sm">Booking to delivery pipeline</CardTitle></CardHeader>
-        <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} /></CardContent>
+        <CardHeader>
+          <CardTitle className="text-sm">Booking to delivery pipeline</CardTitle>
+          <p className="text-xs text-muted-foreground">Click a stage to see the bookings that have reached it.</p>
+        </CardHeader>
+        <CardContent><StagePipeline stages={d.stages} total={d.kpis.total} active={stage} onSelect={setStage} /></CardContent>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -91,8 +107,16 @@ export function BookingsView() {
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">Bookings</h3>
+      <div id="bookings-list" className="flex scroll-mt-4 flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-2">
+          <h3 className="text-sm font-medium">Bookings</h3>
+          {stageLabel && (
+            <Badge variant="outline" className="gap-1 border-primary/30 bg-primary/10 text-primary">
+              Reached: {stageLabel}
+              <button type="button" onClick={() => setStage(null)} aria-label="Clear stage filter" className="-mr-1 rounded-full p-0.5 hover:bg-primary/15"><X className="size-3" /></button>
+            </Badge>
+          )}
+        </span>
         <Select value={status} onValueChange={setStatus}>
           <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -103,7 +127,12 @@ export function BookingsView() {
       </div>
       <Card>
         <CardContent className="list-scroll p-0">
-          {d.rows.length === 0 ? (
+          {rows.length === 0 && stageLabel ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              No bookings have reached {stageLabel} yet.{" "}
+              <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setStage(null)}>Show all</Button>
+            </div>
+          ) : rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               No bookings yet.{" "}
               <Link href="/crm/bookings/new" className="text-primary hover:underline">Create one</Link>{" "}
@@ -125,7 +154,7 @@ export function BookingsView() {
                 </tr>
               </thead>
               <tbody>
-                {d.rows.map((b) => (
+                {rows.map((b) => (
                   <tr
                     key={b.id}
                     onClick={openRow(router.push, `/crm/bookings/${b.id}`)}

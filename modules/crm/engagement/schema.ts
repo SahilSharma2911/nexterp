@@ -55,8 +55,12 @@ export const testDriveSchema = z.object({
 export const followUpUpdateSchema = z.object({
   action: z.enum(["complete", "reschedule", "cancel"]),
   scheduledAt: z.string().optional().nullable(),
-  outcome: z.string().trim().optional().nullable(),
+  outcome: z.string().trim().max(2000).optional().nullable(),
+  /** Call recording uploaded through /api/uploads/file. */
+  recordingUrl: z.string().trim().max(500).optional().nullable(),
 });
+/** Basic follow-up kinds. */
+export const FOLLOW_UP_TYPES = ["Call", "WhatsApp"] as const;
 
 export const tdUpdateSchema = z.object({
   status: z.enum(TEST_DRIVE_STATUSES).optional(),
@@ -72,6 +76,8 @@ export type FollowUpRow = {
   id: string; leadId: string; leadName: string; customer: string; customerId: string; mobile: string;
   dealer: string | null; owner: string | null; type: string | null;
   scheduledAt: string; status: string; priority: string; description: string | null; overdue: boolean; escalated: boolean;
+  /** Filled when it was marked done. */
+  outcome: string | null; recordingUrl: string | null; completedBy: string | null; completedAt: string | null;
 };
 export type TestDriveRow = {
   id: string; name: string; leadId: string | null; customer: string; model: string; dealer: string | null;
@@ -88,6 +94,8 @@ export type Customer360 = {
     id: string; code: string; name: string; mobile: string; altMobile: string | null; email: string | null; city: string | null;
     state: string | null; pinCode: string | null; source: string | null; consent: boolean; createdAt: string;
     preferredChannel: string | null; preferredContactTime: string | null;
+    /** Null = still only a lead's contact (not listed under Customers yet). */
+    convertedAt: string | null; convertedBy: string | null;
   };
   counts: {
     leads: number; testDrives: number; activities: number; openFollowUps: number; quotations: number; bookings: number;
