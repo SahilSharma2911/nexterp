@@ -284,6 +284,8 @@ const NAV: NavGroup[] = [
       { href: "/dms/parts", label: "Parts & Accessories", icon: Puzzle, feature: "dms:catalog" },
       { href: "/dms/dealer-stock", label: "Dealer Stock", icon: Boxes, feature: "dms:stock" },
       { href: "/dms/allocation", label: "FIFO Allocation", icon: Workflow, feature: "dms:stock" },
+      { href: "/dms/transporters", label: "Transporters", icon: Truck, feature: "dms:stock" },
+      { href: "/settings/pdi-checklist", label: "PDI Checklist", icon: ClipboardCheck, feature: "dms:catalog" },
     ],
   },
   {
@@ -322,7 +324,6 @@ const NAV: NavGroup[] = [
       { href: "/settings/users", label: "Users", icon: UserCog },
       { href: "/settings/departments", label: "Departments", icon: Users },
       { href: "/settings/roles", label: "Role Access", icon: ShieldCheck },
-      { href: "/settings/pdi-checklist", label: "PDI Checklist", icon: ClipboardCheck },
     ],
   },
 ];

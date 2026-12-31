@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCards, type StatItem } from "@/components/analytics/stat-cards";
+import { ItemThumb } from "@/components/item-art";
 import { fmtQty, fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Stock item · Seeka Motor" };
@@ -110,16 +111,12 @@ export default async function PortalStockItemPage({
         <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           {/* Image + badges */}
           <div className="space-y-4">
-            <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 to-muted/20">
-              {it.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={it.imageUrl} alt={it.itemName} className="size-full object-cover" />
-              ) : isVehicle ? (
-                <Car className="size-20 text-muted-foreground/25" />
-              ) : (
-                <Wrench className="size-20 text-muted-foreground/25" />
-              )}
-            </div>
+            <ItemThumb
+              imageUrl={it.imageUrl}
+              name={it.itemName}
+              group={it.itemGroup}
+              className="aspect-square size-full rounded-2xl ring-0"
+            />
             <div className="flex flex-wrap gap-2">
               {it.itemGroup && <Badge variant="secondary">{it.itemGroup}</Badge>}
               {it.brand && <Badge variant="outline">{it.brand}</Badge>}

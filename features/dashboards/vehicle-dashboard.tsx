@@ -120,19 +120,7 @@ export function VehicleDashboard({ d }: { d: VehicleDashboardData }) {
         <TrendChart title="Deliveries · last 6 months" data={d.deliveries} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Fleet battery health */}
-        <Card className="gap-3">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <BatteryCharging className="size-4 text-emerald-500" /> Fleet battery health
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex min-h-[200px] items-center justify-center">
-            <RadialGauge value={d.avgSoH} caption="average battery State of Health" />
-          </CardContent>
-        </Card>
-
+      <div className="grid gap-4">
         {/* Stock aging (FIFO) */}
         <Card className="gap-3">
           <CardHeader>

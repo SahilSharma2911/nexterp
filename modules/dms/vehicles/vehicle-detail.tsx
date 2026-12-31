@@ -39,7 +39,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
 import { MultiFileUpload } from "@/components/multi-file-upload";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/axios";
+import type { Transporter } from "@/modules/dms/transporters/schema";
 import { toast } from "sonner";
 import { Barcode } from "@/components/barcode";
 import { HandoverTab } from "@/modules/dms/handover/handover-tab";
@@ -769,6 +771,18 @@ function VehicleDispatchTab({ v }: { v: Vehicle }) {
     !!v.ewayBillNo ||
     !!v.dispatchDate ||
     !!v.expectedArrival;
+  // Resolve the recorded transporter name back to the saved carrier record so
+  // we can link to it and show its contact — the dispatch stores the name only.
+  const { data: transporters = [] } = useQuery({
+    queryKey: ["transporters"],
+    queryFn: async () => (await api.get<Transporter[]>("/transporters")).data,
+    enabled: !!v.transporter,
+  });
+  const match = v.transporter
+    ? transporters.find(
+        (t) => t.name.toLowerCase() === v.transporter!.toLowerCase(),
+      )
+    : undefined;
   return (
     <Card>
       <CardHeader>
@@ -779,7 +793,31 @@ function VehicleDispatchTab({ v }: { v: Vehicle }) {
       <CardContent className="space-y-3">
         {has ? (
           <>
-            {v.transporter && <Field icon={Truck} label="Transporter" value={v.transporter} />}
+            {v.transporter && (
+              <Field
+                icon={Truck}
+                label="Transporter"
+                value={
+                  match ? (
+                    <span>
+                      <Link
+                        href={`/dms/transporters/${match.id}`}
+                        className="text-primary hover:underline"
+                      >
+                        {v.transporter}
+                      </Link>
+                      {(match.contactPerson || match.phone) && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {[match.contactPerson, match.phone].filter(Boolean).join(" · ")}
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    v.transporter
+                  )
+                }
+              />
+            )}
             {v.dispatchVehicleNo && (
               <Field icon={Truck} label="Vehicle / truck no." value={v.dispatchVehicleNo} />
             )}

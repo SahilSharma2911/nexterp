@@ -18,6 +18,7 @@ import { getItemById, getItemStock } from "@/lib/services/items";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ItemThumb } from "@/components/item-art";
 import { fmtMoney } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -104,20 +105,12 @@ export default async function PortalPartDetailPage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
         {/* ── Left: image + buy box ── */}
         <div className="space-y-4">
-          <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 to-muted/20">
-            {item.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={item.imageUrl}
-                alt={item.itemName}
-                className="size-full object-cover"
-              />
-            ) : isProduct ? (
-              <Car className="size-24 text-muted-foreground/25" />
-            ) : (
-              <Wrench className="size-24 text-muted-foreground/25" />
-            )}
-          </div>
+          <ItemThumb
+            imageUrl={item.imageUrl}
+            name={item.itemName}
+            group={item.itemGroup}
+            className="aspect-square size-full rounded-2xl ring-0"
+          />
 
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="flex items-end justify-between gap-3">

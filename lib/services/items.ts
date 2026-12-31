@@ -789,6 +789,33 @@ export async function setItemImage(
   return toItem(r);
 }
 
+// Lightweight "quick edit" — just the few safe basics (name, selling price,
+// model no, HSN). Unlike updateItem it does NOT touch specs/uoms/variants or
+// the governance-frozen fields (code/UOM/batch/serial), so it's safe to call
+// from an inline dialog without re-sending the whole item form.
+export async function updateItemBasics(
+  id: string,
+  v: {
+    itemName: string;
+    salesRate?: number | null;
+    modelNo?: string | null;
+    taxCode?: string | null;
+  },
+): Promise<{ id: string }> {
+  const name = v.itemName.trim();
+  if (!name) throw new Error("Item name is required");
+  await prisma.item.update({
+    where: { id },
+    data: {
+      itemName: name,
+      ...(v.salesRate != null ? { salesRate: v.salesRate } : {}),
+      modelNo: v.modelNo?.trim() || null,
+      taxCode: v.taxCode?.trim() || null,
+    },
+  });
+  return { id };
+}
+
 export async function updateItem(
   id: string,
   values: ItemFormValues,

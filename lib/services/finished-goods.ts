@@ -285,7 +285,10 @@ export type FinishedGoodDetail = {
   itemName: string;
   imageUrl: string | null;
   uom: string;
-  salesRate: number;
+  salesRate: number; // derived display price (customer tier)
+  baseSalesRate: number; // raw Item.salesRate — what the quick-edit writes to
+  modelNo: string | null;
+  taxCode: string | null;
   valuationRate: number;
   totalAvailable: number;
   totalOnHand: number;
@@ -325,6 +328,8 @@ export async function getFinishedGood(
       imageUrl: true,
       stockUom: true,
       salesRate: true,
+      modelNo: true,
+      taxCode: true,
       dealerPrice: true,
       customerPrice: true,
       valuationRate: true,
@@ -437,6 +442,9 @@ export async function getFinishedGood(
       },
       "customer",
     ),
+    baseSalesRate: Number(item.salesRate),
+    modelNo: item.modelNo ?? null,
+    taxCode: item.taxCode ?? null,
     valuationRate: Number(item.valuationRate),
     totalAvailable: round2(warehouses.reduce((s, w) => s + w.available, 0)),
     totalOnHand: round2(warehouses.reduce((s, w) => s + w.onHand, 0)),

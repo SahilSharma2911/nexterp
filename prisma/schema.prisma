@@ -4140,3 +4140,20 @@ model LoginAttempt {
   windowStart DateTime  @default(now())
   lockedUntil DateTime?
 }
+
+// Saved carriers/transporters so the dispatch team picks one instead of
+// retyping the transporter + truck number on every vehicle dispatch.
+model Transporter {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  vehicleNo     String? // default truck / vehicle no.
+  contactPerson String?
+  phone         String?
+  gstin         String?
+  notes         String?
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([active])
+}

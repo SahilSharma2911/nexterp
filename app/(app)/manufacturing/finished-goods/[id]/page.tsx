@@ -14,6 +14,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ItemThumb } from "@/components/item-art";
+import { FinishedGoodQuickEdit } from "@/modules/manufacturing/finished-good-quick-edit";
 import { fmtMoney, fmtQty, fmtDateTime } from "@/lib/format";
 import { getFinishedGood } from "@/lib/services/finished-goods";
 import { FinishedGoodBuildTrend } from "@/features/finished-goods/fg-build-trend";
@@ -56,14 +58,11 @@ export default async function FinishedGoodDetailPage(props: {
 
       {/* Banner header */}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <div className="relative flex h-32 items-center justify-center overflow-hidden bg-gradient-to-br from-sky-100 via-indigo-100 to-violet-100 dark:from-slate-800 dark:via-indigo-950 dark:to-slate-900">
-          {fg.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={fg.imageUrl} alt="" className="size-full object-cover" />
-          ) : (
-            <Factory className="size-12 text-foreground/25" />
-          )}
-        </div>
+        <ItemThumb
+          imageUrl={fg.imageUrl}
+          name={fg.itemName}
+          className="h-32 w-full rounded-none ring-0"
+        />
         <div className="flex flex-wrap items-end justify-between gap-3 px-6 py-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -79,6 +78,14 @@ export default async function FinishedGoodDetailPage(props: {
             </p>
           </div>
           <div className="flex gap-2">
+            <FinishedGoodQuickEdit
+              itemId={fg.itemId}
+              itemCode={fg.itemCode}
+              itemName={fg.itemName}
+              salesRate={fg.baseSalesRate}
+              modelNo={fg.modelNo}
+              taxCode={fg.taxCode}
+            />
             <Button asChild variant="outline">
               <Link href="/manufacturing/work-order/new">
                 <Factory className="size-4" /> Build

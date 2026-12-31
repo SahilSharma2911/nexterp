@@ -15,7 +15,14 @@ export default function VehiclesPage() {
         title="Vehicles"
         subtitle="EV units — VIN, battery & motor lifecycle"
         actions={
-          <NewButton href="/dms/vehicles/new" label="New Vehicle" area="dms" />
+          <div className="flex items-center gap-2">
+            <NewButton
+              href="/dms/vehicles/register"
+              label="Add existing finished good"
+              area="dms"
+            />
+            <NewButton href="/dms/vehicles/new" label="New Vehicle" area="dms" />
+          </div>
         }
       />
       <div className="space-y-6">

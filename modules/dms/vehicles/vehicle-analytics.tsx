@@ -72,7 +72,7 @@ export function VehicleAnalytics({ compact = false }: { compact?: boolean } = {}
     <div className="space-y-3">
       <StatCards items={items} loading={isLoading} />
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-2">
         <TrendChart
           title="Deliveries · last 6 months"
           data={data?.deliveriesByMonth ?? []}
@@ -83,20 +83,6 @@ export function VehicleAnalytics({ compact = false }: { compact?: boolean } = {}
           colors={STAGE_COLORS}
           emptyMessage="No vehicles yet."
         />
-        <Card className="h-full gap-3">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-sm font-bold">
-              <BatteryCharging className="size-4 text-emerald-500" />
-              Fleet battery health
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex min-h-[200px] flex-1 items-center justify-center">
-            <RadialGauge
-              value={data?.avgSoH ?? null}
-              caption="average battery State of Health"
-            />
-          </CardContent>
-        </Card>
       </div>
 
       <FifoAgingCard />

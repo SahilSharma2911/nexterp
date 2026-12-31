@@ -274,7 +274,9 @@ export function ItemThumb({
   className?: string;
 }) {
   const k = itemKind(name, group);
-  const photo = imageUrl ? { src: imageUrl, focus: "50% 50%" } : KIND_PHOTO[k];
+  // Only the item's own uploaded photo is shown as a real image. When there's
+  // none we ALWAYS fall back to the drawn icon (never a stock photo) so the
+  // placeholder looks identical for every item across the whole platform.
   return (
     <span
       className={cn(
@@ -283,14 +285,13 @@ export function ItemThumb({
         className,
       )}
     >
-      {photo ? (
+      {imageUrl ? (
         <Image
-          src={photo.src}
+          src={imageUrl}
           alt={name ?? ""}
           fill
           sizes="(min-width: 1024px) 240px, 50vw"
           className="object-cover"
-          style={{ objectPosition: photo.focus }}
           unoptimized
         />
       ) : (

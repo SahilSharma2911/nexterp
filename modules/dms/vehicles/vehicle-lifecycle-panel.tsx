@@ -23,9 +23,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Combobox } from "@/components/ui/combobox";
+import type { TransporterOption } from "@/modules/dms/transporters/schema";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -232,6 +237,14 @@ export function VehicleLifecyclePanel({
     setDispatchInfo((s) => ({ ...s, [k]: e.target.value }));
   // Consignment: dispatch every still-allocated sibling in the same batch together.
   const [applyToBatch, setApplyToBatch] = useState(false);
+  // Saved transporters — pick one to prefill transporter + truck instead of typing.
+  const [transporterId, setTransporterId] = useState("");
+  const { data: transporters = [] } = useQuery({
+    queryKey: ["transporter-options"],
+    queryFn: async () =>
+      (await api.get<TransporterOption[]>("/transporters/options")).data,
+    staleTime: 60_000,
+  });
   const [inspector, setInspector] = useState("");
   const [items, setItems] = useState(
     PDI_CHECKLIST.map((label) => ({ label, ok: true, note: "" })),
@@ -679,7 +692,7 @@ export function VehicleLifecyclePanel({
       </Dialog>
 
       {/* ---- Dispatch (logistics info) ---- */}
-      <Dialog open={open === "dispatch"} onOpenChange={(o) => !o && (setApplyToBatch(false), close())}>
+      <Dialog open={open === "dispatch"} onOpenChange={(o) => !o && (setApplyToBatch(false), setTransporterId(""), close())}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -691,15 +704,51 @@ export function VehicleLifecyclePanel({
           <p className="-mt-2 text-xs text-muted-foreground">
             Record the logistics — the dealer sees this while the unit is in transit.
           </p>
+          {/* Transporter — pick a saved carrier; add new ones on the Transporters page */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Transporter</Label>
+              <Link href="/dms/transporters" className="text-xs text-primary hover:underline">
+                + Add transporter
+              </Link>
+            </div>
+            {transporters.length > 0 ? (
+              <>
+                <Combobox
+                  options={transporters.map((t) => ({
+                    value: t.id,
+                    label: t.vehicleNo ? `${t.name} · ${t.vehicleNo}` : t.name,
+                  }))}
+                  value={transporterId}
+                  onChange={(id) => {
+                    setTransporterId(id);
+                    const t = transporters.find((x) => x.id === id);
+                    setDispatchInfo((s) => ({
+                      ...s,
+                      transporter: t?.name ?? "",
+                      dispatchVehicleNo: t?.vehicleNo ?? "",
+                    }));
+                  }}
+                  placeholder="Select a transporter…"
+                  searchPlaceholder="Search transporters…"
+                />
+                {transporterId && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Truck / vehicle:{" "}
+                    <span className="font-medium text-foreground">
+                      {dispatchInfo.dispatchVehicleNo || "—"}
+                    </span>
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                No transporters saved yet — use{" "}
+                <span className="font-medium">+ Add transporter</span> above, then pick it here.
+              </p>
+            )}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Transporter / carrier</Label>
-              <Input value={dispatchInfo.transporter} onChange={setDi("transporter")} placeholder="e.g. VRL Logistics" />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Vehicle / truck no.</Label>
-              <Input value={dispatchInfo.dispatchVehicleNo} onChange={setDi("dispatchVehicleNo")} placeholder="e.g. GJ01AB1234" />
-            </div>
             <div className="space-y-1.5">
               <Label className="text-xs">LR / docket no.</Label>
               <Input value={dispatchInfo.dispatchDocketNo} onChange={setDi("dispatchDocketNo")} />

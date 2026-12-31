@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import { ItemThumb } from "@/components/item-art";
 import { fmtMoney } from "@/lib/format";
 import type { ItemListItem } from "@/features/items/schema";
 
@@ -17,17 +18,12 @@ export function PartCard({ r, Icon }: { r: ItemListItem; Icon: LucideIcon }) {
       className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
     >
       <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-muted/40">
-        {r.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={r.imageUrl}
-            alt={r.itemName}
-            loading="lazy"
-            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <Icon className="size-12 text-muted-foreground/30" />
-        )}
+        <ItemThumb
+          imageUrl={r.imageUrl}
+          name={r.itemName}
+          group={r.itemGroup}
+          className="size-full rounded-none ring-0 transition-transform duration-300 group-hover:scale-105"
+        />
         <span
           className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium backdrop-blur ${
             inStock

@@ -42,7 +42,7 @@ import { UsedInProductsPanel } from "./used-in-products-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseAsString, useQueryState } from "nuqs";
 import { ItemPhoto } from "./item-photo";
-import { ItemArt } from "@/components/item-art";
+import { ItemArt, ItemThumb } from "@/components/item-art";
 import { UNCLASSIFIED_LABEL } from "./item-groups";
 import { hsnLabel } from "./hsn-codes";
 import {
@@ -181,20 +181,12 @@ export function ItemDetail({
               group={it.itemGroup}
             />
           ) : (
-            <div className="relative flex h-44 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted sm:size-44">
-              {it.imageUrl ? (
-                <Image
-                  src={it.imageUrl}
-                  alt={it.itemName}
-                  fill
-                  sizes="176px"
-                  className="object-cover"
-                  unoptimized
-                />
-              ) : (
-                <ItemArt name={it.itemName} group={it.itemGroup} className="p-8" />
-              )}
-            </div>
+            <ItemThumb
+              imageUrl={it.imageUrl}
+              name={it.itemName}
+              group={it.itemGroup}
+              className="h-44 w-full shrink-0 rounded-lg ring-0 sm:size-44"
+            />
           )}
           <div className="min-w-0">
             <p className="font-mono text-xs text-muted-foreground">
