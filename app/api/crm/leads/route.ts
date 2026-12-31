@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     const s = await getCrmScope();
     // Staff capture: full contact details required (website / ad leads use the public API).
     const values = manualLeadSchema.parse(await req.json());
-    const row = await captureLead(values, { scope: s, createdBy: s.userName });
+    const row = await captureLead(values, { scope: s, createdBy: s.userName, forDealerId: values.dealerId ?? null });
     return NextResponse.json(row, { status: 201 });
   } catch (e) {
     return errorResponse(e);

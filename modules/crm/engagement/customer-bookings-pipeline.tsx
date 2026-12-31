@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Pencil } from "lucide-react";
 import { api } from "@/lib/axios";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { BK_STATUS_LABELS } from "@/modules/crm/sales/schema";
 import { errMsg } from "@/modules/crm/use-crm-me";
 import { PipelineSections, PipelineTracker } from "@/modules/crm/fulfilment/pipeline-sections";
+import { VehicleAllocation } from "@/modules/crm/fulfilment/vehicle-allocation";
 import type { BookingFulfilment } from "@/modules/crm/fulfilment/schema";
 
 type BookingRow = { id: string; name: string; model: string; status: string; dealer: string | null; createdAt: string };
@@ -93,13 +94,19 @@ function OpenBooking({ id }: { id: string }) {
           {d.booking.name} · {d.booking.model}
           <Badge variant="outline">{BK_STATUS_LABELS[d.booking.status] ?? d.booking.status}</Badge>
         </p>
-        <Button asChild size="sm" variant="outline">
-          <Link href={`/crm/bookings/${d.booking.id}`}><ExternalLink className="size-4" /> Open booking page</Link>
-        </Button>
+        <span className="flex gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/crm/bookings/${d.booking.id}/edit?back=${encodeURIComponent(`/crm/customers/${d.booking.customerId}?tab=booking`)}`}><Pencil className="size-4" /> Edit</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/crm/bookings/${d.booking.id}`}><ExternalLink className="size-4" /> Open booking page</Link>
+          </Button>
+        </span>
       </div>
+      {/* Same pieces as the booking page, on the same data — the two always match. */}
       <PipelineTracker stages={d.stages} />
+      <VehicleAllocation d={d} onChange={setD} />
       <PipelineSections d={d} onChange={setD} />
-      <p className="text-xs text-muted-foreground">Link the ERP vehicle and edit delivery date / notes on the booking page.</p>
     </div>
   );
 }

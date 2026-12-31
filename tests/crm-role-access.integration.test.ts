@@ -246,4 +246,19 @@ describe("CRM role access", () => {
     expect((await listNotifications(viewer(w.priya))).some((n) => n.message === "A lead has no dealer")).toBe(false);
     expect((await listNotifications(viewer(w.central.id))).some((n) => n.message === "A lead has no dealer")).toBe(true);
   });
+
+  it("a sales manager's own lead goes to the dealer they pick — only one of theirs, never routing", async () => {
+    const w = await world();
+    await expect(captureLead(lead({ mobile: "9400000011" }), { scope: w.mgr, createdBy: "Priya SM" })).rejects.toMatchObject({ status: 422 });
+    await expect(captureLead(lead({ mobile: "9400000012" }), { scope: w.mgr, createdBy: "Priya SM", forDealerId: w.dealerB.id })).rejects.toMatchObject({ status: 403 });
+    expect(await prisma.crmCustomer.count({ where: { mobile: { in: ["9400000011", "9400000012"] } } })).toBe(0); // refused before anything is saved
+
+    const r = await captureLead(lead({ mobile: "9400000013", pinCode: "999999" }), { scope: w.mgr, createdBy: "Priya SM", forDealerId: w.dealerA.id });
+    const l = await prisma.lead.findUniqueOrThrow({ where: { id: r.id } });
+    expect(l).toMatchObject({ dealerId: w.dealerA.id, status: "ASSIGNED", acceptanceStatus: "PENDING", origin: "CENTRAL" });
+    expect(ids((await listLeads(w.mgr, page, {})).rows)).toContain(r.id); // stays in their sight
+    // Anyone else's pick is ignored — their leads follow the normal rules.
+    const own = await captureLead(lead({ mobile: "9400000014" }), { scope: w.s.ownerA, createdBy: "Owner A", forDealerId: w.dealerB.id });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: own.id } })).dealerId).toBe(w.dealerA.id);
+  });
 });

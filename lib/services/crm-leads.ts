@@ -185,8 +185,16 @@ export async function captureLead(
     ownerDealerId?: string | null;
     /** How it came in (default MANUAL — typed in by staff). */
     channel?: "MANUAL" | "WEBSITE" | "META";
+    /** A Seeka sales manager's capture goes to the dealer they pick (one of theirs) to accept. */
+    forDealerId?: string | null;
   },
 ): Promise<CaptureResult> {
+  // A Seeka sales manager must place the lead with one of their own dealers — left
+  // to routing it could land outside their dealers (or unassigned) and out of their sight.
+  if (ctx.scope?.level === "region") {
+    if (!ctx.forDealerId) throw new HttpError(422, "Pick which of your dealers this lead is for.");
+    if (!ctx.scope.dealerIds?.includes(ctx.forDealerId)) throw new HttpError(403, "You can only add leads for your own dealers.");
+  } else if (ctx.forDealerId) ctx = { ...ctx, forDealerId: null }; // only a sales manager picks the dealer
   // Staff pick the model from Seeka's product list; website and ad leads keep whatever they sent.
   if ((ctx.channel ?? "MANUAL") === "MANUAL") v = { ...v, interestedModel: await assertVehicleModel(v.interestedModel) };
   // Same external reference = same inquiry re-sent by the website/ad platform.
@@ -308,6 +316,22 @@ export async function captureLead(
     if (lead.salespersonId)
       await logSalesAssignment({ leadId: lead.id, userId: lead.salespersonId, userName: ctx.createdBy, mode: "MANUAL", reason: "Captured it themselves", by: ctx.createdBy });
     else await autoAssignSalesperson(lead.id);
+  } else if (ctx.forDealerId) {
+    // A Seeka sales manager placed it with one of their dealers — the dealer accepts it as usual.
+    const d = await prisma.dealer.findFirst({ where: { id: ctx.forDealerId, disabled: false }, select: { id: true, name: true } });
+    if (!d) throw new HttpError(409, "That dealer is inactive and can't receive leads.");
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: { dealerId: d.id, status: "ASSIGNED", acceptanceStatus: "PENDING", assignedAt: new Date() },
+    });
+    await prisma.leadAssignment.create({
+      data: { leadId: lead.id, toDealerId: d.id, type: "MANUAL", reason: "Added by the Seeka sales manager", assignedBy: ctx.createdBy },
+    });
+    await notify({
+      event: "LeadAssigned", entityType: "Lead", entityId: lead.id, dealerId: d.id, central: false, severity: "ACTION",
+      message: `${lead.name} assigned to ${d.name} — accept within ${ACCEPTANCE_SLA_HOURS}h`,
+    });
+    dealerName = d.name;
   } else {
     // Existing relationship: the dealer that last handled this customer.
     const prev = existing

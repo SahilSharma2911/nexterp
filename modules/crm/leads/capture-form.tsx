@@ -25,7 +25,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { errMsg } from "@/modules/crm/use-crm-me";
+import { errMsg, useCrmMe } from "@/modules/crm/use-crm-me";
+import { Combobox } from "@/components/ui/combobox";
+import { useDealerOptions } from "@/modules/dms/dealers/queries";
 import { ModelPicker } from "@/modules/crm/model-picker";
 import {
   LEAD_SOURCES,
@@ -36,6 +38,10 @@ import {
 export function LeadCaptureForm() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  // A Seeka sales manager adds leads for one of their own dealers (the list is already theirs only).
+  const { data: me } = useCrmMe();
+  const manager = me?.level === "region";
+  const { data: dealers = [] } = useDealerOptions();
   const form = useForm<ManualLeadValues>({
     resolver: zodResolver(manualLeadSchema),
     defaultValues: {
@@ -46,6 +52,7 @@ export function LeadCaptureForm() {
   });
 
   async function onSubmit(v: ManualLeadValues) {
+    if (manager && !v.dealerId) { form.setError("dealerId", { message: "Pick one of your dealers" }); return; }
     setPending(true);
     try {
       const { data } = await api.post<{
@@ -65,6 +72,27 @@ export function LeadCaptureForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        {manager && (
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Dealer</CardTitle></CardHeader>
+            <CardContent>
+              <FormField control={form.control} name="dealerId" render={({ field }) => (
+                <FormItem className="max-w-sm">
+                  <FormLabel>For which of your dealers? *</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={dealers.map((d) => ({ value: d.id, label: d.name }))}
+                      value={field.value ?? ""} onChange={field.onChange}
+                      placeholder="Pick a dealer" searchPlaceholder="Search your dealers…"
+                    />
+                  </FormControl>
+                  <FormDescription>The dealer gets the lead to accept, like any assigned lead.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )} />
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader><CardTitle className="text-sm">Customer</CardTitle></CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -95,7 +123,7 @@ export function LeadCaptureForm() {
             )} />
             <FormField control={form.control} name="pinCode" render={({ field }) => (
               <FormItem><FormLabel>PIN code *</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl>
-                <FormDescription>Drives automatic dealer routing.</FormDescription><FormMessage /></FormItem>
+                <FormDescription>{manager ? "Saved with the customer's details." : "Drives automatic dealer routing."}</FormDescription><FormMessage /></FormItem>
             )} />
           </CardContent>
         </Card>

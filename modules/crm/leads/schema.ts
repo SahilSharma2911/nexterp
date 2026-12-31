@@ -65,6 +65,8 @@ export const manualLeadSchema = captureLeadSchema.extend({
   mobile: z.string().trim().refine((v) => v.replace(/\D/g, "").length >= 10, "Enter a valid 10-digit mobile number"),
   email: z.string().trim().min(1, "Email is required").email("Enter a valid email"),
   pinCode: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit PIN code"),
+  /** A Seeka sales manager adds a lead for one of their own dealers (others leave it to routing). */
+  dealerId: z.string().uuid().optional().nullable(),
 });
 export type ManualLeadValues = z.infer<typeof manualLeadSchema>;
 

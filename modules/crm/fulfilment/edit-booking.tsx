@@ -16,9 +16,8 @@ import { errMsg } from "@/modules/crm/use-crm-me";
 import type { BookingFulfilment } from "./schema";
 
 /** Full-page edit of an open booking's expected delivery and notes. */
-export function EditBookingForm({ bookingId }: { bookingId: string }) {
+export function EditBookingForm({ bookingId, backHref = `/crm/bookings/${bookingId}` }: { bookingId: string; backHref?: string }) {
   const router = useRouter();
-  const backHref = `/crm/bookings/${bookingId}`;
   const [b, setB] = useState<BookingFulfilment["booking"] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
