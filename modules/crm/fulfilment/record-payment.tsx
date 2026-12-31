@@ -81,7 +81,7 @@ export function RecordPaymentForm({ bookingId, backHref }: { bookingId: string; 
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={backHref} fallbackLabel="Booking" />
       <Card>
         <CardContent className="space-y-5">
@@ -92,7 +92,7 @@ export function RecordPaymentForm({ bookingId, backHref }: { bookingId: string; 
               {finance && sum.balance > 0 ? ` (customer ${fmtMoney(sum.dueCustomer)}, bank ${fmtMoney(sum.dueBank)})` : ""}
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="pay-kind">Type</Label>
               <Select value={f.kind} onValueChange={(v) => set({ kind: v })}>

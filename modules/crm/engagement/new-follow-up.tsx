@@ -47,7 +47,7 @@ export function NewFollowUpForm() {
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref="/crm/follow-ups" fallbackLabel="Follow-ups" />
       <Card>
         <CardContent className="space-y-4">
@@ -64,7 +64,7 @@ export function NewFollowUpForm() {
               searchPlaceholder="Search leads…"
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="fu-when">When</Label>
               <DateTime12 id="fu-when" value={fuWhen} onChange={setFuWhen} />

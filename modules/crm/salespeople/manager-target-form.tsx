@@ -76,7 +76,7 @@ export function ManagerTargetForm({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={back} fallbackLabel="Sales manager" />
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 pt-1">
@@ -97,7 +97,7 @@ export function ManagerTargetForm({ id }: { id: string }) {
               <Label>Month</Label>
               <PeriodPicker value={period} onChange={(v) => v && router.replace(`${pathname}?period=${v}`, { scroll: false })} modes={["month"]} placeholder="Pick a month" className="w-fit" />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {METRIC_ORDER.map((k) => (
                 <div key={k} className="grid gap-1.5">
                   <Label htmlFor={`tg-${k}`}>{METRIC_LABELS[k]}</Label>

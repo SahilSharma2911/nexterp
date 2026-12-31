@@ -59,7 +59,7 @@ export function EditBookingForm({ bookingId }: { bookingId: string }) {
   const open = !["CANCELLED", "COMPLETED"].includes(b.status);
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <BackLink fallbackHref={backHref} fallbackLabel="Booking" />
       <Card>
         <CardContent className="space-y-5">
