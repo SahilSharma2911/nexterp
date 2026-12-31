@@ -40,8 +40,8 @@ export const PURPOSE_META: Record<
   },
   WARRANTY_ISSUE: {
     label: "Warranty issue",
-    blurb: "Issue a part free under warranty service.",
-    party: "customer", charged: false, icon: "shield",
+    blurb: "Send a free replacement part to the dealer handling a warranty claim — approved, dispatched, then the dealer confirms receipt.",
+    party: "dealer", charged: false, icon: "shield",
   },
   DEALER_RETURN: {
     label: "Dealer return",
