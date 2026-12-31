@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/api-server";
 import { nextCrmCode, withCodeRetry } from "@/lib/crm-seq";
 import { complaintWhere, dealerRecordWhere, followUpWhere, leadWhere, type CrmScope } from "@/lib/crm-access";
 import { advanceLead, slotsOverlap, testDriveStatusError, TEST_DRIVE_SLOT_MIN } from "@/lib/crm-rules";
-import { assertCustomer, assertFollowUp, assertLead, assertTestDrive } from "@/lib/crm-scope";
+import { assertBooking, assertCustomer, assertFollowUp, assertLead, assertTestDrive } from "@/lib/crm-scope";
 import { notify } from "@/lib/services/crm-notifications";
 import { istTime, notifyCustomer } from "@/lib/services/crm-comms";
 import { ACTIVITY_LABELS, TD_STATUS_LABELS } from "@/modules/crm/engagement/schema";
@@ -72,7 +72,7 @@ export async function addActivity(
 }
 
 // ── Follow-ups ──────────────────────────────────────────────────────────────
-type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true; mobile: true } } } }>;
+type FuPayload = Prisma.FollowUpGetPayload<{ include: { lead: { select: { name: true; dealer: { select: { name: true } } } }; customer: { select: { name: true; mobile: true } }; booking: { select: { name: true } } } }>;
 function fuRow(f: FuPayload): FollowUpRow {
   return {
     id: f.id, leadId: f.leadId, leadName: f.lead.name, customer: f.customer.name, customerId: f.customerId, mobile: f.customer.mobile,
@@ -82,25 +82,55 @@ function fuRow(f: FuPayload): FollowUpRow {
     outcome: f.outcome, recordingUrl: f.recordingUrl, completedBy: f.completedBy, completedAt: f.completedAt?.toISOString() ?? null,
     overdue: f.status === "PENDING" && f.scheduledAt < now(),
     escalated: !!f.escalatedAt && f.status === "PENDING",
+    bookingId: f.bookingId, booking: f.booking?.name ?? null,
   };
 }
-const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true, mobile: true } } } as const;
+const fuInclude = { lead: { select: { name: true, dealer: { select: { name: true } } } }, customer: { select: { name: true, mobile: true } }, booking: { select: { name: true } } } as const;
 
 export async function createFollowUp(
   s: CrmScope,
-  v: { leadId: string; customerId: string; type?: string | null; scheduledAt: string; priority?: string | null; description?: string | null },
+  v: { leadId?: string | null; customerId: string; bookingId?: string | null; type?: string | null; scheduledAt: string; priority?: string | null; description?: string | null },
 ) {
-  const lead = await assertLead(s, v.leadId);
+  // From a customer's profile: about one of their bookings (its lead) or general (their latest lead).
+  let leadId = v.leadId ?? null;
+  if (v.bookingId) {
+    const b = await assertBooking(s, v.bookingId);
+    const full = await prisma.booking.findUniqueOrThrow({ where: { id: b.id }, select: { customerId: true } });
+    if (full.customerId !== v.customerId) throw new HttpError(422, "That booking belongs to another customer.");
+    leadId ??= b.leadId;
+  }
+  if (!leadId) {
+    await assertCustomer(s, v.customerId);
+    const latest = await prisma.lead.findFirst({
+      where: { AND: [{ customerId: v.customerId }, leadWhere(s) as Prisma.LeadWhereInput] },
+      orderBy: { createdAt: "desc" }, select: { id: true },
+    });
+    if (!latest) throw new HttpError(422, "This customer has no inquiry you can follow up on.");
+    leadId = latest.id;
+  }
+  const lead = await assertLead(s, leadId);
   if (lead.customerId !== v.customerId) throw new HttpError(422, "That lead belongs to another customer.");
   const at = new Date(v.scheduledAt);
   if (Number.isNaN(at.getTime())) throw new HttpError(422, "Pick a valid date and time.");
   return prisma.followUp.create({
     data: {
-      leadId: v.leadId, customerId: v.customerId, type: v.type?.trim() || null,
+      leadId, customerId: v.customerId, bookingId: v.bookingId || null, type: v.type?.trim() || null,
       scheduledAt: at, priority: v.priority || "NORMAL",
       description: v.description?.trim() || null, salesperson: s.userName,
     },
   });
+}
+
+/** Every follow-up on a customer the user may see (across their inquiries), newest first. */
+export async function customerFollowUps(s: CrmScope, customerId: string): Promise<FollowUpRow[]> {
+  await assertCustomer(s, customerId);
+  const rows = await prisma.followUp.findMany({
+    where: { customerId, lead: leadWhere(s) as Prisma.LeadWhereInput },
+    orderBy: { scheduledAt: "desc" },
+    take: 200,
+    include: fuInclude,
+  });
+  return rows.map(fuRow);
 }
 
 export async function updateFollowUp(

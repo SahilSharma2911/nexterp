@@ -29,7 +29,9 @@ export const addActivitySchema = z.object({
 });
 
 export const followUpSchema = z.object({
-  leadId: z.string().min(1),
+  /** Omitted from a customer's profile: the booking's lead (or their latest) is used. */
+  leadId: z.string().min(1).optional().nullable(),
+  bookingId: z.string().uuid().optional().nullable(),
   customerId: z.string().min(1),
   type: z.string().trim().optional().nullable(),
   scheduledAt: z.string().min(1, "Date is required"),
@@ -78,6 +80,8 @@ export type FollowUpRow = {
   scheduledAt: string; status: string; priority: string; description: string | null; overdue: boolean; escalated: boolean;
   /** Filled when it was marked done. */
   outcome: string | null; recordingUrl: string | null; completedBy: string | null; completedAt: string | null;
+  /** A customer follow-up about this booking (null = general). */
+  bookingId: string | null; booking: string | null;
 };
 export type TestDriveRow = {
   id: string; name: string; leadId: string | null; customer: string; model: string; dealer: string | null;

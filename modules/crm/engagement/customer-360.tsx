@@ -15,6 +15,7 @@ import { BOOKING_DOC_LABELS } from "@/lib/booking-pipeline";
 import { PRIORITY_TONE, STATUS_TONE } from "@/modules/crm/complaints/complaints-view";
 import { InitialsAvatar, MissingDetailsNotice } from "@/modules/crm/ui";
 import { CustomerBookingsPipeline } from "./customer-bookings-pipeline";
+import { CustomerFollowUps } from "./customer-follow-ups";
 import { VehicleThumb } from "@/components/vehicle-art";
 import { fmtDateTime, fmtMoney, fmtMoneyShort } from "@/lib/format";
 import { BK_STATUS_LABELS, QT_STATUS_LABELS } from "@/modules/crm/sales/schema";
@@ -169,6 +170,7 @@ export function Customer360View({ customerId }: { customerId: string }) {
           <Tabs defaultValue={hasOpenBooking ? "booking" : "activity"}>
             <TabsList className="w-full justify-start">
               {hasOpenBooking && <TabsTrigger value="booking">Booking</TabsTrigger>}
+              <TabsTrigger value="followups">Follow-ups{d.counts.openFollowUps ? ` (${d.counts.openFollowUps})` : ""}</TabsTrigger>
               <TabsTrigger value="activity">Activity</TabsTrigger>
               <TabsTrigger value="leads">Inquiries ({d.leads.length})</TabsTrigger>
               <TabsTrigger value="testdrives">Test drives</TabsTrigger>
@@ -179,6 +181,9 @@ export function Customer360View({ customerId }: { customerId: string }) {
               <TabsTrigger value="docs">Documents</TabsTrigger>
             </TabsList>
 
+            <TabsContent value="followups" className="pt-2">
+              <CustomerFollowUps customerId={customerId} bookings={d.bookings} />
+            </TabsContent>
             {hasOpenBooking && (
               <TabsContent value="booking" className="pt-2">
                 <CustomerBookingsPipeline bookings={d.bookings} />

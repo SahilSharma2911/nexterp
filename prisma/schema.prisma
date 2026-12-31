@@ -2455,6 +2455,8 @@ model Booking {
 
   customer  CrmCustomer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
   lead      Lead?             @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  /// Customer follow-ups about this booking (payment, documents, delivery date…).
+  followUps FollowUp[]
   dealer    Dealer?           @relation(fields: [dealerId], references: [id])
   quotation Quotation?        @relation(fields: [quotationId], references: [id])
   vehicle   Vehicle?          @relation(fields: [vehicleId], references: [id])
@@ -2574,10 +2576,13 @@ model FollowUp {
   /// A call recording attached when it is marked done (uploaded file URL).
   recordingUrl String?
   completedBy  String?
+  /// What it is about when it's a customer follow-up on a booking (null = general).
+  bookingId    String?        @db.Uuid
   createdAt   DateTime       @default(now())
 
   lead     Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
   customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  booking  Booking?    @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
   escalatedAt DateTime? // overdue follow-up escalated to the manager
 
