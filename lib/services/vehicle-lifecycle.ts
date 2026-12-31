@@ -142,6 +142,7 @@ export async function allocateVehicle(
         ...(values.warrantyPlanId !== undefined
           ? { warrantyPlanId: values.warrantyPlanId || null }
           : {}),
+        ...(values.allocationBatch ? { allocationBatch: values.allocationBatch } : {}),
       },
     });
     await logEvent(tx, {
@@ -227,6 +228,31 @@ export async function dispatchVehicle(
     message: `${await vehicleLabel(id)} has been dispatched and is on its way — confirm receipt once it arrives.`,
     vehicleId: id,
   });
+}
+
+// Dispatch every still-ALLOCATED unit in this unit's consignment batch together,
+// with one set of logistics. Falls back to just this unit if it has no batch.
+export async function dispatchAllocationBatch(
+  vehicleId: string,
+  info: DispatchInfo,
+  by?: string | null,
+): Promise<{ count: number }> {
+  const v = await prisma.vehicle.findUnique({
+    where: { id: vehicleId },
+    select: { allocationBatch: true },
+  });
+  const ids = v?.allocationBatch
+    ? (
+        await prisma.vehicle.findMany({
+          where: { allocationBatch: v.allocationBatch, status: "ALLOCATED" },
+          select: { id: true },
+        })
+      ).map((x) => x.id)
+    : [vehicleId];
+  // Make sure the triggering unit is included (and de-dupe).
+  const unique = Array.from(new Set([vehicleId, ...ids]));
+  for (const id of unique) await dispatchVehicle(id, info, by);
+  return { count: unique.length };
 }
 
 export async function receiveVehicleAtDealer(
@@ -536,10 +562,19 @@ export async function getVehicleLifecycle(
       createdAt: true,
       warrantyPlanId: true,
       dealerId: true,
+      allocationBatch: true,
       dealer: { select: { id: true, name: true, partyType: true } },
     },
   });
   if (!vehicle) return null;
+
+  // Consignment: other units from the same allocation batch still ALLOCATED
+  // (ready to ship together). Lets the dispatch modal offer "dispatch all".
+  const batchAllocatedCount = vehicle.allocationBatch
+    ? await prisma.vehicle.count({
+        where: { allocationBatch: vehicle.allocationBatch, status: "ALLOCATED" },
+      })
+    : 0;
 
   // FIFO signal for this unit: how many in-stock units of the same model were
   // received before it (so the allocate screen can flag an out-of-order pick
@@ -639,6 +674,8 @@ export async function getVehicleLifecycle(
     stage: vehicle.status,
     dealerName: vehicle.dealer?.name ?? null,
     warrantyPlanId: vehicle.warrantyPlanId,
+    allocationBatch: vehicle.allocationBatch,
+    batchAllocatedCount,
     viaDistributor,
     pastDistributor,
     distributorName,

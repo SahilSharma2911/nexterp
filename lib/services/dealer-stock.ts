@@ -324,6 +324,14 @@ export type DealerVehicleDetail = {
   insurer: string | null;
   insurancePolicyNo: string | null;
   insuranceValidTill: string | null;
+  // Dispatch / logistics (same info the staff page shows).
+  transporter: string | null;
+  dispatchVehicleNo: string | null;
+  dispatchDocketNo: string | null;
+  ewayBillNo: string | null;
+  dispatchDate: string | null;
+  expectedArrival: string | null;
+  documents: string[];
   warrantyPlanId: string | null;
   warrantyPlanName: string | null;
   // The attached plan's intended coverage (shown before delivery).
@@ -430,6 +438,13 @@ export async function getDealerVehicleDetail(
       insurer: true,
       insurancePolicyNo: true,
       insuranceValidTill: true,
+      transporter: true,
+      dispatchVehicleNo: true,
+      dispatchDocketNo: true,
+      ewayBillNo: true,
+      dispatchDate: true,
+      expectedArrival: true,
+      documents: true,
       sellingRate: true,
       customerName: true,
       deliveredAt: true,
@@ -499,6 +514,13 @@ export async function getDealerVehicleDetail(
     insurer: v.insurer,
     insurancePolicyNo: v.insurancePolicyNo,
     insuranceValidTill: v.insuranceValidTill ? v.insuranceValidTill.toISOString() : null,
+    transporter: v.transporter,
+    dispatchVehicleNo: v.dispatchVehicleNo,
+    dispatchDocketNo: v.dispatchDocketNo,
+    ewayBillNo: v.ewayBillNo,
+    dispatchDate: v.dispatchDate ? v.dispatchDate.toISOString() : null,
+    expectedArrival: v.expectedArrival ? v.expectedArrival.toISOString() : null,
+    documents: v.documents ?? [],
     warrantyPlanId: v.warrantyPlanId,
     warrantyPlanName: v.warrantyPlan?.name ?? null,
     warranty: v.warrantyPlan

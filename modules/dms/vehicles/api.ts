@@ -12,6 +12,7 @@ export type VehiclesQuery = ListQuery & {
   status: string;
   dealer?: string;
   itemId?: string;
+  batch?: string;
 };
 
 export async function fetchVehicles(params: VehiclesQuery) {

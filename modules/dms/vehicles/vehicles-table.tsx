@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useListParams } from "@/hooks/use-list-params";
 import { DataTable } from "@/components/data-table/data-table";
@@ -35,6 +35,12 @@ export function VehiclesTable() {
     "dealer",
     parseAsString.withDefault("").withOptions({ clearOnDefault: true }),
   );
+  const [batch, setBatch] = useQueryState(
+    "batch",
+    parseAsString
+      .withDefault("")
+      .withOptions({ history: "push", clearOnDefault: true }),
+  );
   const [search, setSearch] = useState(params.q);
 
   const { data, isFetching } = useVehicles({
@@ -44,6 +50,7 @@ export function VehiclesTable() {
     sort: params.sort,
     status,
     dealer: dealer || undefined,
+    batch: batch || undefined,
   });
 
   useEffect(() => {
@@ -102,6 +109,21 @@ export function VehiclesTable() {
               ))}
             </SelectContent>
           </Select>
+          {batch && (
+            <button
+              type="button"
+              onClick={() => {
+                setBatch(null);
+                setParams({ page: 1 });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs hover:bg-muted"
+              title="Clear consignment filter"
+            >
+              <span className="text-muted-foreground">Consignment</span>
+              <span className="font-mono font-medium">{batch}</span>
+              <X className="size-3.5 text-muted-foreground" />
+            </button>
+          )}
         </div>
       </div>
 

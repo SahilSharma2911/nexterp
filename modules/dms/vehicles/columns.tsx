@@ -131,6 +131,22 @@ export const columns: ColumnDef<Vehicle>[] = [
       ),
   },
   {
+    accessorKey: "allocationBatch",
+    header: "Consignment",
+    cell: ({ row }) =>
+      row.original.allocationBatch ? (
+        <Link
+          href={`/dms/vehicles?batch=${encodeURIComponent(row.original.allocationBatch)}`}
+          className="inline-flex items-center rounded-md border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] text-primary hover:bg-muted"
+          title="Show all units in this consignment"
+        >
+          {row.original.allocationBatch}
+        </Link>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
     accessorKey: "status",
     header: "Status",
     cell: ({ row }) => <StatusBadge status={row.original.status} />,

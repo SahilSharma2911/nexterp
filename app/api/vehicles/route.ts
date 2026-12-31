@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     status: sp.get("status") ?? undefined,
     dealerId: sp.get("dealer") ?? undefined,
     itemId: sp.get("itemId") ?? undefined,
+    batch: sp.get("batch") ?? undefined,
   });
   return NextResponse.json(data);
 }

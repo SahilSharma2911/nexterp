@@ -230,6 +230,8 @@ export function VehicleLifecyclePanel({
   });
   const setDi = (k: keyof typeof dispatchInfo) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setDispatchInfo((s) => ({ ...s, [k]: e.target.value }));
+  // Consignment: dispatch every still-allocated sibling in the same batch together.
+  const [applyToBatch, setApplyToBatch] = useState(false);
   const [inspector, setInspector] = useState("");
   const [items, setItems] = useState(
     PDI_CHECKLIST.map((label) => ({ label, ok: true, note: "" })),
@@ -301,19 +303,9 @@ export function VehicleLifecyclePanel({
                 Dispatch
               </Button>
             )}
-            {stage === "IN_TRANSIT" && (
-              <Button size="sm" onClick={() => openDialog("receive")}>
-                {data.viaDistributor && !data.pastDistributor
-                  ? "Receive at distributor"
-                  : "Receive at dealer"}
-              </Button>
-            )}
-            {stage === "AT_DISTRIBUTOR" && (
-              <Button size="sm" onClick={() => openDialog("forward")}>
-                <Store className="size-4" />
-                Allocate to dealer
-              </Button>
-            )}
+            {/* Receive, forward-to-dealer, PDI and delivery belong to the holder
+                (dealer / distributor) and are done in their portal — staff only
+                allocate & dispatch, then follow progress here. */}
           </>
         )}
       </CardHeader>
@@ -326,13 +318,28 @@ export function VehicleLifecyclePanel({
           pastDistributor={data.pastDistributor}
         />
 
-        {dealerHeld && (
+        {(dealerHeld || stage === "IN_TRANSIT" || stage === "AT_DISTRIBUTOR") && (
           <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
             <Store className="mt-0.5 size-4 shrink-0" />
             <span>
-              With <span className="font-medium text-foreground">{holder}</span> — PDI
-              and delivery are handled by the dealer in their portal. You can follow
-              progress here but can&apos;t run them on their behalf.
+              {stage === "IN_TRANSIT" ? (
+                <>
+                  In transit to{" "}
+                  <span className="font-medium text-foreground">{holder}</span> — they
+                  confirm receipt in their portal. You can follow progress here.
+                </>
+              ) : stage === "AT_DISTRIBUTOR" ? (
+                <>
+                  At <span className="font-medium text-foreground">{data.distributorName ?? "the distributor"}</span> —
+                  they forward it to a dealer from their portal. You can follow progress here.
+                </>
+              ) : (
+                <>
+                  With <span className="font-medium text-foreground">{holder}</span> — PDI
+                  and delivery are handled by the dealer in their portal. You can follow
+                  progress here but can&apos;t run them on their behalf.
+                </>
+              )}
             </span>
           </div>
         )}
@@ -672,7 +679,7 @@ export function VehicleLifecyclePanel({
       </Dialog>
 
       {/* ---- Dispatch (logistics info) ---- */}
-      <Dialog open={open === "dispatch"} onOpenChange={(o) => !o && close()}>
+      <Dialog open={open === "dispatch"} onOpenChange={(o) => !o && (setApplyToBatch(false), close())}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -711,18 +718,36 @@ export function VehicleLifecyclePanel({
             </div>
           </div>
           <NoteField value={note} onChange={setNote} />
+          {data.batchAllocatedCount > 1 && (
+            <label className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm">
+              <Checkbox
+                checked={applyToBatch}
+                onCheckedChange={(v) => setApplyToBatch(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                Dispatch all {data.batchAllocatedCount} units in this consignment
+                {data.allocationBatch ? ` (${data.allocationBatch})` : ""} together.
+                <span className="block text-xs text-muted-foreground">
+                  The same logistics details apply to every unit still allocated in the batch.
+                </span>
+              </span>
+            </label>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
             <Button
               disabled={busy}
               onClick={() =>
                 dispatch.mutate(
-                  { note: note || undefined, ...dispatchInfo },
+                  { note: note || undefined, ...dispatchInfo, applyToBatch },
                   { onSuccess: close },
                 )
               }
             >
-              Dispatch
+              {applyToBatch && data.batchAllocatedCount > 1
+                ? `Dispatch ${data.batchAllocatedCount} units`
+                : "Dispatch"}
             </Button>
           </DialogFooter>
         </DialogContent>

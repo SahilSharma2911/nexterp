@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { errorResponse } from "@/lib/api-server";
 import { getSession } from "@/lib/auth";
 import { dispatchSchema } from "@/modules/dms/vehicles/lifecycle-schema";
-import { dispatchVehicle } from "@/lib/services/vehicle-lifecycle";
+import { dispatchVehicle, dispatchAllocationBatch } from "@/lib/services/vehicle-lifecycle";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +12,14 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const values = dispatchSchema.parse(await req.json().catch(() => ({})));
+    const { applyToBatch, ...values } = dispatchSchema.parse(await req.json().catch(() => ({})));
     const session = await getSession();
+    if (applyToBatch) {
+      const { count } = await dispatchAllocationBatch(id, values, session?.name);
+      return NextResponse.json({ ok: true, count });
+    }
     await dispatchVehicle(id, values, session?.name);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, count: 1 });
   } catch (e) {
     return errorResponse(e);
   }

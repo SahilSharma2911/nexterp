@@ -1640,6 +1640,10 @@ model Vehicle {
   ewayBillNo        String? // GST e-way bill number
   dispatchDate      DateTime?
   expectedArrival   DateTime?
+  documents         String[]      @default([]) // uploaded doc URLs (invoice, RC, insurance…)
+  // Consignment reference — units allocated together in one bulk action share
+  // this, so they can be dispatched as one shipment.
+  allocationBatch   String?
   status           VehicleStatus @default(IN_STOCK)
   mfgDate          DateTime?
   purchaseRate     Decimal       @default(0) @db.Decimal(18, 2)
@@ -1689,6 +1693,7 @@ model Vehicle {
   @@index([status])
   @@index([dealerId])
   @@index([itemId])
+  @@index([allocationBatch])
 }
 
 // DMS vertical — an accessory/add-on (a core Item) sold with a vehicle at

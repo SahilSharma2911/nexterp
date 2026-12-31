@@ -110,6 +110,9 @@ export const allocateSchema = z.object({
   // Optional pre-attach — staff may set the intended plan now, but it's
   // enforced (and can be changed) at delivery, where the sale actually happens.
   warrantyPlanId: z.string().optional().nullable(),
+  // Consignment reference — set when allocating a batch together so the units
+  // can later be dispatched as one shipment.
+  allocationBatch: z.string().optional().nullable(),
   note: z.string().trim().optional(),
 });
 
@@ -126,6 +129,8 @@ export const dispatchSchema = z.object({
   ewayBillNo: z.string().trim().optional(),
   dispatchDate: z.string().trim().optional(), // ISO date (yyyy-mm-dd)
   expectedArrival: z.string().trim().optional(),
+  // Dispatch every still-ALLOCATED unit in this unit's consignment batch too.
+  applyToBatch: z.boolean().optional(),
 });
 export type DispatchValues = z.infer<typeof dispatchSchema>;
 
@@ -241,6 +246,10 @@ export type VehicleLifecycle = {
   dealerName: string | null;
   // Plan pre-attached at allocation (pre-fills the delivery picker; may be null).
   warrantyPlanId: string | null;
+  // Consignment: the allocation batch this unit belongs to, and how many units
+  // in it are still ALLOCATED (ready to dispatch together).
+  allocationBatch: string | null;
+  batchAllocatedCount: number;
   // Distributor-hop awareness. viaDistributor → the unit is routed through a
   // distributor (extended stepper). pastDistributor → it has already reached the
   // distributor (positions the second leg). childDealers → forwarding options

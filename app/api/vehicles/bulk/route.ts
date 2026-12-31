@@ -3,7 +3,7 @@ import { z } from "zod";
 import { errorResponse } from "@/lib/api-server";
 import { getSession } from "@/lib/auth";
 import { sessionCanWrite } from "@/lib/permissions";
-import { bulkCreateVehicles } from "@/lib/services/vehicles";
+import { bulkCreateVehicles, nextAllocationBatch } from "@/lib/services/vehicles";
 import { allocateVehicle } from "@/lib/services/vehicle-lifecycle";
 
 export const dynamic = "force-dynamic";
@@ -37,14 +37,18 @@ export async function POST(req: NextRequest) {
     // Optionally allocate the fresh units to a dealer/distributor in one step.
     // The plan is already attached above, so allocate without re-passing it.
     let allocated = 0;
+    let batch: string | null = null;
     if (dealerId) {
+      // One consignment reference for the whole batch, so they can be dispatched
+      // together later.
+      batch = await nextAllocationBatch();
       for (const u of units) {
-        await allocateVehicle(u.id, { dealerId }, session.name);
+        await allocateVehicle(u.id, { dealerId, allocationBatch: batch }, session.name);
         allocated++;
       }
     }
 
-    return NextResponse.json({ created, allocated, vins: units.map((u) => u.vin) });
+    return NextResponse.json({ created, allocated, batch, vins: units.map((u) => u.vin) });
   } catch (e) {
     return errorResponse(e);
   }

@@ -374,6 +374,16 @@ export async function portalUpdateVehicleIdentity(
   await notifyStock("Vehicle details updated", `${label} — unit details updated by the dealer.`, vehicleId);
 }
 
+// Holder uploads/keeps the unit's documents (invoice, RC, insurance…).
+export async function portalSetVehicleDocuments(
+  dealerId: string,
+  vehicleId: string,
+  documents: string[],
+) {
+  await assertOwned(dealerId, vehicleId);
+  await prisma.vehicle.update({ where: { id: vehicleId }, data: { documents } });
+}
+
 export async function portalDeliverVehicle(
   dealerId: string,
   vehicleId: string,

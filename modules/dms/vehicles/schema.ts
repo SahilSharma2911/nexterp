@@ -150,6 +150,9 @@ export type Vehicle = {
   warehouse: string | null;
   dealerId: string | null;
   dealer: string | null;
+  // Consignment reference — set when the unit was allocated as part of a batch
+  // (shared across every unit allocated together), so the list can group them.
+  allocationBatch: string | null;
   imageUrl: string | null;
   registrationNo: string | null;
   registrationStatus: RegistrationStatus;
@@ -158,6 +161,14 @@ export type Vehicle = {
   insurer: string | null;
   insurancePolicyNo: string | null;
   insuranceValidTill: string | null;
+  // Dispatch / logistics — captured when the unit shipped to a dealer/distributor.
+  transporter: string | null;
+  dispatchVehicleNo: string | null;
+  dispatchDocketNo: string | null;
+  ewayBillNo: string | null;
+  dispatchDate: string | null;
+  expectedArrival: string | null;
+  documents: string[]; // uploaded document URLs
   rtoRequired: boolean; // from the linked catalog item (model-level)
   warrantyPlanId: string | null; // intended warranty plan attached to this unit
   warrantyPlanName: string | null;

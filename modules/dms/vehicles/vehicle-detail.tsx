@@ -16,9 +16,11 @@ import {
   Palette,
   Pencil,
   Printer,
+  FileText,
   ScanLine,
   ShieldCheck,
   ShieldAlert,
+  Truck,
   Trash2,
   TrendingUp,
   Wallet,
@@ -36,6 +38,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCanWrite } from "@/components/session-context";
+import { MultiFileUpload } from "@/components/multi-file-upload";
+import { api } from "@/lib/axios";
+import { toast } from "sonner";
 import { Barcode } from "@/components/barcode";
 import { HandoverTab } from "@/modules/dms/handover/handover-tab";
 import { VehiclePdiTab } from "@/modules/dms/pdi/vehicle-pdi-tab";
@@ -162,6 +167,54 @@ function Field({
   );
 }
 
+// A single label → value line in a spec sheet. Empty values read as a faint
+// "Not recorded" rather than a bare dash, so partially-filled cards still look
+// intentional instead of broken.
+function SpecRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ElementType;
+  label: string;
+  value: React.ReactNode;
+}) {
+  const empty = value == null || value === "";
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+      <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Icon className="size-4 shrink-0 opacity-60" />
+        {label}
+      </span>
+      <span
+        className={cn(
+          "min-w-0 truncate text-right text-sm",
+          empty ? "italic text-muted-foreground/50" : "font-medium",
+        )}
+      >
+        {empty ? "Not recorded" : value}
+      </span>
+    </div>
+  );
+}
+
+function SpecSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+        {title}
+      </p>
+      <div className="divide-y rounded-lg border bg-muted/20">{children}</div>
+    </div>
+  );
+}
+
 export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
   const router = useRouter();
   const canWrite = useCanWrite("dms");
@@ -181,6 +234,24 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
 
   const dash = <span className="text-muted-foreground">—</span>;
   const subtitle = [v.model, v.variant, v.color].filter(Boolean).join(" · ");
+  // How much of the vehicle identity has been captured — drives the "N/M
+  // captured" chip and the complete-details nudge on the powertrain card.
+  const detailFields = [
+    v.motorSerial,
+    v.controllerSerial,
+    v.inverterSerial,
+    v.batterySerial,
+    v.bmsSerial,
+    v.chargerSerial,
+    v.batterySoH,
+    v.color,
+    v.chassisNo,
+    v.keyNo,
+  ];
+  const detailTotal = detailFields.length;
+  const detailCaptured = detailFields.filter(
+    (x) => x != null && x !== "",
+  ).length;
   // PDI & delivery belong to the dealer (done in their portal) — staff only
   // create → attach plan → dispatch. So on the staff page the PDI & Handover
   // tabs are ALWAYS view-only: staff watch what the dealer did, never act.
@@ -286,8 +357,10 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="dispatch">Dispatch</TabsTrigger>
           <TabsTrigger value="pdi">PDI</TabsTrigger>
           <TabsTrigger value="handover">Handover</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -296,55 +369,67 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
               <VehicleLifecyclePanel vehicleId={v.id} />
 
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Cpu className="size-4 text-muted-foreground" />
-                EV powertrain
-              </CardTitle>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <Cpu className="size-4 text-muted-foreground" />
+                  Vehicle details
+                </CardTitle>
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                    detailCaptured === detailTotal
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {detailCaptured}/{detailTotal} captured
+                </span>
+              </div>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <Field icon={Cpu} label="Motor serial" value={v.motorSerial ?? dash} />
-              <Field
-                icon={Cpu}
-                label="Controller serial"
-                value={v.controllerSerial ?? dash}
-              />
-              <Field
-                icon={Cpu}
-                label="Inverter serial"
-                value={v.inverterSerial ?? dash}
-              />
-              <Field
-                icon={BatteryCharging}
-                label="Battery serial"
-                value={v.batterySerial ?? dash}
-              />
-              <Field
-                icon={BatteryCharging}
-                label="BMS serial"
-                value={v.bmsSerial ?? dash}
-              />
-              <Field
-                icon={BatteryCharging}
-                label="Charger serial"
-                value={v.chargerSerial ?? dash}
-              />
-              <Field
-                icon={Gauge}
-                label="Battery SoH"
-                value={
-                  v.batterySoH == null ? (
-                    dash
-                  ) : (
-                    <span className={cn(sohClass(v.batterySoH))}>
-                      {v.batterySoH}%
-                    </span>
-                  )
-                }
-              />
-              <Field icon={Palette} label="Colour" value={v.color ?? dash} />
-              <Field icon={Cpu} label="Chassis no." value={v.chassisNo ?? dash} />
-              <Field icon={Cpu} label="Key no." value={v.keyNo ?? dash} />
+            <CardContent className="space-y-5">
+              <SpecSection title="Powertrain">
+                <SpecRow icon={Cpu} label="Motor serial" value={v.motorSerial} />
+                <SpecRow icon={Cpu} label="Controller serial" value={v.controllerSerial} />
+                <SpecRow icon={Cpu} label="Inverter serial" value={v.inverterSerial} />
+              </SpecSection>
+
+              <SpecSection title="Battery system">
+                <SpecRow icon={BatteryCharging} label="Battery serial" value={v.batterySerial} />
+                <SpecRow icon={BatteryCharging} label="BMS serial" value={v.bmsSerial} />
+                <SpecRow icon={BatteryCharging} label="Charger serial" value={v.chargerSerial} />
+                <SpecRow
+                  icon={Gauge}
+                  label="Battery SoH"
+                  value={
+                    v.batterySoH == null ? null : (
+                      <span className={cn(sohClass(v.batterySoH))}>{v.batterySoH}%</span>
+                    )
+                  }
+                />
+              </SpecSection>
+
+              <SpecSection title="Identity">
+                <SpecRow icon={Palette} label="Colour" value={v.color} />
+                <SpecRow icon={Cpu} label="Chassis no." value={v.chassisNo} />
+                <SpecRow icon={Cpu} label="Key no." value={v.keyNo} />
+              </SpecSection>
+
+              {detailCaptured < detailTotal && canWrite && (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed bg-muted/30 px-3 py-2.5">
+                  <p className="text-xs text-muted-foreground">
+                    {detailTotal - detailCaptured} field
+                    {detailTotal - detailCaptured === 1 ? "" : "s"} still blank — fill in
+                    serials &amp; identity before handover.
+                  </p>
+                  <Button asChild size="sm" variant="outline" className="shrink-0">
+                    <Link href={`/dms/vehicles/${v.id}/edit`}>
+                      <Pencil className="size-4" />
+                      Complete details
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -505,6 +590,10 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
           </div>
         </TabsContent>
 
+        <TabsContent value="dispatch">
+          <VehicleDispatchTab v={v} />
+        </TabsContent>
+
         <TabsContent value="pdi">
           <VehiclePdiTab vehicleId={v.id} dealerHeld={dealerHeld} />
         </TabsContent>
@@ -514,6 +603,22 @@ export function VehicleDetail({ vehicleId }: { vehicleId: string }) {
             vehicleId={v.id}
             vehicleStatus={v.status}
             dealerHeld={dealerHeld}
+          />
+        </TabsContent>
+
+        <TabsContent value="documents">
+          <VehicleDocumentsTab
+            vehicleId={v.id}
+            initial={v.documents}
+            canWrite={canWrite}
+            packingSlipHref={
+              v.dispatchDate ||
+              ["IN_TRANSIT", "AT_DISTRIBUTOR", "AT_DEALER", "PDI_DONE", "DELIVERED"].includes(
+                v.status,
+              )
+                ? `/dms/vehicles/${v.id}/packing-slip`
+                : null
+            }
           />
         </TabsContent>
       </Tabs>
@@ -652,5 +757,122 @@ function VehicleHistory({ vehicleId }: { vehicleId: string }) {
         ))}
       </HistoryPanel> */}
     </>
+  );
+}
+
+// Dispatch / logistics — the info captured when the unit shipped to a dealer.
+function VehicleDispatchTab({ v }: { v: Vehicle }) {
+  const has =
+    !!v.transporter ||
+    !!v.dispatchVehicleNo ||
+    !!v.dispatchDocketNo ||
+    !!v.ewayBillNo ||
+    !!v.dispatchDate ||
+    !!v.expectedArrival;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <Truck className="size-4 text-muted-foreground" /> Dispatch &amp; logistics
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {has ? (
+          <>
+            {v.transporter && <Field icon={Truck} label="Transporter" value={v.transporter} />}
+            {v.dispatchVehicleNo && (
+              <Field icon={Truck} label="Vehicle / truck no." value={v.dispatchVehicleNo} />
+            )}
+            {v.dispatchDocketNo && (
+              <Field icon={ScanLine} label="LR / docket no." value={v.dispatchDocketNo} />
+            )}
+            {v.ewayBillNo && <Field icon={ScanLine} label="E-way bill no." value={v.ewayBillNo} />}
+            {v.dispatchDate && (
+              <Field icon={Calendar} label="Dispatched on" value={fmtDateTime(v.dispatchDate)} />
+            )}
+            {v.expectedArrival && (
+              <Field icon={Calendar} label="Expected arrival" value={fmtDateTime(v.expectedArrival)} />
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Not dispatched yet — transporter, truck no., LR / docket, e-way bill and the
+            dispatch &amp; expected-arrival dates appear here once the unit ships.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// Vehicle documents — invoice, RC, insurance, delivery note, etc.
+function VehicleDocumentsTab({
+  vehicleId,
+  initial,
+  canWrite,
+  packingSlipHref,
+}: {
+  vehicleId: string;
+  initial: string[];
+  canWrite: boolean;
+  packingSlipHref?: string | null;
+}) {
+  const [docs, setDocs] = useState<string[]>(initial);
+  const [saving, setSaving] = useState(false);
+  async function save(next: string[]) {
+    setDocs(next);
+    setSaving(true);
+    try {
+      await api.post(`/vehicles/${vehicleId}/documents`, { documents: next });
+    } catch {
+      toast.error("Could not save documents");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <FileText className="size-4 text-muted-foreground" /> Documents
+          {saving && <span className="text-xs font-normal text-muted-foreground">· saving…</span>}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {packingSlipHref && (
+          <div className="mb-4 rounded-lg border bg-muted/30 p-3">
+            <p className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Generated
+            </p>
+            <Link
+              href={packingSlipHref}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            >
+              <FileText className="size-4" /> Packing slip
+            </Link>
+          </div>
+        )}
+        {canWrite ? (
+          <MultiFileUpload value={docs} onChange={save} />
+        ) : docs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No documents uploaded.</p>
+        ) : (
+          <ul className="space-y-1.5 text-sm">
+            {docs.map((u, i) => (
+              <li key={i}>
+                <a
+                  href={u}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                >
+                  <FileText className="size-3.5" /> Document {i + 1}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }

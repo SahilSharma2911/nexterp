@@ -15,6 +15,8 @@
     "test:watch": "vitest",
     "seed:dms": "tsx scripts/seed-dms.ts",
     "seed:racks": "tsx scripts/seed-racks.ts",
+    "seed:batch": "tsx scripts/seed-batch-allocation.ts",
+    "seed:warranty-issue": "tsx scripts/seed-warranty-issue.ts",
     "seed:mrp-demo": "tsx prisma/seed-mrp-demo.ts"
   },
   "dependencies": {

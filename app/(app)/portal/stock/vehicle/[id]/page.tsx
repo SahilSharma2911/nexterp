@@ -25,6 +25,7 @@ import { portalGetVehiclePdi, portalGetPdiDraft } from "@/lib/services/portal-ve
 import { getDistributorInfo, distributorChildDealers } from "@/lib/services/distributor-allocation";
 import { PortalVehicleActions } from "@/modules/portal/portal-vehicle-actions";
 import { PortalVehicleTabs } from "@/modules/portal/portal-vehicle-tabs";
+import { PortalVehicleDocuments } from "@/modules/portal/portal-vehicle-documents";
 import { PortalPdiDashboard } from "@/modules/portal/portal-pdi-dashboard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -505,6 +506,60 @@ export default async function PortalVehicleDetailPage({
               </CardContent>
             </Card>
           </>
+        }
+        dispatch={
+          v.transporter ||
+          v.dispatchVehicleNo ||
+          v.dispatchDocketNo ||
+          v.ewayBillNo ||
+          v.dispatchDate ||
+          v.expectedArrival ? (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Truck className="size-4 text-muted-foreground" /> Dispatch &amp; logistics
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                {v.transporter && <Attr label="Transporter" value={v.transporter} />}
+                {v.dispatchVehicleNo && (
+                  <Attr label="Vehicle / truck no." value={v.dispatchVehicleNo} />
+                )}
+                {v.dispatchDocketNo && (
+                  <Attr label="LR / docket no." value={v.dispatchDocketNo} />
+                )}
+                {v.ewayBillNo && <Attr label="E-way bill no." value={v.ewayBillNo} />}
+                {v.dispatchDate && (
+                  <Attr label="Dispatched on" value={fmtDate(v.dispatchDate)} />
+                )}
+                {v.expectedArrival && (
+                  <Attr label="Expected arrival" value={fmtDate(v.expectedArrival)} />
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                Not dispatched yet — transporter, truck, LR/e-way and dates appear here once Seeka
+                ships the unit.
+              </CardContent>
+            </Card>
+          )
+        }
+        documents={
+          <PortalVehicleDocuments
+            vehicleId={id}
+            initial={v.documents}
+            canEdit={v.isHolder}
+            packingSlipHref={
+              v.dispatchDate ||
+              ["IN_TRANSIT", "AT_DISTRIBUTOR", "AT_DEALER", "PDI_DONE", "DELIVERED"].includes(
+                v.status,
+              )
+                ? `/portal/stock/vehicle/${id}/packing-slip`
+                : null
+            }
+          />
         }
         pdi={
           pdi ? (

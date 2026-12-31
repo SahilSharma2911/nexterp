@@ -70,6 +70,7 @@ function toItem(r: Row, wh: Map<string, string>): Vehicle {
     warehouse: r.warehouseId ? (wh.get(r.warehouseId) ?? null) : null,
     dealerId: r.dealerId,
     dealer: r.dealer?.name ?? null,
+    allocationBatch: r.allocationBatch,
     imageUrl: r.imageUrl,
     registrationNo: r.registrationNo,
     registrationStatus: r.registrationStatus,
@@ -78,6 +79,13 @@ function toItem(r: Row, wh: Map<string, string>): Vehicle {
     insurer: r.insurer,
     insurancePolicyNo: r.insurancePolicyNo,
     insuranceValidTill: r.insuranceValidTill ? r.insuranceValidTill.toISOString() : null,
+    transporter: r.transporter,
+    dispatchVehicleNo: r.dispatchVehicleNo,
+    dispatchDocketNo: r.dispatchDocketNo,
+    ewayBillNo: r.ewayBillNo,
+    dispatchDate: r.dispatchDate ? r.dispatchDate.toISOString() : null,
+    expectedArrival: r.expectedArrival ? r.expectedArrival.toISOString() : null,
+    documents: r.documents ?? [],
     rtoRequired: r.item?.rtoRequired ?? true,
     warrantyPlanId: r.warrantyPlanId,
     warrantyPlanName: r.warrantyPlan?.name ?? null,
@@ -185,7 +193,7 @@ async function syncVehicleStock(
 
 export async function listVehicles(
   p: ListParams,
-  filters: { status?: string; dealerId?: string; itemId?: string },
+  filters: { status?: string; dealerId?: string; itemId?: string; batch?: string },
 ): Promise<ListResponse<Vehicle>> {
   const where: Prisma.VehicleWhereInput = {};
   if (filters.status && filters.status !== "all") {
@@ -196,6 +204,9 @@ export async function listVehicles(
   }
   if (filters.itemId) {
     where.itemId = filters.itemId;
+  }
+  if (filters.batch) {
+    where.allocationBatch = filters.batch;
   }
   if (p.search) {
     where.OR = [
@@ -528,6 +539,117 @@ export async function getVehicleRelated(id: string): Promise<VehicleRelated> {
       status: s.status,
       claimAmount: Number(s.claimAmount),
     })),
+  };
+}
+
+// Next consignment / allocation-batch reference, e.g. BATCH-2026-0007.
+export async function nextAllocationBatch(): Promise<string> {
+  const year = new Date().getFullYear();
+  const existing = await prisma.vehicle.findMany({
+    where: { allocationBatch: { not: null } },
+    distinct: ["allocationBatch"],
+    select: { allocationBatch: true },
+  });
+  return `BATCH-${year}-${String(existing.length + 1).padStart(4, "0")}`;
+}
+
+// Replace the vehicle's uploaded document list (URLs from the uploader).
+export async function setVehicleDocuments(id: string, documents: string[]): Promise<void> {
+  await prisma.vehicle.update({ where: { id }, data: { documents } });
+}
+
+export type PackingSlipData = {
+  vin: string;
+  model: string;
+  variant: string | null;
+  color: string | null;
+  chassisNo: string | null;
+  motorSerial: string | null;
+  batterySerial: string | null;
+  dispatchedAt: string | null;
+  expectedArrival: string | null;
+  transporter: string | null;
+  dispatchVehicleNo: string | null;
+  dispatchDocketNo: string | null;
+  ewayBillNo: string | null;
+  dealer: { name: string; code: string; gstin: string | null; address: string[] } | null;
+  accessories: { name: string; qty: number }[];
+};
+
+// Data for a vehicle's packing slip / dispatch challan — the document that
+// travels with the unit to the dealer. Rendered as a printable page.
+export async function getVehiclePackingSlip(id: string): Promise<PackingSlipData | null> {
+  const v = await prisma.vehicle.findUnique({
+    where: { id },
+    select: {
+      vin: true,
+      model: true,
+      variant: true,
+      color: true,
+      chassisNo: true,
+      motorSerial: true,
+      batterySerial: true,
+      transporter: true,
+      dispatchVehicleNo: true,
+      dispatchDocketNo: true,
+      ewayBillNo: true,
+      dispatchDate: true,
+      expectedArrival: true,
+      dealer: {
+        select: {
+          name: true,
+          code: true,
+          gstin: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+        },
+      },
+    },
+  });
+  if (!v) return null;
+
+  const accs = await prisma.vehicleAccessory.findMany({
+    where: { vehicleId: id },
+    select: { itemId: true, qty: true },
+  });
+  const items = accs.length
+    ? await prisma.item.findMany({
+        where: { id: { in: accs.map((a) => a.itemId) } },
+        select: { id: true, itemName: true },
+      })
+    : [];
+  const nameOf = new Map(items.map((i) => [i.id, i.itemName]));
+
+  const d = v.dealer;
+  const address = d
+    ? ([
+        d.addressLine1,
+        d.addressLine2,
+        [d.city, d.state, d.postalCode].filter(Boolean).join(", "),
+      ]
+        .map((x) => x?.trim())
+        .filter(Boolean) as string[])
+    : [];
+
+  return {
+    vin: v.vin,
+    model: v.model,
+    variant: v.variant,
+    color: v.color,
+    chassisNo: v.chassisNo,
+    motorSerial: v.motorSerial,
+    batterySerial: v.batterySerial,
+    dispatchedAt: v.dispatchDate ? v.dispatchDate.toISOString() : null,
+    expectedArrival: v.expectedArrival ? v.expectedArrival.toISOString() : null,
+    transporter: v.transporter,
+    dispatchVehicleNo: v.dispatchVehicleNo,
+    dispatchDocketNo: v.dispatchDocketNo,
+    ewayBillNo: v.ewayBillNo,
+    dealer: d ? { name: d.name, code: d.code, gstin: d.gstin, address } : null,
+    accessories: accs.map((a) => ({ name: nameOf.get(a.itemId) ?? "Accessory", qty: a.qty })),
   };
 }
 
