@@ -296,6 +296,7 @@ export type ItemOption = {
   rtoRequired: boolean; // vehicle model: does a built unit need RTO registration?
   itemLevel: string; // CENTRAL | PRODUCT — catalogue tier
   hasStock: boolean; // any on-hand now — tracking mode is locked once true
+  onHand: number; // current stock balance (drives the vehicle-register cap)
 };
 
 // Who we're selling to — picks which price tier applies. "basic" is the base /

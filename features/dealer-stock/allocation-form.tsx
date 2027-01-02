@@ -56,8 +56,16 @@ const schema = z.object({
 
 type Values = z.infer<typeof schema>;
 
+// Live free stock for an item in a given warehouse. null until both are known.
+function useAvail(itemId: string, warehouseId: string | null) {
+  const { data: rows } = useItemStock(itemId || undefined);
+  if (!itemId || !warehouseId) return null;
+  return rows?.find((r) => r.warehouseId === warehouseId)?.available ?? 0;
+}
+
 // Where this item moves from, and its free stock there. The warehouse is the
-// item's own home (default) warehouse — not a picked source.
+// item's own home (default) warehouse — not a picked source. Green when in
+// stock so staff see at a glance how much they can move.
 function SourceAvailability({
   itemId,
   warehouseId,
@@ -71,7 +79,7 @@ function SourceAvailability({
   if (!itemId) return null;
   if (!warehouseId)
     return (
-      <p className="mt-1 text-xs text-amber-600">
+      <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
         No home warehouse set — add a default warehouse on this item.
       </p>
     );
@@ -80,12 +88,52 @@ function SourceAvailability({
   return (
     <p
       className={
-        "mt-1 text-xs " + (available > 0 ? "text-muted-foreground" : "text-rose-600")
+        "mt-1 text-xs font-medium " +
+        (available > 0
+          ? "text-emerald-600 dark:text-emerald-400"
+          : "text-rose-600 dark:text-rose-400")
       }
     >
-      {whLabel ? `From ${whLabel} · ` : ""}available {available.toLocaleString("en-IN")}
+      {whLabel ? `From ${whLabel} · ` : ""}
+      {available > 0
+        ? `${available.toLocaleString("en-IN")} available — move up to ${available.toLocaleString("en-IN")}`
+        : "0 available — nothing to move"}
       {row && row.reserved > 0 && ` (on hand ${row.onHand}, reserved ${row.reserved})`}
     </p>
+  );
+}
+
+// Qty input hard-capped at the source warehouse's available stock.
+function CappedQty({
+  field,
+  itemId,
+  warehouseId,
+}: {
+  field: { value: number; onChange: (v: number) => void };
+  itemId: string;
+  warehouseId: string | null;
+}) {
+  const available = useAvail(itemId, warehouseId);
+  const capped = available !== null;
+  const qtyNum = Number(field.value) || 0;
+  const over = capped && qtyNum > (available ?? 0);
+  return (
+    <>
+      <Input
+        type="number"
+        step="any"
+        min="0"
+        max={capped ? (available ?? undefined) : undefined}
+        aria-invalid={over}
+        className={over ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
+        value={field.value}
+        onChange={(e) => {
+          const raw = e.target.value === "" ? 0 : Number(e.target.value);
+          field.onChange(capped ? Math.min(Math.max(raw, 0), available ?? 0) : raw);
+        }}
+      />
+      {over && <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">max {available}</p>}
+    </>
   );
 }
 
@@ -297,24 +345,21 @@ export function DealerAllocationForm({
                 <FormField
                   control={form.control}
                   name={`items.${i}.qty`}
-                  render={({ field }) => (
-                    <FormItem className="w-28">
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="any"
-                          min="0"
-                          value={field.value}
-                          onChange={(e) =>
-                            field.onChange(
-                              e.target.value === "" ? 0 : Number(e.target.value),
-                            )
-                          }
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                  render={({ field }) => {
+                    const lid = lineItems?.[i]?.itemId ?? "";
+                    const wh =
+                      direction === "allocate"
+                        ? (homeWhById.get(lid) ?? null)
+                        : (dealerWarehouseId || null);
+                    return (
+                      <FormItem className="w-28">
+                        <FormControl>
+                          <CappedQty field={field} itemId={lid} warehouseId={wh} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
                 />
                 <Button
                   type="button"

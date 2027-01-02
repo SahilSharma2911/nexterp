@@ -21,7 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MultiImageUpload } from "@/components/multi-image-upload";
 import { BarcodeScan } from "@/components/barcode-scan";
 import { fmtMoney } from "@/lib/format";
-import { useItemOptions } from "@/features/items/queries";
+import { useItemOptions, useItemStock } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useVehicleOptions } from "@/modules/dms/vehicles/queries";
 import { useTechnicianOptions } from "@/modules/dms/technicians/queries";
@@ -41,6 +41,83 @@ function numChange(onChange: (v: number | null) => void, allowNull = false) {
     if (e.target.value === "") onChange(allowNull ? null : 0);
     else onChange(Number(e.target.value));
   };
+}
+
+// Live free stock for a part in the job's parts warehouse — the same warehouse
+// the server issues (consumes) parts from on post. null until both are known
+// (no cap: parts may be issued later, or no warehouse picked yet).
+function useLineAvailable(itemId: string, warehouseId: string | null) {
+  const { data: rows } = useItemStock(itemId || undefined);
+  if (!itemId || !warehouseId) return null;
+  return rows?.find((r) => r.warehouseId === warehouseId)?.available ?? 0;
+}
+
+// Live availability hint for a part line — green when in stock, rose when out.
+// Shows nothing until a warehouse + item are picked (hook is called once here,
+// never inside parts.map).
+function PartAvailability({
+  itemId,
+  warehouseId,
+}: {
+  itemId: string;
+  warehouseId: string | null;
+}) {
+  const available = useLineAvailable(itemId, warehouseId);
+  if (available === null) return null;
+  return (
+    <p
+      className={
+        "mt-1 text-[11px] font-medium " +
+        (available > 0
+          ? "text-emerald-600 dark:text-emerald-400"
+          : "text-rose-600 dark:text-rose-400")
+      }
+    >
+      {available > 0
+        ? `${available.toLocaleString("en-IN")} available — use up to ${available.toLocaleString("en-IN")}`
+        : "0 available — nothing to issue"}
+    </p>
+  );
+}
+
+// Qty input hard-capped at the parts warehouse's available stock, so you can't
+// enter more than the server will let you issue. No cap until a warehouse +
+// item are resolved.
+function PartQty({
+  field,
+  itemId,
+  warehouseId,
+}: {
+  field: { value: number; onChange: (v: number) => void };
+  itemId: string;
+  warehouseId: string | null;
+}) {
+  const available = useLineAvailable(itemId, warehouseId);
+  const capped = available !== null;
+  const qtyNum = Number(field.value) || 0;
+  const over = capped && qtyNum > (available ?? 0);
+  return (
+    <>
+      <Input
+        type="number"
+        step="0.001"
+        min="0"
+        max={capped ? (available ?? undefined) : undefined}
+        aria-invalid={over}
+        className={over ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
+        value={field.value}
+        onChange={(e) => {
+          const raw = e.target.value === "" ? 0 : Number(e.target.value);
+          field.onChange(capped ? Math.min(Math.max(raw, 0), available ?? 0) : raw);
+        }}
+      />
+      {over && (
+        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+          max {available}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function JobCardForm({
@@ -100,6 +177,9 @@ export function JobCardForm({
   }, [isEdit, existing]);
 
   const watchedParts = useWatch({ control: form.control, name: "parts" });
+  // Parts are issued (consumed) from this warehouse when the job posts — the
+  // same warehouse the server's stock ledger hard-guards against overselling.
+  const partsWarehouseId = useWatch({ control: form.control, name: "warehouseId" }) || null;
   const watchedLabor = useWatch({ control: form.control, name: "labor" });
   const partsTotal = round2(
     (watchedParts ?? []).reduce(
@@ -373,6 +453,10 @@ export function JobCardForm({
                                     searchPlaceholder="Search parts…"
                                   />
                                 </FormControl>
+                                <PartAvailability
+                                  itemId={field.value}
+                                  warehouseId={partsWarehouseId}
+                                />
                                 <FormMessage />
                               </FormItem>
                             )}
@@ -385,12 +469,10 @@ export function JobCardForm({
                             render={({ field }) => (
                               <FormItem>
                                 <FormControl>
-                                  <Input
-                                    type="number"
-                                    step="0.001"
-                                    min="0"
-                                    value={field.value}
-                                    onChange={numChange(field.onChange)}
+                                  <PartQty
+                                    field={field}
+                                    itemId={watchedParts?.[i]?.itemId ?? ""}
+                                    warehouseId={partsWarehouseId}
                                   />
                                 </FormControl>
                                 <FormMessage />

@@ -252,6 +252,20 @@ export function ReturnForm() {
                               searchPlaceholder="Search store items…"
                             />
                           </FormControl>
+                          {itemId && (
+                            <p
+                              className={
+                                "mt-1 text-xs font-medium " +
+                                ((avail ?? 0) > 0
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400")
+                              }
+                            >
+                              {(avail ?? 0) > 0
+                                ? `${fmtQty(avail ?? 0)} in store — return up to ${fmtQty(avail ?? 0)}`
+                                : "0 in store — nothing to return"}
+                            </p>
+                          )}
                           {!writeOff && itemId && (
                             <FormDescription
                               className={homeNameFor(itemId) ? undefined : "text-destructive"}
@@ -275,14 +289,35 @@ export function ReturnForm() {
                               type="number"
                               min={0}
                               step="any"
+                              max={avail ?? undefined}
+                              aria-invalid={over}
+                              className={
+                                over
+                                  ? "border-amber-500 focus-visible:ring-amber-500"
+                                  : undefined
+                              }
                               {...field}
-                              onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                              onChange={(e) => {
+                                const raw = e.target.valueAsNumber || 0;
+                                // Hard-cap at what's in the store so you can't
+                                // return more than exists.
+                                field.onChange(
+                                  avail != null
+                                    ? Math.min(Math.max(raw, 0), avail)
+                                    : raw,
+                                );
+                              }}
                             />
                           </FormControl>
                           {avail != null && (
-                            <FormDescription className={over ? "text-destructive" : undefined}>
-                              {over ? "over " : ""}
-                              {fmtQty(avail)} in store
+                            <FormDescription
+                              className={
+                                over
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : undefined
+                              }
+                            >
+                              {over ? `max ${fmtQty(avail)}` : `${fmtQty(avail)} in store`}
                             </FormDescription>
                           )}
                           <FormMessage />

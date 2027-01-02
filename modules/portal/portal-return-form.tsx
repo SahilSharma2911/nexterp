@@ -164,6 +164,20 @@ export function PortalReturnForm({
                   placeholder="Pick an item you hold…"
                   searchPlaceholder="Search your stock…"
                 />
+                {picked && (
+                  <p
+                    className={
+                      "mt-0.5 text-[11px] font-medium " +
+                      (picked.qty > 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400")
+                    }
+                  >
+                    {picked.qty > 0
+                      ? `you hold ${picked.qty} ${picked.uom} — return up to ${picked.qty}`
+                      : `you hold 0 ${picked.uom} — nothing to return`}
+                  </p>
+                )}
                 {picked && l.qty > picked.qty && (
                   <p className="mt-0.5 text-[11px] text-amber-600">
                     You only hold {picked.qty} {picked.uom}
@@ -172,18 +186,43 @@ export function PortalReturnForm({
               </div>
               <div className="w-24">
                 {i === 0 && <Label className="mb-1 block">Qty</Label>}
-                <Input
-                  type="number"
-                  min="1"
-                  value={l.qty}
-                  onChange={(e) =>
-                    setLines((a) =>
-                      a.map((x, j) =>
-                        j === i ? { ...x, qty: Number(e.target.value) || 0 } : x,
-                      ),
-                    )
-                  }
-                />
+                {(() => {
+                  const over = !!picked && l.qty > picked.qty;
+                  return (
+                    <>
+                      <Input
+                        type="number"
+                        min="1"
+                        max={picked ? picked.qty : undefined}
+                        aria-invalid={over}
+                        className={
+                          over
+                            ? "border-amber-500 focus-visible:ring-amber-500"
+                            : undefined
+                        }
+                        value={l.qty}
+                        onChange={(e) =>
+                          setLines((a) =>
+                            a.map((x, j) => {
+                              if (j !== i) return x;
+                              const raw = Number(e.target.value) || 0;
+                              // Hard-cap at the held amount so you can't return more than you hold.
+                              const qty = picked
+                                ? Math.min(Math.max(raw, 0), picked.qty)
+                                : Math.max(raw, 0);
+                              return { ...x, qty };
+                            }),
+                          )
+                        }
+                      />
+                      {over && (
+                        <p className="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
+                          max {picked.qty}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
               <Button
                 type="button"

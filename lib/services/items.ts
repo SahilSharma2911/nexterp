@@ -644,6 +644,7 @@ export async function itemOptions(role?: ItemOptionRole) {
     rtoRequired: r.rtoRequired,
     itemLevel: r.itemLevel,
     hasStock: (onHand.get(r.id) ?? 0) > 1e-9,
+    onHand: Number(onHand.get(r.id) ?? 0),
   }));
 }
 

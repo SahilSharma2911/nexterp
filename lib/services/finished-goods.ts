@@ -151,6 +151,11 @@ export type FinishedGoodRow = {
   // department that built it (its work order's production store). Seeded or
   // transferred-in stock is deliberately NOT counted.
   totalProduced: number;
+  // Current stock balance on hand (what's actually available right now — built
+  // in, minus units registered as vehicles / issued out).
+  onHand: number;
+  // Units registered as tracked vehicles (VINs) from this finished good.
+  registered: number;
   builtValue: number; // produced × unit cost
   workOrderCount: number;
   rejected: number;
@@ -218,6 +223,24 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
     }),
   ]);
 
+  // Current stock on hand + how many units are already registered as vehicles.
+  const [bins, vehCounts] = await Promise.all([
+    prisma.bin.groupBy({
+      by: ["itemId"],
+      where: { itemId: { in: fgIds } },
+      _sum: { actualQty: true },
+    }),
+    prisma.vehicle.groupBy({
+      by: ["itemId"],
+      where: { itemId: { in: fgIds } },
+      _count: { _all: true },
+    }),
+  ]);
+  const onHandBy = new Map(bins.map((b) => [b.itemId, Number(b._sum.actualQty ?? 0)]));
+  const registeredBy = new Map(
+    vehCounts.map((v) => [v.itemId as string, v._count._all]),
+  );
+
   const teamFor = await teamByWarehouse(
     wos.map((w) => w.sourceWarehouseId).filter((x): x is string => !!x),
   );
@@ -267,6 +290,8 @@ export async function getFinishedGoods(): Promise<FinishedGoodRow[]> {
         ),
         imageUrl: i.imageUrl ?? null,
         totalProduced,
+        onHand: round2(onHandBy.get(i.id) ?? 0),
+        registered: registeredBy.get(i.id) ?? 0,
         builtValue: round2(totalProduced * Number(i.valuationRate)),
         workOrderCount: agg?.woCount ?? 0,
         rejected: round2(agg?.rejected ?? 0),

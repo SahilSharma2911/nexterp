@@ -74,6 +74,7 @@ function LineRow({
   }));
   const avail = inStock.find((s) => s.itemId === itemId)?.available ?? null;
   const over = avail != null && qty > avail;
+  const picked = inStock.find((s) => s.itemId === itemId) ?? null;
 
   return (
     <div className="flex flex-wrap items-start gap-2 rounded-lg border bg-muted/20 p-2.5 sm:flex-nowrap">
@@ -129,6 +130,20 @@ function LineRow({
                 searchPlaceholder="Search items in this warehouse…"
               />
             </FormControl>
+            {itemId && avail != null && (
+              <p
+                className={
+                  "mt-1 text-xs font-medium " +
+                  (avail > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400")
+                }
+              >
+                {avail > 0
+                  ? `${fmtQty(avail)}${picked ? ` ${picked.uom}` : ""} available — allocate up to ${fmtQty(avail)}`
+                  : "0 available — nothing to allocate"}
+              </p>
+            )}
             <FormMessage />
           </FormItem>
         )}
@@ -142,16 +157,22 @@ function LineRow({
               <Input
                 type="number"
                 min={0}
+                max={avail ?? undefined}
                 step="any"
+                aria-invalid={over || undefined}
+                className={over ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
                 {...field}
-                onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                onChange={(e) => {
+                  const raw = e.target.valueAsNumber || 0;
+                  // Hard-cap at the warehouse's free stock so you can't over-allocate.
+                  field.onChange(
+                    avail != null ? Math.min(Math.max(raw, 0), avail) : raw,
+                  );
+                }}
               />
             </FormControl>
-            {avail != null && (
-              <FormDescription className={over ? "text-destructive" : undefined}>
-                {over ? "over " : ""}
-                {fmtQty(avail)} free
-              </FormDescription>
+            {over && (
+              <p className="text-[11px] text-amber-600 dark:text-amber-400">max {fmtQty(avail)}</p>
             )}
             <FormMessage />
           </FormItem>

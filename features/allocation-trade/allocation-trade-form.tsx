@@ -39,18 +39,125 @@ import {
   type TradePurpose,
 } from "./schema";
 
-function LineStock({ itemId, warehouseId }: { itemId: string; warehouseId: string | null }) {
+// Live available stock for a line's item in its home warehouse. Returns null
+// until an item with a warehouse is picked (nothing to cap yet).
+function useLineAvailable(itemId: string, warehouseId: string | null) {
   const { data: rows } = useItemStock(itemId || undefined);
-  if (!itemId) return null;
-  if (!warehouseId)
-    return <p className="mt-1 text-xs text-amber-600">No home warehouse set on this item.</p>;
+  if (!itemId || !warehouseId) return null;
   const row = rows?.find((r) => r.warehouseId === warehouseId);
-  const available = row?.available ?? 0;
+  return row?.available ?? 0;
+}
+
+// One item line: model picker + live stock hint (green when in stock) + a qty
+// input hard-capped at available, so you can't allocate/sell more than exists.
+function TradeLine({
+  form,
+  index,
+  items,
+  homeWhById,
+  isReturn,
+  canRemove,
+  onRemove,
+}: {
+  form: ReturnType<typeof useForm<AllocationTradeValues>>;
+  index: number;
+  items: { id: string; itemCode: string; itemName: string }[];
+  homeWhById: Map<string, string | null>;
+  isReturn: boolean;
+  canRemove: boolean;
+  onRemove: () => void;
+}) {
+  const lid = form.watch(`items.${index}.itemId`) ?? "";
+  const wh = homeWhById.get(lid) ?? null;
+  const available = useLineAvailable(lid, wh);
+  // Returns are inbound — no cap. Otherwise cap the qty at what's on hand.
+  const capped = !isReturn && available !== null;
+
   return (
-    <p className={"mt-1 text-xs " + (available > 0 ? "text-muted-foreground" : "text-rose-600")}>
-      available {available.toLocaleString("en-IN")}
-      {available <= 0 && " — not enough stock"}
-    </p>
+    <div className="flex items-start gap-2">
+      <FormField
+        control={form.control}
+        name={`items.${index}.itemId`}
+        render={({ field }) => (
+          <FormItem className="flex-1">
+            <FormControl>
+              <Combobox
+                options={items.map((it) => ({ value: it.id, label: `${it.itemCode} — ${it.itemName}` }))}
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Select an item…"
+                searchPlaceholder="Search items…"
+              />
+            </FormControl>
+            {!isReturn && lid && (
+              wh === null ? (
+                <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                  No home warehouse set on this item.
+                </p>
+              ) : (
+                <p
+                  className={
+                    "mt-1 text-xs font-medium " +
+                    ((available ?? 0) > 0
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400")
+                  }
+                >
+                  {(available ?? 0) > 0
+                    ? `${(available ?? 0).toLocaleString("en-IN")} in stock — you can issue up to ${(available ?? 0).toLocaleString("en-IN")}`
+                    : "0 in stock — not enough to issue"}
+                </p>
+              )
+            )}
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name={`items.${index}.qty`}
+        render={({ field }) => {
+          const qtyNum = Number(field.value) || 0;
+          const over = capped && qtyNum > (available ?? 0);
+          return (
+            <FormItem className="w-24">
+              <FormControl>
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  max={capped ? (available ?? undefined) : undefined}
+                  placeholder="Qty"
+                  aria-invalid={over}
+                  className={over ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
+                  value={field.value}
+                  onChange={(e) => {
+                    const raw = e.target.value === "" ? 0 : Number(e.target.value);
+                    // Hard-cap at available stock so you can't oversell/allocate.
+                    const val = capped ? Math.min(Math.max(raw, 0), available ?? 0) : raw;
+                    field.onChange(val);
+                  }}
+                />
+              </FormControl>
+              {over && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">max {available}</p>
+              )}
+              <FormMessage />
+            </FormItem>
+          );
+        }}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-9"
+        onClick={onRemove}
+        disabled={!canRemove}
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </div>
   );
 }
 
@@ -86,7 +193,6 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
   // Local autosave — don't lose a part-built sale/allocation to a power cut.
   const draft = useFormDraft("allocation-trade-new", form);
   const purpose = form.watch("purpose") as TradePurpose;
-  const lineItems = form.watch("items");
   const meta = PURPOSE_META[purpose];
   const isReturn = purpose === "DEALER_RETURN";
 
@@ -264,62 +370,18 @@ export function AllocationTradeForm({ approverLabel }: { approverLabel: string }
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
-            {lines.fields.map((row, i) => {
-              const lid = lineItems?.[i]?.itemId ?? "";
-              const wh = homeWhById.get(lid) ?? null;
-              return (
-                <div key={row.id} className="flex items-start gap-2">
-                  <FormField
-                    control={form.control}
-                    name={`items.${i}.itemId`}
-                    render={({ field }) => (
-                      <FormItem className="flex-1">
-                        <FormControl>
-                          <Combobox
-                            options={items.map((it) => ({ value: it.id, label: `${it.itemCode} — ${it.itemName}` }))}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder="Select an item…"
-                            searchPlaceholder="Search items…"
-                          />
-                        </FormControl>
-                        {!isReturn && <LineStock itemId={lid} warehouseId={wh} />}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name={`items.${i}.qty`}
-                    render={({ field }) => (
-                      <FormItem className="w-24">
-                        <FormControl>
-                          <Input
-                            type="number"
-                            step="any"
-                            min="0"
-                            placeholder="Qty"
-                            value={field.value}
-                            onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9"
-                    onClick={() => lines.remove(i)}
-                    disabled={lines.fields.length === 1}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              );
-            })}
+            {lines.fields.map((row, i) => (
+              <TradeLine
+                key={row.id}
+                form={form}
+                index={i}
+                items={items}
+                homeWhById={homeWhById}
+                isReturn={isReturn}
+                canRemove={lines.fields.length > 1}
+                onRemove={() => lines.remove(i)}
+              />
+            ))}
             {meta.charged && (
               <p className="text-xs text-muted-foreground">
                 Sold at each item&apos;s standard selling price — the invoice is

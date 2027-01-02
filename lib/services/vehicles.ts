@@ -333,6 +333,39 @@ export async function getVehicleById(id: string): Promise<Vehicle | null> {
   };
 }
 
+// Stages at which registering a unit draws it from the finished-good pool.
+// A unit created directly downstream (register an already-shipped/sold unit) is
+// a historical back-fill and does NOT consume current stock.
+const CONSUME_STAGES = new Set<VehicleStatus>(["IN_STOCK", "ALLOCATED"]);
+
+// On-hand quantity of a finished good (optionally at one warehouse).
+async function finishedGoodOnHand(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+  warehouseId?: string | null,
+): Promise<number> {
+  const agg = await tx.bin.aggregate({
+    _sum: { actualQty: true },
+    where: warehouseId ? { itemId, warehouseId } : { itemId },
+  });
+  return Number(agg._sum.actualQty ?? 0);
+}
+
+// Resolve the store a unit is drawn from: its own warehouse, else the item's
+// home warehouse.
+async function resolveSourceWarehouse(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+  warehouseId: string | null,
+): Promise<string | null> {
+  if (warehouseId) return warehouseId;
+  const it = await tx.item.findUnique({
+    where: { id: itemId },
+    select: { defaultWarehouseId: true },
+  });
+  return it?.defaultWarehouseId ?? null;
+}
+
 export async function createVehicle(
   values: VehicleFormValues,
 ): Promise<Vehicle> {
@@ -340,18 +373,40 @@ export async function createVehicle(
   const dupe = await prisma.vehicle.findUnique({ where: { vin } });
   if (dupe) throw new Error(`A vehicle with VIN "${vin}" already exists`);
   const data = toData(values);
+  const consumes = !!data.itemId && CONSUME_STAGES.has(data.status);
   const r = await prisma.$transaction(async (tx) => {
+    // A new unit at a stocked stage is drawn from the finished-good pool:
+    // require stock (cap) and consume one, so vehicles can never exceed what
+    // was actually produced.
+    let srcWh: string | null = data.warehouseId;
+    if (consumes) {
+      srcWh = await resolveSourceWarehouse(tx, data.itemId!, data.warehouseId);
+      if (!srcWh)
+        throw new Error(
+          `Set a home/source warehouse on "${data.model}" before registering units from it.`,
+        );
+      const onHand = await finishedGoodOnHand(tx, data.itemId!, srcWh);
+      if (onHand < 1)
+        throw new Error(
+          `No finished-good stock of "${data.model}" in its store — build more via a Work Order first (on hand: ${onHand}).`,
+        );
+    }
     const created = await tx.vehicle.create({
-      data: { ...data, specifications: { create: specCreate(values) } },
+      data: { ...data, warehouseId: consumes ? srcWh : data.warehouseId, specifications: { create: specCreate(values) } },
       include: WITH_DEALER,
     });
-    await syncVehicleStock(tx, created.id, created.vin, null, {
-      itemId: data.itemId,
-      warehouseId: data.warehouseId,
-      status: data.status,
-      purchaseRate: data.purchaseRate,
-      stockPosted: false,
-    });
+    if (consumes) {
+      await postStockLedger(tx, {
+        itemId: data.itemId!,
+        warehouseId: srcWh!,
+        actualQty: -1,
+        voucherType: "Vehicle",
+        voucherNo: created.vin,
+        postingAt: new Date(),
+      });
+      await tx.vehicle.update({ where: { id: created.id }, data: { stockPosted: true } });
+      created.stockPosted = true;
+    }
     return created;
   });
   const wh = await warehouseNames([r.warehouseId]);
@@ -380,6 +435,22 @@ export async function bulkCreateVehicles(
   const byId = new Map(items.map((i) => [i.id, i]));
   for (const l of lines)
     if (!byId.has(l.itemId)) throw new Error("Pick a valid finished good for every line.");
+
+  // Cap: you can't register more units than were produced. Sum requested qty
+  // per model and verify against its on-hand finished-good stock up front, so a
+  // short line fails before any unit is created.
+  const reqByItem = new Map<string, number>();
+  for (const l of lines)
+    reqByItem.set(l.itemId, (reqByItem.get(l.itemId) ?? 0) + Math.floor(Number(l.qty)));
+  for (const [itemId, want] of reqByItem) {
+    const it = byId.get(itemId)!;
+    const wh = it.defaultWarehouseId;
+    const onHand = wh ? await finishedGoodOnHand(prisma as unknown as Prisma.TransactionClient, itemId, wh) : 0;
+    if (want > onHand)
+      throw new Error(
+        `Only ${onHand} unit(s) of "${it.itemName}" are in stock, but ${want} requested — build more via a Work Order first.`,
+      );
+  }
 
   const yy = String(new Date().getFullYear()).slice(-2);
   let seq = await prisma.vehicle.count();
@@ -441,25 +512,8 @@ export async function updateVehicle(
       data: { ...data, specifications: { create: specCreate(values) } },
       include: WITH_DEALER,
     });
-    await syncVehicleStock(
-      tx,
-      id,
-      updated.vin,
-      {
-        itemId: existing.itemId,
-        warehouseId: existing.warehouseId,
-        status: existing.status,
-        purchaseRate: Number(existing.purchaseRate),
-        stockPosted: existing.stockPosted,
-      },
-      {
-        itemId: data.itemId,
-        warehouseId: data.warehouseId,
-        status: data.status,
-        purchaseRate: data.purchaseRate,
-        stockPosted: existing.stockPosted,
-      },
-    );
+    // Editing a unit's details never moves finished-good stock — the unit was
+    // consumed once at registration (and restored only on delete).
     return updated;
   });
   const wh = await warehouseNames([r.warehouseId]);
@@ -664,7 +718,27 @@ export async function deleteVehicle(id: string): Promise<void> {
     throw new Error(
       "Can't delete — this vehicle has job cards, warranties, subsidy claims or recall records. Reassign or remove them first.",
     );
-  await prisma.vehicle.delete({ where: { id } });
+  const v = await prisma.vehicle.findUnique({
+    where: { id },
+    select: { vin: true, itemId: true, warehouseId: true, stockPosted: true, purchaseRate: true },
+  });
+  await prisma.$transaction(async (tx) => {
+    // If this unit had consumed a finished good at registration, return it to
+    // stock so the produced pool stays balanced.
+    if (v?.stockPosted && v.itemId && v.warehouseId) {
+      await postStockLedger(tx, {
+        itemId: v.itemId,
+        warehouseId: v.warehouseId,
+        actualQty: 1,
+        incomingRate: Number(v.purchaseRate),
+        allowNegative: true,
+        voucherType: "Vehicle",
+        voucherNo: v.vin,
+        postingAt: new Date(),
+      });
+    }
+    await tx.vehicle.delete({ where: { id } });
+  });
 }
 
 // Six-month delivery trend: counts of vehicles delivered per calendar month.

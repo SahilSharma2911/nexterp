@@ -126,6 +126,20 @@ export function DistributorAllocatePicker({
                   placeholder="Pick an item from your stock…"
                   searchPlaceholder="Search your stock…"
                 />
+                {picked && (
+                  <p
+                    className={
+                      "mt-0.5 text-[11px] font-medium " +
+                      (picked.qty > 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-rose-600 dark:text-rose-400")
+                    }
+                  >
+                    {picked.qty > 0
+                      ? `${picked.qty} ${picked.uom} available — allocate up to ${picked.qty}`
+                      : `0 ${picked.uom} available`}
+                  </p>
+                )}
                 {picked && l.qty > picked.qty && (
                   <p className="mt-0.5 text-[11px] text-amber-600">
                     Only {picked.qty} {picked.uom} available
@@ -137,15 +151,33 @@ export function DistributorAllocatePicker({
                 <Input
                   type="number"
                   min="1"
+                  max={picked ? picked.qty : undefined}
+                  aria-invalid={picked ? l.qty > picked.qty : undefined}
+                  className={
+                    picked && l.qty > picked.qty
+                      ? "border-amber-500 focus-visible:ring-amber-500"
+                      : undefined
+                  }
                   value={l.qty}
                   onChange={(e) =>
                     setLines((a) =>
-                      a.map((x, j) =>
-                        j === i ? { ...x, qty: Number(e.target.value) || 0 } : x,
-                      ),
+                      a.map((x, j) => {
+                        if (j !== i) return x;
+                        const raw = Number(e.target.value) || 0;
+                        // Hard-cap at available stock so you can't over-allocate.
+                        const qty = picked
+                          ? Math.min(Math.max(raw, 0), picked.qty)
+                          : raw;
+                        return { ...x, qty };
+                      }),
                     )
                   }
                 />
+                {picked && l.qty > picked.qty && (
+                  <p className="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
+                    max {picked.qty}
+                  </p>
+                )}
               </div>
               <Button
                 type="button"

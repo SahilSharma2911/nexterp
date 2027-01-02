@@ -45,7 +45,14 @@ export function BulkVehicleForm({ presetItemIds = [] }: { presetItemIds?: string
   };
   const removeLine = (key: number) => setLines((ls) => ls.filter((l) => l.key !== key));
 
-  const itemOpts = items.map((i) => ({ value: i.id, label: `${i.itemCode} — ${i.itemName}` }));
+  // Current on-hand stock per finished good — you can't register more units than
+  // are in stock, so the form shows it live and caps the quantity.
+  const onHandById = new Map(items.map((i) => [i.id, i.onHand]));
+  const availFor = (itemId: string) => (itemId ? (onHandById.get(itemId) ?? 0) : null);
+  const itemOpts = items.map((i) => ({
+    value: i.id,
+    label: `${i.itemCode} — ${i.itemName} · ${i.onHand} in stock`,
+  }));
   const dealerOpts = dealers.map((d) => ({
     value: d.id,
     label: `${d.name} · ${d.code} (${dealerNetworkLabel(d)})`,
@@ -54,7 +61,12 @@ export function BulkVehicleForm({ presetItemIds = [] }: { presetItemIds?: string
 
   const valid = lines.filter((l) => l.itemId && Math.floor(Number(l.qty)) > 0);
   const totalUnits = valid.reduce((s, l) => s + Math.floor(Number(l.qty)), 0);
-  const ready = valid.length > 0 && totalUnits > 0;
+  // A line is over-limit if its qty exceeds the finished good's on-hand stock.
+  const overSome = lines.some((l) => {
+    const a = availFor(l.itemId);
+    return a !== null && Math.floor(Number(l.qty) || 0) > a;
+  });
+  const ready = valid.length > 0 && totalUnits > 0 && !overSome;
 
   async function submit() {
     if (!ready) return;
@@ -91,7 +103,11 @@ export function BulkVehicleForm({ presetItemIds = [] }: { presetItemIds?: string
           <CardTitle className="text-sm">Models &amp; quantities</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {lines.map((l) => (
+          {lines.map((l) => {
+            const avail = availFor(l.itemId);
+            const qtyNum = Math.floor(Number(l.qty) || 0);
+            const over = avail !== null && qtyNum > avail;
+            return (
             <div key={l.key} className="space-y-2 rounded-lg border p-3">
               <div className="flex items-end gap-2">
                 <div className="flex-1 space-y-1.5">
@@ -99,10 +115,22 @@ export function BulkVehicleForm({ presetItemIds = [] }: { presetItemIds?: string
                   <Combobox
                     options={itemOpts}
                     value={l.itemId}
-                    onChange={(v) => setLine(l.key, { itemId: v })}
+                    onChange={(v) => {
+                      // Clamp the quantity to the newly-picked model's stock.
+                      const a = availFor(v);
+                      const q = a !== null && qtyNum > a ? String(Math.max(a, 0)) : l.qty;
+                      setLine(l.key, { itemId: v, qty: q });
+                    }}
                     placeholder="Pick a model…"
                     searchPlaceholder="Search finished goods…"
                   />
+                  {l.itemId && (
+                    <p className={"text-[11px] font-medium " + (avail && avail > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                      {avail && avail > 0
+                        ? `${avail} in stock — you can register up to ${avail}`
+                        : "0 in stock — build more via a Work Order first"}
+                    </p>
+                  )}
                 </div>
                 <Button
                   type="button"
@@ -121,9 +149,20 @@ export function BulkVehicleForm({ presetItemIds = [] }: { presetItemIds?: string
                   <Input
                     type="number"
                     min={1}
+                    max={avail ?? undefined}
                     value={l.qty}
-                    onChange={(e) => setLine(l.key, { qty: e.target.value })}
+                    aria-invalid={over}
+                    className={over ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
+                    onChange={(e) => {
+                      // Hard-cap at available stock — can't register more than exist.
+                      const raw = Math.floor(Number(e.target.value) || 0);
+                      const capped = avail !== null ? Math.min(Math.max(raw, 0), avail) : raw;
+                      setLine(l.key, { qty: String(capped) });
+                    }}
                   />
+                  {over && (
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400">max {avail}</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Colour (optional)</Label>
@@ -145,7 +184,8 @@ export function BulkVehicleForm({ presetItemIds = [] }: { presetItemIds?: string
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
           <Button type="button" variant="outline" size="sm" onClick={addLine}>
             <Plus className="size-4" /> Add model
           </Button>

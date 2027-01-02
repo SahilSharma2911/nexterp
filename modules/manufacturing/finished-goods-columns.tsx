@@ -6,6 +6,7 @@ import { Factory, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ItemThumb } from "@/components/item-art";
+import { cn } from "@/lib/utils";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import type { FinishedGoodRow } from "@/lib/services/finished-goods";
 
@@ -56,22 +57,51 @@ export const columns: ColumnDef<FinishedGoodRow>[] = [
     },
   },
   {
+    accessorKey: "onHand",
+    header: () => <div className="text-right">In stock</div>,
+    cell: ({ row }) => {
+      const q = row.original.onHand;
+      return (
+        <div className="text-right">
+          <span
+            className={cn(
+              "font-semibold tabular-nums",
+              q > 0
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-amber-600 dark:text-amber-400",
+            )}
+          >
+            {fmtQty(q)}
+          </span>
+          <span className="block text-[10px] text-muted-foreground">available</span>
+        </div>
+      );
+    },
+  },
+  {
     accessorKey: "totalProduced",
-    header: () => <div className="text-right">On hand (built)</div>,
+    header: () => <div className="text-right">Built</div>,
     cell: ({ row }) => {
       const p = row.original;
       return (
-        <div className="text-right">
+        <div className="text-right tabular-nums">
           {p.totalProduced > 0 ? (
-            <span className="font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
-              {fmtQty(p.totalProduced)}
-            </span>
+            <span>{fmtQty(p.totalProduced)}</span>
           ) : (
-            <span className="text-xs text-amber-600 dark:text-amber-400">Build to order</span>
+            <span className="text-xs text-muted-foreground">—</span>
           )}
         </div>
       );
     },
+  },
+  {
+    accessorKey: "registered",
+    header: () => <div className="text-right">Units</div>,
+    cell: ({ row }) => (
+      <div className="text-right tabular-nums text-muted-foreground" title="Registered as vehicle units (VINs)">
+        {row.original.registered || <span className="text-muted-foreground">—</span>}
+      </div>
+    ),
   },
   {
     accessorKey: "workOrderCount",

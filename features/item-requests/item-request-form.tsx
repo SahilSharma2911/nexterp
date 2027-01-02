@@ -50,15 +50,28 @@ const schema = z
   });
 type Values = z.infer<typeof schema>;
 
+// Live available stock at the item's home (supply) warehouse. This is an
+// item REQUEST (inbound demand) — the figure is informational context, not a
+// hard cap: a dealer can legitimately order more than is on hand right now
+// (that's what the rose "will need purchase / production" hint is for). Stock
+// only moves out later, on fulfilment, where the server hard-guards overselling.
 function LineStock({ itemId, warehouseId }: { itemId: string; warehouseId: string | null }) {
   const { data: rows } = useItemStock(itemId || undefined);
   if (!itemId || !warehouseId) return null;
   const row = rows?.find((r) => r.warehouseId === warehouseId);
   const available = row?.available ?? 0;
   return (
-    <p className={"mt-1 text-xs " + (available > 0 ? "text-muted-foreground" : "text-rose-600")}>
-      available {available.toLocaleString("en-IN")}
-      {available <= 0 && " — will need purchase / production"}
+    <p
+      className={
+        "mt-1 text-xs " +
+        (available > 0
+          ? "text-emerald-600 dark:text-emerald-400 font-medium"
+          : "text-rose-600 dark:text-rose-400")
+      }
+    >
+      {available > 0
+        ? `${available.toLocaleString("en-IN")} available`
+        : "0 available — will need purchase / production"}
     </p>
   );
 }

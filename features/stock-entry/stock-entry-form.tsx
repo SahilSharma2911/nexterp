@@ -30,7 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useQueryClient } from "@tanstack/react-query";
-import { itemKeys, useItemOptions } from "@/features/items/queries";
+import { itemKeys, useItemOptions, useItemStock } from "@/features/items/queries";
 import { useWarehouseOptions } from "@/features/warehouses/queries";
 import { useSupplierOptions } from "@/features/suppliers/queries";
 import { FileAttach } from "@/components/file-attach";
@@ -75,6 +75,82 @@ const ISSUE_DESTS = [
     desc: "Consumed internally, damaged, or adjusted out — recorded here.",
   },
 ];
+
+// Live free stock for an item in the source warehouse. null until both are
+// known (nothing to cap/show yet — e.g. a pure receipt has no source).
+function useAvail(itemId: string, warehouseId: string | null) {
+  const { data: rows } = useItemStock(itemId || undefined);
+  if (!itemId || !warehouseId) return null;
+  return rows?.find((r) => r.warehouseId === warehouseId)?.available ?? 0;
+}
+
+// Live availability line under the item picker, shown only when the line issues
+// stock OUT of a source warehouse. Green when in stock, rose when empty.
+// Called once per row (a child component — never inside the .map()).
+function LineAvailability({
+  itemId,
+  warehouseId,
+}: {
+  itemId: string;
+  warehouseId: string | null;
+}) {
+  const available = useAvail(itemId, warehouseId);
+  if (available === null) return null;
+  return (
+    <p
+      className={
+        "mt-1 text-xs font-medium " +
+        (available > 0
+          ? "text-emerald-600 dark:text-emerald-400"
+          : "text-rose-600 dark:text-rose-400")
+      }
+    >
+      {available > 0
+        ? `${available.toLocaleString("en-IN")} available — issue up to ${available.toLocaleString("en-IN")}`
+        : "0 available — nothing to issue"}
+    </p>
+  );
+}
+
+// Qty input hard-capped at the source warehouse's available stock (for lines
+// that issue OUT). Receipt lines pass warehouseId=null → no cap. Called once
+// per row so the useItemStock hook isn't called inside the field-array .map().
+function QtyCell({
+  field,
+  itemId,
+  warehouseId,
+}: {
+  field: { value: number; onChange: (v: number) => void };
+  itemId: string;
+  warehouseId: string | null;
+}) {
+  const available = useAvail(itemId, warehouseId);
+  const capped = available !== null;
+  const qtyNum = Number(field.value) || 0;
+  const over = capped && qtyNum > (available ?? 0);
+  return (
+    <>
+      <Input
+        type="number"
+        step="any"
+        min="0"
+        max={capped ? (available ?? undefined) : undefined}
+        aria-invalid={over}
+        className={over ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
+        value={field.value}
+        onChange={(e) => {
+          const raw = e.target.value === "" ? 0 : Number(e.target.value);
+          field.onChange(capped ? Math.min(Math.max(raw, 0), available ?? 0) : raw);
+        }}
+      />
+      {over && (
+        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+          max {available}
+        </p>
+      )}
+    </>
+  );
+}
 
 export function StockEntryForm({
   entryId,
@@ -183,7 +259,17 @@ export function StockEntryForm({
   const purpose = form.watch("purpose");
   const receiptType = form.watch("receiptType");
   const taxTreatment = form.watch("taxTreatment");
+  const fromWarehouseId = form.watch("fromWarehouseId");
   const needs = purposeNeeds(purpose);
+  // The source warehouse a line draws stock OUT of, or null if this line is a
+  // pure receipt (no cap / no availability shown). Only purposes with a source
+  // (needs.from) issue stock; on MANUFACTURE/REPACK a finished-item row is an
+  // output received IN, not consumed, so it has no source either.
+  const lineSourceWarehouseId = (i: number): string | null => {
+    if (!needs.from || !fromWarehouseId) return null;
+    if (needs.finished && watchedItems?.[i]?.isFinishedItem) return null;
+    return fromWarehouseId;
+  };
   // Virtual sources/destinations that belong in another module: picking one
   // doesn't post a stock entry — it redirects (Purchase Receipt for a PO buy;
   // Delivery Note for a sale; Work Order for manufacturing) and hides this form.
@@ -804,6 +890,10 @@ export function StockEntryForm({
                               </span>
                             );
                           })()}
+                        <LineAvailability
+                          itemId={watchedItems?.[i]?.itemId ?? ""}
+                          warehouseId={lineSourceWarehouseId(i)}
+                        />
                       </td>
                       <td className="p-2 align-top">
                         <FormField
@@ -812,18 +902,10 @@ export function StockEntryForm({
                           render={({ field }) => (
                             <FormItem>
                               <FormControl>
-                                <Input
-                                  type="number"
-                                  step="any"
-                                  min="0"
-                                  value={field.value}
-                                  onChange={(e) =>
-                                    field.onChange(
-                                      e.target.value === ""
-                                        ? 0
-                                        : Number(e.target.value),
-                                    )
-                                  }
+                                <QtyCell
+                                  field={field}
+                                  itemId={watchedItems?.[i]?.itemId ?? ""}
+                                  warehouseId={lineSourceWarehouseId(i)}
                                 />
                               </FormControl>
                               <FormMessage />

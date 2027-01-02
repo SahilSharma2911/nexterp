@@ -40,6 +40,7 @@ export function PortalSellForm({
   const qtyNum = Number(qty);
   const priceNum = Number(price);
   const qtyOk = qtyNum > 0 && qtyNum <= available;
+  const qtyOver = qty.trim() !== "" && qtyNum > available;
   const priceOk = priceNum >= 0 && price.trim() !== "";
   const ready = !!customer && qtyOk && priceOk;
   const total = qtyOk && priceOk ? qtyNum * priceNum : 0;
@@ -91,11 +92,34 @@ export function PortalSellForm({
                 max={available}
                 step="any"
                 value={qty}
-                onChange={(e) => setQty(e.target.value)}
+                aria-invalid={qtyOver}
+                className={qtyOver ? "border-amber-500 focus-visible:ring-amber-500" : undefined}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") {
+                    setQty("");
+                    return;
+                  }
+                  // Hard-cap at available stock so you can't oversell.
+                  const clamped = Math.min(Math.max(Number(raw), 0), available);
+                  setQty(String(clamped));
+                }}
               />
-              <p className="text-[11px] text-muted-foreground">
-                {fmtQty(available)} {uom} available
+              <p
+                className={
+                  "text-[11px] font-medium " +
+                  (available > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400")
+                }
+              >
+                {available > 0
+                  ? `${fmtQty(available)} in stock — you can sell up to ${fmtQty(available)}`
+                  : "0 in stock — nothing to sell"}
               </p>
+              {qtyOver && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">max {available}</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label>Unit price (₹)</Label>
