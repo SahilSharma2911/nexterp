@@ -126,10 +126,8 @@ export function AppShell({
             </Button>
             <ThemeToggle />
             <NotificationBell />
-            {/* On desktop the profile sits at the bottom of the sidebar. */}
-            <span className="lg:hidden">
-              <UserMenu name={user.name} role={user.role} avatarUrl={user.avatarUrl} />
-            </span>
+            {/* Profile + logout dropdown — always in the top bar. */}
+            <UserMenu name={user.name} role={user.role} avatarUrl={user.avatarUrl} email={user.email} />
           </div>
         </header>
 
