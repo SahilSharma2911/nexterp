@@ -119,3 +119,108 @@ export const EVENT_EMAIL: Record<string, (d: Record<string, string | undefined>)
 };
 
 export const CONSENT_NOTE = "You're receiving this because you agreed to updates from Seeka Motors and your dealer.";
+
+// ───────────────────────────────────────────────────────────────────────────
+// STAFF / PLATFORM EMAILS  (approvals, action requests, outcomes, alerts)
+//
+// This is the ONE place to change how internal platform emails look. Every
+// in-app notification that also goes out by email is rendered through here, so
+// editing the copy/labels below restyles them everywhere at once. The visual
+// shell (colours, header, footer, buttons) is renderEmailHtml() above.
+// ───────────────────────────────────────────────────────────────────────────
+
+export type StaffNotification = {
+  event: string; // machine key, e.g. PO_PENDING_APPROVAL
+  title: string; // already human (the in-app notification title)
+  message: string; // the in-app notification message
+  severity: "INFO" | "SUCCESS" | "WARNING" | "ACTION";
+  area?: string; // stock / buying / manufacturing / dms / crm / system
+  href?: string | null; // in-app deep link (relative, e.g. /approvals)
+};
+
+// The little eyebrow label + button wording, chosen by severity. Tweak freely.
+const SEVERITY_EMAIL: Record<StaffNotification["severity"], { eyebrow: string; cta: string }> = {
+  ACTION: { eyebrow: "Action needed", cta: "Review & approve" },
+  WARNING: { eyebrow: "Heads up", cta: "Open in Seeka" },
+  SUCCESS: { eyebrow: "Update", cta: "Open in Seeka" },
+  INFO: { eyebrow: "Notification", cta: "Open in Seeka" },
+};
+
+// Friendlier area names for the footnote ("Sent from the Buying workspace").
+const AREA_LABEL: Record<string, string> = {
+  stock: "Stock", buying: "Buying", selling: "Selling", accounts: "Accounts",
+  manufacturing: "Manufacturing", dms: "Dealership", crm: "CRM", system: "Seeka Motors",
+};
+
+// Turn a relative in-app href into an absolute link when we know the app origin.
+function absUrl(href: string | null | undefined, origin?: string | null): string | null {
+  const base = (origin ?? "").trim().replace(/\/$/, "");
+  if (!href) return base || null;
+  if (href.startsWith("http")) return href;
+  return base ? `${base}${href.startsWith("/") ? "" : "/"}${href}` : null;
+}
+
+/** Build the branded HTML for one staff/platform notification email. */
+export function renderStaffNotificationHtml(n: StaffNotification, origin?: string | null): string {
+  const sev = SEVERITY_EMAIL[n.severity] ?? SEVERITY_EMAIL.INFO;
+  const url = absUrl(n.href, origin);
+  const areaName = n.area ? (AREA_LABEL[n.area] ?? n.area) : null;
+  return renderEmailHtml({
+    eyebrow: sev.eyebrow,
+    title: n.title,
+    body: n.message,
+    cta: url ? { label: sev.cta, url } : undefined,
+    origin: (origin ?? "").trim().replace(/\/$/, "") || null,
+    footnote:
+      (areaName ? `Sent from the ${areaName} workspace. ` : "") +
+      "You can turn these emails off under Account → Notifications.",
+  });
+}
+
+/** Matching plain-text part (for clients that don't render HTML). */
+export function staffNotificationText(n: StaffNotification, origin?: string | null): string {
+  const link = absUrl(n.href, origin);
+  return [n.title, "", n.message, link ? `\nOpen: ${link}` : ""].join("\n").trim();
+}
+
+// ── Unread digest (cron) — one round-up email per user of what's still unread ──
+
+export type DigestItem = { title: string; message: string };
+
+/** Branded HTML for the "you still have unread notifications" reminder. */
+export function renderUnreadDigestHtml(p: {
+  name: string;
+  items: DigestItem[]; // newest-first, already capped by the caller
+  total: number; // total unread (may exceed items.length)
+  origin?: string | null;
+}): string {
+  const extra = p.total - p.items.length;
+  const body =
+    `Hi ${p.name.split(" ")[0] || p.name}, you have ${p.total} unread notification${p.total === 1 ? "" : "s"} in Seeka.` +
+    (p.total === 1 ? " Here it is:" : " Here are the latest:");
+  const url = absUrl("/approvals", p.origin);
+  return renderEmailHtml({
+    eyebrow: "Unread notifications",
+    title: `${p.total} waiting for you`,
+    body,
+    details: p.items.map((i) => [i.title, i.message] as [string, string]),
+    cta: url ? { label: "Open Seeka", url } : undefined,
+    origin: (p.origin ?? "").trim().replace(/\/$/, "") || null,
+    footnote:
+      (extra > 0 ? `…and ${extra} more. ` : "") +
+      "You can turn these reminders off under Account → Notifications.",
+  });
+}
+
+export function unreadDigestText(p: { name: string; items: DigestItem[]; total: number; origin?: string | null }): string {
+  const url = absUrl("/approvals", p.origin);
+  const lines = p.items.map((i) => `• ${i.title} — ${i.message.replace(/\s+/g, " ").slice(0, 120)}`);
+  const extra = p.total - p.items.length;
+  return [
+    `You have ${p.total} unread notification${p.total === 1 ? "" : "s"} in Seeka:`,
+    "",
+    ...lines,
+    extra > 0 ? `…and ${extra} more.` : "",
+    url ? `\nOpen: ${url}` : "",
+  ].filter(Boolean).join("\n").trim();
+}

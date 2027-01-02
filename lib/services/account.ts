@@ -10,6 +10,7 @@ export type MyAccount = {
   role: string;
   avatarUrl: string | null;
   bannerUrl: string | null;
+  emailNotifications: boolean;
   dealer: {
     name: string;
     code: string;
@@ -46,8 +47,16 @@ export async function getMe(userId: string): Promise<MyAccount | null> {
     role: u.role,
     avatarUrl: u.avatarUrl ?? null,
     bannerUrl: u.bannerUrl ?? null,
+    emailNotifications: u.emailNotifications,
     dealer: u.dealer ?? null,
   };
+}
+
+// Self-service toggle for platform emails (approvals / action requests /
+// outcomes). The in-app bell is unaffected.
+export async function setEmailNotifications(userId: string, on: boolean): Promise<MyAccount> {
+  await prisma.user.update({ where: { id: userId }, data: { emailNotifications: on } });
+  return (await getMe(userId))!;
 }
 
 export async function updateProfile(

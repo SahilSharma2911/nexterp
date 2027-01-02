@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Bell,
   Building2,
   Camera,
   ImagePlus,
@@ -192,6 +193,24 @@ export function AccountView({ me }: { me: MyAccount }) {
   const [confirm, setConfirm] = useState("");
   const [savingPw, setSavingPw] = useState(false);
 
+  const [emailOn, setEmailOn] = useState(me.emailNotifications);
+  const [savingPref, setSavingPref] = useState(false);
+
+  async function toggleEmail() {
+    const nextVal = !emailOn;
+    setEmailOn(nextVal); // optimistic
+    setSavingPref(true);
+    try {
+      await api.patch("/me/notifications", { emailNotifications: nextVal });
+      toast.success(nextVal ? "Email notifications on" : "Email notifications off");
+    } catch (e: unknown) {
+      setEmailOn(!nextVal); // revert
+      toast.error(errMsg(e, "Could not update your preference"));
+    } finally {
+      setSavingPref(false);
+    }
+  }
+
   async function saveProfile() {
     if (!name.trim()) return toast.error("Name can't be empty");
     setSavingProfile(true);
@@ -316,6 +335,45 @@ export function AccountView({ me }: { me: MyAccount }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Notifications */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Bell className="size-4 text-muted-foreground" /> Notifications
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium">Email me notifications</p>
+              <p className="text-xs text-muted-foreground">
+                Approval requests, action requests and decision outcomes are emailed to{" "}
+                <span className="font-medium">{me.email}</span>. The in-app bell is always on.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={emailOn}
+              aria-label="Email me notifications"
+              disabled={savingPref}
+              onClick={toggleEmail}
+              className={
+                "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-60 " +
+                (emailOn ? "bg-primary" : "bg-input")
+              }
+            >
+              <span
+                className={
+                  "inline-block size-5 transform rounded-full bg-white shadow transition-transform " +
+                  (emailOn ? "translate-x-5" : "translate-x-0.5")
+                }
+              />
+            </button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Dealership (dealer logins only) */}
       {me.dealer && (

@@ -22,6 +22,9 @@ model User {
   passwordHash       String
   role               Role           @default(VIEWER)
   disabled           Boolean        @default(false)
+  // Self-service opt-out for platform emails (approvals, action requests,
+  // outcomes). The in-app bell is unaffected. Default on.
+  emailNotifications Boolean        @default(true)
   avatarUrl          String? // profile photo (self-service account page)
   bannerUrl          String? // account cover/banner image
   // Set only for DEALER-role logins — scopes the portal to one dealer.

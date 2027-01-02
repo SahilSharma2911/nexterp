@@ -1,5 +1,18 @@
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
+import { emailNotification } from "@/lib/services/notification-email";
+
+// Deliver the email after the response is sent so it never adds latency to the
+// business flow. `after` needs a request context; outside one (cron, scripts)
+// fall back to a detached promise. Either way, failures are swallowed.
+function deliverEmail(n: NotifyInput): void {
+  try {
+    after(() => emailNotification(n));
+  } catch {
+    void emailNotification(n).catch(() => {});
+  }
+}
 
 // Area values match the nav areas in lib/permissions (lowercase), plus "system"
 // for global/platform notifications that everyone sees.
@@ -33,6 +46,9 @@ export async function notify(n: NotifyInput): Promise<void> {
         recipientUserId: n.recipientUserId ?? null,
       },
     });
+    // Mirror it to email for the right people (approvals, action requests,
+    // outcomes). Best-effort, non-blocking — see lib/services/notification-email.
+    deliverEmail(n);
   } catch {
     // swallow — a notification failure must not fail the caller
   }
